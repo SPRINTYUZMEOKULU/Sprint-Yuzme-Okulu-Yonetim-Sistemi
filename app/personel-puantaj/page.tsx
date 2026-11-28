@@ -10,7 +10,7 @@ import "./personel-puantaj.css";
 
 export const dynamic = "force-dynamic";
 
-export default async function PersonelPuantajPage({ searchParams }: { searchParams: Promise<{ personel?: string; date?: string }> }) {
+export default async function PersonelPuantajPage({ searchParams }: { searchParams: Promise<{ personel?: string; date?: string; bolum?: string }> }) {
   const profile = await requireProfile([
     "owner",
     "admin",
@@ -20,9 +20,10 @@ export default async function PersonelPuantajPage({ searchParams }: { searchPara
     "coach",
   ]);
 
-  const { personel, date } = await searchParams;
+  const { personel, date, bolum } = await searchParams;
   const initialDate = date && isLessonDate(date) ? date : undefined;
-  if (profile.base_role === "coach") return <CoachHome key={initialDate} profile={profile} initialDate={initialDate} />;
+  const initialSection = bolum === "attendance" || bolum === "development" ? bolum : undefined;
+  if (profile.base_role === "coach") return <CoachHome key={`${initialDate || ""}:${initialSection || ""}`} profile={profile} initialDate={initialDate} initialSection={initialSection} />;
   let directory: Array<{ id: string; auth_user_id: string | null; first_name: string; last_name: string; title: string | null }> = [];
   let directoryError = false;
   if (profile.is_active && profile.organization_id && ["owner", "admin"].includes(profile.base_role)) {
@@ -34,7 +35,7 @@ export default async function PersonelPuantajPage({ searchParams }: { searchPara
     directory = result.data || [];
     directoryError = Boolean(result.error);
     const selected = directory.find((person) => person.id === personel);
-    if (selected) return <CoachHome key={`${selected.id}:${initialDate || ""}`} profile={profile} initialDate={initialDate} preview={{
+    if (selected) return <CoachHome key={`${selected.id}:${initialDate || ""}:${initialSection || ""}`} profile={profile} initialDate={initialDate} initialSection={initialSection} preview={{
       id: selected.id, name: `${selected.first_name} ${selected.last_name}`.trim(), profileId: selected.auth_user_id,
     }} />;
   }

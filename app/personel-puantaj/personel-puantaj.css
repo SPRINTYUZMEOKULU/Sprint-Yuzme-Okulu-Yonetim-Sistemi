@@ -282,3 +282,44 @@
 .ppWorkflowList [data-state="saved"] { color: #146347; }
 .ppWorkflowList [data-state="partial"], .ppWorkflowList [data-state="pending"] { color: #865015; }
 .ppWorkflowList .ppLessonLink { background: #edf4fd; }
+
+.ppNextLesson {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #12365d;
+  color: #fff;
+}
+.ppNextLesson > div { display: grid; gap: 5px; }
+.ppNextLesson span, .ppNextLesson p { color: #dcecff; font-size: 13px; margin: 0; }
+.ppNextLesson strong { font-size: 18px; }
+.ppNextLesson a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 9px;
+  background: #fff;
+  color: #12365d;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.ppCoachHome .ppLessonRow { scroll-margin-top: 5rem; }
+.ppCoachHome .ppLessonRow:target { outline: 2px solid #2765a5; outline-offset: -2px; }
+.ppAttendanceFilter { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px; }
+.ppAttendanceFilter button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d9e5f2;
+  border-radius: 9px;
+  background: #fff;
+  color: #12365d;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ppAttendanceFilter button[aria-pressed="true"] { background: #eaf3ff; border-color: #9cbde1; }
