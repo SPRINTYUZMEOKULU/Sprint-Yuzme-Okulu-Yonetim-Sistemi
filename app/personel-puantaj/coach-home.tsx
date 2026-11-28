@@ -2,12 +2,13 @@ import Link from "next/link";
 import NotificationSettingsClient from "@/app/ayarlar/bildirimler/notification-settings-client";
 import UstGezinme from "@/app/components/UstGezinme";
 import type { CurrentProfile } from "@/lib/auth/profile";
-import PersonelPuantajClient from "./personel-puantaj-client";
+import PersonelPuantajClient, { type CoachSection } from "./personel-puantaj-client";
 import "./personel-puantaj.css";
 
-export default function CoachHome({ profile, preview, initialDate }: {
+export default function CoachHome({ profile, preview, initialDate, initialSection }: {
   profile: CurrentProfile;
   initialDate?: string;
+  initialSection?: CoachSection;
   preview?: { id: string; name: string; profileId: string | null };
 }) {
   const firstName = (preview?.name || profile.full_name)?.trim().split(/\s+/)[0];
@@ -32,7 +33,7 @@ export default function CoachHome({ profile, preview, initialDate }: {
               </nav>
             </details>
           ) : null}
-          <PersonelPuantajClient key={preview?.id} currentRole="coach" coachHome previewStaffId={preview?.id} initialDate={initialDate} />
+          <PersonelPuantajClient key={preview?.id} currentRole="coach" coachHome previewStaffId={preview?.id} initialDate={initialDate} initialSection={initialSection} />
           {!preview ? <details className="ppCoachNotifications">
             <summary>Telefon bildirimlerini aç veya test et</summary>
             <NotificationSettingsClient />

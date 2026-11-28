@@ -97,6 +97,7 @@ for (let offset = 0; visibleScheduleIds.length > 0; offset += 500) {
 const panelDate = isLessonDate(attendanceDate) ? attendanceDate : todayDate;
 const personnelPanelUrl = `/personel-puantaj?${new URLSearchParams({
   date: panelDate,
+  ...(params.panel === "attendance" || params.panel === "development" ? { bolum: params.panel } : {}),
   ...(selectedStaff ? { personel: selectedStaff.id } : {}),
 })}`;
 if (params.gorunum === "gelisim" && (selectedStaff || profile.base_role === "coach")) {

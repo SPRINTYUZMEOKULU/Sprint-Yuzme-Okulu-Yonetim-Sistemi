@@ -59,8 +59,10 @@ test("manager preview keeps the exact seance scope and separates payroll month f
     await act(async () => button("Yoklama").click());
     assert.equal(document.querySelector(".ppWorkflowList small").textContent, "Yoklama eksik");
     assert.deepEqual(paramsOf(".ppWorkflowList a"), {
-      date: "2026-10-16", branchId: "meltem", time: "20:00", scheduleId: "session-id", personel: "staff-id",
+      date: "2026-10-16", branchId: "meltem", time: "20:00", scheduleId: "session-id", personel: "staff-id", panel: "attendance",
     });
+    await act(async () => button("Eksik ve bekleyen (1)").click());
+    assert.equal(document.querySelectorAll(".ppWorkflowList li").length, 1);
     await act(async () => button("Gelişim raporları").click());
     assert.equal(paramsOf(".ppWorkflowList a").gorunum, "gelisim");
     assert.equal(paramsOf(".ppWorkflowList a").scheduleId, "session-id");
