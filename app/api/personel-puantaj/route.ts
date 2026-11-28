@@ -3,6 +3,7 @@ import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { branchHasCoordinates, isLessonDate, loadPersonnelSessions, sessionClock, sessionMinutes as minutes } from "@/lib/personnel/sessions";
 
+import { coachStudentScope } from "@/lib/attendance/coach-roster";
 import { loadAttendanceEligibility, missingAttendanceStudents } from "@/lib/notifications/attendance-eligibility";
 
 export const dynamic = "force-dynamic";
@@ -79,7 +80,19 @@ async function getDashboard(ctx: NonNullable<Awaited<ReturnType<typeof getContex
   if (error) throw error;
   const allStaff = staffResult.data || [];
   const currentStaff = previewStaffId ? allStaff.find((person) => person.id === previewStaffId) : viewerStaff;
-  const staffRows = previewStaffId ? allStaff.filter((person) => person.id === previewStaffId) : allStaff;
+  const coachIds = new Set(currentStaff ? [currentStaff.id, previewStaffId ? allStaff.find((person) => person.id === previewStaffId)?.auth_user_id : ctx.user.id].filter((id): id is string => Boolean(id)) : []);
+  const scopedDashboard = Boolean(previewStaffId || role === "coach");
+  const studentAssignments = [];
+  if (scopedDashboard && coachIds.size && sessions.length) {
+    for (let offset = 0; ; offset += 500) {
+      const result = await admin.from("lesson_student_assignments").select("schedule_id, group_id, coach_id, student_id")
+        .eq("organization_id", organizationId).eq("is_active", true).order("id").range(offset, offset + 499);
+      if (result.error) throw result.error;
+      studentAssignments.push(...result.data);
+      if (result.data.length < 500) break;
+    }
+  }
+  const staffRows = scopedDashboard ? allStaff.filter((person) => person.id === currentStaff?.id) : allStaff;
   const staffIdentityMap = new Map<string, (typeof staffRows)[number]>();
   for (const person of staffRows) {
     staffIdentityMap.set(person.id, person);
@@ -91,7 +104,12 @@ async function getDashboard(ctx: NonNullable<Awaited<ReturnType<typeof getContex
   const rows: Array<Record<string, unknown>> = [];
   for (const schedule of sessions) {
     const resolvedStaffIds = new Set<string>();
-    for (const [rawCoachId, assignmentRole] of schedule.coaches) {
+    const coachAssignments = new Map(schedule.coaches);
+    if (scopedDashboard && currentStaff && ![...coachIds].some((id) => coachAssignments.has(id))) {
+      const students = coachStudentScope(studentAssignments, schedule.id, schedule.group_id, coachIds, false, []);
+      if (students?.length) coachAssignments.set(currentStaff.id, "students");
+    }
+    for (const [rawCoachId, assignmentRole] of coachAssignments) {
       const person = staffIdentityMap.get(rawCoachId);
       if (!person) continue;
       const staffId = String(person.id);
@@ -106,7 +124,7 @@ async function getDashboard(ctx: NonNullable<Awaited<ReturnType<typeof getContex
         staffId,
         staffName: `${person.first_name || ""} ${person.last_name || ""}`.trim(),
         title: person.title || "Eğitmen",
-        assignmentRole: assignmentRole === "backup" ? "backup" : "coach",
+        assignmentRole,
         branchId: schedule.branch_id,
         branchName: branch?.short_name || branch?.name || "Şube",
         branchLocationConfigured: branchHasCoordinates(branch),
@@ -140,9 +158,13 @@ async function getDashboard(ctx: NonNullable<Awaited<ReturnType<typeof getContex
       for (const row of rows) {
         const session = sessionsById.get(row.scheduleId);
         if (!session) continue;
-        const records = recordsBySession.get(session.id) || [];
+        const allowed = coachStudentScope(studentAssignments, session.id, session.group_id, coachIds,
+          row.assignmentRole !== "students", eligibility.students.map((student) => student.id));
+        const scope = allowed ? new Set(allowed) : null;
+        const records = (recordsBySession.get(session.id) || []).filter((record) => !scope || scope.has(record.student_id));
         const roster = session.makeup_date ? { ...eligibility, memberships: [] } : eligibility;
-        const missing = missingAttendanceStudents(roster, session, dateKey, records).length;
+        const missing = missingAttendanceStudents(roster, session, dateKey, records)
+          .filter((student) => !scope || scope.has(student.id)).length;
         row.attendanceState = missing ? (records.length ? "partial" : "pending") : records.length ? "saved" : "empty";
       }
     } catch {

@@ -236,3 +236,49 @@
 .ppPayrollSummary > div { padding: 12px; background: #f4f7fb; border-radius: 10px; }
 .ppPayrollSummary dt { font-size: 12px; color: #526b88; }
 .ppPayrollSummary dd { margin: 5px 0 0; color: #173c6c; font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+
+.ppCoachOverview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid #d9e5f2;
+  border-radius: 16px;
+  background: #fff;
+}
+.ppCoachOverview > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 14px 10px;
+  text-align: center;
+}
+.ppCoachOverview > div + div { border-left: 1px solid #e6edf5; }
+.ppCoachOverview strong { color: #133358; font-size: 23px; line-height: 1; }
+.ppCoachOverview span { color: #415d7d; font-size: 12px; }
+.ppCoachOverview > button {
+  grid-column: 1 / -1;
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  background: #eaf3ff;
+  color: #124476;
+  border: 0;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.ppWorkflowList { list-style: none; margin: 0; padding: 0; }
+.ppWorkflowList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 1px solid #e6edf5;
+}
+.ppWorkflowList li > div { display: grid; gap: 4px; }
+.ppWorkflowList span, .ppWorkflowList small { color: #415d7d; font-size: 13px; }
+.ppWorkflowList [data-state="saved"] { color: #146347; }
+.ppWorkflowList [data-state="partial"], .ppWorkflowList [data-state="pending"] { color: #865015; }
+.ppWorkflowList .ppLessonLink { background: #edf4fd; }
