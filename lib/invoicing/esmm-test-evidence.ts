@@ -15,7 +15,7 @@ export type EsmmTestEvidence = {
   xml: string;
   pdf: Uint8Array;
 };
-const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const number=/^[A-Z0-9]{1,32}$/;
 export function verifyEsmmGibTestEvidence(e: EsmmTestEvidence) {
  const problems:string[]=[];
