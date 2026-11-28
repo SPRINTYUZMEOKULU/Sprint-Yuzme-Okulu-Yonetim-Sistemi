@@ -22,7 +22,7 @@ type TodayRow = {
   staffId: string;
   staffName: string;
   title: string;
-  assignmentRole: "coach" | "backup";
+  assignmentRole: "coach" | "backup" | "students";
   branchId: string;
   branchName: string;
   branchLocationConfigured: boolean;
@@ -329,6 +329,8 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
 
   const dateReady = loadedDate === requestedDate;
   const selectedDay = date || data.currentDate;
+  const pendingAttendance = data.today.filter((row) => row.attendanceState === "pending" || row.attendanceState === "partial").length;
+  const savedAttendance = data.today.filter((row) => row.attendanceState === "saved").length;
   const personalPayroll = coachHome ? data.payroll[0] : undefined;
 
   return (
@@ -381,6 +383,14 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
         </div>
       </div>
 
+      {dateReady && coachHome && activeTab === "today" ? (
+        <section className="ppCoachOverview" aria-label="Seçilen tarihin özeti">
+          <div><strong>{data.today.length}</strong><span>Seans</span></div>
+          <div><strong>{pendingAttendance}</strong><span>Bekleyen yoklama</span></div>
+          <div><strong>{savedAttendance}</strong><span>Tamamlanan yoklama</span></div>
+          {!previewStaffId ? <Link href={`/yoklama?date=${selectedDay}`}>Yoklama ekranı</Link> : null}
+        </section>
+      ) : null}
       {dateReady && !coachHome && activeTab === "today" ? <section className="ppStats ppCompactStats" aria-label="Ders planı özeti">
         <article><span>Planlanan görev</span><strong>{data.summary.planned}</strong></article>
         <article><span>Giriş kaydı</span><strong>{data.summary.checkedIn}</strong></article>
@@ -423,7 +433,8 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
             <div className="ppLessonList">
               {data.today.map((row) => {
                 const meta = statusMeta(row.checkin);
-                const canCheckin = row.isMine && !row.checkin && data.date === data.currentDate &&
+                const studentAssignment = row.assignmentRole === "students";
+                const canCheckin = !studentAssignment && row.isMine && !row.checkin && data.date === data.currentDate &&
                   currentMinute >= minutes(row.startTime) - 30 && currentMinute < minutes(row.endTime);
                 const canComplete = row.isMine && row.checkin && !row.checkin.completed_at &&
                   row.checkin.approval_status !== "rejected" && currentMinute >= minutes(row.endTime);
@@ -435,7 +446,7 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
                 const reportsUrl = `${attendanceUrl}&gorunum=gelisim`;
                 const checkinOpensAt = Math.max(0, minutes(row.startTime) - 30);
                 const openingTime = `${String(Math.floor(checkinOpensAt / 60)).padStart(2, "0")}:${String(checkinOpensAt % 60).padStart(2, "0")}`;
-                const showCheckin = coachHome && !previewStaffId && !row.checkin;
+                const showCheckin = !studentAssignment && coachHome && !previewStaffId && !row.checkin;
                 const checkinHint = data.date !== data.currentDate ? `Konumlu giriş ders günü ${openingTime}–${row.endTime} arasında yapılır.`
                   : currentMinute < checkinOpensAt ? `Saat ${openingTime}’da açılır.`
                   : currentMinute >= minutes(row.endTime) ? "Ders sona erdi. Konumlu giriş kapandı."
@@ -443,8 +454,8 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
                   : "Tesisteyken dokunun. Telefonunuz konum izni isteyebilir.";
                 const canApprove = data.isManager && row.checkin?.approval_status === "pending";
                 const lateBy = currentMinute - minutes(row.startTime);
-                const isMissingStarted = !row.checkin && currentMinute >= minutes(row.endTime);
-                const isLate = !row.checkin && lateBy >= 0 && !isMissingStarted;
+                const isMissingStarted = !studentAssignment && !row.checkin && (data.date < data.currentDate || (data.date === data.currentDate && currentMinute >= minutes(row.endTime)));
+                const isLate = !studentAssignment && data.date === data.currentDate && !row.checkin && lateBy >= 0 && !isMissingStarted;
                 const attendanceLabel = row.attendanceState ? attendanceLabels[row.attendanceState] : null;
                 return (
                   <article className={`ppLessonRow ${isMissingStarted ? "missing" : ""}`} key={`${row.staffId}-${row.scheduleId}`}>
@@ -452,12 +463,12 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
                     <div className="ppLessonMain">
                       <div className="ppLessonTitle">
                         <strong>{coachHome ? row.groupName : row.staffName}</strong>
-                        <span className={`ppStatus ${isMissingStarted ? "danger" : isLate ? "late" : meta.tone}`}>{isMissingStarted ? "Giriş yapılmadı" : isLate ? "Giriş gecikti" : meta.label}</span>
+                        {!studentAssignment ? <span className={`ppStatus ${isMissingStarted ? "danger" : isLate ? "late" : meta.tone}`}>{isMissingStarted ? "Giriş yapılmadı" : isLate ? "Giriş gecikti" : meta.label}</span> : null}
                       </div>
                       {!coachHome ? <p>{row.branchName} · {row.groupName}</p> :
                         !row.groupName.toLocaleLowerCase("tr-TR").includes(row.branchName.toLocaleLowerCase("tr-TR")) ? <p>{row.branchName}</p> : null}
-                      <small>{row.assignmentRole === "backup" ? "Yedek eğitmen" : "Ana eğitmen"}{!coachHome && row.title && row.title !== "Eğitmen" ? ` · ${row.title}` : ""}</small>
-                      {previewStaffId && !row.checkin && !isMissingStarted ? (
+                      <small>{studentAssignment ? "Atanan öğrenciler" : row.assignmentRole === "backup" ? "Yedek eğitmen" : "Ana eğitmen"}{!coachHome && row.title && row.title !== "Eğitmen" ? ` · ${row.title}` : ""}</small>
+                      {previewStaffId && !studentAssignment && !row.checkin && !isMissingStarted ? (
                         <p className="ppCheckinWindow">Konumlu giriş saati {openingTime}–{row.endTime}</p>
                       ) : null}
                       {previewStaffId && row.checkin?.manager_note ? <p>{row.checkin.manager_note}</p> : null}
@@ -469,7 +480,7 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
                         </div>
                       ) : isMissingStarted ? (
                         <div className="ppMissingMeta">Planlanan seans başladı · {data.date !== data.currentDate ? "giriş kaydı yok" : lateBy > 0 ? `${lateBy} dk geçti` : "giriş bekleniyor"}</div>
-                      ) : !row.branchLocationConfigured ? (
+                      ) : !studentAssignment && !row.branchLocationConfigured ? (
                         <div className="ppBranchWarn">Bu şube için havuz koordinatı henüz tanımlı değil; giriş yönetici onayına düşer.</div>
                       ) : null}
                     </div>
