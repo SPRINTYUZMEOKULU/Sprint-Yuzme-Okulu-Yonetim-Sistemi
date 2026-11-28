@@ -155,7 +155,7 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"today" | "payroll">("today");
+  const [activeTab, setActiveTab] = useState<"today" | "attendance" | "development" | "payroll">("today");
   const [clockTick, setClockTick] = useState(0);
 
   const requestedDate = coachHome && activeTab === "payroll" && payrollMonth ? `${payrollMonth}-01` : date;
@@ -331,6 +331,8 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
   const selectedDay = date || data.currentDate;
   const pendingAttendance = data.today.filter((row) => row.attendanceState === "pending" || row.attendanceState === "partial").length;
   const savedAttendance = data.today.filter((row) => row.attendanceState === "saved").length;
+  const lessonWorkflow = coachHome && (activeTab === "attendance" || activeTab === "development");
+  const developmentLocked = activeTab === "development" && data.date > data.currentDate;
   const personalPayroll = coachHome ? data.payroll[0] : undefined;
 
   return (
@@ -357,8 +359,14 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
       ) : null}
 
       <div className="ppViewControls">
-        <div className="ppTabs" role="group" aria-label="Personel puantaj bölümleri">
+        <div className="ppTabs" role="group" aria-label={coachHome ? "Eğitmen paneli bölümleri" : "Personel puantaj bölümleri"}>
           <button type="button" disabled={busyKey !== null} aria-pressed={activeTab === "today"} className={activeTab === "today" ? "active" : ""} onClick={() => setActiveTab("today")}>{previewStaffId ? "Ders programı" : coachHome ? "Derslerim" : "Ders planı"}</button>
+          {coachHome ? <>
+            <button type="button" disabled={busyKey !== null} aria-pressed={activeTab === "attendance"}
+              className={activeTab === "attendance" ? "active" : ""} onClick={() => setActiveTab("attendance")}>Yoklama</button>
+            <button type="button" disabled={busyKey !== null} aria-pressed={activeTab === "development"}
+              className={activeTab === "development" ? "active" : ""} onClick={() => setActiveTab("development")}>Gelişim raporları</button>
+          </> : null}
           <button type="button" disabled={busyKey !== null} aria-pressed={activeTab === "payroll"} className={activeTab === "payroll" ? "active" : ""} onClick={() => { if (coachHome && !payrollMonth) setPayrollMonth(data.currentDate.slice(0, 7)); setActiveTab("payroll"); }}>{coachHome ? "Puantaj ve ödemeler" : "Puantaj ve hakediş"}</button>
         </div>
         <div className="ppDateTools">
@@ -388,7 +396,7 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
           <div><strong>{data.today.length}</strong><span>Seans</span></div>
           <div><strong>{pendingAttendance}</strong><span>Bekleyen yoklama</span></div>
           <div><strong>{savedAttendance}</strong><span>Tamamlanan yoklama</span></div>
-          {!previewStaffId ? <Link href={`/yoklama?date=${selectedDay}`}>Yoklama ekranı</Link> : null}
+          <button type="button" disabled={busyKey !== null} onClick={() => setActiveTab("attendance")}>Yoklamaları aç</button>
         </section>
       ) : null}
       {dateReady && !coachHome && activeTab === "today" ? <section className="ppStats ppCompactStats" aria-label="Ders planı özeti">
@@ -400,6 +408,36 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
 
       {!dateReady ? (
         !error ? <div className="ppLoading" role="status">Seçilen dönem yükleniyor…</div> : null
+      ) : lessonWorkflow ? (
+        <section className="ppPanel">
+          <div className="ppPanelHead">
+            <h2>{activeTab === "attendance" ? "Seans yoklamaları" : "Öğrenci gelişim raporları"}</h2>
+            <span>{formatDisplayDate(data.date)}</span>
+          </div>
+          {developmentLocked ? <p className="ppEmpty">Gelişim raporları ders günü açılır.</p> :
+            data.today.length ? <ul className="ppWorkflowList">
+              {data.today.map((row) => {
+                const params = new URLSearchParams({
+                  date: data.date, branchId: row.branchId, time: row.startTime, scheduleId: row.scheduleId,
+                  personel: row.staffId,
+                });
+                if (activeTab === "development") params.set("gorunum", "gelisim");
+                return (
+                  <li key={row.scheduleId}>
+                    <div>
+                      <strong>{row.groupName}</strong>
+                      <span>{row.startTime}–{row.endTime} · {row.branchName}</span>
+                      {activeTab === "attendance" && row.attendanceState ?
+                        <small data-state={row.attendanceState}>{attendanceLabels[row.attendanceState]}</small> : null}
+                    </div>
+                    <Link className="ppLessonLink" href={`/yoklama?${params}`}>
+                      {activeTab === "attendance" ? "Yoklamayı aç" : "Öğrencileri aç"}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul> : <p className="ppEmpty">Bu tarih için atanmış ders bulunmuyor.</p>}
+        </section>
       ) : activeTab === "today" ? (
         <section className="ppPanel">
           <div className="ppPanelHead">
@@ -437,7 +475,8 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
                 const canCheckin = !studentAssignment && row.isMine && !row.checkin && data.date === data.currentDate &&
                   currentMinute >= minutes(row.startTime) - 30 && currentMinute < minutes(row.endTime);
                 const canComplete = row.isMine && row.checkin && !row.checkin.completed_at &&
-                  row.checkin.approval_status !== "rejected" && currentMinute >= minutes(row.endTime);
+                  row.checkin.approval_status !== "rejected" &&
+                  (data.date < data.currentDate || (data.date === data.currentDate && currentMinute >= minutes(row.endTime)));
                 const sessionParams = new URLSearchParams({
                   date: data.date, branchId: row.branchId, time: row.startTime, scheduleId: row.scheduleId,
                   ...(previewStaffId || (currentRole === "coach" && row.isMine) ? { personel: row.staffId } : {}),
@@ -516,7 +555,7 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
                             Öğrenciler ve yoklama
                             {attendanceLabel ? <small data-state={row.attendanceState}>{attendanceLabel}</small> : null}
                           </Link>
-                          {coachHome ? <Link className="ppLessonLink" href={reportsUrl}>Gelişim raporları</Link> : null}
+                          {coachHome && data.date <= data.currentDate ? <Link className="ppLessonLink" href={reportsUrl}>Gelişim raporları</Link> : null}
                         </div>
                       ) : null}
                       {canComplete ? (

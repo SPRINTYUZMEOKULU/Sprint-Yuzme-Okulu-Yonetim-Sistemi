@@ -255,13 +255,30 @@
 .ppCoachOverview > div + div { border-left: 1px solid #e6edf5; }
 .ppCoachOverview strong { color: #133358; font-size: 23px; line-height: 1; }
 .ppCoachOverview span { color: #415d7d; font-size: 12px; }
-.ppCoachOverview > a {
+.ppCoachOverview > button {
   grid-column: 1 / -1;
   display: grid;
   min-height: 44px;
   place-items: center;
   background: #eaf3ff;
   color: #124476;
-  text-decoration: none;
+  border: 0;
+  cursor: pointer;
   font-weight: 700;
 }
+
+.ppWorkflowList { list-style: none; margin: 0; padding: 0; }
+.ppWorkflowList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-top: 1px solid #e6edf5;
+}
+.ppWorkflowList li > div { display: grid; gap: 4px; }
+.ppWorkflowList span, .ppWorkflowList small { color: #415d7d; font-size: 13px; }
+.ppWorkflowList [data-state="saved"] { color: #146347; }
+.ppWorkflowList [data-state="partial"], .ppWorkflowList [data-state="pending"] { color: #865015; }
+.ppWorkflowList .ppLessonLink { background: #edf4fd; }
