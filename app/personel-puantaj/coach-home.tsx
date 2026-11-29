@@ -33,6 +33,9 @@ export default function CoachHome({ profile, preview, initialDate, initialSectio
               </nav>
             </details>
           ) : null}
+          {!preview ? <nav className="ppHeaderActions" aria-label="Öğrenci takibi">
+            <Link className="ppBack" href="/personel-puantaj/ogrenci-takibi">Öğrenci Takibi ve Aylık Değerlendirme</Link>
+          </nav> : null}
           <PersonelPuantajClient key={preview?.id} currentRole="coach" coachHome previewStaffId={preview?.id} initialDate={initialDate} initialSection={initialSection} />
           {!preview ? <details className="ppCoachNotifications">
             <summary>Telefon bildirimlerini aç veya test et</summary>

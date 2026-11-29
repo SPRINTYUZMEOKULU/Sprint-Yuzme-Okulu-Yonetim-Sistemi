@@ -1,0 +1,159 @@
+import Link from "next/link";
+import { requireProfile } from "@/lib/auth/profile";
+import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
+import { developmentReportTitle, developmentSections } from "@/lib/attendance/development-report";
+import { formatDisplayDate } from "@/lib/dates/display";
+import { approveMonthlyReview, submitMonthlyReview } from "./actions";
+import { activeCoach, attendanceStatusLabels, listCoachAttendance, monthRange, reviewRoles, todayMonth, trackingPath, validMonth } from "./data";
+import "../personel-puantaj.css";
+import "./tracking.css";
+
+type ReviewRow = {
+  id: string;
+  student_id: string;
+  body: string;
+  approved_at: string | null;
+  students: { first_name: string; last_name: string | null; is_deleted: boolean } | null;
+  author: { full_name: string | null } | null;
+};
+
+export const dynamic = "force-dynamic";
+
+const messages: Record<string, string> = {
+  submitted: "Değerlendirme yönetici onayı bekliyor.",
+  published: "Değerlendirme veli panelinde yayımlandı.",
+  publishedWithoutNotification: "Değerlendirme yayımlandı. Veli bildirimi için yeniden deneyebilirsiniz.",
+  forbidden: "Bu kursiyer için değerlendirme yetkisi doğrulanamadı.",
+  invalid: "Ay, öğrenci ve değerlendirme alanlarını kontrol edin.",
+  error: "İşlem tamamlanamadı. Tekrar deneyin.",
+};
+
+export default async function TrackingPage({ searchParams }: {
+  searchParams: Promise<{ month?: string; status?: string; pending?: string }>;
+}) {
+  const profile = await requireProfile([...reviewRoles]);
+  const org = profile.organization_id;
+  const { month: selected, status, pending } = await searchParams;
+  const month = validMonth(selected) ? selected : todayMonth();
+  const coach = profile.base_role === "coach";
+  if (!org || !profile.is_active || (!coach && !["owner", "admin"].includes(profile.base_role))) {
+    return <main className="ppPage"><p>Bu ekran için yetkiniz bulunmuyor.</p><Link href="/personel-puantaj">Panele dön</Link></main>;
+  }
+
+  const db = attendanceOperationsDb();
+  const staff = coach ? await activeCoach(db, org, profile.id) : null;
+  if (coach && !staff) return <main className="ppPage"><p>Aktif eğitmen hesabı bulunamadı.</p><Link href="/personel-puantaj">Panele dön</Link></main>;
+  const reviews = db.from("coach_monthly_reviews")
+    .select("id, student_id, body, approved_at, students(first_name,last_name,is_deleted), author:profiles!coach_monthly_reviews_author_id_fkey(full_name)")
+    .eq("organization_id", org).eq("review_month", `${month}-01`);
+  if (coach) reviews.eq("author_id", profile.id);
+
+  const [reviewResult, attendance, queue] = await Promise.all([
+    reviews.order("approved_at", { ascending: true, nullsFirst: true }).order("submitted_at", { ascending: false }).returns<ReviewRow[]>(),
+    staff ? listCoachAttendance(db, org, profile.id, staff.id, month) : [],
+    coach ? null : db.rpc("list_missing_coach_monthly_reviews", { p_organization_id: org, p_review_month: monthRange(month).start }),
+  ]);
+  if (reviewResult.error || queue?.error) throw reviewResult.error || queue?.error;
+  const missingReviews = (queue?.data ?? []) as Array<{ coach_id: string; student_id: string; coach_name: string; student_name: string }>;
+  const history = new Map<string, typeof attendance>();
+  for (const row of attendance) {
+    const records = history.get(row.student_id) ?? [];
+    records.push(row);
+    history.set(row.student_id, records);
+  }
+
+  const studentIds = [...history.keys()];
+  const names = new Map<string, string>();
+  const latest = new Map<string, { body: string; created_at: string }>();
+  for (let start = 0; start < studentIds.length; start += 150) {
+    const ids = studentIds.slice(start, start + 150);
+    const [students, notes] = await Promise.all([
+      db.from("students").select("id, first_name, last_name").eq("organization_id", org).eq("is_deleted", false).in("id", ids),
+      db.from("student_notes").select("student_id,body,created_at").eq("organization_id", org).eq("author_id", profile.id)
+        .eq("note_type", "coach").eq("is_guardian_visible", true).in("student_id", ids)
+        .or(`target.eq.${developmentReportTitle},target.like.Aylık gelişim raporu*`)
+        .order("created_at", { ascending: false }).order("id"),
+    ]);
+    if (students.error || notes.error) throw students.error || notes.error;
+    for (const note of notes.data ?? []) if (!latest.has(note.student_id)) latest.set(note.student_id, note);
+    for (const student of students.data) names.set(student.id, `${student.first_name} ${student.last_name || ""}`.trim());
+  }
+  const byStudent = new Map(reviewResult.data.map((review) => [review.student_id, review]));
+  const students = [...names].sort((a, b) => a[1].localeCompare(b[1], "tr"));
+  const missing = students.filter(([id]) => !byStudent.has(id) && history.get(id)?.some((row) => row.status === "present"));
+  const visible = pending === "1" ? missing : students;
+  const availableReviews = reviewResult.data.flatMap((review) =>
+    review.students && !review.students.is_deleted ? [{ ...review, student: review.students }] : []);
+  const waiting = availableReviews.filter((review) => !review.approved_at).length;
+
+  return (
+    <main className="ppPage">
+      <section className="ppShell ppTracking">
+        <header className="ppHeader">
+          <h1>{coach ? "Öğrenci Takibi" : "Aylık Değerlendirme Onayları"}</h1>
+          <Link className="ppBack" href="/personel-puantaj">Personel paneline dön</Link>
+        </header>
+        <form className="ppDateTools" action={trackingPath}>
+          <label>Dönem <input type="month" name="month" defaultValue={month} max={todayMonth()} required /></label>
+          <button type="submit">Göster</button>
+        </form>
+        {status && Object.hasOwn(messages, status) ? <p className="ppTrackNotice" role="status">{messages[status]}</p> : null}
+        <section className="ppTrackSummary" aria-label="Dönem özeti">
+          {coach ? <>
+            <Link href={`?month=${month}`}>{students.length} kursiyer</Link>
+            <Link href={`?month=${month}&pending=1`}>{missing.length} değerlendirme eksik</Link>
+          </> : null}
+          <span>{waiting} onay bekliyor</span>
+          {!coach ? <span>{missingReviews.length} değerlendirme eksik</span> : null}
+        </section>
+        {coach ? (
+          <div className="ppTrackList">
+            <p>Ders geçmişi, size bağlı veya hesabınızla kaydedilmiş yoklamalardan oluşturulur.</p>
+            {visible.map(([id, name]) => {
+              const records = history.get(id) ?? [];
+              const attended = new Set(records.filter((row) => row.status === "present").map((row) => `${row.lesson_date}:${row.schedule_id || row.id}`)).size;
+              const review = byStudent.get(id);
+              const lastReport = latest.get(id);
+              return (
+                <details key={id}>
+                  <summary><strong>{name}</strong><span>{attended} katılım · {review ? review.approved_at ? "Yayımlandı" : "Onay bekliyor" : attended ? "Değerlendirme eksik" : "Katılım kaydı yok"}</span></summary>
+                  <ul>{records.map((row) => <li key={row.id}>{formatDisplayDate(row.lesson_date)} · {attendanceStatusLabels[row.status] ?? "Kayıtlı"}</li>)}</ul>
+                  {lastReport && !review?.approved_at ? <details>
+                    <summary>Son yayımladığım rapor · {formatDisplayDate(lastReport.created_at.slice(0, 10))}</summary>
+                    <p className="ppReviewBody">{lastReport.body}</p>
+                  </details> : null}
+                  {review ? <p className="ppReviewBody">{review.body}</p> : attended ? (
+                    <form className="ppReviewForm" action={submitMonthlyReview}>
+                      <input type="hidden" name="studentId" value={id} /><input type="hidden" name="month" value={month} />
+                      {developmentSections.map(({ key, label }) => <label key={key}>{label}<textarea name={key} maxLength={900} required /></label>)}
+                      <button type="submit" className="ppPrimary">Yönetici onayına gönder</button>
+                    </form>
+                  ) : null}
+                </details>
+              );
+            })}
+            {!visible.length ? <p>{pending === "1" ? "Eksik değerlendirme bulunmuyor." : "Bu dönemde eğitmen hesabınıza bağlı yoklama bulunmuyor."}</p> : null}
+          </div>
+        ) : (
+          <div className="ppTrackList">
+            {missingReviews.length ? <details>
+              <summary><strong>Eksik değerlendirmeler</strong><span>{missingReviews.length} eğitmen ve kursiyer eşleşmesi</span></summary>
+              <ul>{missingReviews.map((item) => <li key={`${item.coach_id}:${item.student_id}`}>{item.coach_name} · {item.student_name}</li>)}</ul>
+            </details> : null}
+            {availableReviews.map((review) => (
+              <details key={review.id}>
+                <summary><strong>{review.student.first_name} {review.student.last_name}</strong><span>{review.author?.full_name || "Eğitmen"} · {review.approved_at ? "Yayımlandı" : "Onay bekliyor"}</span></summary>
+                <p className="ppReviewBody">{review.body}</p>
+                <form action={approveMonthlyReview}>
+                  <input type="hidden" name="reviewId" value={review.id} /><input type="hidden" name="month" value={month} />
+                  <button type="submit" className="ppPrimary">{review.approved_at ? "Veli bildirimini yeniden dene" : "Onayla ve veli panelinde yayımla"}</button>
+                </form>
+              </details>
+            ))}
+            {!availableReviews.length ? <p>Bu döneme ait değerlendirme bulunmuyor.</p> : null}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
