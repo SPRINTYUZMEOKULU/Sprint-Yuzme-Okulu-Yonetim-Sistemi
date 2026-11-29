@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/profile";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
-import { developmentReportTitle, developmentSections } from "@/lib/attendance/development-report";
+import { developmentReportFields, developmentReportTitle, developmentSections } from "@/lib/attendance/development-report";
 import { formatDisplayDate } from "@/lib/dates/display";
-import { approveMonthlyReview, submitMonthlyReview } from "./actions";
+import { approveMonthlyReview, returnMonthlyReview, submitMonthlyReview } from "./actions";
 import { activeCoach, attendanceStatusLabels, listCoachAttendance, monthRange, reviewRoles, todayMonth, trackingPath, validMonth } from "./data";
 import "../personel-puantaj.css";
 import "./tracking.css";
@@ -13,6 +13,8 @@ type ReviewRow = {
   student_id: string;
   body: string;
   approved_at: string | null;
+  revision: number;
+  return_reason: string | null;
   students: { first_name: string; last_name: string | null; is_deleted: boolean } | null;
   author: { full_name: string | null } | null;
 };
@@ -20,6 +22,10 @@ type ReviewRow = {
 export const dynamic = "force-dynamic";
 
 const messages: Record<string, string> = {
+  submittedWithoutNotification: "Değerlendirme onay listesine kaydedildi. Yönetici bildirimi oluşturulamadı.",
+  returned: "Değerlendirme düzeltme için eğitmene gönderildi.",
+  returnedWithoutNotification: "Değerlendirme iade edildi. Eğitmen bildirimi oluşturulamadı.",
+  changed: "Değerlendirmenin durumu değişti. Güncel raporu açıp tekrar kontrol edin.",
   submitted: "Değerlendirme yönetici onayı bekliyor.",
   published: "Değerlendirme veli panelinde yayımlandı.",
   publishedWithoutNotification: "Değerlendirme yayımlandı. Veli bildirimi için yeniden deneyebilirsiniz.",
@@ -29,11 +35,11 @@ const messages: Record<string, string> = {
 };
 
 export default async function TrackingPage({ searchParams }: {
-  searchParams: Promise<{ month?: string; status?: string; pending?: string }>;
+  searchParams: Promise<{ month?: string; status?: string; pending?: string; review?: string }>;
 }) {
   const profile = await requireProfile([...reviewRoles]);
   const org = profile.organization_id;
-  const { month: selected, status, pending } = await searchParams;
+  const { month: selected, status, pending, review: focusedReview } = await searchParams;
   const month = validMonth(selected) ? selected : todayMonth();
   const coach = profile.base_role === "coach";
   if (!org || !profile.is_active || (!coach && !["owner", "admin"].includes(profile.base_role))) {
@@ -44,7 +50,7 @@ export default async function TrackingPage({ searchParams }: {
   const staff = coach ? await activeCoach(db, org, profile.id) : null;
   if (coach && !staff) return <main className="ppPage"><p>Aktif eğitmen hesabı bulunamadı.</p><Link href="/personel-puantaj">Panele dön</Link></main>;
   const reviews = db.from("coach_monthly_reviews")
-    .select("id, student_id, body, approved_at, students(first_name,last_name,is_deleted), author:profiles!coach_monthly_reviews_author_id_fkey(full_name)")
+    .select("id, student_id, body, approved_at, revision, return_reason, students(first_name,last_name,is_deleted), author:profiles!coach_monthly_reviews_author_id_fkey(full_name)")
     .eq("organization_id", org).eq("review_month", `${month}-01`);
   if (coach) reviews.eq("author_id", profile.id);
 
@@ -84,7 +90,8 @@ export default async function TrackingPage({ searchParams }: {
   const visible = pending === "1" ? missing : students;
   const availableReviews = reviewResult.data.flatMap((review) =>
     review.students && !review.students.is_deleted ? [{ ...review, student: review.students }] : []);
-  const waiting = availableReviews.filter((review) => !review.approved_at).length;
+  const waiting = availableReviews.filter((review) => !review.approved_at && !review.return_reason).length;
+  const returned = availableReviews.filter((review) => review.return_reason).length;
 
   return (
     <main className="ppPage">
@@ -104,6 +111,7 @@ export default async function TrackingPage({ searchParams }: {
             <Link href={`?month=${month}&pending=1`}>{missing.length} değerlendirme eksik</Link>
           </> : null}
           <span>{waiting} onay bekliyor</span>
+          {returned ? <span>{returned} düzeltme bekliyor</span> : null}
           {!coach ? <span>{missingReviews.length} değerlendirme eksik</span> : null}
         </section>
         {coach ? (
@@ -114,19 +122,24 @@ export default async function TrackingPage({ searchParams }: {
               const attended = new Set(records.filter((row) => row.status === "present").map((row) => `${row.lesson_date}:${row.schedule_id || row.id}`)).size;
               const review = byStudent.get(id);
               const lastReport = latest.get(id);
+              const fields = review?.return_reason ? developmentReportFields(review.body) : null;
+              const statusLabel = review?.approved_at ? "Yayımlandı" : review?.return_reason ? "Düzeltme bekliyor" :
+                review ? "Onay bekliyor" : attended ? "Değerlendirme eksik" : "Katılım kaydı yok";
               return (
-                <details key={id}>
-                  <summary><strong>{name}</strong><span>{attended} katılım · {review ? review.approved_at ? "Yayımlandı" : "Onay bekliyor" : attended ? "Değerlendirme eksik" : "Katılım kaydı yok"}</span></summary>
+                <details key={id} id={review ? `review-${review.id}` : undefined} open={Boolean(review && focusedReview === review.id)}>
+                  <summary><strong>{name}</strong><span>{attended} katılım · {statusLabel}</span></summary>
                   <ul>{records.map((row) => <li key={row.id}>{formatDisplayDate(row.lesson_date)} · {attendanceStatusLabels[row.status] ?? "Kayıtlı"}</li>)}</ul>
                   {lastReport && !review?.approved_at ? <details>
                     <summary>Son yayımladığım rapor · {formatDisplayDate(lastReport.created_at.slice(0, 10))}</summary>
                     <p className="ppReviewBody">{lastReport.body}</p>
                   </details> : null}
-                  {review ? <p className="ppReviewBody">{review.body}</p> : attended ? (
+                  {review?.return_reason ? <p className="ppReviewReturn"><strong>İade gerekçesi</strong><br />{review.return_reason}</p> : null}
+                  {review && !review.return_reason ? <p className="ppReviewBody">{review.body}</p> : attended ? (
                     <form className="ppReviewForm" action={submitMonthlyReview}>
                       <input type="hidden" name="studentId" value={id} /><input type="hidden" name="month" value={month} />
-                      {developmentSections.map(({ key, label }) => <label key={key}>{label}<textarea name={key} maxLength={900} required /></label>)}
-                      <button type="submit" className="ppPrimary">Yönetici onayına gönder</button>
+                      {fields && review ? <input type="hidden" name="revision" value={review.revision} /> : null}
+                      {developmentSections.map(({ key, label }) => <label key={key}>{label}<textarea name={key} defaultValue={fields?.[key]} maxLength={900} required /></label>)}
+                      <button type="submit" className="ppPrimary">{fields ? "Düzenlenmiş raporu gönder" : "Yönetici onayına gönder"}</button>
                     </form>
                   ) : null}
                 </details>
@@ -141,13 +154,23 @@ export default async function TrackingPage({ searchParams }: {
               <ul>{missingReviews.map((item) => <li key={`${item.coach_id}:${item.student_id}`}>{item.coach_name} · {item.student_name}</li>)}</ul>
             </details> : null}
             {availableReviews.map((review) => (
-              <details key={review.id}>
-                <summary><strong>{review.student.first_name} {review.student.last_name}</strong><span>{review.author?.full_name || "Eğitmen"} · {review.approved_at ? "Yayımlandı" : "Onay bekliyor"}</span></summary>
+              <details key={review.id} id={`review-${review.id}`} open={focusedReview === review.id}>
+                <summary><strong>{review.student.first_name} {review.student.last_name}</strong><span>{review.author?.full_name || "Eğitmen"} · {review.approved_at ? "Yayımlandı" : review.return_reason ? "Düzeltme bekliyor" : "Onay bekliyor"}</span></summary>
                 <p className="ppReviewBody">{review.body}</p>
-                <form action={approveMonthlyReview}>
+                {review.return_reason ? <p className="ppReviewReturn"><strong>İade gerekçesi</strong><br />{review.return_reason}</p> : (
+                  <form action={approveMonthlyReview}>
+                    <input type="hidden" name="reviewId" value={review.id} /><input type="hidden" name="month" value={month} />
+                    <input type="hidden" name="revision" value={review.revision} />
+                    <button type="submit" className="ppPrimary">{review.approved_at ? "Veli bildirimini yeniden dene" : "Onayla ve veli panelinde yayımla"}</button>
+                  </form>
+                )}
+                {!review.approved_at ? <form className="ppReviewForm" action={returnMonthlyReview}>
                   <input type="hidden" name="reviewId" value={review.id} /><input type="hidden" name="month" value={month} />
-                  <button type="submit" className="ppPrimary">{review.approved_at ? "Veli bildirimini yeniden dene" : "Onayla ve veli panelinde yayımla"}</button>
-                </form>
+                  <input type="hidden" name="revision" value={review.revision} />
+                  {review.return_reason ? <input type="hidden" name="reason" value={review.return_reason} /> :
+                    <label>İade gerekçesi<textarea name="reason" maxLength={600} required /></label>}
+                  <button type="submit" className="ppBack">{review.return_reason ? "Eğitmen bildirimini yeniden dene" : "Düzeltmeye gönder"}</button>
+                </form> : null}
               </details>
             ))}
             {!availableReviews.length ? <p>Bu döneme ait değerlendirme bulunmuyor.</p> : null}

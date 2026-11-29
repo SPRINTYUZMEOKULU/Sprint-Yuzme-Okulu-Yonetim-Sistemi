@@ -13,3 +13,7 @@
 .ppReviewForm textarea { min-height: 70px; border: 1px solid #b7cbe0; border-radius: 8px; padding: 10px; width: 100%; font: inherit; }
 .ppTracking .ppPrimary { min-height: 44px; width: fit-content; }
 .ppTrackNotice { border-radius: 8px; background: #eaf3ff; padding: 12px; color: #174470; }
+.ppReviewReturn { padding: 12px; color: #75420c; background: #fff3df; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ppTrackList details[id] { scroll-margin-top: 5rem; }
+.ppTrackList details:target { border-color: #2765a5; }
+.ppReviewForm .ppBack { width: fit-content; min-height: 44px; }
