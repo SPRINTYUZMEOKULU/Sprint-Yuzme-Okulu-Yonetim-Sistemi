@@ -53,6 +53,7 @@ export default async function PersonelPuantajPage({ searchParams }: { searchPara
             </div>
             <nav className="ppHeaderActions" aria-label="Personel işlemleri">
               {["owner", "admin", "branch_manager"].includes(profile.role) ? <Link href="/operasyon-plani" className="ppBack">Antrenör / Seans Düzenle</Link> : null}
+              {["owner", "admin"].includes(profile.base_role) ? <Link href="/personel-puantaj/ogrenci-takibi" className="ppBack">Aylık Değerlendirme Onayları</Link> : null}
               {canManagePay ? <Link href="/personel-puantaj/ucret-ayarlari" className="ppBack">Ücret Ayarları</Link> : null}
               <Link href="/" className="ppBack">Ana Sayfa</Link>
             </nav>

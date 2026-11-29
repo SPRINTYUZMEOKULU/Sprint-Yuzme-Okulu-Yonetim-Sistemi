@@ -1,0 +1,15 @@
+.ppTracking { max-width: 920px; }
+.ppTracking .ppHeader { flex-wrap: wrap; }
+.ppTrackSummary { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.ppTrackSummary > * { padding: 10px 13px; background: #eaf3ff; color: #174470; border-radius: 10px; }
+.ppTrackSummary a { min-height: 44px; display: inline-flex; align-items: center; }
+.ppTrackList { display: grid; gap: 10px; color: #284766; }
+.ppTrackList details { background: white; border: 1px solid #d9e5f2; border-radius: 12px; padding: 12px 16px; }
+.ppTrackList summary { padding: 7px 0; cursor: pointer; min-height: 44px; }
+.ppTrackList summary span { display: block; font-size: .875rem; margin-top: 4px; }
+.ppReviewBody { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ppReviewForm, .ppReviewForm label { display: grid; gap: 8px; }
+.ppReviewForm { margin: 16px 0; }
+.ppReviewForm textarea { min-height: 70px; border: 1px solid #b7cbe0; border-radius: 8px; padding: 10px; width: 100%; font: inherit; }
+.ppTracking .ppPrimary { min-height: 44px; width: fit-content; }
+.ppTrackNotice { border-radius: 8px; background: #eaf3ff; padding: 12px; color: #174470; }
