@@ -82,7 +82,9 @@ export default async function TrackingPage({ searchParams }: {
   const students = [...names].sort((a, b) => a[1].localeCompare(b[1], "tr"));
   const missing = students.filter(([id]) => !byStudent.has(id) && history.get(id)?.some((row) => row.status === "present"));
   const visible = pending === "1" ? missing : students;
-  const waiting = reviewResult.data.filter((row) => !row.approved_at && !row.students?.is_deleted).length;
+  const availableReviews = reviewResult.data.flatMap((review) =>
+    review.students && !review.students.is_deleted ? [{ ...review, student: review.students }] : []);
+  const waiting = availableReviews.filter((review) => !review.approved_at).length;
 
   return (
     <main className="ppPage">
@@ -138,9 +140,9 @@ export default async function TrackingPage({ searchParams }: {
               <summary><strong>Eksik değerlendirmeler</strong><span>{missingReviews.length} eğitmen ve kursiyer eşleşmesi</span></summary>
               <ul>{missingReviews.map((item) => <li key={`${item.coach_id}:${item.student_id}`}>{item.coach_name} · {item.student_name}</li>)}</ul>
             </details> : null}
-            {reviewResult.data.filter((review) => review.students && !review.students.is_deleted).map((review) => (
+            {availableReviews.map((review) => (
               <details key={review.id}>
-                <summary><strong>{review.students.first_name} {review.students.last_name}</strong><span>{review.author?.full_name || "Eğitmen"} · {review.approved_at ? "Yayımlandı" : "Onay bekliyor"}</span></summary>
+                <summary><strong>{review.student.first_name} {review.student.last_name}</strong><span>{review.author?.full_name || "Eğitmen"} · {review.approved_at ? "Yayımlandı" : "Onay bekliyor"}</span></summary>
                 <p className="ppReviewBody">{review.body}</p>
                 <form action={approveMonthlyReview}>
                   <input type="hidden" name="reviewId" value={review.id} /><input type="hidden" name="month" value={month} />
@@ -148,7 +150,7 @@ export default async function TrackingPage({ searchParams }: {
                 </form>
               </details>
             ))}
-            {!reviewResult.data.some((review) => review.students && !review.students.is_deleted) ? <p>Bu döneme ait değerlendirme bulunmuyor.</p> : null}
+            {!availableReviews.length ? <p>Bu döneme ait değerlendirme bulunmuyor.</p> : null}
           </div>
         )}
       </section>
