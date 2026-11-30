@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 
 const TEST_COMPANIES = new Set(["4810173324"]);
 const DOC_NUMBER=/^[A-Z]{3}20[0-9]{11}$/;
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refresh=()=>revalidatePath("/fatura-merkezi/esmm-test");
 const forbidden="Yalnızca aktif SprintOS yöneticisi sentetik e-SMM testi başlatabilir.";
 async function actor(){

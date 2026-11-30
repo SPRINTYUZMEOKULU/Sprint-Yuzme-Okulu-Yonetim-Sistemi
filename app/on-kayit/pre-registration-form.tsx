@@ -66,7 +66,13 @@ const days = [
   "Cumartesi",
 ];
 
-export default function PreRegistrationForm() {
+export default function PreRegistrationForm({
+  preferredBranchName,
+  preferredCourseType,
+}: {
+  preferredBranchName?: string;
+  preferredCourseType?: string;
+}) {
   const [status, setStatus] =
     useState<
       "idle" |
@@ -104,6 +110,11 @@ export default function PreRegistrationForm() {
   const [branchId, setBranchId] =
     useState("");
 
+  const preferredBranchId = options.branches.find(
+    (branch) => branch.name === preferredBranchName &&
+      options.groups.some((group) => group.branch_id === branch.id)
+  )?.id ?? "";
+
   const [groupId, setGroupId] =
     useState("");
 
@@ -126,7 +137,20 @@ export default function PreRegistrationForm() {
           );
         }
 
-        setOptions(data);
+        const loadedOptions: Options = data;
+        setOptions(loadedOptions);
+        const preferredBranch = loadedOptions.branches.find(
+          (branch) => branch.name === preferredBranchName &&
+            loadedOptions.groups.some((group) => group.branch_id === branch.id)
+        );
+        if (preferredBranch) setBranchId(preferredBranch.id);
+        const courseIsAvailable = loadedOptions.groups.some((group) =>
+          group.course_type === preferredCourseType &&
+          (!preferredBranch || group.branch_id === preferredBranch.id)
+        );
+        if (preferredCourseType && courseIsAvailable) {
+          setCourseType(preferredCourseType);
+        }
       })
       .catch(() => {
         setMessage(
@@ -136,7 +160,7 @@ export default function PreRegistrationForm() {
       .finally(() =>
         setLoading(false)
       );
-  }, []);
+  }, [preferredBranchName, preferredCourseType]);
 
   const courseTypes =
     useMemo(
@@ -280,6 +304,9 @@ export default function PreRegistrationForm() {
       );
 
     try {
+      if (typeof payload.phone === "string") {
+        payload.phone = payload.phone.replace(/[\s().-]/g, "");
+      }
       const response =
         await fetch(
           "/api/pre-registrations",
@@ -321,7 +348,7 @@ export default function PreRegistrationForm() {
       );
 
       setCourseType("");
-      setBranchId("");
+      setBranchId(preferredBranchId);
       setGroupId("");
     } catch (error) {
       setStatus("error");
@@ -841,157 +868,6 @@ export default function PreRegistrationForm() {
 
           <div>
             <strong>
-              Öğrenci / Katılımcı
-              bilgileri
-            </strong>
-
-            <span>
-              Kimin için kayıt
-              oluşturduğunuzu seçin
-            </span>
-          </div>
-        </div>
-
-        <div className="registrationType">
-          <label
-            className={
-              registrationFor ===
-              "child"
-                ? "selected"
-                : ""
-            }
-          >
-            <input
-              type="radio"
-              name="registrationFor"
-              value="child"
-              checked={
-                registrationFor ===
-                "child"
-              }
-              onChange={() =>
-                setRegistrationFor(
-                  "child"
-                )
-              }
-            />
-
-            <strong>
-              Çocuğum için
-            </strong>
-
-            <span>
-              Veli olarak çocuğunuz
-              için ön kayıt
-              oluşturun.
-            </span>
-          </label>
-
-          <label
-            className={
-              registrationFor ===
-              "adult"
-                ? "selected"
-                : ""
-            }
-          >
-            <input
-              type="radio"
-              name="registrationFor"
-              value="adult"
-              checked={
-                registrationFor ===
-                "adult"
-              }
-              onChange={() =>
-                setRegistrationFor(
-                  "adult"
-                )
-              }
-            />
-
-            <strong>
-              Kendim için /
-              Yetişkin
-            </strong>
-
-            <span>
-              18 yaş ve üzeri
-              katılımcılar için.
-            </span>
-          </label>
-        </div>
-
-        <div className="formGrid">
-          <label>
-            Öğrenci / Katılımcı adı
-
-            <input
-              name="firstName"
-              required
-              maxLength={60}
-              placeholder="Adı"
-            />
-          </label>
-
-          <label>
-            Soyadı
-
-            <input
-              name="lastName"
-              required
-              maxLength={60}
-              placeholder="Soyadı"
-            />
-          </label>
-
-          <label>
-            Doğum tarihi
-
-            <input
-              name="birthDate"
-              type="date"
-            />
-          </label>
-
-          {registrationFor ===
-            "child" && (
-            <label>
-              Veli adı soyadı
-
-              <input
-                name="guardianName"
-                required
-                maxLength={120}
-                placeholder="Veli adı soyadı"
-              />
-            </label>
-          )}
-
-          <label>
-            Telefon
-
-            <input
-              name="phone"
-              type="tel"
-              required
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="05xx xxx xx xx"
-              maxLength={20}
-              pattern="(?:\+90|0)?5\d{9}"
-              title="Telefon numarasını 05XXXXXXXXX veya +905XXXXXXXXX formatında giriniz."
-            />
-          </label>
-        </div>
-      </section>
-
-      <section className="formSection">
-        <div className="formSectionTitle">
-          <b>2</b>
-
-          <div>
-            <strong>
               Kurs, grup ve paket
               tercihi
             </strong>
@@ -1005,9 +881,12 @@ export default function PreRegistrationForm() {
 
         {loading ? (
           <div className="optionsLoading">
-            Aktif gruplar
-            yükleniyor…
+            Grup seçenekleri yükleniyor…
           </div>
+        ) : !options.groups.length ? (
+          <p className="formMessage error" role="alert">
+            {message || "Şu anda başvuruya açık grup bulunmuyor."}
+          </p>
         ) : (
           <div className="formGrid">
             <label>
@@ -1022,7 +901,12 @@ export default function PreRegistrationForm() {
                     event.target.value
                   );
 
-                  setBranchId("");
+                  const nextCourseType = event.target.value;
+                  if (!options.groups.some(
+                    (group) => group.branch_id === branchId && group.course_type === nextCourseType
+                  )) {
+                    setBranchId("");
+                  }
                   setGroupId("");
                 }}
               >
@@ -1309,6 +1193,153 @@ export default function PreRegistrationForm() {
 
       <section className="formSection">
         <div className="formSectionTitle">
+          <b>2</b>
+
+          <div>
+            <strong>
+              Öğrenci / Katılımcı
+              bilgileri
+            </strong>
+
+            <span>
+              Kimin için kayıt
+              oluşturduğunuzu seçin
+            </span>
+          </div>
+        </div>
+
+        <div className="registrationType">
+          <label
+            className={
+              registrationFor ===
+              "child"
+                ? "selected"
+                : ""
+            }
+          >
+            <input
+              type="radio"
+              name="registrationFor"
+              value="child"
+              checked={
+                registrationFor ===
+                "child"
+              }
+              onChange={() =>
+                setRegistrationFor(
+                  "child"
+                )
+              }
+            />
+
+            <strong>
+              Çocuğum için
+            </strong>
+
+            <span>
+              Çocuk grubu veya 14–17 yaş için yetişkin grubu seçebilirsiniz.
+            </span>
+          </label>
+
+          <label
+            className={
+              registrationFor ===
+              "adult"
+                ? "selected"
+                : ""
+            }
+          >
+            <input
+              type="radio"
+              name="registrationFor"
+              value="adult"
+              checked={
+                registrationFor ===
+                "adult"
+              }
+              onChange={() =>
+                setRegistrationFor(
+                  "adult"
+                )
+              }
+            />
+
+            <strong>
+              Kendim için
+            </strong>
+
+            <span>
+              Yetişkin grubunda kendi adınıza başvuru.
+            </span>
+          </label>
+        </div>
+
+        <div className="formGrid">
+          <label>
+            Öğrenci / Katılımcı adı
+
+            <input
+              name="firstName"
+              required
+              maxLength={60}
+              placeholder="Adı"
+            />
+          </label>
+
+          <label>
+            Soyadı
+
+            <input
+              name="lastName"
+              required
+              maxLength={60}
+              placeholder="Soyadı"
+            />
+          </label>
+
+          <label>
+            Doğum tarihi
+
+            <input
+              name="birthDate"
+              type="date"
+            />
+          </label>
+
+          {registrationFor ===
+            "child" && (
+            <label>
+              Veli adı soyadı
+
+              <input
+                name="guardianName"
+                required
+                maxLength={120}
+                placeholder="Veli adı soyadı"
+              />
+            </label>
+          )}
+
+          <label>
+            Telefon
+
+            <input
+              name="phone"
+              type="tel"
+              required
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="05xx xxx xx xx"
+              maxLength={20}
+              pattern="(?:\+90|0)?[ ]*5(?:[ ]*\d){9}"
+              title="Telefon numarasını 05XXXXXXXXX veya +905XXXXXXXXX formatında giriniz."
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="formSection">
+        <div className="formSectionTitle">
           <b>3</b>
 
           <div>
@@ -1566,9 +1597,7 @@ export default function PreRegistrationForm() {
         }}
       >
         <strong>Başvurunuz gönderildikten sonra:</strong>{" "}
-        Seçtiğiniz şube, grup ve paket bilgileri SprintOS
-        kayıt ekranına otomatik düşer. Kayıt ekibimiz
-        başvuruyu kontrol ederek sizinle iletişime geçer.
+        Kayıt ekibimiz başvurunuzu inceleyip sizinle iletişime geçer.
       </div>
 
       <div className="submitRow">
@@ -1583,7 +1612,7 @@ export default function PreRegistrationForm() {
         >
           {status === "sending"
             ? "Başvurunuz gönderiliyor..."
-            : "Ön Kaydı Tamamla"}
+            : "Başvuruyu gönder"}
         </button>
       </div>
 

@@ -1,3 +1,4 @@
+import { activePortalStudentIds } from "@/lib/guardian/portal-student-eligibility";
 import Link from "next/link";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import UstGezinme from "@/app/components/UstGezinme";
@@ -29,7 +30,7 @@ export default async function GuardianFromStudentPage({ searchParams }: { search
   const studentId = typeof query.student === "string" ? query.student : "";
   const studentsQuery = admin.from("students")
     .select("id,student_number,first_name,last_name,status,phone,guardian_name,guardian_phone,guardian_email,branch_id,preferred_group_id")
-    .eq("organization_id", organizationId).eq("is_deleted", false);
+    .eq("organization_id", organizationId).eq("is_deleted", false).eq("status", "active");
   const linksQuery = admin.from("guardian_students").select("guardian_id,student_id,relationship,is_primary");
 
   const [studentsRes, linksRes, guardiansRes, guardianRecordsRes, branchesRes, groupsRes] = await Promise.all([
@@ -41,7 +42,9 @@ export default async function GuardianFromStudentPage({ searchParams }: { search
     admin.from("training_groups").select("id,name,course_type").eq("organization_id", organizationId).limit(5000),
   ]);
 
-  const students = studentsRes.data || [];
+  if (studentsRes.error) throw new Error("Kursiyer listesi okunamadı.");
+  const activeIds = await activePortalStudentIds(admin, organizationId, (studentsRes.data || []).map((student) => student.id));
+  const students = (studentsRes.data || []).filter((student) => activeIds.has(student.id));
   const guardians = guardiansRes.data || [];
   const guardianRecords = guardianRecordsRes.data || [];
   const guardianRecordById = new Map(guardianRecords.map((g: any) => [g.id, g]));
@@ -95,6 +98,28 @@ export default async function GuardianFromStudentPage({ searchParams }: { search
   const readyCount = derived.filter((s: any) => !hasPortalAccount(s.id) && s.ready).length;
   const missingCount = derived.filter((s: any) => !hasPortalAccount(s.id) && !s.ready).length;
 
+  const deliveries = new Map<string, NonNullable<GuardianBulkCandidate["delivery"]>>();
+  if (!studentId) {
+    const { data: logs, error } = await admin.from("message_logs")
+      .select("guardian_id,status,metadata,prepared_by")
+      .eq("organization_id", organizationId).eq("template_key", "guardian_portal_setup")
+      .eq("channel", "whatsapp").in("status", ["sent", "prepared"])
+      .order("prepared_at", { ascending: false });
+    if (error) throw new Error("Portal gönderim geçmişi okunamadı.");
+    for (const log of logs || []) {
+      if (!log.guardian_id || deliveries.get(log.guardian_id)?.status === "sent") continue;
+      if (log.status === "sent") {
+        deliveries.set(log.guardian_id, { status: "sent" });
+      } else if (!deliveries.has(log.guardian_id)) {
+        deliveries.set(log.guardian_id, {
+          status: "prepared",
+          dispatchId: log.prepared_by === profile.id && typeof log.metadata?.dispatch_id === "string"
+            ? log.metadata.dispatch_id : undefined,
+        });
+      }
+    }
+  }
+
   const candidateMap = new Map<string, GuardianBulkCandidate>();
   for (const student of students as any[]) {
     const link: any = linkByStudent.get(student.id);
@@ -107,13 +132,16 @@ export default async function GuardianFromStudentPage({ searchParams }: { search
     const fullName = String(linkedProfile?.full_name || guardianRecord?.full_name || recipient.fullName).trim();
     if (!phone || !fullName) continue;
     const state: GuardianBulkCandidate["state"] = linkedProfile ? (linkedProfile.last_sign_in_at ? "active" : "pending") : "new";
+    const accountId = linkedProfile?.id || guardianByPhone.get(phone)?.id;
+    const delivery = accountId ? deliveries.get(accountId) : undefined;
     const existing = candidateMap.get(phone);
     if (existing) {
       existing.studentIds.push(student.id);
       existing.studentNames.push(studentName);
       if (state === "active") existing.state = "active";
+      if (delivery?.status === "sent" || !existing.delivery) existing.delivery = delivery;
     } else {
-      candidateMap.set(phone, { key: phone, fullName, phone, studentIds: [student.id], studentNames: [studentName], state });
+      candidateMap.set(phone, { key: phone, fullName, phone, studentIds: [student.id], studentNames: [studentName], state, delivery });
     }
   }
   const bulkCandidates = [...candidateMap.values()].sort((a, b) => a.fullName.localeCompare(b.fullName, "tr"));
@@ -129,7 +157,7 @@ export default async function GuardianFromStudentPage({ searchParams }: { search
 
     <BulkAccountManager candidates={bulkCandidates}/>
 
-    <form className="wizardSearch"><input name="q" defaultValue={query.q || ""} placeholder="Kursiyer, veli veya telefon ara"/><select name="filter" defaultValue={filter}><option value="unlinked">Bağlantı bekleyenler</option><option value="ready">Oluşturmaya hazır</option><option value="missing">Bilgisi eksik</option><option value="linked">Zaten bağlı</option><option value="all">Tüm kursiyerler</option></select><button>Filtrele</button></form>
+    <form className="wizardSearch"><input name="q" defaultValue={query.q || ""} placeholder="Kursiyer, veli veya telefon ara"/><select name="filter" defaultValue={filter}><option value="unlinked">Bağlantı bekleyenler</option><option value="ready">Oluşturmaya hazır</option><option value="missing">Bilgisi eksik</option><option value="linked">Zaten bağlı</option><option value="all">Tüm aktif kursiyerler</option></select><button>Filtrele</button></form>
 
     </>}
 

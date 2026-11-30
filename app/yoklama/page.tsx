@@ -97,12 +97,16 @@ for (let offset = 0; visibleScheduleIds.length > 0; offset += 500) {
 const panelDate = isLessonDate(attendanceDate) ? attendanceDate : todayDate;
 const personnelPanelUrl = `/personel-puantaj?${new URLSearchParams({
   date: panelDate,
+  ...(params.panel === "attendance" || params.panel === "development" ? { bolum: params.panel } : {}),
   ...(selectedStaff ? { personel: selectedStaff.id } : {}),
 })}`;
 if (params.gorunum === "gelisim" && (selectedStaff || profile.base_role === "coach")) {
   const session = (selectedStaff || coachStaff) && isLessonDate(attendanceDate) && attendanceDate <= todayDate
     ? (await loadPersonnelSessions(cancellationDb, organizationId, attendanceDate)).find((row) =>
-        row.id === params.scheduleId && [...coachIds].some((id) => row.coaches.has(id)))
+        row.id === params.scheduleId && (
+          [...coachIds].some((id) => row.coaches.has(id)) ||
+          coachStudentScope(studentAssignments.data || [], row.id, row.group_id, coachIds, false, [])?.length
+        ))
     : undefined;
   const roster = session ? attendanceRoster({
     students: students.data || [],
@@ -112,7 +116,7 @@ if (params.gorunum === "gelisim" && (selectedStaff || profile.base_role === "coa
   }, session.group_id, session.id, attendanceDate, session.weekday || 7) : null;
   const cancelled = session ? new Set(cancellations[`${attendanceDate}:${session.id}`]) : new Set<string>();
   const eligible = session && roster ? coachStudentScope(studentAssignments.data || [], session.id,
-    session.group_id, coachIds, true, roster.students.map((student) => student.id)) : undefined;
+    session.group_id, coachIds, [...coachIds].some((id) => session.coaches.has(id)), roster.students.map((student) => student.id)) : undefined;
   const reportStudents = roster?.students.filter((student) => student.status === "active" &&
     !cancelled.has(student.id) && (!eligible || eligible.includes(student.id))) || [];
 
