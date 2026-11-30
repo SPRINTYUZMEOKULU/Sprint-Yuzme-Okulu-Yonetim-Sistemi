@@ -323,3 +323,20 @@
   cursor: pointer;
 }
 .ppAttendanceFilter button[aria-pressed="true"] { background: #eaf3ff; border-color: #9cbde1; }
+
+.ppScheduleActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.ppEmptyAssignment { margin-top: 14px; }
+.ppAssignButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #173c6c;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.ppAssignButton:hover { background: #102d53; }
