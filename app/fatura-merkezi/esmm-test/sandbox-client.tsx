@@ -15,6 +15,7 @@ export default function SandboxClient({runs}:{runs:Run[]}){
  const [confirmed,setConfirmed]=useState(false);
  const [busy,startTransition]=useTransition();
  const [feedback,setFeedback]=useState("");
+ const [queryFeedback,setQueryFeedback]=useState<{runId:string;message:string}|null>(null);
  const router=useRouter();
  const allowed=/^[A-Z]{3}20[0-9]{11}$/.test(number);
  return <div style={{display:"grid",gap:18,marginTop:18}}>
@@ -53,9 +54,11 @@ export default function SandboxClient({runs}:{runs:Run[]}){
     {run.report?<span style={{fontSize:13}}>İşNet rapor durumu: {run.report}</span>:null}
     {run.reportedNumber?<span style={{fontSize:13}}>İşNet belge numarası: {run.reportedNumber}</span>:null}
     <button disabled={busy||run.state==="reserved"} style={{padding:"9px 12px",background:"#e7f2fa",border:"1px solid #b1d0e8",borderRadius:8,width:"max-content",maxWidth:"100%"}} onClick={()=>startTransition(async()=>{
-     try{const r=await searchEsmmSandbox(run.id);setFeedback(r.message);router.refresh();}
-     catch{setFeedback("Test sorgusu başarısız. Gönderimi tekrarlamayın.");}
+     setQueryFeedback(null);
+     try{const r=await searchEsmmSandbox(run.id);setQueryFeedback({runId:run.id,message:r.message});router.refresh();}
+     catch{setQueryFeedback({runId:run.id,message:"Test sorgusu başarısız. Gönderimi tekrarlamayın."});}
     })}>{busy?"Sorgulanıyor…":"İşNet rapor durumunu sorgula"}</button>
+    {queryFeedback?.runId===run.id?<p role="status" style={{margin:0}}>{queryFeedback.message}</p>:null}
    </article>)}
    </div>
   </section>
