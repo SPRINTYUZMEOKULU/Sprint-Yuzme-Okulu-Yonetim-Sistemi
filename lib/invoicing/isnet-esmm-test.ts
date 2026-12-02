@@ -113,7 +113,7 @@ function validateDraft(d: EsmmTestDraft) {
       "not_sent",
       "Kalıcı test ETTN ve harici belge kodu zorunlu.",
     );
-  if (!/^[A-Z0-9]{1,32}$/.test(d.documentNumber))
+  if (d.documentNumber !== "" && !/^[A-Z0-9]{1,32}$/.test(d.documentNumber))
     throw new IsnetEsmmError(
       "not_sent",
       "Test firmasının yetkili makbuz serisi/numarası gerekli.",

@@ -72,3 +72,9 @@ test('nonzero withholding requires exactly three digits, preserving XML field or
  const invalid=draft();invalid.lines[0].witholdingTaxAmount='1';
  assert.throws(()=>buildEsmmTestSend('0000000000',invalid),e=>e.outcome==='not_sent');
 });
+
+test('automatic numbering serializes an empty DocumentNumber',()=>{
+ const d=draft();
+ d.documentNumber='';
+ assert.match(buildEsmmTestSend('0000000000',d),/<b:DocumentNumber><\/b:DocumentNumber>/);
+});
