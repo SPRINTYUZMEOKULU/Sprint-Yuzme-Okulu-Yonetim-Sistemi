@@ -1,5 +1,5 @@
 const levelHues: Record<string, number> = { başlangıç: 217, temel: 146, orta: 32, ileri: 332 };
-const palette = [217, 148, 32, 332, 267, 187, 5, 111, 291, 53, 198, 248, 17, 170, 310, 80];
+const palette = [256, 176, 13, 301, 74, 204, 352, 120, 280, 43, 230, 161, 22, 318, 99, 192];
 
 export function levelKey(name: string) {
   return name.trim().toLocaleLowerCase("tr-TR");
