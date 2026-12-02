@@ -54,7 +54,7 @@ test("manager preview keeps the exact seance scope and separates payroll month f
       date: "2026-10-16", branchId: "meltem", time: "20:00", scheduleId: "session-id", personel: "staff-id",
     });
     assert.deepEqual(paramsOf(".ppAssignmentLink"), {
-      tarih: "2026-10-16", seans: "session-id", sube: "meltem", saat: "20:00",
+      atama: "1", tarih: "2026-10-16", seans: "session-id", personel: "staff-id",
     });
     await act(async () => button("Yoklama").click());
     assert.equal(document.querySelector(".ppWorkflowList small").textContent, "Yoklama eksik");
