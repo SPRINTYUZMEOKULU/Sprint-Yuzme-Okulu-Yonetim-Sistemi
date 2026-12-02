@@ -2,7 +2,7 @@ import { publishEnrollmentFreeze } from "@/lib/messaging/publish-enrollment-free
 import { enrollmentFreezeMessage } from "@/lib/messaging/enrollment-freeze-message";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import { revalidateStudentSurfaces } from "@/lib/students/revalidate";
-import { registrationPaymentDue, registrationPaymentHoldMessage } from "@/lib/students/registration-payment-hold";
+import { registrationPaymentHoldMessage } from "@/lib/students/registration-payment-hold";
 import { applyPreRegistrationClosure } from "@/lib/registrations/close-pre-registration";
 import { publishEventNotification } from "@/lib/notifications/publish-event";
 import {
@@ -1163,370 +1163,80 @@ export async function POST(request: NextRequest) {
        ===================================================== */
 
     if (source === "student_status") {
-      const {
-        data: statusRequest,
-        error: statusRequestError,
-      } = await supabase
-        .from("student_status_change_requests")
-        .select("*")
-        .eq("id", id)
-        .single();
-
-      if (statusRequestError || !statusRequest) {
+      if (!profile?.organization_id || !["owner", "admin"].includes(profile.role ?? "")) {
         return NextResponse.json(
-          {
-            ok: false,
-            error: "Öğrenci durum talebi bulunamadı.",
-            details: statusRequestError?.message,
-          },
-          { status: 404 }
+          { ok: false, error: "Bu işlem için yönetici yetkisi gerekiyor." },
+          { status: 403 }
         );
       }
 
-      if (statusRequest.status !== "pending") {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "Bu talep daha önce işlenmiş.",
-          },
-          { status: 409 }
-        );
+      const { data, error } = await attendanceOperationsDb().rpc("decide_student_status", {
+        p_actor: actorId,
+        p_request: id,
+        p_action: action,
+        p_review: reviewNote,
+      });
+
+      if (error || !data) {
+        const knownErrors: Record<string, number> = {
+          "42501": 403,
+          P0002: 404,
+          "40001": 409,
+          "22023": 400,
+          "22P02": 400,
+        };
+        const status = knownErrors[error?.code ?? ""] ?? 500;
+        if (status === 500) console.error("Student status decision failed:", error);
+        const message = status === 500
+          ? "Öğrenci durum talebi sonuçlandırılamadı."
+          : error?.code === "22P02" ? "Talep numarası geçersiz." : error?.message;
+        return NextResponse.json({ ok: false, error: message }, { status });
       }
 
-      const organizationId =
-        statusRequest.organization_id ??
-        profile?.organization_id ??
-        null;
-
-      const studentId =
-        typeof statusRequest.student_id === "string"
-          ? statusRequest.student_id
-          : null;
-
-      if (!organizationId) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "Kurum bilgisi bulunamadı.",
-          },
-          { status: 400 }
-        );
+      if (data.outstanding > 0) {
+        return NextResponse.json({
+          ok: false,
+          error: registrationPaymentHoldMessage(data.outstanding),
+          paymentRequired: true,
+          outstanding: data.outstanding,
+        }, { status: 409 });
       }
 
-      /* ---------------- REDDET ---------------- */
+      const approved = action === "approve";
+      revalidateStudentSurfaces(data.student_id);
 
-      if (action === "reject") {
-        const { error: rejectError } = await supabase
-          .from("student_status_change_requests")
-          .update({
-            status: "rejected",
-            reviewed_by: actorId,
-            reviewed_at: new Date().toISOString(),
-            review_note: reviewNote,
-          })
-          .eq("id", id)
-          .eq("organization_id", organizationId)
-          .eq("status", "pending")
-          .select("id")
-          .single();
-
-        if (rejectError) {
-          return NextResponse.json(
-            {
-              ok: false,
-              error: "Talep reddedilemedi.",
-              details: rejectError.message,
-            },
-            { status: 500 }
-          );
-        }
-
-        const { error: historyError } = await supabase
-          .from("approval_history")
-          .insert({
-            organization_id: organizationId,
-            student_id: studentId,
-            source_type: "student_status",
-            source_id: id,
-            action_type:
-              statusRequest.request_type ?? "status_change",
-            decision: "rejected",
-            reason: statusRequest.reason ?? null,
-            requested_by: statusRequest.requested_by ?? null,
-            requested_at:
-              statusRequest.requested_at ??
-              statusRequest.created_at ??
-              null,
-            decided_by: actorId,
-            decided_at: new Date().toISOString(),
-            snapshot: statusRequest,
-          });
-
-        if (historyError) {
-          console.error(
-            "approval reject history error:",
-            historyError
-          );
-        }
-
-        if (studentId) {
-          const { error: activityError } = await supabase
-            .from("student_activity_logs")
-            .insert({
-              organization_id: organizationId,
-              student_id: studentId,
-              activity_type: "approval_rejected",
-              title: "Öğrenci durum talebi reddedildi",
-              description:
-                statusRequest.reason ??
-                "Öğrenci durum değişikliği reddedildi.",
-              source_type: "student_status",
-              source_id: id,
-              performed_by: actorId,
-              performed_at: new Date().toISOString(),
-            });
-
-          if (activityError) {
-            console.error(
-              "student activity reject error:",
-              activityError
-            );
-          }
-        }
-
-        await publishEventNotification({
-          organization_id: organizationId, category: "approvals", notification_type: "student_status_rejected",
-          include_requester: statusRequest.requested_by, title: "Öğrenci durum talebi reddedildi",
-          body: `${actorName} tarafından reddedildi.`, severity: "warning", student_id: studentId,
-          source_type: "student_status", source_id: id, target_path: "/onay-merkezi?status=rejected", push_requested: true,
+      try {
+        const { error: notificationError } = await publishEventNotification({
+          organization_id: profile.organization_id,
+          category: "approvals",
+          notification_type: approved ? "student_status_approved" : "student_status_rejected",
+          include_requester: data.requested_by,
+          title: data.title,
+          body: approved
+            ? `${data.student_name} öğrencisinin durum değişikliği ${actorName} tarafından onaylandı.`
+            : `${actorName} tarafından reddedildi.`,
+          severity: approved ? "success" : "warning",
+          student_id: data.student_id,
+          source_type: "student_status",
+          source_id: id,
+          target_path: approved ? `/ogrenciler/${data.student_id}` : "/onay-merkezi?status=rejected",
+          push_requested: true,
           created_by: actorId,
         });
-
-        return NextResponse.json({
-          ok: true,
-          action: "rejected",
-          source,
-          id,
-          message: "Öğrenci durum talebi reddedildi.",
-        });
+        if (notificationError) console.error("Student status notification failed:", notificationError);
+      } catch (notificationError) {
+        console.error("Student status notification failed:", notificationError);
       }
-
-      /* ---------------- ONAYLA ---------------- */
-
-      if (!studentId) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "Talebe ait öğrenci bulunamadı.",
-          },
-          { status: 400 }
-        );
-      }
-
-      const targetStatus =
-        clean(
-          statusRequest.requested_status ??
-            statusRequest.new_status,
-          30
-        ) ||
-        (statusRequest.request_type === "deactivate"
-          ? "passive"
-          : statusRequest.request_type === "activate"
-          ? "active"
-          : "");
-
-      if (
-        targetStatus !== "active" &&
-        targetStatus !== "passive"
-      ) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "Talep edilen öğrenci durumu geçersiz.",
-          },
-          { status: 400 }
-        );
-      }
-
-      const {
-        data: studentBefore,
-        error: studentLookupError,
-      } = await supabase
-        .from("students")
-        .select("id, first_name, last_name, status")
-        .eq("id", studentId)
-        .single();
-
-      if (studentLookupError || !studentBefore) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "Öğrenci bulunamadı.",
-            details: studentLookupError?.message,
-          },
-          { status: 404 }
-        );
-      }
-
-      if (targetStatus === "active") {
-        const due = await registrationPaymentDue(supabase, studentId);
-        if (due > 0) return NextResponse.json({ok:false,error:registrationPaymentHoldMessage(due),paymentRequired:true,outstanding:due},{status:409});
-      }
-
-      const { error: studentUpdateError } = await supabase
-        .from("students")
-        .update({
-          status: targetStatus,
-        })
-        .eq("id", studentId);
-
-      if (studentUpdateError) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "Öğrencinin durumu güncellenemedi.",
-            details: studentUpdateError.message,
-          },
-          { status: 500 }
-        );
-      }
-
-      const { error: requestUpdateError } = await supabase
-        .from("student_status_change_requests")
-        .update({
-          status: "approved",
-          reviewed_by: actorId,
-          reviewed_at: new Date().toISOString(),
-          review_note: reviewNote,
-        })
-        .eq("id", id)
-        .eq("organization_id", organizationId)
-        .eq("status", "pending")
-        .select("id")
-        .single();
-
-      if (requestUpdateError) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error:
-              "Öğrenci durumu değiştirildi ancak talep kaydı tamamlanamadı.",
-            details: requestUpdateError.message,
-          },
-          { status: 500 }
-        );
-      }
-
-      const { error: approvalHistoryError } = await supabase
-        .from("approval_history")
-        .insert({
-          organization_id: organizationId,
-          student_id: studentId,
-          source_type: "student_status",
-          source_id: id,
-          action_type:
-            statusRequest.request_type ?? "status_change",
-          decision: "approved",
-          reason: statusRequest.reason ?? null,
-          requested_by: statusRequest.requested_by ?? null,
-          requested_at:
-            statusRequest.requested_at ??
-            statusRequest.created_at ??
-            null,
-          decided_by: actorId,
-          decided_at: new Date().toISOString(),
-          snapshot: {
-            ...statusRequest,
-            approved_status: targetStatus,
-            approved_by_name: actorName,
-          },
-        });
-
-      if (approvalHistoryError) {
-        console.error(
-          "status approval history error:",
-          approvalHistoryError
-        );
-      }
-
-      const { error: activityError } = await supabase
-        .from("student_activity_logs")
-        .insert({
-          organization_id: organizationId,
-          student_id: studentId,
-          activity_type: "status_change",
-          title:
-            targetStatus === "passive"
-              ? "Öğrenci pasife alındı"
-              : "Öğrenci aktif hale getirildi",
-          description:
-            statusRequest.reason ??
-            "Yönetici onayı ile öğrenci durumu değiştirildi.",
-          old_value: {
-            status:
-              statusRequest.old_status ??
-              studentBefore.status ??
-              null,
-          },
-          new_value: {
-            status: targetStatus,
-          },
-          source_type: "student_status",
-          source_id: id,
-          performed_by: actorId,
-          approved_by: actorId,
-          performed_at: new Date().toISOString(),
-          approved_at: new Date().toISOString(),
-        });
-
-      if (activityError) {
-        console.error(
-          "status student activity error:",
-          activityError
-        );
-      }
-
-      const { error: notificationError } = await publishEventNotification({
-          organization_id: organizationId,
-          recipient_profile_id: null,
-          notification_type: "student_status_approved",
-          include_requester: statusRequest.requested_by,
-          title:
-            targetStatus === "passive"
-              ? "Öğrenci pasife alındı"
-              : "Öğrenci aktif hale getirildi",
-          body: `${studentBefore.first_name ?? ""} ${
-            studentBefore.last_name ?? ""
-          } öğrencisinin durum değişikliği ${actorName} tarafından onaylandı.`,
-          priority: "normal",
-          student_id: studentId,
-          source_type: "student_status",
-          source_id: id,
-          target_path: `/ogrenciler/${studentId}`,
-          push_required: true,
-        });
-
-      if (notificationError) {
-        console.error(
-          "status notification error:",
-          notificationError
-        );
-      }
-
-      revalidateStudentSurfaces(studentId);
 
       return NextResponse.json({
         ok: true,
-        action: "approved",
+        action: approved ? "approved" : "rejected",
         source,
         id,
-        student_id: studentId,
-        new_status: targetStatus,
-        approved_by: actorName,
-        message:
-          targetStatus === "passive"
-            ? "Öğrenci pasife alındı."
-            : "Öğrenci aktif hale getirildi.",
+        student_id: data.student_id,
+        new_status: data.new_status,
+        approved_by: approved ? actorName : undefined,
+        message: `${data.title}.`,
       });
     }
 
@@ -2387,6 +2097,9 @@ export async function GET(request: NextRequest) {
           requested_by: item.requested_by ?? null,
           requested_at: item.requested_at ?? null,
           created_at: item.created_at ?? null,
+          reviewed_by: item.reviewed_by ?? null,
+          reviewed_at: item.reviewed_at ?? null,
+          review_note: item.review_note ?? null,
           student,
           recipient_phone: recipient.phone,
           recipient_type: recipient.type,

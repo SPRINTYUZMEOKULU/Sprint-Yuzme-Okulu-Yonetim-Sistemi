@@ -198,7 +198,8 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
   const processingRef=useRef(false);
   const [focused,setFocused]=useState(Boolean(initialRequestId||initialStudentId));
   const [allRequests, setAllRequests] = useState<ApprovalRequest[]>([]);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialRequestId||initialStudentId?"all":STATUS_OPTIONS.find(x=>x.key===initialStatus)?.key||"pending");
+  const defaultStatus = STATUS_OPTIONS.find((option) => option.key === initialStatus)?.key ?? "pending";
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(focused ? "all" : defaultStatus);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [search, setSearch] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -381,7 +382,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
           {categoryCounts.critical > 0 ? <div className="criticalCount">⚠ {categoryCounts.critical} kritik işlem</div> : null}
         </section>
 
-        {focused?<div className="alert" role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><span>Bildirimdeki işlem gösteriliyor.</span><button type="button" className="approveButton" onClick={()=>{setFocused(false);setStatusFilter("all");clearFilters();setExpandedId(null)}}>▦ Tüm Talepleri Göster</button></div>:null}
+        {focused?<div className="alert" role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><span>Bildirimdeki işlem gösteriliyor.</span><button type="button" className="approveButton" onClick={()=>{setFocused(false);setStatusFilter(defaultStatus);clearFilters();setExpandedId(null)}}>▦ Tüm Talepleri Göster</button></div>:null}
         {error ? <div className="alert error" role="alert">{error}</div> : null}
         {successMessage ? <div className="alert success" role="status">{successMessage}</div> : null}
         {whatsappDraft ? <section className="alert" aria-label="WhatsApp bilgilendirme"><strong>WhatsApp mesajı hazır</strong><p style={{whiteSpace:"pre-wrap"}}>{whatsappDraft.message}</p><div style={{display:"flex",gap:12,flexWrap:"wrap"}}><a className="approveButton" href={whatsappDraft.url} target="_blank" rel="noopener noreferrer">WhatsApp'ta Aç</a><button className="secondaryButton" type="button" onClick={()=>setWhatsappDraft(null)}>Mesaj Gönderme</button></div><small>Mesaj otomatik gönderilmez. WhatsApp üzerinden gönderimi tamamlayabilirsiniz.</small></section>:null}
@@ -421,6 +422,8 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
                   {request.metadata?.dated_plan_status === "missing" && <details className="legacyPlanNotice"><summary>Telafi planı kontrol edilmeli</summary><p>Bu eski onayın tarihli telafi planı bulunmuyor. Telafi adedini ve uygulanacağı dönemi kontrol edin.</p></details>}
                   {expanded ? (
                     <div className="requestDetails">
+                      {request.reviewed_at ? <p>Karar tarihi {formatDate(request.reviewed_at)}</p> : null}
+                      {request.review_note ? <p>Yönetici notu {request.review_note}</p> : null}
                       {diffKeys.length > 0 ? diffKeys.map((key) => <div className="diffRow" key={key}><span>{FIELD_LABELS[key] || "Ek işlem alanı (" + key + ")"}</span><div><small>Mevcut durum</small><strong>{formatValue(oldValues[key])}</strong></div><div><small>İşlem sonrası</small><strong>{formatValue(newValues[key])}</strong></div></div>) : <p>Bu işlem için ek alan değişikliği bulunmuyor.</p>}
                     </div>
                   ) : null}
