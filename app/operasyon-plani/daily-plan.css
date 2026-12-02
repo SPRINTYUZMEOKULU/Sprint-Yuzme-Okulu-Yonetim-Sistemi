@@ -1,0 +1,57 @@
+.opDay {
+  max-width: 1480px;
+  margin: auto;
+  padding: clamp(16px, 3vw, 36px);
+  color: #132741;
+}
+.opDayHeader, .opDayFilters, .opDayCard footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.opDayHeader { justify-content: space-between; }
+.opDayHeader h1 { margin: 0; font-size: clamp(25px, 4vw, 38px); }
+.opDayHeader p { margin: 6px 0 0; color: #475569; }
+.opDayHeader nav { display: flex; flex-wrap: wrap; gap: 14px; }
+.opDay a { color: #164d88; }
+.opDayFilters {
+  align-items: end;
+  margin: 20px 0;
+  padding: 14px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #f4f8fc;
+}
+.opDayFilters label { display: grid; gap: 6px; flex: 1 1 132px; min-width: 0; font-weight: 650; }
+.opDayFilters input, .opDayFilters select, .opDayFilters button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #9eb1c7;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+}
+.opDayFilters button { background: #164d88; border-color: #164d88; color: #fff; cursor: pointer; }
+.opDayGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; align-items: start; }
+.opDayCard { min-width: 0; border: 1px solid #dbe5ef; border-radius: 14px; background: #fff; overflow: hidden; }
+.opDayCard header { padding: 15px 16px; background: #f4f8fc; }
+.opDayCard h2 { margin: 5px 0; font-size: 17px; overflow-wrap: anywhere; }
+.opDayTime, .opDayCoach, .opDayCounts { margin: 5px 0 0; font-size: 13px; }
+.opDayTime, .opDayCounts { font-weight: 750; }
+.opDayCoach { color: #475569; }
+.opDayCounts span { margin-left: 10px; color: #17633a; }
+.opDayStudents { margin: 0; padding: 0; list-style: none; }
+.opDayStudents li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 16px; border-top: 1px solid #edf2f7; }
+.opDayStudents li > div { min-width: 0; overflow-wrap: anywhere; }
+.opDayStudents a { font-weight: 700; }
+.opDayStudents small { display: block; margin-top: 3px; color: #475569; }
+.opDayStatus { text-align: right; color: #475569; font-size: 12px; }
+.opDayStatus-present, .opDayStatus-compensation { color: #17633a; font-weight: 750; }
+.opDayStatus-absent { color: #9f2525; }
+.opDayEmpty { padding: 12px 16px; color: #475569; }
+.opDayCard footer { border-top: 1px solid #dbe5ef; padding: 8px 16px; }
+.opDayCard footer a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 700; }
