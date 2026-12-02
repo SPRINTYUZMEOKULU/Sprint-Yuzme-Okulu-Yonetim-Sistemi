@@ -37,6 +37,7 @@ const GUNLER: Record<number, string> = {
 };
 
 type SearchParams = {
+  yoklama?: string;
   tarih?: string;
   atama?: string;
   personel?: string;
@@ -365,7 +366,7 @@ async function loadAssignmentRoster(db: Awaited<ReturnType<typeof createClient>>
 
 const attendanceLabels: Record<string, string> = { present: "Geldi", compensation: "Geldi · Telafi", absent: "Gelmedi", excused: "İzinli" };
 
-async function DailyPlan({ organizationId, date, branchId }: { organizationId: string; date: string; branchId?: string }) {
+async function DailyPlan({ organizationId, date, branchId, onlyPresent }: { organizationId: string; date: string; branchId?: string; onlyPresent: boolean }) {
   const db = await createClient();
   const [sessionsResult, branches, profiles, staff] = await Promise.all([
     loadPersonnelSessions(db, organizationId, date).catch(() => null),
@@ -403,6 +404,10 @@ async function DailyPlan({ organizationId, date, branchId }: { organizationId: s
           <option value="">Tüm şubeler</option>
           {(branches.data || []).map((branch) => <option key={branch.id} value={branch.id}>{branch.short_name || branch.name}</option>)}
         </select></label>
+        <label>Öğrenciler<select name="yoklama" defaultValue={onlyPresent ? "gelen" : ""}>
+          <option value="">Tüm öğrenciler</option>
+          <option value="gelen">Sadece gelenler</option>
+        </select></label>
         <button type="submit">Planı göster</button>
       </form>
       {hasError && <p role="alert">Planın bazı bilgileri yüklenemedi. Sayfayı yenileyip tekrar deneyin.</p>}
@@ -413,17 +418,19 @@ async function DailyPlan({ organizationId, date, branchId }: { organizationId: s
           const mainCoach = [...new Set(coaches)].join(", ");
           const groupName = String(session.group.name).split(" · ").filter((part) =>
             part !== session.branch.name && part !== session.branch.short_name && !/^\d{2}:\d{2}$/.test(part)).join(" · ");
-          const present = students?.filter((student) => student.attendanceStatus === "present" || student.attendanceStatus === "compensation").length;
+          const presentStudents = students?.filter((student) =>
+            student.attendanceStatus === "present" || student.attendanceStatus === "compensation");
+          const visibleStudents = onlyPresent ? presentStudents : students;
           return <article key={session.id} className="opDayCard">
             <header>
               <p className="opDayTime">{saatGoster(session.start_time)}–{saatGoster(session.end_time)} · {session.branch.short_name || session.branch.name}</p>
               <h2>{groupName || session.group.name}{session.makeup_date ? " · Telafi seansı" : ""}</h2>
               <p className="opDayCoach">{mainCoach ? `Ana eğitmen · ${mainCoach}` : "Ana eğitmen eksik"}</p>
-              {students && <p className="opDayCounts">{students.length} öğrenci <span>{present} geldi</span></p>}
+              {students && <p className="opDayCounts">{students.length} öğrenci <span>{presentStudents?.length ?? 0} geldi</span></p>}
             </header>
             {students === null ? <p className="opDayEmpty" role="alert">Öğrenci listesi yüklenemedi.</p>
-              : !students.length ? <p className="opDayEmpty">Bu seansta öğrenci görünmüyor.</p>
-              : <ul className="opDayStudents">{students.map((student) => {
+              : !visibleStudents?.length ? <p className="opDayEmpty">{onlyPresent ? "Bu seansta geldi olarak kaydedilen öğrenci yok." : "Bu seansta öğrenci görünmüyor."}</p>
+              : <ul className="opDayStudents">{visibleStudents.map((student) => {
                 const coachIds = [...new Set([student.ownCoachId, student.groupCoachId].filter(Boolean))];
                 const individual = coachIds.length ? [...new Set(coachIds.map(resolveCoach))].join(", ") : null;
                 return <li key={student.id}>
@@ -961,7 +968,7 @@ export default async function OperasyonPlaniPage({
   if ((!params.kapsam || params.kapsam === "gun") &&
     ["owner", "admin", "branch_manager"].includes(profile.role) &&
     !params.seans && !params.gorunum && !params.grup && !params.saat && !params.egitmen && !params.yas && !params.seviye) {
-    return <DailyPlan organizationId={organizationId} date={selectedDate} branchId={params.sube} />;
+    return <DailyPlan organizationId={organizationId} date={selectedDate} branchId={params.sube} onlyPresent={params.yoklama === "gelen"} />;
   }
 
   const selectedWeekday =
