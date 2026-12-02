@@ -920,7 +920,7 @@ export default async function GroupsPage({
       ) : null}
 
       <section className="groupLayout">
-        <form action={createGroup} className="groupForm">
+        <form id="yeni-grup" action={createGroup} className="groupForm">
           <div className="sectionHead">
             <p>YENİ EĞİTİM YAPISI</p>
             <h2>Seans / Grup Oluştur</h2>

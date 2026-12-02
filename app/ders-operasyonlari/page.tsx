@@ -3,6 +3,7 @@ import MakeupReminders from "./makeup-reminders";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import { filterEffectivelyActiveSchedules } from "@/lib/schedules/effective";
+import { isLessonDate } from "@/lib/personnel/sessions";
 import { istanbulDate } from "@/lib/enrollment/dates";
 import LessonOperationsClient from "./lesson-operations-client";
 import OperationSelectionHydrator from "./operation-selection-hydrator";
@@ -131,6 +132,22 @@ export default async function LessonOperationsPage({
   const selectedGroupIds = Array.from(new Set(selectedMemberships.map((row: any) => row.group_id).filter(Boolean)));
   const groupMap = new Map((groupsResult.data || []).map((row: any) => [row.id, row]));
   const selectedGroupNames = selectedGroupIds.map((id) => groupMap.get(id)?.name).filter(Boolean);
+  const requestedDate = query.tarih || "";
+  const cancellationIds = new Set(parseStudentIds(query.seans));
+  const cancelSchedules = isLessonDate(requestedDate) ? activeSchedules.filter((schedule) => {
+    const day = new Date(`${requestedDate}T12:00:00Z`).getUTCDay() || 7;
+    return cancellationIds.has(schedule.id) && (schedule.weekday || 7) === day && schedule.group_id;
+  }) : [];
+  const cancelBranch = cancelSchedules[0]?.branch_id;
+  const initialCancellation = cancelBranch
+    && cancelSchedules.length === cancellationIds.size
+    && cancelSchedules.every((schedule) => schedule.branch_id === cancelBranch)
+    && new Set(cancelSchedules.map((schedule) => schedule.group_id)).size === cancelSchedules.length
+    ? {
+      date: requestedDate,
+      branchId: cancelBranch,
+      schedules: Object.fromEntries(cancelSchedules.map((schedule) => [schedule.group_id!, schedule.id])),
+    } : undefined;
   const initialGroupId = selectedGroupIds.length === 1 ? String(selectedGroupIds[0]) : "";
   const initialBranchId = initialGroupId ? String(groupMap.get(initialGroupId)?.branch_id || "") : "";
   const selectedMode = selectedStudentIds.length > 0;
@@ -179,6 +196,8 @@ export default async function LessonOperationsPage({
         ) : null}
 
         <LessonOperationsClient
+          key={initialCancellation ? `${initialCancellation.date}:${query.seans}` : "manual"}
+          initialCancellation={initialCancellation}
           branches={branchesResult.data || []}
           groups={groupsResult.data || []}
           schedules={activeSchedules}

@@ -1,5 +1,5 @@
 import "./session-assignment.css";
-import "./daily-plan.css";
+import DailyWorkspace, { type DailySlot } from "./daily-workspace";
 import { cleanStaffName } from "@/lib/personnel/display";
 import { formatDisplayDate } from "@/lib/dates/display";
 import Link from "next/link";
@@ -38,6 +38,8 @@ const GUNLER: Record<number, string> = {
 
 type SearchParams = {
   yoklama?: string;
+  oturum?: string;
+  ekip?: string;
   tarih?: string;
   atama?: string;
   personel?: string;
@@ -376,98 +378,95 @@ async function loadAssignmentRoster(db: Awaited<ReturnType<typeof createClient>>
 
 const attendanceLabels: Record<string, string> = { present: "Geldi", compensation: "Geldi · Telafi", absent: "Gelmedi", excused: "İzinli" };
 
-async function DailyPlan({ organizationId, date, branchId, onlyPresent }: { organizationId: string; date: string; branchId?: string; onlyPresent: boolean }) {
+async function DailyPlan({ organizationId, date, params }: {
+  organizationId: string;
+  date: string;
+  params: SearchParams;
+}) {
   const db = await createClient();
-  const [sessionsResult, branches, profiles, staff] = await Promise.all([
+  const [sessionsResult, branches, profiles, staff, levels, groups, preferences, plans] = await Promise.all([
     loadPersonnelSessions(db, organizationId, date).catch(() => null),
     db.from("branches").select("id,name,short_name").eq("organization_id", organizationId).eq("is_active", true).order("name"),
-    db.from("profiles").select("id,full_name").eq("organization_id", organizationId),
+    db.from("profiles").select("id,full_name,role,is_active").eq("organization_id", organizationId),
     db.from("staff").select("id,first_name,last_name,auth_user_id").eq("organization_id", organizationId).eq("is_active", true),
+    db.from("swimming_levels").select("id,name").eq("organization_id", organizationId),
+    db.from("training_groups").select("id,level_id,course_type").eq("organization_id", organizationId).eq("is_active", true),
+    db.from("lesson_shared_session_preferences").select("schedule_id,lane_label,mode").eq("organization_id", organizationId),
+    db.from("operation_session_plans").select("schedule_id,lane_label,note,published_at").eq("organization_id", organizationId).eq("lesson_date", date),
   ]);
-  const sessions = (sessionsResult || []).filter((session) => !branchId || session.branch_id === branchId)
-    .sort((a, b) => a.start_time.localeCompare(b.start_time) || a.group.name.localeCompare(b.group.name, "tr"));
-  const coachNames = new Map<string, string>((profiles.data || []).filter((coach) => coach.full_name).map((coach) => [coach.id, coach.full_name]));
+  const sessions = (sessionsResult || []).filter((session) => !params.sube || session.branch_id === params.sube)
+    .sort((a, b) => a.start_time.localeCompare(b.start_time) || a.group.name.localeCompare(b.group.name, "tr") || a.id.localeCompare(b.id));
+  const names = new Map((profiles.data || []).filter((coach) => coach.full_name).map((coach) => [coach.id, coach.full_name]));
+  const aliases = new Map<string, string>();
   for (const person of staff.data || []) {
     const name = [person.first_name, person.last_name].map(cleanStaffName).filter(Boolean).join(" ");
-    if (name) coachNames.set(person.id, name);
-    if (name && person.auth_user_id && !coachNames.has(person.auth_user_id)) coachNames.set(person.auth_user_id, name);
+    if (person.auth_user_id) aliases.set(person.id, person.auth_user_id);
+    if (name) names.set(person.auth_user_id || person.id, name);
   }
-  const resolveCoach = (id: string) => coachNames.get(id) || "Eğitmen bilgisi eksik";
-  const cards = await Promise.all(sessions.map(async (session) => ({
-    session, students: await loadAssignmentRoster(db, organizationId, session, date, true),
-  })));
-  const hasError = sessionsResult === null || Boolean(branches.error || profiles.error || staff.error);
+  const coachFor = (id: string) => {
+    const canonical = aliases.get(id) || id;
+    return { id: canonical, name: names.get(canonical) || "Eğitmen bilgisi eksik" };
+  };
+  const levelById = new Map((levels.data || []).map((level) => [level.id, level.name]));
+  const groupById = new Map((groups.data || []).map((group) => [group.id, group]));
+  const preferenceById = new Map((preferences.data || []).map((row) => [row.schedule_id, row]));
+  const planById = new Map((plans.data || []).map((row) => [row.schedule_id, row]));
+  const buckets = new Map<string, typeof sessions>();
+  for (const session of sessions) {
+    const separate = session.makeup_date || preferenceById.get(session.id)?.mode === "separate";
+    const key = separate ? session.id : [session.branch_id, session.start_time, session.end_time].join("|");
+    const bucket = buckets.get(key) || [];
+    bucket.push(session);
+    buckets.set(key, bucket);
+  }
+  const chosen = [...buckets.values()].find((bucket) => bucket.some((session) => session.id === params.oturum)) || buckets.values().next().value;
+  const rosters = new Map(await Promise.all((chosen || []).map(async (session) =>
+    [session.id, await loadAssignmentRoster(db, organizationId, session, date, true)] as const
+  )));
+  const slots: DailySlot[] = [...buckets.values()].map((bucket) => {
+    const head = bucket[0];
+    return {
+      id: head.id, branch: head.branch.short_name || head.branch.name,
+      start: saatGoster(head.start_time), end: saatGoster(head.end_time),
+      groups: bucket.map((session) => {
+        const coaches = [...new Map([...session.coaches].filter(([, role]) => role === "coach").map(([id]) => {
+          const coach = coachFor(id);
+          return [coach.id, coach] as const;
+        })).values()];
+        const roster = rosters.get(session.id);
+        const plan = planById.get(session.id);
+        return {
+          id: session.id, makeup: Boolean(session.makeup_date),
+          name: String(session.group.name).split(" · ").filter((part) =>
+            part !== session.branch.name && part !== session.branch.short_name && !/^\d{2}:\d{2}$/.test(part)).join(" · ") || session.group.name,
+          courseType: groupById.get(session.group_id)?.course_type || null,
+          groupLevel: levelById.get(groupById.get(session.group_id)?.level_id || "") || null,
+          lane: plan?.lane_label ?? preferenceById.get(session.id)?.lane_label ?? "",
+          note: plan?.note || null, published: Boolean(plan?.published_at), coaches,
+          students: roster?.map((student) => {
+            const assigned = student.ownCoachId || student.groupCoachId;
+            return {
+              id: student.id, name: adSoyad(student), level: student.swimming_level,
+              coach: assigned ? coachFor(assigned) : coaches[0],
+              registrationState: student.registrationState, expected: student.expected,
+              attendance: attendanceLabels[student.attendanceStatus] || (student.registrationState ? "—" : student.makeup ? "Telafi planlandı" : "Yoklama bekliyor"),
+            };
+          }) ?? null,
+        };
+      }),
+    };
+  });
+  const coaches = (profiles.data || []).filter((coach) => coach.is_active && ["coach", "admin", "branch_manager"].includes(coach.role))
+    .map((coach) => coachFor(coach.id)).sort((a, b) => a.name.localeCompare(b.name, "tr"));
   return <>
     <UstGezinme />
-    <main className="opDay">
-      <header className="opDayHeader">
-        <div><h1>Günlük Gruplar</h1><p>{GUNLER[gunNo(date)]} · {formatDisplayDate(date)}</p></div>
-        <nav aria-label="Plan görünümleri">
-          <Link href={`/operasyon-plani?kapsam=gun&tarih=${date}`}>Operasyon Planı</Link>
-          <Link href={`/operasyon-plani?kapsam=tumu&tarih=${date}`}>Öğrenci yönetimi</Link>
-        </nav>
-      </header>
-      <form className="opDayFilters" action="/operasyon-plani">
-        <input type="hidden" name="kapsam" value="gruplar" />
-        <label>Ders tarihi<input required name="tarih" type="date" defaultValue={date} /></label>
-        <label>Şube<select name="sube" defaultValue={branchId || ""}>
-          <option value="">Tüm şubeler</option>
-          {(branches.data || []).map((branch) => <option key={branch.id} value={branch.id}>{branch.short_name || branch.name}</option>)}
-        </select></label>
-        <label>Öğrenciler<select name="yoklama" defaultValue={onlyPresent ? "gelen" : ""}>
-          <option value="">Tüm öğrenciler</option>
-          <option value="gelen">Sadece gelenler</option>
-        </select></label>
-        <button type="submit">Planı göster</button>
-      </form>
-      {hasError && <p role="alert">Planın bazı bilgileri yüklenemedi. Sayfayı yenileyip tekrar deneyin.</p>}
-      {!hasError && !cards.length && <p className="opDayEmpty">Bu tarih ve şube için planlanan ders yok.</p>}
-      <div className="opDayGrid">
-        {cards.map(({ session, students }) => {
-          const coaches = [...session.coaches].filter(([, role]) => role === "coach").map(([id]) => resolveCoach(id));
-          const mainCoach = [...new Set(coaches)].join(", ");
-          const groupName = String(session.group.name).split(" · ").filter((part) =>
-            part !== session.branch.name && part !== session.branch.short_name && !/^\d{2}:\d{2}$/.test(part)).join(" · ");
-          const presentStudents = students?.filter((student) =>
-            student.attendanceStatus === "present" || student.attendanceStatus === "compensation");
-          const pausedStudents = students?.filter((student) => student.registrationState);
-          const visibleStudents = onlyPresent ? presentStudents : students?.filter((student) => !student.registrationState);
-          const studentRows = (rows: NonNullable<typeof students>) => <ul className="opDayStudents">{rows.map((student) => {
-            const coachIds = [...new Set([student.ownCoachId, student.groupCoachId].filter(Boolean))];
-            const individual = coachIds.length ? [...new Set(coachIds.map(resolveCoach))].join(", ") : null;
-            return <li key={student.id}>
-              <div><Link href={`/ogrenciler/${student.id}`}>{adSoyad(student)}</Link>
-                {individual && individual !== mainCoach && <small>{individual}</small>}
-              </div>
-              <span className="opDayRegistration">{student.registrationState || (student.expected ? "Devam ediyor" : "Geçmiş kayıt")}</span>
-              <span className={`opDayStatus opDayStatus-${student.attendanceStatus || "pending"}`}>
-                {attendanceLabels[student.attendanceStatus] || (student.registrationState ? "—" : student.makeup ? "Telafi planlandı" : "Yoklama bekliyor")}
-              </span>
-            </li>;
-          })}</ul>;
-          return <article key={session.id} className="opDayCard">
-            <header>
-              <p className="opDayTime">{saatGoster(session.start_time)}–{saatGoster(session.end_time)} · {session.branch.short_name || session.branch.name}</p>
-              <h2>{groupName || session.group.name}{session.makeup_date ? " · Telafi seansı" : ""}</h2>
-              <p className="opDayCoach">{mainCoach ? `Ana eğitmen · ${mainCoach}` : "Ana eğitmen eksik"}</p>
-              {students && <p className="opDayCounts">{students.filter((student) => student.expected).length} devam eden <span>{presentStudents?.length ?? 0} geldi</span></p>}
-            </header>
-            {students === null ? <p className="opDayEmpty" role="alert">Öğrenci listesi yüklenemedi.</p>
-              : !visibleStudents?.length ? <p className="opDayEmpty">{onlyPresent ? "Bu seansta geldi olarak kaydedilen öğrenci yok." : "Bu seansta öğrenci görünmüyor."}</p>
-              : <><div className="opDayColumnNames" aria-hidden="true"><span>Öğrenci</span><span>Kayıt durumu</span><span>Yoklama</span></div>{studentRows(visibleStudents)}</>}
-            {!onlyPresent && !!pausedStudents?.length && <details className="opDayPaused">
-              <summary>Pasif ve dondurulanlar ({pausedStudents.length})</summary>
-              {studentRows(pausedStudents)}
-            </details>}
-            <footer>
-              {!session.makeup_date && <Link href={`/operasyon-plani?atama=1&tarih=${date}&seans=${session.id}`}>Eğitmen ata</Link>}
-              <Link href={`/yoklama?date=${date}&scheduleId=${session.id}`}>Yoklamayı aç</Link>
-              {!session.makeup_date && <Link href={`/operasyon-plani?kapsam=gun&tarih=${date}&seans=${session.id}#seans-plani`}>Grup işlemleri</Link>}
-            </footer>
-          </article>;
-        })}
-      </div>
-    </main>
+    <DailyWorkspace date={date} slots={slots} branchId={params.sube} slotId={params.oturum} assignmentId={params.ekip}
+      onlyPresent={params.yoklama === "gelen"} coachIds={[...names.keys()]} coaches={coaches}
+      branches={(branches.data || []).map((branch) => ({ id: branch.id, name: branch.short_name || branch.name }))}
+      levels={[...(levels.data || []).map((level) => level.name), ...[...rosters.values()].flatMap((rows) => (rows || []).map((row) => row.swimming_level).filter(Boolean))]}
+      metadataError={Boolean(plans.error || preferences.error)}
+      hasError={sessionsResult === null || Boolean(branches.error || profiles.error || staff.error || groups.error || levels.error)}
+      assignmentAction={saveFocusedAssignment} />
   </>;
 }
 
@@ -981,10 +980,10 @@ export default async function OperasyonPlaniPage({
     return <FocusedAssignment params={params} organizationId={organizationId} date={selectedDate} />;
   }
 
-  if ((params.kapsam === "gruplar" || (params.kapsam === "gun" && params.yoklama === "gelen")) &&
+  if ((!params.kapsam || params.kapsam === "gruplar" || (params.kapsam === "gun" && params.yoklama === "gelen")) &&
     ["owner", "admin", "branch_manager"].includes(profile.role) &&
     !params.seans && !params.gorunum && !params.grup && !params.saat && !params.egitmen && !params.yas && !params.seviye) {
-    return <DailyPlan organizationId={organizationId} date={selectedDate} branchId={params.sube} onlyPresent={params.yoklama === "gelen"} />;
+    return <DailyPlan organizationId={organizationId} date={selectedDate} params={params} />;
   }
 
   const selectedWeekday =

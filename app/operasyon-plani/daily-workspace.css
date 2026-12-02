@@ -1,0 +1,109 @@
+.dailyWorkspace {
+  --plan-ink: #132d53;
+  --plan-line: #dbe7f6;
+  --plan-blue: #0754c8;
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  min-height: calc(100dvh - 70px);
+  background: radial-gradient(ellipse at 30% 5%, #dcecff, transparent 45%), #f2f7fe;
+  color: var(--plan-ink);
+  font-size: .875rem;
+}
+.dailyWorkspace svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.dailyWorkspace a { color: inherit; text-decoration: none; }
+.dailyWorkspace a:hover { text-decoration: underline; }
+.dailyWorkspace button, .dailyWorkspace input, .dailyWorkspace textarea, .dailyWorkspace select { font: inherit; }
+.planRail { background: linear-gradient(165deg, #08294f, #031a36 62%, #075385); color: #f3f8ff; padding: 22px 10px; }
+.planRail nav { display: grid; gap: 7px; }
+.planRail a { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; }
+.planRail a[aria-current] { background: #0860d7; font-weight: 700; }
+.planMain { min-width: 0; padding: clamp(14px, 2vw, 28px); }
+.planTitle { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 21px; }
+.planTitle h1 { color: #0b2449; display: flex; align-items: center; gap: 12px; margin: 0 0 4px; font-size: clamp(1.7rem, 3vw, 2.35rem); line-height: 1.1; }
+.planTitle h1 svg { width: 34px; height: 34px; color: var(--plan-blue); }
+.planTitle p, .planSession header p { color: #4b6486; margin: 4px 0 0; }
+.planFilters { display: flex; align-items: end; flex-wrap: wrap; gap: 6px; }
+.planFilters label, .planEditor label { display: grid; gap: 5px; font-weight: 650; }
+.planFilters label span { font-size: .72rem; }
+.planFilters a, .planFilters input, .planFilters select, .planFilters button, .planEditor input, .planEditor textarea {
+  min-height: 36px;
+  border: 1px solid #cbdcf2;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--plan-ink);
+}
+.planFilters a { min-width: 30px; text-align: center; }
+.planFilters button, .planEditor button { border: 1px solid #0956c3; border-radius: 8px; padding: 8px 12px; background: linear-gradient(#1071e8, #0750c2); color: #fff; font-weight: 750; cursor: pointer; }
+.planEditor button:disabled { opacity: .57; cursor: default; }
+.planFilters :focus-visible, .planEditor :focus-visible, .dailyWorkspace a:focus-visible, .dailyWorkspace summary:focus-visible { outline: 3px solid #0070dc; outline-offset: 2px; }
+.planStats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; align-items: stretch; }
+.planStats > div, .planPanel { background: #fff; border: 1px solid var(--plan-line); border-radius: 12px; box-shadow: 0 3px 12px #1a4f8b09; }
+.planStats > div { display: flex; align-items: center; gap: 9px; padding: 12px; }
+.planStats > div:nth-child(2) svg, .planStats > div:nth-child(5) svg { color: #168258; }
+.planStats > div:nth-child(3) svg { color: #7b3abb; }
+.planStats svg, .planPanel h2 svg { color: var(--plan-blue); }
+.planStats b, .planStats small { display: block; }
+.planStats small, .planDayNav small, .planLane small { color: #4c6382; }
+.planStats .planEditor { align-content: center; margin: 0; }
+.planLayout { display: grid; grid-template-columns: minmax(168px, 1fr) minmax(0, 5fr); gap: 14px; }
+.planDayNav, .planDetail { display: grid; align-content: start; gap: 14px; min-width: 0; }
+.planPanel { padding: 13px; min-width: 0; }
+.planPanel h2 { font-size: 1rem; display: flex; align-items: center; gap: 7px; margin: 0 0 10px; }
+.planDayNav h2 { border-radius: 8px; background: #eef5ff; padding: 8px; }
+.planCurrentDate, .planDayNav a, .planTools a { display: block; padding: 7px 8px; border-radius: 7px; }
+.planDayNav a + a { margin-top: 4px; }
+.planDayNav a small { display: block; margin-top: 3px; }
+.planDayNav a[aria-current="true"] { background: #0860d7; color: #fff; }
+.planDayNav a[aria-current="true"] small { color: #eff6ff; }
+.planDayNav a[aria-current="date"], .planTools a[aria-current] { background: #e0ecff; color: #0c4eab; font-weight: 750; }
+.planSlot { border: 1px solid #e2ebf6; margin-top: 5px; }
+.planSession header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.planSession header h2 { font-size: 1.12rem; margin: 0; flex-wrap: wrap; }
+.planSession header h2 span { padding-inline-start: 9px; border-inline-start: 1px solid var(--plan-line); }
+.planPoolIcon { display: grid; place-items: center; width: 64px; height: 48px; color: #fff; background: linear-gradient(140deg,#0b2855,#0873d8 68%,#0c9bd4); border-radius: 9px; }
+.planPoolIcon svg { width: 29px; height: 29px; }
+.planNote { margin-inline-start: auto; position: relative; }
+.planNote summary, .planRosterDetails summary { cursor: pointer; font-weight: 700; }
+.planNote summary { display: flex; align-items: center; gap: 4px; padding: 7px; border: 1px solid var(--plan-line); border-radius: 8px; }
+.planNote form { position: absolute; z-index: 2; inset-inline-end: 0; width: min(280px, 65vw); background: white; border: 1px solid var(--plan-line); border-radius: 10px; padding: 12px; box-shadow: 0 8px 24px #18376126; }
+.planTableScroll { overflow-x: auto; }
+.planSession table { width: 100%; border-collapse: separate; border-spacing: 0 5px; text-align: left; }
+.planSession thead th { background: #e8f1fc; white-space: nowrap; padding: 9px 10px; }
+.planSession tbody tr > * { background: #f8fbff; border-block: 1px solid #e1ebf7; padding: 9px; vertical-align: top; }
+.planSession tbody th { border-inline-start: 4px solid #b7c7db; border-radius: 7px 0 0 7px; min-width: 124px; }
+.planSession tbody td:last-child { border-inline-end: 1px solid #e1ebf7; border-radius: 0 7px 7px 0; }
+.planBadges, .planLevelCoaches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.planBadge, .planActive { display: inline-flex; align-items: center; padding: 3px 7px; border: 1px solid; border-radius: 20px; font-size: .74rem; font-weight: 750; }
+.planActive { color: #17643e; background: #e5f7eb; border-color: #c4e8ce; white-space: nowrap; }
+.planMissing { color: #a33616; font-weight: 650; }
+.planRowActions { display: flex; flex-wrap: wrap; gap: 4px; min-width: 135px; }
+.planRowActions a, .planShortcuts a { border: 1px solid var(--plan-line); background: #fff; border-radius: 7px; padding: 5px 7px; font-size: .75rem; }
+.dailyWorkspace .planDanger { color: #9e2428; background: #fff4f5; border-color: #f1c9ce; }
+.planRosterPopover { min-width: 180px; }
+.planRoster { list-style: none; margin: 5px 0; padding: 0; }
+.planRoster li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--plan-line); font-size: .77rem; }
+.planTools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.planTools .opAssignmentEditor { margin: 8px 0 0; padding: 8px; }
+.planTools .opAssignmentFields { display: flex; flex-wrap: wrap; padding: 0; }
+.planTools .opAssignmentFields label { flex: 1 1 110px; min-width: 0; }
+.planTools .opAssignmentFields select { width: 100%; }
+.planLane { border: 1px solid #dbe9fb; border-radius: 8px; background: #f1f7ff; padding: 7px; margin: 5px 0; }
+.planLane summary { cursor: pointer; }
+.planLane small { display: block; }
+.planShortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.planEditor { display: grid; gap: 6px; margin-top: 8px; }
+.planEditor p { margin: 0; font-size: .78rem; }
+.planEditor [role="alert"], .planWarning { color: #982b23; }
+@media (max-width: 1250px) { .dailyWorkspace { grid-template-columns: 150px minmax(0, 1fr); } .planStats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 950px) { .dailyWorkspace { display: block; } .planRail { display: none; } }
+@media (max-width: 710px) {
+  .planLayout, .planTools { grid-template-columns: minmax(0, 1fr); }
+  .planDayNav { display: flex; overflow-x: auto; align-items: start; }
+  .planDayNav .planPanel { flex: 0 0 min(180px, 48vw); }
+  .planStats > div { padding: 8px 5px; font-size: .75rem; gap: 5px; }
+  .planStats svg { width: 16px; height: 16px; }
+  .planSession { padding: 8px; }
+  .planSession header { gap: 7px; }
+  .planPoolIcon { width: 36px; }
+}
