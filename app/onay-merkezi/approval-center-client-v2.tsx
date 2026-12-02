@@ -58,6 +58,7 @@ type ApprovalRequest = {
 };
 
 type ApiResponse = {
+  student_id?: string | null;
   suggested_message?: string;
   ok: boolean;
   error?: string;
@@ -208,7 +209,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [whatsappDraft, setWhatsappDraft] = useState<{url:string;message:string}|null>(null);
+  const [whatsappDraft, setWhatsappDraft] = useState<{ url: string; message: string; studentId: string | null } | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(initialRequestId||null);
 
@@ -316,7 +317,13 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
       const whatsappMessage = data.suggested_message || request.suggested_message;
       if (action === "approve" && !["made_passive","deactivate"].includes(request.request_type) && request.requested_status !== "passive" && request.new_status !== "passive" && request.new_values?.status !== "passive" && request.recipient_phone && whatsappMessage) {
         const phone = cleanPhone(request.recipient_phone);
-        if (phone.length >= 10 && phone.length <= 15) setWhatsappDraft({url:createWhatsAppUrl(request.recipient_phone, whatsappMessage),message:whatsappMessage});
+        if (phone.length >= 10 && phone.length <= 15) {
+          setWhatsappDraft({
+            url: createWhatsAppUrl(request.recipient_phone, whatsappMessage),
+            message: whatsappMessage,
+            studentId: data.student_id ?? request.student_id ?? null,
+          });
+        }
         else setSuccessMessage((data.message || "Talep onaylandı.") + " WhatsApp numarası geçersiz; öğrenci dosyasını kontrol edin.");
       }
     } catch (err) {
@@ -385,7 +392,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
         {focused?<div className="alert" role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><span>Bildirimdeki işlem gösteriliyor.</span><button type="button" className="approveButton" onClick={()=>{setFocused(false);setStatusFilter(defaultStatus);clearFilters();setExpandedId(null)}}>▦ Tüm Talepleri Göster</button></div>:null}
         {error ? <div className="alert error" role="alert">{error}</div> : null}
         {successMessage ? <div className="alert success" role="status">{successMessage}</div> : null}
-        {whatsappDraft ? <section className="alert" aria-label="WhatsApp bilgilendirme"><strong>WhatsApp mesajı hazır</strong><p style={{whiteSpace:"pre-wrap"}}>{whatsappDraft.message}</p><div style={{display:"flex",gap:12,flexWrap:"wrap"}}><a className="approveButton" href={whatsappDraft.url} target="_blank" rel="noopener noreferrer">WhatsApp'ta Aç</a><button className="secondaryButton" type="button" onClick={()=>setWhatsappDraft(null)}>Mesaj Gönderme</button></div><small>Mesaj otomatik gönderilmez. WhatsApp üzerinden gönderimi tamamlayabilirsiniz.</small></section>:null}
+        {whatsappDraft ? <section className="alert" aria-label="WhatsApp bilgilendirme"><strong>WhatsApp mesajı hazır</strong><p style={{whiteSpace:"pre-wrap"}}>{whatsappDraft.message}</p><div style={{display:"flex",gap:12,flexWrap:"wrap"}}><a className="approveButton" href={whatsappDraft.url} data-whatsapp-student-id={whatsappDraft.studentId ?? undefined} target="_blank" rel="noopener noreferrer">WhatsApp'ta Aç</a><button className="secondaryButton" type="button" onClick={()=>setWhatsappDraft(null)}>Mesaj Gönderme</button></div><small>Mesaj otomatik gönderilmez. WhatsApp üzerinden gönderimi tamamlayabilirsiniz.</small></section>:null}
 
         {loading ? (
           <div className="emptyCard"><strong>Onay talepleri yükleniyor...</strong></div>

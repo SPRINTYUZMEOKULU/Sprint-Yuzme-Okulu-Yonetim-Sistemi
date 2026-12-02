@@ -72,7 +72,7 @@ function extractWhatsAppPayload(input: string | URL) {
 
 const recentlyLogged = new Map<string, number>();
 
-function logWhatsAppInteraction(input: string | URL) {
+function logWhatsAppInteraction(input: string | URL, studentId = extractStudentId()) {
   if (!isWhatsAppUrl(input)) return;
   // The ready-message queue logs explicit student IDs and delivery confirmation itself.
   if (window.location.pathname === "/hazir-mesajlar") return;
@@ -80,7 +80,7 @@ function logWhatsAppInteraction(input: string | URL) {
   const payload = extractWhatsAppPayload(input);
   if (!payload.message) return;
 
-  const key = `${payload.recipient}|${payload.message}`;
+  const key = JSON.stringify([studentId, payload.recipient, payload.message]);
   const now = Date.now();
   const last = recentlyLogged.get(key) || 0;
   if (now - last < 5000) return;
@@ -90,7 +90,7 @@ function logWhatsAppInteraction(input: string | URL) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
-      studentId: extractStudentId(),
+      studentId,
       recipient: payload.recipient || null,
       message: payload.message,
       sourcePath: `${window.location.pathname}${window.location.search}`,
@@ -147,7 +147,7 @@ export default function WhatsAppSafeOpen() {
       }
       const safeHref = sanitizeWhatsAppUrl(anchor.href);
       if (safeHref !== anchor.href) anchor.href = safeHref;
-      logWhatsAppInteraction(safeHref);
+      logWhatsAppInteraction(safeHref, anchor.dataset.whatsappStudentId || extractStudentId());
     };
 
     document.addEventListener("click", onClick, true);
