@@ -94,6 +94,7 @@ function formatDate(value?: string | null) {
   }
 }
 
+const FIELD_LABELS: Record<string,string> = { planned_end_date:"Planlanan kayıt bitiş tarihi", callback_pending:"Geri arama bekleniyor", freeze_start_date:"Dondurma başlangıç tarihi", freeze_resume_date:"Derse dönüş tarihi", status:"Durum", lesson_count:"Ders sayısı", group_id:"Grup", branch_id:"Şube", student_id:"Öğrenci", start_date:"Başlangıç tarihi", end_date:"Bitiş tarihi", reason:"Gerekçe", remaining_lessons:"Kalan ders", payment_due_date:"Ödeme vadesi" };
 function formatValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Evet" : "Hayır";
@@ -106,6 +107,10 @@ function formatValue(value: unknown): string {
       return "—";
     }
   }
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split("-").reverse().join(".");
+  if (value === "passive") return "Pasif";
+  if (value === "active") return "Aktif";
+  if (value === "frozen") return "Donduruldu";
   if (value === "registration_declined") return "Kayıt Gerçekleşmedi";
   if (value === "pre_registration") return "Ön Kayıt";
   return String(value);
@@ -306,7 +311,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
       setSuccessMessage(data.message || (action === "approve" ? "Talep onaylandı." : "Talep reddedildi."));
       await loadRequests();
       const whatsappMessage = data.suggested_message || request.suggested_message;
-      if (action === "approve" && request.recipient_phone && whatsappMessage) {
+      if (action === "approve" && !["made_passive","deactivate"].includes(request.request_type) && request.requested_status !== "passive" && request.new_status !== "passive" && request.new_values?.status !== "passive" && request.recipient_phone && whatsappMessage) {
         const send = window.confirm("Talep onaylandı.\n\nKursiyere / veliye WhatsApp bilgilendirme mesajı göndermek ister misiniz?");
         if (send) window.open(createWhatsAppUrl(request.recipient_phone, whatsappMessage), "_blank", "noopener,noreferrer");
       }
@@ -373,7 +378,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
           {categoryCounts.critical > 0 ? <div className="criticalCount">⚠ {categoryCounts.critical} kritik işlem</div> : null}
         </section>
 
-        {focused?<div className="alert" role="status">Bildirimdeki işlem gösteriliyor. <button type="button" onClick={()=>{setFocused(false);setStatusFilter("pending")}}>Tüm Talepleri Göster</button></div>:null}
+        {focused?<div className="alert" role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><span>Bildirimdeki işlem gösteriliyor.</span><button type="button" className="approveButton" onClick={()=>{setFocused(false);setStatusFilter("all");clearFilters();setExpandedId(null)}}>▦ Tüm Talepleri Göster</button></div>:null}
         {error ? <div className="alert error" role="alert">{error}</div> : null}
         {successMessage ? <div className="alert success" role="status">{successMessage}</div> : null}
 
@@ -412,7 +417,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
                   {request.metadata?.dated_plan_status === "missing" && <details className="legacyPlanNotice"><summary>Telafi planı kontrol edilmeli</summary><p>Bu eski onayın tarihli telafi planı bulunmuyor. Telafi adedini ve uygulanacağı dönemi kontrol edin.</p></details>}
                   {expanded ? (
                     <div className="requestDetails">
-                      {diffKeys.length > 0 ? diffKeys.map((key) => <div className="diffRow" key={key}><span>{key.replaceAll("_", " ")}</span><div><small>Önce</small><strong>{formatValue(oldValues[key])}</strong></div><div><small>Sonra</small><strong>{formatValue(newValues[key])}</strong></div></div>) : <p>Bu işlem için ek alan değişikliği bulunmuyor.</p>}
+                      {diffKeys.length > 0 ? diffKeys.map((key) => <div className="diffRow" key={key}><span>{FIELD_LABELS[key] || "Ek işlem alanı (" + key + ")"}</span><div><small>Mevcut durum</small><strong>{formatValue(oldValues[key])}</strong></div><div><small>İşlem sonrası</small><strong>{formatValue(newValues[key])}</strong></div></div>) : <p>Bu işlem için ek alan değişikliği bulunmuyor.</p>}
                     </div>
                   ) : null}
 
