@@ -557,3 +557,19 @@ details[open] > .opSessionSummary .opSessionChevron {
 @media (prefers-reduced-motion: reduce) {
   .opSessionSummary, .opSessionChevron { transition: none !important; }
 }
+
+.opSharedGroupSummary { min-height: 62px; }
+.opSharedGroupStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin: 6px 0;
+  color: #475569;
+  font-size: 13px;
+}
+.opSharedGroupStats strong { color: #1e3a5f; }
+.opUnassignedCoach { color: #92400e; }
+@media (max-width: 520px) {
+  .opSharedGroupSummary { flex-wrap: wrap; }
+}
