@@ -50,7 +50,6 @@ const links = [
   ["/", "Ana Panel", Icons.dashboard], ["/ogrenciler", "Öğrenci Merkezi", Icons.users],
   ["/operasyon-plani", "Operasyon Planı", Icons.calendar], ["/yoklama", "Yoklama", Icons.check],
   ["/gruplar", "Gruplar", Icons.group], ["/ders-programi", "Ders Programı", Icons.clock],
-  ["/tesis-sezon-yonetimi", "Sezon Kapanışı ve Dondurma", Icons.branch],
   ["/ders-operasyonlari", "Ders İptali ve Telafi", Icons.calendar],
 ] as const;
 
@@ -86,13 +85,23 @@ export default function DailyWorkspace(p: Props) {
     if (group) params.set("ekip", group);
     return `/operasyon-plani?${params}`;
   };
+  const seasonQuery = new URLSearchParams({ tarih: p.date });
+  if (p.branchId) seasonQuery.set("sube", p.branchId);
+  if (selected) seasonQuery.set("oturum", selected.id);
+  if (p.onlyPresent) seasonQuery.set("yoklama", "gelen");
   const shown = (group: PlanGroup) => group.students?.filter((student) => p.onlyPresent ? ["Geldi", "Geldi · Telafi"].includes(student.attendance) : !student.registrationState);
   const roster = (rows: Student[]) => <ul className="planRoster">{rows.map((student) => <li key={student.id}>
-    <Link href={`/ogrenciler/${student.id}`}>{student.name}</Link>
-    {student.level && levelBadge(student.level)}
-    {student.coach && coachBadge(student.coach)}
-    <span>{student.registrationState || (student.expected ? "Devam ediyor" : "Geçmiş kayıt")}</span>
-    <span>{student.attendance}</span>
+    <div className="planStudentIdentity">
+      <Link href={`/ogrenciler/${student.id}`}>{student.name}</Link>
+      <div className="planStudentBadges">
+        {student.level && levelBadge(student.level)}
+        {student.coach && coachBadge(student.coach)}
+      </div>
+    </div>
+    <div className="planStudentStatus">
+      <span>{student.registrationState || (student.expected ? "Devam ediyor" : "Geçmiş kayıt")}</span>
+      {student.attendance !== "—" && <span>{student.attendance}</span>}
+    </div>
   </li>)}</ul>;
 
   return <main className="dailyWorkspace">
@@ -104,12 +113,24 @@ export default function DailyWorkspace(p: Props) {
     <div className="planMain">
       <header className="planTitle">
         <div><h1><Icons.calendar />Operasyon Planı</h1><p>Seans, grup, seviye ve eğitmen atamalarını yönetin.</p></div>
+        <nav className="planHeaderActions" aria-label="Tesis ve operasyon işlemleri">
+          <Link className="planSeasonLink" href={`/tesis-sezon-yonetimi?${seasonQuery}`}><Icons.branch />Sezon Kapanışı ve Dondurma</Link>
+          <details className="planMoreActions">
+            <summary>Diğer işlemler</summary>
+            <div>
+              <Link href={`/operasyon-plani?kapsam=hafta&tarih=${p.date}`}>Haftalık Planlama</Link>
+              <Link href={`/operasyon-plani?kapsam=tumu&tarih=${p.date}&gorunum=ogrenci`}>Kursiyer Yönetimi</Link>
+              <Link href="/ders-operasyonlari">Ders İptali ve Telafi</Link>
+              <Link href="/ders-operasyonlari/gecmis">İşlem Geçmişi</Link>
+            </div>
+          </details>
+        </nav>
         <form action="/operasyon-plani" className="planFilters">
           <input type="hidden" name="kapsam" value="gruplar" />
           <Link href={url(plusDays(p.date, -1))} aria-label="Önceki gün">‹</Link>
-          <label><span>Tarih</span><input type="date" name="tarih" required defaultValue={p.date} /></label>
+          <label className="planDateField"><span>Tarih</span><input type="date" name="tarih" required defaultValue={p.date} /></label>
           <Link href={url(plusDays(p.date, 1))} aria-label="Sonraki gün">›</Link>
-          <label><span>Şube / Havuz</span><select name="sube" defaultValue={p.branchId || ""}>
+          <label className="planBranchField"><span>Şube / Havuz</span><select name="sube" defaultValue={p.branchId || ""}>
             <option value="">Tüm havuzlar</option>
             {p.branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
           </select></label>
@@ -129,22 +150,23 @@ export default function DailyWorkspace(p: Props) {
       </section>
       <div className="planLayout">
         <aside className="planDayNav">
-          <section className="planPanel">
+          <nav className="planPanel planCalendar" aria-label="Seans takvimi">
+            <h2><Icons.calendar />Seans Takvimi</h2>
+            <div className="planWeek">
+              {week.map((day, index) => <Link key={day} href={url(plusDays(p.date, index - dayIndex(p.date)))} aria-label={day} aria-current={index === dayIndex(p.date) ? "date" : undefined}>
+                <span className="planFullDay">{day}</span><span className="planShortDay" aria-hidden="true">{day.slice(0, 2)}</span>
+              </Link>)}
+            </div>
+          </nav>
+          <section className="planPanel planDaySessions">
             <h2><Icons.calendar />Günlük Seanslar</h2>
             <b className="planCurrentDate">{week[dayIndex(p.date)]}, {formatDisplayDate(p.date)}</b>
-            {p.slots.map((slot) => <Link key={slot.id} href={url(p.date, slot.id)} className="planSlot" aria-current={slot === selected ? "true" : undefined}>
-              <b>{slot.start} – {slot.end}</b><small>{slot.branch} · {slot.groups.length} grup</small>
-            </Link>)}
+            <div className="planSlots">
+              {p.slots.map((slot) => <Link key={slot.id} href={url(p.date, slot.id)} className="planSlot" aria-current={slot === selected ? "true" : undefined}>
+                <b>{slot.start} – {slot.end}</b><small>{slot.branch} · {slot.groups.length} grup</small>
+              </Link>)}
+            </div>
             {!p.slots.length && <p>Planlanan seans yok.</p>}
-          </section>
-          <section className="planPanel">
-            <h2><Icons.calendar />Seans Takvimi</h2>
-            {week.map((day, index) => <Link key={day} href={url(plusDays(p.date, index - dayIndex(p.date)))} aria-current={index === dayIndex(p.date) ? "date" : undefined}>{day}</Link>)}
-          </section>
-          <section className="planPanel">
-            <Link href={`/operasyon-plani?kapsam=hafta&tarih=${p.date}`}>Haftalık Planlama</Link>
-            <Link href={`/operasyon-plani?kapsam=tumu&tarih=${p.date}&gorunum=ogrenci`}>Kursiyer Yönetimi</Link>
-            <Link href={`/operasyon-plani?kapsam=gruplar&tarih=${p.date}${selected ? `&oturum=${selected.id}` : ""}${p.branchId ? `&sube=${p.branchId}` : ""}${p.onlyPresent ? "" : "&yoklama=gelen"}`}>{p.onlyPresent ? "Tüm öğrenciler" : "Yalnızca gelenler"}</Link>
           </section>
         </aside>
         {!selected ? <section className="planPanel"><h2>Bu tarihte planlanan seans yok.</h2><Link href="/ders-programi">Ders Programını Aç</Link></section> : <div className="planDetail">
@@ -157,31 +179,34 @@ export default function DailyWorkspace(p: Props) {
                 <PlanEditor key={groups[0]?.note ?? ""} date={p.date} schedule={selected.id} operation="note" value={groups[0]?.note || ""} disabled={p.metadataError} />
               </details>
             </header>
-            <div className="planTableScroll"><table>
-              <thead><tr><th>Grup / Seviye</th><th>Eğitmen</th><th>Öğrenci</th><th>Kulvar</th><th>Grup Durumu</th><th>İşlemler</th></tr></thead>
-              <tbody>{groups.map((group) => {
+            <div className="planRosterToolbar">
+              <Link href={`/operasyon-plani?kapsam=gruplar&tarih=${p.date}&oturum=${selected.id}${p.branchId ? `&sube=${p.branchId}` : ""}${p.onlyPresent ? "" : "&yoklama=gelen"}`}>{p.onlyPresent ? "Tüm öğrencileri göster" : "Yalnızca gelenleri göster"}</Link>
+            </div>
+            <div className="planTableScroll"><table role="table">
+              <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Grup / Seviye</th><th role="columnheader" scope="col">Eğitmen</th><th role="columnheader" scope="col">Öğrenci</th><th role="columnheader" scope="col">Kulvar</th><th role="columnheader" scope="col">Grup Durumu</th><th role="columnheader" scope="col">İşlemler</th></tr></thead>
+              <tbody role="rowgroup">{groups.map((group) => {
                 const levels = new Map((group.groupLevel ? [group.groupLevel] : (group.students || []).filter((student) => student.expected && student.level).map((student) => student.level!)).map((level) => [levelKey(level), level]));
                 const level = levels.values().next().value;
                 const sameLevel = (name: string) => [...new Map((group.students || []).filter((student) => student.expected && student.level && levelKey(student.level) === levelKey(name) && student.coach).map((student) => [student.coach!.id, student.coach!])).values()];
                 const paused = group.students?.filter((student) => student.registrationState) || [];
-                return <tr key={group.id}>
-                  <th scope="row" style={{ borderInlineStartColor: level ? `hsl(${levelHue(level, p.levels)} 65% 45%)` : undefined }}>
+                return <tr key={group.id} role="row" style={{ borderInlineStartColor: level ? `hsl(${levelHue(level, p.levels)} 65% 45%)` : undefined }}>
+                  <th role="rowheader" className="planGroupCell" scope="row" style={{ borderInlineStartColor: level ? `hsl(${levelHue(level, p.levels)} 65% 45%)` : undefined }}>
                     <b>{group.name}</b><div className="planBadges">{[...levels.values()].map(levelBadge)}</div>
                   </th>
-                  <td>{group.coaches.length ? group.coaches.map(coachBadge) : <span className="planMissing">Ana eğitmen eksik</span>}
+                  <td role="cell" className="planCoachCell"><span className="planCellLabel">Eğitmen</span>{group.coaches.length ? group.coaches.map(coachBadge) : <span className="planMissing">Ana eğitmen eksik</span>}
                     {[...levels.values()].map((name) => {
                       const people = sameLevel(name);
                       return people.length ? <div key={name} className="planLevelCoaches">{levelBadge(name)}{people.map(coachBadge)}</div> : null;
                     })}
                   </td>
-                  <td>{group.students === null ? "Yüklenemedi" : <details className="planRosterDetails"><summary>{p.onlyPresent ? shown(group)?.length : group.students.filter((student) => student.expected).length} öğrenci</summary>
+                  <td role="cell" className="planRosterCell">{group.students === null ? "Yüklenemedi" : <details className="planRosterDetails"><summary>{p.onlyPresent ? shown(group)?.length : group.students.filter((student) => student.expected).length} öğrenci</summary>
                     <div className="planRosterPopover">{shown(group)?.length ? roster(shown(group)!) : <p>Öğrenci bulunamadı.</p>}
                       {!p.onlyPresent && !!paused.length && <details><summary>Pasif ve dondurulanlar ({paused.length})</summary>{roster(paused)}</details>}
                     </div>
                   </details>}</td>
-                  <td>{group.lane || "Atanmadı"}</td>
-                  <td><span className="planActive">{group.makeup ? "Telafi" : "Aktif"}</span></td>
-                  <td><div className="planRowActions">
+                  <td role="cell" className="planLaneCell"><span className="planCellLabel">Kulvar</span>{group.lane || "Atanmadı"}</td>
+                  <td role="cell" className="planStatusCell"><span className="planActive">{group.makeup ? "Telafi" : "Aktif"}</span></td>
+                  <td role="cell" className="planActionsCell"><div className="planRowActions">
                     <Link href={`/yoklama?date=${p.date}&scheduleId=${group.id}`}>Yoklamayı aç</Link>
                     {!group.makeup && <Link href={`${url(p.date, selected.id, group.id)}#plan-assignment`}>Eğitmen ata</Link>}
                     <Link href={`/operasyon-plani?kapsam=gun&tarih=${p.date}&seans=${group.id}#seans-plani`}>Grup işlemleri</Link>

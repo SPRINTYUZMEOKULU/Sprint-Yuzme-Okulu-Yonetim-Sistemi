@@ -2,6 +2,7 @@
 import { formatDisplayDate } from "@/lib/dates/display";
 
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { closeFacility, startFacility } from "./tesis-sezon-actions";
 
@@ -9,13 +10,16 @@ export type FacilityOption={id:string;name:string};
 export type GroupOption={id:string;branch_id:string;name:string};
 export type PauseOption={id:string;branch_id:string;closure_date:string;estimated_open_date?:string|null;affected?:number};
 
-export default function TesisSezonYonetimi({branches,groups,pauses=[]}:{branches:FacilityOption[];groups:GroupOption[];pauses?:PauseOption[]}){
+export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBranchId=""}:{
+  branches:FacilityOption[]; groups:GroupOption[]; pauses?:PauseOption[]; initialBranchId?:string;
+}){
+ const router=useRouter();
  const [mode,setMode]=useState<"close"|"start"|"transfer">("close");
- const [source,setSource]=useState(""); const [target,setTarget]=useState("");
+ const [source,setSource]=useState(initialBranchId); const [target,setTarget]=useState("");
  const [pending,setPending]=useState(false); const [result,setResult]=useState("");
  const activePause=pauses.find(p=>p.branch_id===source);
  const branchGroups=useMemo(()=>groups.filter(g=>g.branch_id===(mode==="transfer"?target:source)),[groups,mode,source,target]);
- async function submit(fd:FormData){setPending(true);setResult("");try{const r=mode==="close"?await closeFacility(fd):await startFacility(fd);setResult(`İşlem tamamlandı. ${r.affected} kursiyerin ders planı güncellendi.`);}catch(e:any){setResult(e?.message||"İşlem tamamlanamadı.");}finally{setPending(false)}}
+ async function submit(fd:FormData){setPending(true);setResult("");try{const r=mode==="close"?await closeFacility(fd):await startFacility(fd);setResult(`İşlem tamamlandı. ${r.affected} kursiyerin ders planı güncellendi.`);router.refresh();}catch(e:any){setResult(e?.message||"İşlem tamamlanamadı.");}finally{setPending(false)}}
  return <section className="facilityOps">
   <div className="facilityOpsHead"><div><span>TESİS & SEZON YÖNETİMİ</span><h2>Havuz kapanışlarını ve yeniden başlangıçları tek yerden yönetin</h2><p>Kapanışta kalan ders hakları dondurulur. START verildiğinde haklar gerçek ders günlerine göre yeniden planlanır.</p></div><div className="facilityStatus">DERS HAKKI KORUMALI</div></div>
   {pauses.length>0&&<div className="pauseList">{pauses.map(p=><div className="pauseCard" key={p.id}><b>● KAPALI · START BEKLİYOR</b><span>{branches.find(b=>b.id===p.branch_id)?.name||"Tesis"}</span><small>Kapanış: {formatDisplayDate(p.closure_date)}{p.estimated_open_date?` · Tahmini açılış: ${formatDisplayDate(p.estimated_open_date)}`:""}{typeof p.affected==="number"?` · ${p.affected} kursiyer`:""}</small></div>)}</div>}
