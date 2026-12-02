@@ -52,10 +52,10 @@ test('ETTN recovery is read-only, keeps empty results unresolved, and rejects a 
  const wrong=new IsnetEsmmTestClient('0000000000',async()=>new Response(reply('SearchESMM','<Result>Success</Result><ESMM><ESMM><ETTN>other-document</ETTN></ESMM></ESMM>')));await assert.rejects(()=>wrong.searchByEttn(id),e=>e.outcome==='uncertain');
 });
 
-test('zero withholding omits the optional three-digit code instead of emitting an invalid XML value',()=>{
+test('zero withholding omits line withholding fields and preserves the document total',()=>{
  const xml=buildEsmmTestSend('0000000000',draft());
- assert.doesNotMatch(xml,/<b:WitholdingTaxCode>/);
- assert.match(xml,/<b:WitholdingTaxAmount>0<\/b:WitholdingTaxAmount>/);
+ assert.doesNotMatch(xml,/<b:WitholdingTax(?:Amount|Code|Rate|ableAmount)>/);
+ assert.match(xml,/<b:TotalWitholdingAmount>0<\/b:TotalWitholdingAmount>/);
  for(const invalidCode of ['0','00','000','ABC','1234']) {
    const bad=draft();bad.lines[0].witholdingTaxCode=invalidCode;
    assert.throws(()=>buildEsmmTestSend('0000000000',bad),e=>e.outcome==='not_sent');

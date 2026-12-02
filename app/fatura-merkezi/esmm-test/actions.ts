@@ -5,6 +5,7 @@ import { IsnetEsmmTestClient, IsnetEsmmError, type EsmmTestDraft } from "@/lib/i
 import { revalidatePath } from "next/cache";
 
 const TEST_COMPANIES = new Set(["4810173324"]);
+const PREVIOUS_TEST_NUMBERS = new Set(["DTR2026000000002", "AAB2026000000539"]);
 const DOC_NUMBER=/^[A-Z]{3}20[0-9]{11}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refresh=()=>revalidatePath("/fatura-merkezi/esmm-test");
@@ -37,6 +38,8 @@ export async function submitEsmmSandbox(companyCode:string,documentNumber:string
  const p=await actor();
  if(!confirmed||!TEST_COMPANIES.has(companyCode)||!DOC_NUMBER.test(documentNumber))
    return {ok:false,message:"Yalnızca yetkili İşNet test firması ve yeni bir TEST makbuz numarasıyla açık onay verilerek işlem başlatılabilir."};
+ if(PREVIOUS_TEST_NUMBERS.has(documentNumber))
+   return {ok:false,message:"Bu makbuz numarası önceki İşNet testinde kullanıldı. Geçerli ve kullanılmamış bir test numarası girin."};
  const db=documentAdmin();
  const {data,error}=await db.rpc("reserve_isnet_esmm_sandbox_test",{
   p_org:p.organization_id,p_actor:p.id,p_test_company:companyCode,p_document_no:documentNumber
