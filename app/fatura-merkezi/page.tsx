@@ -117,7 +117,7 @@ export default async function InvoiceCenter({searchParams}:{
             {row.status!=="waiting_customer"&&(!row.city?.trim()||!row.district?.trim())?<p>Belge hazırlığı için alıcının il / ilçe bilgisi kontrol edilmeli.</p>:null}
             <small>{when(row.created_at)} · {row.recipient_name||"Belge alıcısı bekleniyor"}</small></div>
           <div className="invoice-request-end"><b>{money(row.expected_amount)}</b>
-            <Link href={`/odeme-bilgileri/belgeler?studentId=${encodeURIComponent(row.student_id)}`}>Talebi incele</Link>
+            <Link href={`/odeme-bilgileri/belgeler?studentId=${encodeURIComponent(row.student_id)}&requestId=${encodeURIComponent(row.id)}`}>Talebi incele</Link>
             {row.payment_id && ["payment_received", "document_pending"].includes(row.status) ?
               <Link href={`/odeme-bilgileri/belgeler/paylas/${row.id}`}>Veliye PDF paylaşımı</Link> : null}</div>
         </article>)}</div>}

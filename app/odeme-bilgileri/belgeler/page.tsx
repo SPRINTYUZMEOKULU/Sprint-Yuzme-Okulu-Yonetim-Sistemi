@@ -15,12 +15,14 @@ const labels: Record<string, string> = { waiting_customer: "Müşteri bilgileri 
 export default async function PaymentDocumentReviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const profile = await requireProfile(["owner", "admin", "accounting"]);
   const params = await searchParams;
+  const requestId = typeof params.requestId === "string" ? params.requestId : "";
   const studentId = typeof params.studentId === "string" ? params.studentId : "";
   if (!profile.organization_id) return <main>Kurum bilgisi bulunamadı.</main>;
   const db = documentAdmin();
-  let query = db.from("payment_document_requests").select("id,student_id,enrollment_id,payment_id,expected_amount,status,recipient_type,recipient_name,tax_identity_number,tax_office,address,customer_consent_at,customer_completed_at,expires_at,document_type,document_number,document_status,created_at", { count: "exact" }).eq("organization_id", profile.organization_id).order("created_at", { ascending: false }).limit(50);
+  let query = db.from("payment_document_requests").select("id,student_id,enrollment_id,payment_id,expected_amount,status,recipient_type,recipient_name,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,expires_at,document_type,document_number,document_status,created_at", { count: "exact" }).eq("organization_id", profile.organization_id).order("created_at", { ascending: false }).limit(50);
   let bankQuery = db.from("student_payments").select("id,student_id,amount,received_at,description", { count: "exact" }).eq("organization_id", profile.organization_id).in("payment_method", ["bank_transfer", "eft"]).eq("payment_status", "received").is("cancelled_at", null).order("received_at", { ascending: false }).limit(25);
   if (studentId) { query = query.eq("student_id", studentId); bankQuery = bankQuery.eq("student_id", studentId); }
+  if (requestId) query = query.eq("id", requestId);
   const [requestsResult, bankResult] = await Promise.all([query, bankQuery]);
   const rows = requestsResult.data || [];
   const bankRows = bankResult.data || [];
@@ -71,7 +73,7 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
     <nav style={{display:"flex",gap:12,flexWrap:"wrap",marginTop:18}}><Link href="/fatura-merkezi">Fatura Merkezi</Link><Link href="/fatura-merkezi?tab=issued">Kesilen Faturalar</Link><Link href="/fatura-merkezi/banka">VakıfBank Excel Yükle</Link></nav><section className="integration-notice"><h2>NetteFatura bağlantısı hazırlanıyor</h2><p>Fatura, e-Arşiv ve adres defteri test servisleri belirlendi. Test firma bilgileri, başarılı test faturası ve canlı IP/VKN yetkilendirmesi tamamlanmadan sistem fatura göndermez.</p><p><b>Banka bağlantısı kurulmadı.</b> Aşağıdaki liste SprintOS'a kaydedilen ödemelerdir. VakıfBank IBAN hareketleri otomatik okunmuyor.</p></section>
     {error ? <section role="alert" className="integration-notice">Ödeme / belge verileri tam yüklenemedi. Lütfen tekrar deneyiniz; boş liste işlem olmadığı anlamına gelmez.</section> : <>
     <section><h2>Güvenli Ödeme Talepleri</h2><p>{requestsResult.count || 0} talep · En yeni {rows.length} kayıt gösteriliyor.</p>{payments.length === 500 ? <p>Ödeme seçeneklerinde son 500 kayıt gösteriliyor. Eski kayıtlar için kursiyer filtresini kullanınız.</p> : null}
-    {!rows.length ? <div className="empty">Henüz güvenli ödeme talebi bulunmuyor. Kursiyer dosyasından güvenli bağlantı oluşturulduğunda burada görünecek.</div> : null}
+    {!rows.length ? <div className="empty">{requestId ? "Bu belge talebi bulunamadı." : "Henüz güvenli ödeme talebi bulunmuyor."}</div> : null}
     <div className="request-list">{rows.map(row => {
       const linked = payments.find(p => p.id === row.payment_id);
       const importedBank = bankEntries.filter(entry => entry.document_request_id === row.id);
@@ -88,6 +90,22 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
         !missing && !hasDocument && !portalReference && row.document_status === "not_created";
 
       return <article key={row.id}><div className="request-title"><Link href={`/ogrenciler/${row.student_id}`}>{names.get(row.student_id) || "Kursiyer Dosyası"}</Link><strong>{money(row.expected_amount)}</strong></div><p className="status">{labels[row.status] || "Kontrol gerekli"}</p><dl><dt>Talep tarihi</dt><dd>{date(row.created_at)}</dd><dt>Belge alıcısı</dt><dd>{row.recipient_name || "Henüz girilmedi"}</dd><dt>Belge bilgileri</dt><dd>{missing ? "Eksik / müşteri onayı bekleniyor" : "Tamamlandı"}</dd><dt>WhatsApp paylaşımı</dt><dd>{shared ? `Personel gönderim onayı · ${date(shared.sent_at)} · Teslimat doğrulanmadı` : "Gönderim onayı kaydı yok (bağlantı oluşturulmuş olabilir)"}</dd><dt>VakıfBank Excel</dt><dd>{importedBank.length ? importedBank.map(entry => `${money(entry.amount)} · ${date(entry.occurred_at)} · Kursiyer bankada onaylandı, tahsilat ayrıca kontrol edilecek`).join(" | ") : "Banka hareketi belge talebine bağlanmadı"}</dd><dt>Ödeme kaydı</dt><dd>{row.payment_id ? (linked && isReceivedBankPayment(linked) ? `${money(linked.amount)} · ${date(linked.received_at)}` : "Bağlı ödeme kontrol edilmeli") : "SprintOS tahsilatı henüz eşleştirilmedi"}</dd><dt>Belge numarası</dt><dd>{row.document_number || "Henüz oluşturulmadı"}</dd><dt>Belge türü</dt><dd>{row.document_type === "e_smm" && !hasDocument ? "Eski e-SMM varsayımı · Belge türü doğrulanmalı" : row.document_type === "pending_classification" ? "Alıcı sorgusu sonrası belirlenecek" : row.document_type}</dd></dl>
+        <details className="recipient-details" open={Boolean(requestId)}>
+          <summary>Form bilgilerini göster</summary>
+          {row.customer_completed_at ? <dl>
+            <dt>Form gönderimi</dt><dd>{date(row.customer_completed_at)}</dd>
+            <dt>Alıcı türü</dt><dd>{row.recipient_type === "company" ? "Kurumsal" : row.recipient_type === "individual" ? "Bireysel" : "Belirtilmedi"}</dd>
+            <dt>Ad soyad / unvan</dt><dd>{row.recipient_name || "—"}</dd>
+            <dt>TCKN / VKN</dt><dd>{row.tax_identity_number || "—"}</dd>
+            <dt>Vergi dairesi</dt><dd>{row.tax_office || "—"}</dd>
+            <dt>Adres</dt><dd>{row.address || "—"}</dd>
+            <dt>İl / ilçe</dt><dd>{[row.city, row.district].filter(Boolean).join(" / ") || "—"}</dd>
+            <dt>Posta kodu</dt><dd>{row.postal_code || "—"}</dd>
+            <dt>E-posta</dt><dd>{row.email || "—"}</dd>
+            <dt>Telefon</dt><dd>{row.phone || "—"}</dd>
+            <dt>Form onayı</dt><dd>{row.customer_consent_at ? date(row.customer_consent_at) : "Onay kaydı yok"}</dd>
+          </dl> : <p>Müşteri formu henüz gönderilmedi.</p>}
+        </details>
         {row.payment_id && ["payment_received", "document_pending", "document_created", "document_sent"].includes(row.status) ?
           <Link href={`/odeme-bilgileri/belgeler/paylas/${row.id}`}>Veliye PDF paylaşımı</Link> : null}
         {!hasDocument && !["cancelled", "error"].includes(row.status) && Date.parse(row.expires_at) <= Date.now() ? <p className="warning">Müşteri bağlantısının süresi dolmuş. Gerekirse kursiyer dosyasından yeni bağlantı oluşturunuz.</p> : null}
