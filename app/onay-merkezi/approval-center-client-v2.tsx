@@ -83,7 +83,7 @@ const STATUS_OPTIONS: Array<{ key: StatusFilter; label: string }> = [
   { key: "approved", label: "Onaylanan" },
   { key: "rejected", label: "Reddedilen" },
   { key: "cancelled", label: "İptal Edilen" },
-  { key: "all", label: "Tüm Geçmiş" },
+  { key: "all", label: "Tüm Talepler" },
 ];
 
 function formatDate(value?: string | null) {
@@ -153,9 +153,7 @@ function getRequestLabel(request: ApprovalRequest) {
   return labels[request.request_type] || request.request_type || "İşlem Talebi";
 }
 
-function categoryLabel(category: Category) {
-  return CATEGORY_OPTIONS.find((item) => item.key === category)?.label || "Sistem";
-}
+
 
 function CategoryIcon({category}:{category:CategoryFilter}) {
   const paths:Record<CategoryFilter,string>={all:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",finance:"M3 5h18v14H3z M3 10h18 M7 15h3",student:"M16 7a4 4 0 1 1-8 0a4 4 0 0 1 8 0 M4 21v-2a8 8 0 0 1 16 0v2",enrollment:"M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h5",lesson:"M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16 M8 14h3 M8 17h7",attendance:"M4 5h16v16H4z M8 13l3 3 5-6",staff:"M9 8a3 3 0 1 1-6 0a3 3 0 0 1 6 0 M13 21v-3a6 6 0 0 0-12 0 M19 5a3 3 0 0 1 0 6 M17 15a5 5 0 0 1 6 5",system:"M4 7h16 M4 17h16 M8 4v6 M16 14v6"};
@@ -211,7 +209,9 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
   const [successMessage, setSuccessMessage] = useState("");
   const [whatsappDraft, setWhatsappDraft] = useState<{ url: string; message: string; studentId: string | null } | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(initialRequestId||null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   async function loadRequests() {
     setLoading(true);
@@ -271,12 +271,21 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
       if (dateTo && date && new Date(date).getTime() >= new Date(`${dateTo}T00:00:00+03:00`).getTime()+86400000) return false;
       if (!query) return true;
       return [
-        getStudentName(request), request.id, request.request_type, request.request_label,
+        getStudentName(request), request.student?.guardian_name, request.id, request.request_type, request.request_label,
         request.reason, request.description, request.requested_by_name, request.reviewed_by_name,
         request.entity_type, request.entity_id, request.module, request.category,
       ].filter(Boolean).join(" ").toLocaleLowerCase("tr-TR").includes(query);
     });
   }, [statusRequests, categoryFilter, criticalOnly, dateFrom, dateTo, search,focused,initialRequestId,initialStudentId]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, categoryFilter, search, dateFrom, dateTo, criticalOnly, focused, pageSize]);
+
+  const pageCount = Math.max(1, Math.ceil(visibleRequests.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageRequests = visibleRequests.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const selectedRequest = pageRequests.find(request => `${request.source}:${request.id}` === selectedId) ?? pageRequests[0];
 
   async function processRequest(request: ApprovalRequest, action: "approve" | "reject") {
     if(processingRef.current)return;
@@ -347,9 +356,8 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
       <div className="approvalContainer">
         <header className="approvalHeader">
           <div>
-            <p className="eyebrow">SPRİNTOS · MERKEZİ DENETİM</p>
             <h1>Onay Merkezi</h1>
-            <span>Tüm modüllerden gelen kritik işlemleri tek merkezden inceleyin, onaylayın, reddedin ve geçmiş kayıtlarını denetleyin.</span>
+            <span>Öğrenci, kayıt, ödeme ve diğer modüllerden gelen talepleri inceleyin.</span>
           </div>
           <div className="headerActions">
             <Link href="/">Ana Sayfa</Link>
@@ -357,96 +365,121 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
           </div>
         </header>
 
+        <section className="summaryGrid" aria-label="Talep özeti">
+          {[STATUS_OPTIONS[4], ...STATUS_OPTIONS.slice(0, 4)].map(item => (
+            <button key={item.key} type="button" className={`summaryCard ${item.key}`} aria-pressed={statusFilter === item.key} onClick={() => { setFocused(false); setStatusFilter(item.key); setCategoryFilter("all"); }}>
+              <span className="summaryIcon" aria-hidden="true">{{ all: "▦", pending: "◷", approved: "✓", rejected: "×", cancelled: "−" }[item.key]}</span>
+              <div><span>{item.key === "all" ? "Toplam Talep" : item.label}</span><strong>{globalCounts[item.key === "all" ? "total" : item.key]}</strong></div>
+            </button>
+          ))}
+        </section>
+
         <section className="statusTabs" aria-label="Talep durumları">
-          {STATUS_OPTIONS.map((item) => {
+          {[STATUS_OPTIONS[4], ...STATUS_OPTIONS.slice(0, 4)].map((item) => {
             const count = item.key === "pending" ? globalCounts.pending
               : item.key === "approved" ? globalCounts.approved
               : item.key === "rejected" ? globalCounts.rejected
               : item.key === "cancelled" ? globalCounts.cancelled
               : globalCounts.total;
-            return <button key={item.key} type="button" aria-pressed={statusFilter===item.key} className={statusFilter === item.key ? "active" : ""} onClick={() => { setStatusFilter(item.key); setCategoryFilter("all"); }}>{item.label}<span>{count}</span></button>;
+            return <button key={item.key} type="button" aria-pressed={statusFilter===item.key} className={statusFilter === item.key ? "active" : ""} onClick={() => { setFocused(false); setStatusFilter(item.key); setCategoryFilter("all"); }}>{item.label}<span>{count}</span></button>;
           })}
         </section>
 
-        <section className="summaryGrid">
-          {CATEGORY_OPTIONS.map((item) => {
-            const count = categoryCounts[item.key];
-            return <button key={item.key} type="button" aria-pressed={categoryFilter===item.key} className={`summaryCard ${categoryFilter === item.key ? "selected" : ""}`} onClick={() => setCategoryFilter(item.key)}><div className="summaryIcon"><CategoryIcon category={item.key}/></div><div><strong>{count}</strong><span>{item.label}</span></div></button>;
-          })}
-        </section>
-
-        <section className="filterCard">
-          <div className="searchField"><span>⌕</span><input aria-label="Onay taleplerinde ara" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Öğrenci, talep no, işlem, personel veya açıklama ara..." /></div>
-          <label><span>Başlangıç</span><input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /></label>
-          <label><span>Bitiş</span><input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></label>
-          <label className="criticalToggle"><input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} /><span>Yalnız kritik</span></label>
-          <button type="button" className="secondaryButton" onClick={clearFilters}>Filtreleri Temizle</button>
-          <button type="button" className="refreshButton" disabled={loading} onClick={() => void loadRequests()}>{loading ? "Yükleniyor..." : "Yenile"}</button>
-        </section>
-
-        <section className="resultBar">
-          <div><strong>{visibleRequests.length}</strong> kayıt gösteriliyor</div>
-          {categoryCounts.critical > 0 ? <div className="criticalCount">⚠ {categoryCounts.critical} kritik işlem</div> : null}
-        </section>
-
-        {focused?<div className="alert" role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><span>Bildirimdeki işlem gösteriliyor.</span><button type="button" className="approveButton" onClick={()=>{setFocused(false);setStatusFilter(defaultStatus);clearFilters();setExpandedId(null)}}>▦ Tüm Talepleri Göster</button></div>:null}
+        {focused?<div className="alert" role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><span>Bildirimdeki işlem gösteriliyor.</span><button type="button" className="approveButton" onClick={()=>{setFocused(false);setStatusFilter(defaultStatus);clearFilters();setSelectedId(null)}}>▦ Tüm Talepleri Göster</button></div>:null}
         {error ? <div className="alert error" role="alert">{error}</div> : null}
         {successMessage ? <div className="alert success" role="status">{successMessage}</div> : null}
         {whatsappDraft ? <section className="alert" aria-label="WhatsApp bilgilendirme"><strong>WhatsApp mesajı hazır</strong><p style={{whiteSpace:"pre-wrap"}}>{whatsappDraft.message}</p><div style={{display:"flex",gap:12,flexWrap:"wrap"}}><a className="approveButton" href={whatsappDraft.url} data-whatsapp-student-id={whatsappDraft.studentId ?? undefined} target="_blank" rel="noopener noreferrer">WhatsApp'ta Aç</a><button className="secondaryButton" type="button" onClick={()=>setWhatsappDraft(null)}>Mesaj Gönderme</button></div><small>Mesaj otomatik gönderilmez. WhatsApp üzerinden gönderimi tamamlayabilirsiniz.</small></section>:null}
 
-        {loading ? (
-          <div className="emptyCard"><strong>Onay talepleri yükleniyor...</strong></div>
-        ) : visibleRequests.length === 0 ? (
-          <div className="emptyCard"><strong>Kayıt bulunmuyor</strong><p>Seçili durum ve filtrelere uygun onay talebi bulunamadı.</p></div>
-        ) : (
-          <div className="requestList">
-            {visibleRequests.map((request) => {
-              const expanded = expandedId === request.id;
-              const isProcessing = processingId === `${request.source}:${request.id}`;
-              const oldValues = request.old_values || {};
-              const newValues = request.new_values || {};
-              const diffKeys = Array.from(new Set([...Object.keys(oldValues), ...Object.keys(newValues)]));
-              return (
-                <article className={`requestCard ${request.priority === "critical" ? "critical" : ""}`} key={`${request.source}-${request.id}`}>
-                  <div className="requestTop">
-                    <div className="requestIdentity">
-                      <div className="moduleBadge"><CategoryIcon category={request.category}/>{categoryLabel(request.category)}</div>
-                      <h2>{getRequestLabel(request)}</h2>
-                      <div className="subject">{request.student_id?<Link href={`/ogrenciler/${request.student_id}`}>{getStudentName(request)}</Link>:getStudentName(request)}</div>
-                    </div>
-                    <div className={statusClass(request.status)}>{statusLabel(request.status)}</div>
+        <div className="approvalWorkspace">
+          <section className="approvalQueue" aria-label="Onay talepleri">
+        <section className="filterCard">
+          <div className="searchField"><span>⌕</span><input aria-label="Onay taleplerinde ara" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Öğrenci, talep no, işlem, personel veya açıklama ara..." /></div>
+          <label><span>Başlangıç</span><input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /></label>
+          <label><span>Bitiş</span><input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></label>
+          <label className="criticalToggle"><input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} /><span>Yalnız kritik ({categoryCounts.critical})</span></label>
+          <label><span>Talep kategorisi</span><select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value as CategoryFilter)}>
+            {CATEGORY_OPTIONS.map(item => <option key={item.key} value={item.key}>{item.label} ({categoryCounts[item.key]})</option>)}
+          </select></label>
+          <button type="button" className="secondaryButton" onClick={clearFilters}>Filtreleri Temizle</button>
+          <button type="button" className="refreshButton" disabled={loading} onClick={() => void loadRequests()}>{loading ? "Yükleniyor..." : "Yenile"}</button>
+        </section>
+
+            {loading ? (
+              <div className="emptyCard" role="status">Onay talepleri yükleniyor...</div>
+            ) : pageRequests.length === 0 ? (
+              <div className="emptyCard"><strong>Kayıt bulunmuyor</strong><p>Seçili filtrelere uygun talep bulunamadı.</p></div>
+            ) : (
+              <>
+                <div className="approvalColumns" aria-hidden="true"><span>Öğrenci / İşlem</span><span>Talep Türü</span><span>Talep Tarihi</span><span>Durum</span></div>
+                <ul className="approvalRows">
+                  {pageRequests.map(request => {
+                    const key = `${request.source}:${request.id}`;
+                    const name = getStudentName(request);
+                    return (
+                      <li key={key}>
+                        <button type="button" className={`approvalRow requestCard ${request.priority === "critical" ? "critical" : ""}`} aria-pressed={selectedRequest === request} onClick={() => {
+                          setSelectedId(key);
+                          if (window.matchMedia?.("(max-width:860px)").matches) {
+                            document.getElementById("approval-detail-title")?.scrollIntoView({ block: "start" });
+                          }
+                        }}>
+                          <span className="rowIdentity"><span className="studentInitials" aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toLocaleUpperCase("tr-TR")}</span><span><strong className="subject">{name}</strong>{request.student?.guardian_name && <small>Veli · {request.student.guardian_name}</small>}</span></span>
+                          <span className="moduleBadge"><CategoryIcon category={request.category}/>{getRequestLabel(request)}</span>
+                          <span className="rowDate">{formatDate(request.requested_at || request.created_at)}</span>
+                          <span className={statusClass(request.status)}>{statusLabel(request.status)}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <footer className="approvalPagination">
+                  <span>Toplam {visibleRequests.length} talep</span>
+                  <div>
+                    <button type="button" aria-label="Önceki sayfa" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹</button>
+                    <span>{currentPage} / {pageCount}</span>
+                    <button type="button" aria-label="Sonraki sayfa" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>›</button>
                   </div>
+                  <label>Sayfa başına <select value={pageSize} onChange={event => setPageSize(Number(event.target.value))}>{[10, 25, 50].map(size => <option key={size}>{size}</option>)}</select></label>
+                </footer>
+              </>
+            )}
+          </section>
 
-                  <div className="requestMeta">
-                    <span><span className="metaLabel">Talep tarihi</span>{formatDate(request.requested_at || request.created_at)}</span>
-                    {typeof request.lesson_count==="number"?<span className="lessonCountBadge">{request.lesson_count} ders</span>:null}
-                    {request.requested_by_name ? <span>İsteyen: {request.requested_by_name}</span> : null}
-                    {request.reviewed_by_name ? <span>İşleyen: {request.reviewed_by_name}</span> : null}
-                  </div>
-
-                  {request.reason || request.description ? <div className="requestReason">{request.reason || request.description}</div> : null}
-
-                  {request.metadata?.dated_plan_status === "missing" && <details className="legacyPlanNotice"><summary>Telafi planı kontrol edilmeli</summary><p>Bu eski onayın tarihli telafi planı bulunmuyor. Telafi adedini ve uygulanacağı dönemi kontrol edin.</p></details>}
-                  {expanded ? (
-                    <div className="requestDetails">
-                      {request.reviewed_at ? <p>Karar tarihi {formatDate(request.reviewed_at)}</p> : null}
-                      {request.review_note ? <p>Yönetici notu {request.review_note}</p> : null}
-                      {diffKeys.length > 0 ? diffKeys.map((key) => <div className="diffRow" key={key}><span>{FIELD_LABELS[key] || "Ek işlem alanı (" + key + ")"}</span><div><small>Mevcut durum</small><strong>{formatValue(oldValues[key])}</strong></div><div><small>İşlem sonrası</small><strong>{formatValue(newValues[key])}</strong></div></div>) : <p>Bu işlem için ek alan değişikliği bulunmuyor.</p>}
-                    </div>
-                  ) : null}
-
+          <aside className="approvalDetail" aria-labelledby="approval-detail-title">
+            <header><h2 id="approval-detail-title">Talep Detayı</h2>
+              {selectedRequest && <span className={statusClass(selectedRequest.status)}>{statusLabel(selectedRequest.status)}</span>}
+            </header>
+            {selectedRequest ? (
+              <>
+                <h3>{selectedRequest.student_id ? <Link href={`/ogrenciler/${selectedRequest.student_id}`}>{getStudentName(selectedRequest)}</Link> : getStudentName(selectedRequest)}</h3>
+                {selectedRequest.student?.guardian_name && <p>Veli · {selectedRequest.student.guardian_name}</p>}
+                <dl>
+                  <div><dt>Talep Türü</dt><dd>{getRequestLabel(selectedRequest)}</dd></div>
+                  <div><dt>Talep Tarihi</dt><dd>{formatDate(selectedRequest.requested_at || selectedRequest.created_at)}</dd></div>
+                  {selectedRequest.requested_by_name && <div><dt>Talep Eden</dt><dd>{selectedRequest.requested_by_name}</dd></div>}
+                  {selectedRequest.reviewed_by_name && <div><dt>İşleyen</dt><dd>{selectedRequest.reviewed_by_name}</dd></div>}
+                  {selectedRequest.reviewed_at && <div><dt>Karar Tarihi</dt><dd>{formatDate(selectedRequest.reviewed_at)}</dd></div>}
+                  {typeof selectedRequest.lesson_count === "number" && <div><dt>Ders Sayısı</dt><dd>{selectedRequest.lesson_count}</dd></div>}
+                </dl>
+                {(selectedRequest.reason || selectedRequest.description) && <div className="requestReason"><strong>Açıklama</strong><br/>{selectedRequest.reason || selectedRequest.description}</div>}
+                {selectedRequest.metadata?.dated_plan_status === "missing" && <details className="legacyPlanNotice"><summary>Telafi planı kontrol edilmeli</summary><p>Bu eski onayın tarihli telafi planı bulunmuyor. Telafi adedini ve uygulanacağı dönemi kontrol edin.</p></details>}
+                <div className="requestDetails">
+                  {selectedRequest.review_note && <p>Yönetici notu · {selectedRequest.review_note}</p>}
+                  {Array.from(new Set([...Object.keys(selectedRequest.old_values ?? {}), ...Object.keys(selectedRequest.new_values ?? {})])).map(key => (
+                    <div className="diffRow" key={key}><span>{FIELD_LABELS[key] || `Ek işlem alanı (${key})`}</span><div><small>Mevcut durum</small><strong>{formatValue(selectedRequest.old_values?.[key])}</strong></div><div><small>İşlem sonrası</small><strong>{formatValue(selectedRequest.new_values?.[key])}</strong></div></div>
+                  ))}
+                </div>
+                {!loading && selectedRequest.status === "pending" && (
                   <div className="requestActions">
-                    <button type="button" className="secondaryButton" aria-expanded={expanded} onClick={() => setExpandedId(expanded ? null : request.id)}>{expanded ? "Detayı Kapat" : "Detayı Gör"}</button>
-                    {request.status === "pending" ? <>
-                      <button type="button" className="rejectButton" disabled={processingId!==null} onClick={() => void processRequest(request, "reject")}>{isProcessing ? "İşleniyor..." : "Reddet"}</button>
-                      <button type="button" className="approveButton" disabled={processingId!==null} onClick={() => void processRequest(request, "approve")}>{isProcessing ? "İşleniyor..." : "Onayla"}</button>
-                    </> : null}
+                    <button type="button" className="approveButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "approve")}>{processingId ? "İşleniyor..." : selectedRequest.requested_status === "passive" ? "Onayla ve Pasife Al" : "Onayla"}</button>
+                    <button type="button" className="rejectButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "reject")}>Reddet</button>
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                )}
+                <small className="approvalReference">Talep No · {selectedRequest.id}</small>
+              </>
+            ) : <p>{loading ? "Talep yükleniyor." : "Görüntülenecek talep yok."}</p>}
+          </aside>
+        </div>
       </div>
     </main>
   );

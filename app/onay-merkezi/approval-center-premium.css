@@ -95,3 +95,61 @@
  .approvalPage .diffRow>span { grid-column:1/-1; font-weight:700; }
 }
 @media(prefers-reduced-motion:reduce) { .approvalPage * { scroll-behavior:auto!important; } }
+
+.approvalPage .approvalHeader { padding:10px 0; background:transparent; color:#142c4d; }
+.approvalPage .approvalHeader>div>span { color:#506783; }
+.approvalPage .headerActions a { background:#fff; border-color:#d4e0ef; color:#194b83; }
+.approvalPage .summaryGrid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.approvalPage .summaryCard { background:#edf5ff; color:#164581; }
+.approvalPage .summaryCard.pending { background:#fff7e8; color:#765010; }
+.approvalPage .summaryCard.approved { background:#e9f9f2; color:#176344; }
+.approvalPage .summaryCard.rejected { background:#fff0f2; color:#982c43; }
+.approvalPage .summaryCard.cancelled { background:#eef2f7; color:#405572; }
+.approvalPage .summaryCard[aria-pressed=true] { border-color:#508de5; }
+.approvalPage .summaryCard .summaryIcon { border-radius:50%; background:#ffffffa0; color:inherit; font-size:22px; }
+.approvalPage .approvalWorkspace { display:grid; grid-template-columns:minmax(0,1.85fr) minmax(280px,1fr); gap:16px; align-items:start; }
+.approvalPage .approvalQueue,
+.approvalPage .approvalDetail { min-width:0; padding:12px; background:white; border:1px solid #dce5f0; border-radius:14px; }
+.approvalPage .filterCard { grid-template-columns:repeat(3,minmax(0,1fr)); padding:0; border:0; margin-bottom:12px; }
+.approvalPage .searchField { grid-column:1/-1; }
+.approvalPage select { min-height:36px; max-width:100%; border:1px solid #d4e0ef; border-radius:8px; background:#fff; color:#142c4d; font:inherit; padding:4px 6px; }
+.approvalPage .approvalColumns,
+.approvalPage .approvalRow { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) max-content; gap:8px; align-items:center; padding:10px; text-align:left; }
+.approvalPage .approvalColumns { border-radius:8px; background:#eef2f8; font-size:12px; font-weight:750; }
+.approvalPage .approvalRows { list-style:none; margin:4px 0 0; padding:0; }
+.approvalPage .approvalRow { width:100%; min-height:58px; border:0; border-bottom:1px solid #e9eff6; border-radius:8px; color:inherit; box-shadow:none; }
+.approvalPage .approvalRow:hover,
+.approvalPage .approvalRow[aria-pressed=true] { background:#e2efff; }
+.approvalPage .rowIdentity { display:flex; gap:8px; align-items:center; min-width:0; }
+.approvalPage .rowIdentity small { display:block; color:#536883; overflow-wrap:anywhere; }
+.approvalPage .studentInitials { display:grid; flex:none; place-items:center; width:34px; height:34px; border-radius:50%; background:#d1e8ff; color:#145b9e; font-weight:800; }
+.approvalPage .approvalRow .moduleBadge { justify-self:start; overflow-wrap:anywhere; }
+.approvalPage .rowDate { font-size:11px; }
+.approvalPage .approvalPagination,
+.approvalPage .approvalPagination>div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.approvalPage .approvalPagination { font-size:12px; margin-top:12px; }
+.approvalPage .approvalPagination button { min-width:32px; min-height:34px; border:1px solid #d4e0ef; border-radius:7px; background:#f4f8ff; color:#1859a8; font-size:18px; }
+.approvalPage .approvalDetail { padding:16px; scroll-margin-top:16px; }
+.approvalPage .approvalDetail header { display:flex; gap:8px; justify-content:space-between; align-items:center; padding-bottom:10px; border-bottom:1px solid #e3ebf5; }
+.approvalPage .approvalDetail h2,
+.approvalPage .approvalDetail h3 { margin:0; font-size:17px; overflow-wrap:anywhere; }
+.approvalPage .approvalDetail h3 { margin-top:12px; }
+.approvalPage .approvalDetail h3 a { color:#165eb5; }
+.approvalPage .approvalDetail p { margin:4px 0; }
+.approvalPage .approvalDetail dl { margin:12px 0; }
+.approvalPage .approvalDetail dl div { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid #edf2f8; }
+.approvalPage .approvalDetail dd { margin:0; font-weight:650; text-align:right; }
+.approvalPage .approvalDetail .requestActions { display:grid; grid-template-columns:1fr 1fr; }
+.approvalPage .approvalDetail .approveButton { background:#087a4c; border-color:#087a4c; }
+.approvalPage .approvalReference { display:block; margin-top:12px; color:#566c86; overflow-wrap:anywhere; }
+@media(max-width:860px) {
+  .approvalPage .approvalWorkspace { grid-template-columns:1fr; }
+  .approvalPage .summaryGrid { grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); }
+}
+@media(max-width:520px) {
+  .approvalPage .approvalColumns { display:none; }
+  .approvalPage .approvalRow { grid-template-columns:minmax(0,1fr) max-content; }
+  .approvalPage .approvalRow .statusBadge { grid-column:2; grid-row:1; }
+  .approvalPage .rowDate { text-align:right; }
+  .approvalPage .filterCard { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

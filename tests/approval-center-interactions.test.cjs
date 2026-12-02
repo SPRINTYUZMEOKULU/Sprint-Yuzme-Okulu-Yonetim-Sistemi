@@ -9,9 +9,9 @@ const response=body=>({ok:true,text:async()=>JSON.stringify(body)});
 async function mount(props={}){const root=createRoot(document.getElementById('root'));await React.act(async()=>root.render(React.createElement(Approval,props)));return async()=>{await React.act(async()=>root.unmount())};}
 test('only one confirmed decision can be submitted while another request is processing',async()=>{
  let finish,posts=[],complete=false;global.fetch=async(url,options)=>{if(options.method==='GET')return response({ok:true,requests:complete?[{...request('one'),status:'approved'},request('two')]:[request('one'),request('two')]});posts.push(JSON.parse(options.body));return new Promise(resolve=>finish=()=>{complete=true;resolve(response({ok:true}))});};
- const close=await mount();try{window.confirm=()=>true;window.prompt=()=>'';const buttons=[...document.querySelectorAll('.approveButton')];await React.act(async()=>{buttons[0].click();buttons[0].click();buttons[1].click();});assert.equal(posts.length,1);assert.deepEqual(posts[0],{id:'one',source:'lesson_adjustment',action:'approve',review_note:null});assert.ok([...document.querySelectorAll('.approveButton,.rejectButton')].every(button=>button.disabled));await React.act(async()=>finish());assert.equal(document.querySelectorAll('.requestCard').length,1);assert.equal(document.querySelector('.subject').textContent,'two');}finally{await close();}
+ const close=await mount();try{window.confirm=()=>true;window.prompt=()=>'';const buttons=[...document.querySelectorAll('.approveButton')];await React.act(async()=>{buttons[0].click();buttons[0].click();});assert.equal(posts.length,1);assert.deepEqual(posts[0],{id:'one',source:'lesson_adjustment',action:'approve',review_note:null});assert.ok([...document.querySelectorAll('.approveButton,.rejectButton')].every(button=>button.disabled));await React.act(async()=>finish());assert.equal(document.querySelectorAll('.requestCard').length,1);assert.equal(document.querySelector('.subject').textContent,'two');}finally{await close();}
 });
-test('cancelled decisions and viewing legacy-plan details do not submit or fabricate approval history',async()=>{let writes=0;global.fetch=async(url,options)=>{if(options.method!=='GET')writes++;return response({ok:true,requests:[{...request('old'),metadata:{dated_plan_status:'missing'}}]});};const close=await mount();try{window.confirm=()=>false;window.prompt=()=>null;await React.act(async()=>document.querySelector('.approveButton').click());await React.act(async()=>document.querySelector('.rejectButton').click());assert.equal(writes,0);assert.equal(document.querySelector('.subject a').getAttribute('href'),'/ogrenciler/child-old');assert.ok(document.querySelector('.legacyPlanNotice summary'));await React.act(async()=>document.querySelector('.requestActions .secondaryButton').click());assert.ok(document.querySelector('.requestDetails'));assert.equal(writes,0);}finally{await close();}});
+test('cancelled decisions and viewing legacy-plan details do not submit or fabricate approval history',async()=>{let writes=0;global.fetch=async(url,options)=>{if(options.method!=='GET')writes++;return response({ok:true,requests:[{...request('old'),metadata:{dated_plan_status:'missing'}}]});};const close=await mount();try{window.confirm=()=>false;window.prompt=()=>null;await React.act(async()=>document.querySelector('.approveButton').click());await React.act(async()=>document.querySelector('.rejectButton').click());assert.equal(writes,0);assert.equal(document.querySelector('.approvalDetail h3 a').getAttribute('href'),'/ogrenciler/child-old');assert.ok(document.querySelector('.legacyPlanNotice summary'));assert.ok(document.querySelector('.requestDetails'));assert.equal(writes,0);}finally{await close();}});
 test('date filters include the entire Turkey calendar day regardless of the execution timezone',async()=>{global.fetch=async()=>response({ok:true,requests:[request('start','2026-11-12T21:00:00Z'),request('last','2026-11-13T20:59:59.999Z'),request('next','2026-11-13T21:00:00Z')]});const close=await mount();try{const dates=[...document.querySelectorAll('input[type=date]')];for(const input of dates){await React.act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(input,'2026-11-13');input.dispatchEvent(new window.Event('change',{bubbles:true}));input.dispatchEvent(new window.Event('input',{bubbles:true}));});}assert.deepEqual([...document.querySelectorAll('.subject')].map(el=>el.textContent),['start','last']);}finally{await close();}});
 
 test('approved WhatsApp drafts attach history to the selected student for a shared family phone', async () => {
@@ -40,7 +40,8 @@ test('approved WhatsApp drafts attach history to the selected student for a shar
     window.confirm = () => true;
     window.prompt = () => '';
     for (const index of [0, 1]) {
-      await React.act(async () => document.querySelectorAll('.requestCard .approveButton')[index].click());
+      await React.act(async () => document.querySelectorAll('.approvalRow')[index].click());
+      await React.act(async () => document.querySelector('.requestActions .approveButton').click());
       const link = document.querySelector('a[data-whatsapp-student-id]');
       assert.equal(link.dataset.whatsappStudentId, requests[index].student_id);
       link.addEventListener('click', event => event.preventDefault(), { once: true });
@@ -49,6 +50,27 @@ test('approved WhatsApp drafts attach history to the selected student for a shar
     assert.deepEqual(interactions.map(item => item.studentId), ['child-one', 'child-two']);
   } finally {
     cleanup();
+    await close();
+  }
+});
+
+test('page navigation shows the selected request and changing page size resets pagination', async () => {
+  const requests = Array.from({ length: 12 }, (_, index) => request(`student-${index + 1}`));
+  global.fetch = async () => response({ ok: true, requests });
+  const close = await mount();
+  try {
+    assert.equal(document.querySelectorAll('.approvalRow').length, 10);
+    await React.act(async () => document.querySelector('[aria-label="Sonraki sayfa"]').click());
+    assert.equal(document.querySelectorAll('.approvalRow').length, 2);
+    await React.act(async () => document.querySelectorAll('.approvalRow')[1].click());
+    assert.equal(document.querySelector('.approvalDetail h3').textContent, 'student-12');
+    const pageSize = document.querySelector('.approvalPagination select');
+    await React.act(async () => {
+      pageSize.value = '25';
+      pageSize.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    assert.equal(document.querySelectorAll('.approvalRow').length, 12);
+  } finally {
     await close();
   }
 });
