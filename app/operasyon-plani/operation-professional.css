@@ -573,3 +573,12 @@ details[open] > .opSessionSummary .opSessionChevron {
 @media (max-width: 520px) {
   .opSharedGroupSummary { flex-wrap: wrap; }
 }
+
+.opQuickActions > summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  color: #183652;
+  padding: 6px 0;
+}
+.opQuickActions[open] > summary { margin-bottom: 12px; }
