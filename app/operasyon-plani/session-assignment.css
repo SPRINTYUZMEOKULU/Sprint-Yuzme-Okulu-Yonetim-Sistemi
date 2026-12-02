@@ -15,3 +15,42 @@
 .opAssignmentDetails dt { font-size: 13px; color: #41546f; }
 .opAssignmentDetails dd { margin: 4px 0 0; font-weight: 700; }
 .opAssignmentError { color: #a21c24; }
+
+.opAssignmentPage { max-width: 980px; }
+.opAssignmentCard { box-shadow: 0 12px 32px #10213a0a; }
+.opAssignmentDate { margin: 20px 0 14px; }
+.opAssignmentFields input[type="date"] {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid #a6b6ca;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.opAssignmentDetails dl > div { padding: 12px 14px; border-radius: 10px; background: #f1f6fc; }
+.opAssignmentRoster { margin-top: 24px; border-top: 1px solid #dbe4ef; padding-top: 18px; }
+.opAssignmentRoster header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.opAssignmentRoster h3 { margin: 0; font-size: 18px; }
+.opAssignmentRoster header > span,
+.opAssignmentStudentCoach { background: #e5f0fc; color: #17497f; border-radius: 8px; padding: 4px 8px; font-size: 13px; }
+.opAssignmentRoster ul { padding: 0; margin: 12px 0 0; list-style: none; display: grid; gap: 8px; }
+.opAssignmentRoster li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 24px;
+  align-items: center;
+  padding: 12px 14px;
+  background: #f8fafd;
+  border: 1px solid #dbe4ef;
+  border-radius: 12px;
+}
+.opAssignmentStudent { display: grid; justify-items: start; gap: 4px; overflow-wrap: anywhere; }
+.opAssignmentStudent a { font-weight: 700; }
+.opAssignmentStudent small { color: #41546f; }
+.opAssignmentStudent small:empty { display: none; }
+@media (max-width: 600px) {
+  .opAssignmentRoster li { grid-template-columns: minmax(0, 1fr); }
+}

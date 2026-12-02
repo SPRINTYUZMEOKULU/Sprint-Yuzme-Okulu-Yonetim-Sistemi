@@ -15,6 +15,7 @@ import OperationStudentManager, {
 } from "./operation-student-manager";
 import StudentAssignmentSelect from "./student-assignment-select";
 import SessionAssignmentForm from "./session-assignment-form";
+import { attendanceRoster } from "@/lib/attendance/roster";
 import { isLessonDate, loadPersonnelSessions } from "@/lib/personnel/sessions";
 import SessionRosterPrintButton from "./session-roster-print-button";
 
@@ -306,6 +307,37 @@ async function saveFocusedAssignment(_: { error?: string; saved?: boolean }, for
   }
 }
 
+async function loadAssignmentRoster(db: Awaited<ReturnType<typeof createClient>>, organizationId: string,
+  session: Awaited<ReturnType<typeof loadPersonnelSessions>>[number], date: string) {
+  const [memberships, enrollments, assignments] = await Promise.all([
+    db.from("student_group_memberships").select("student_id,group_id,is_active")
+      .eq("organization_id", organizationId).eq("group_id", session.group_id).eq("is_active", true),
+    db.from("student_enrollments").select("id,student_id,group_id,status,start_date,planned_end_date,lesson_weekdays,created_at,updated_at,start_confirmation_required,actual_started_at,freeze_start_date,freeze_resume_date,freeze_restart_pending")
+      .eq("organization_id", organizationId).eq("group_id", session.group_id).in("status", ["active", "scheduled"]),
+    db.from("lesson_student_assignments").select("schedule_id,student_id,coach_id")
+      .eq("organization_id", organizationId).eq("group_id", session.group_id).eq("is_active", true)
+      .or(`schedule_id.eq.${session.id},schedule_id.is.null`),
+  ]);
+  if (memberships.error || enrollments.error || assignments.error) return null;
+  const ids = [...new Set((memberships.data || []).map((row) => row.student_id))];
+  if (!ids.length) return [];
+  const students = await db.from("students").select("id,first_name,last_name,student_number,status,swimming_level")
+    .eq("organization_id", organizationId).eq("is_deleted", false).in("id", ids);
+  if (students.error) return null;
+  const roster = attendanceRoster({
+    students: students.data || [],
+    enrollments: enrollments.data || [],
+    memberships: memberships.data || [],
+    compensationLessons: [],
+  }, session.group_id, session.id, date, session.weekday);
+  return roster.students.map((student) => {
+    const rows = (assignments.data || []).filter((row) => row.student_id === student.id);
+    const own = rows.find((row) => row.schedule_id === session.id);
+    const group = rows.find((row) => !row.schedule_id);
+    return { ...student, ownCoachId: own?.coach_id || "", groupCoachId: group?.coach_id || "" };
+  });
+}
+
 async function FocusedAssignment({ params, organizationId, date }: {
   params: SearchParams;
   organizationId: string;
@@ -345,6 +377,8 @@ async function FocusedAssignment({ params, organizationId, date }: {
   const regularSessions = sessions.filter((session) => !session.makeup_date && session.is_active)
     .sort((a, b) => a.start_time.localeCompare(b.start_time) || a.group.name.localeCompare(b.group.name, "tr"));
   const selectedAssignable = selected && regularSessions.some((session) => session.id === selected.id);
+  const roster = selected && selectedAssignable ? await loadAssignmentRoster(db, organizationId, selected, date) : null;
+  const coachOptions = coaches.map((coach) => ({ value: coach.id, label: nameById.get(coach.id) || "Eğitmen" }));
   const sessionLabel = (session: (typeof sessions)[number]) =>
     `${session.start_time.slice(0, 5)}–${session.end_time.slice(0, 5)} · ${session.branch.short_name || session.branch.name} · ${session.group.name}`;
   const roleNames = (role: string) => selected
@@ -365,6 +399,12 @@ async function FocusedAssignment({ params, organizationId, date }: {
           <p>{[formatDisplayDate(date), personName].filter(Boolean).join(" · ")}</p>
           {loadFailed ? <p role="alert">Seans veya personel listesi yüklenemedi. <Link href={assignmentUrl}>Tekrar deneyin</Link>.</p> : (
             <>
+              <form className="opAssignmentFields opAssignmentDate" action="/operasyon-plani">
+                <input type="hidden" name="atama" value="1" />
+                {params.personel ? <input type="hidden" name="personel" value={params.personel} /> : null}
+                <label>Ders tarihi<input type="date" name="tarih" defaultValue={date} required /></label>
+                <button type="submit">Seansları göster</button>
+              </form>
               <form className="opAssignmentFields" action="/operasyon-plani">
                 <input type="hidden" name="atama" value="1" />
                 <input type="hidden" name="tarih" value={date} />
@@ -387,6 +427,37 @@ async function FocusedAssignment({ params, organizationId, date }: {
                   <SessionAssignmentForm key={selected.id} action={saveFocusedAssignment} scheduleId={selected.id}
                     coaches={coaches.map((coach) => ({ id: coach.id, name: nameById.get(coach.id) || "Eğitmen" }))}
                     selectedCoachId={person?.auth_user_id || ""} />
+                  <section className="opAssignmentRoster" aria-labelledby="assignment-roster-title">
+                    <header>
+                      <h3 id="assignment-roster-title">Seans öğrencileri</h3>
+                      {roster && <span>{roster.length} öğrenci</span>}
+                    </header>
+                    {roster === null ? <p role="alert">Öğrenci listesi yüklenemedi. Sayfayı yenileyip tekrar deneyin.</p>
+                      : roster.length === 0 ? <p>Bu tarihte seansa kayıtlı normal ders öğrencisi bulunmuyor.</p>
+                      : <ul>{roster.map((student) => {
+                        const name = adSoyad(student);
+                        const assignedIds = [...new Set([student.ownCoachId, student.groupCoachId].filter(Boolean))];
+                        const effectiveCoach = assignedIds.length
+                          ? assignedIds.map((id) => nameById.get(id) || "Eğitmen kaydı eşleşmedi").join(", ")
+                          : roleNames("coach");
+                        return <li key={student.id}>
+                          <div className="opAssignmentStudent">
+                            <Link href={`/ogrenciler/${student.id}`}>{name}</Link>
+                            <small>{[student.student_number && `No. ${student.student_number}`, student.swimming_level].filter(Boolean).join(" · ")}</small>
+                            <span className="opAssignmentStudentCoach">{effectiveCoach}</span>
+                          </div>
+                          <StudentAssignmentSelect
+                            action={ogrenciAta}
+                            name="coach_id"
+                            value={student.ownCoachId}
+                            label={`${name} için seans eğitmeni`}
+                            emptyLabel={"Öğrenciye özel seans ataması yok"}
+                            options={coachOptions}
+                            fields={{ schedule_id: selected.id, student_id: student.id, group_id: selected.group_id, branch_id: selected.branch_id }}
+                          />
+                        </li>;
+                      })}</ul>}
+                  </section>
                 </section>
               ) : null}
             </>
@@ -594,6 +665,7 @@ async function ogrenciAta(formData: FormData) {
 
   revalidatePath(`/ogrenciler/${studentId}`);
   revalidatePath("/operasyon-plani");
+  revalidatePath("/personel-puantaj");
   revalidatePath("/yoklama");
   revalidatePath("/");
 }
