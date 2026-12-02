@@ -233,10 +233,15 @@ export function buildEsmmTestSend(companyTaxCode: string, d: EsmmTestDraft) {
           ["VatTaxAmount", l.vatTaxAmount],
           ["VatTaxRate", l.vatTaxRate],
           ["VatTaxableAmount", l.vatTaxableAmount],
-          ["WitholdingTaxAmount", l.witholdingTaxAmount],
-          ...(l.witholdingTaxCode.trim() ? [["WitholdingTaxCode", l.witholdingTaxCode.trim()]] : []),
-          ["WitholdingTaxRate", l.witholdingTaxRate],
-          ["WitholdingTaxableAmount", l.witholdingTaxableAmount],
+          // İşNet omits line withholding fields when the amount is zero.
+          ...(cents(l.witholdingTaxAmount) > 0
+            ? [
+                ["WitholdingTaxAmount", l.witholdingTaxAmount],
+                ["WitholdingTaxCode", l.witholdingTaxCode.trim()],
+                ["WitholdingTaxRate", l.witholdingTaxRate],
+                ["WitholdingTaxableAmount", l.witholdingTaxableAmount],
+              ]
+            : []),
         ]
           .map(([k, v]) => tag(k, v, "b"))
           .join("")}</b:ESMMDetail>`,
