@@ -24,6 +24,7 @@ type Props = {
   groups: Group[];
   schedules: Schedule[];
   memberCounts: Record<string, number>;
+  initialCancellation?: { date: string; branchId: string; schedules: Record<string, string> };
   participation: { students: {id: string; name: string}[]; memberships: {student_id: string; group_id: string}[]; enrollments: any[]; plans: any[] };
 };
 
@@ -48,17 +49,19 @@ function formatDate(value?: string | null) {
   return y && m && d ? `${d}.${m}.${y}` : value;
 }
 
-export default function LessonOperationsClient({ branches, groups, schedules, memberCounts: totalMemberCounts, participation }: Props) {
+export default function LessonOperationsClient({ branches, groups, schedules, memberCounts: totalMemberCounts, participation, initialCancellation }: Props) {
   const [startingMessages, setStartingMessages] = useState<StartingCancellationMessage[]>([]);
   const [startingStatus, setStartingStatus] = useState("");
   const [startingPrepared, setStartingPrepared] = useState(false);
   const [preparingStarting, setPreparingStarting] = useState(false);
-  const [branchId, setBranchId] = useState("");
-  const [groupId, setGroupId] = useState("");
-  const [groupIds, setGroupIds] = useState<string[]>([]);
-  const [sourceSchedules, setSourceSchedules] = useState<Record<string, string>>({});
-  const [scheduleId, setScheduleId] = useState("");
-  const [cancelledDate, setCancelledDate] = useState("");
+  const initialSchedules = initialCancellation?.schedules || {};
+  const initialGroups = Object.keys(initialSchedules);
+  const [branchId, setBranchId] = useState(initialCancellation?.branchId || "");
+  const [groupId, setGroupId] = useState(initialGroups.length === 1 ? initialGroups[0] : "");
+  const [groupIds, setGroupIds] = useState<string[]>(initialGroups.length > 1 ? initialGroups : []);
+  const [sourceSchedules, setSourceSchedules] = useState<Record<string, string>>(initialSchedules);
+  const [scheduleId, setScheduleId] = useState(initialSchedules[initialGroups[0]] || "");
+  const [cancelledDate, setCancelledDate] = useState(initialCancellation?.date || "");
   const [reason, setReason] = useState("Havuz / tesis kaynaklı kapanış");
   const [description, setDescription] = useState("");
   const [mode, setMode] = useState<Mode>("append_end");

@@ -861,7 +861,7 @@ export async function getAttendanceForDate(
       };
     }
 
-    const { data, error } = await supabase
+    const [{ data, error }, plan] = await Promise.all([supabase
       .from("attendance_records")
       .select(
         "id, student_id, enrollment_id, group_id, schedule_id, coach_id, lesson_date, status, coach_note, recorded_by, updated_by, edited_at, created_at, updated_at"
@@ -869,7 +869,11 @@ export async function getAttendanceForDate(
       .eq("organization_id", organizationId)
       .eq("group_id", input.groupId)
       .eq("schedule_id", input.scheduleId)
-      .eq("lesson_date", input.lessonDate);
+      .eq("lesson_date", input.lessonDate),
+      supabase.rpc("get_published_operation_plan", {
+        p_schedule_id: input.scheduleId, p_lesson_date: input.lessonDate,
+      }).maybeSingle(),
+    ]);
 
     if (error) {
       return {
@@ -882,6 +886,7 @@ export async function getAttendanceForDate(
     return {
       ok: true,
       records: data || [],
+      publishedPlan: plan.error ? undefined : plan.data as { lane_label: string | null } | null,
       message: data?.length
         ? "Kayıtlı yoklama yüklendi."
         : "Bu tarih için henüz yoklama alınmamış.",
