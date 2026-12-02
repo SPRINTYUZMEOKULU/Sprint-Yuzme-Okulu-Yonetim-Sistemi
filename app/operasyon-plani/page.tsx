@@ -354,13 +354,23 @@ async function loadAssignmentRoster(db: Awaited<ReturnType<typeof createClient>>
   }, session.group_id, session.id, date, gunNo(date));
   const cancelledIds = new Set((cancellations.data || []).map((row) => row.student_id));
   const rosterIds = new Set(roster.students.filter((student) => !cancelledIds.has(student.id)).map((student) => student.id));
-  return (students.data || []).filter((student) => rosterIds.has(student.id) || statuses.has(student.id))
+  const memberIds = new Set((memberships.data || []).map((member) => member.student_id));
+  const frozenIds = new Set((enrollments.data || []).filter((enrollment) =>
+    enrollment.freeze_start_date && date >= enrollment.freeze_start_date &&
+    (enrollment.freeze_restart_pending || (enrollment.freeze_resume_date && date < enrollment.freeze_resume_date)) &&
+    enrollmentIncludesScheduleDay(enrollment, gunNo(date))
+  ).map((enrollment) => enrollment.student_id));
+  const registrationState = (student: { id: string; status: string }) =>
+    student.status === "passive" ? "Pasif" : frozenIds.has(student.id) ? "Donduruldu" : null;
+  return (students.data || []).filter((student) => rosterIds.has(student.id) || statuses.has(student.id) ||
+      (daily && !session.makeup_date && memberIds.has(student.id) && registrationState(student)))
     .sort((a, b) => adSoyad(a).localeCompare(adSoyad(b), "tr")).map((student) => {
     const rows = (assignments.data || []).filter((row) => row.student_id === student.id);
     const own = rows.find((row) => row.schedule_id === session.id);
     const group = rows.find((row) => !row.schedule_id);
     return { ...student, ownCoachId: own?.coach_id || "", groupCoachId: group?.coach_id || "",
-      attendanceStatus: statuses.get(student.id), makeup: roster.compensationIds.has(student.id) };
+      attendanceStatus: statuses.get(student.id), makeup: roster.compensationIds.has(student.id),
+      registrationState: registrationState(student), expected: rosterIds.has(student.id) && !registrationState(student) };
   });
 }
 
@@ -420,29 +430,35 @@ async function DailyPlan({ organizationId, date, branchId, onlyPresent }: { orga
             part !== session.branch.name && part !== session.branch.short_name && !/^\d{2}:\d{2}$/.test(part)).join(" · ");
           const presentStudents = students?.filter((student) =>
             student.attendanceStatus === "present" || student.attendanceStatus === "compensation");
-          const visibleStudents = onlyPresent ? presentStudents : students;
+          const pausedStudents = students?.filter((student) => student.registrationState);
+          const visibleStudents = onlyPresent ? presentStudents : students?.filter((student) => !student.registrationState);
+          const studentRows = (rows: NonNullable<typeof students>) => <ul className="opDayStudents">{rows.map((student) => {
+            const coachIds = [...new Set([student.ownCoachId, student.groupCoachId].filter(Boolean))];
+            const individual = coachIds.length ? [...new Set(coachIds.map(resolveCoach))].join(", ") : null;
+            return <li key={student.id}>
+              <div><Link href={`/ogrenciler/${student.id}`}>{adSoyad(student)}</Link>
+                {individual && individual !== mainCoach && <small>{individual}</small>}
+              </div>
+              <span className="opDayRegistration">{student.registrationState || (student.expected ? "Devam ediyor" : "Geçmiş kayıt")}</span>
+              <span className={`opDayStatus opDayStatus-${student.attendanceStatus || "pending"}`}>
+                {attendanceLabels[student.attendanceStatus] || (student.registrationState ? "—" : student.makeup ? "Telafi planlandı" : "Yoklama bekliyor")}
+              </span>
+            </li>;
+          })}</ul>;
           return <article key={session.id} className="opDayCard">
             <header>
               <p className="opDayTime">{saatGoster(session.start_time)}–{saatGoster(session.end_time)} · {session.branch.short_name || session.branch.name}</p>
               <h2>{groupName || session.group.name}{session.makeup_date ? " · Telafi seansı" : ""}</h2>
               <p className="opDayCoach">{mainCoach ? `Ana eğitmen · ${mainCoach}` : "Ana eğitmen eksik"}</p>
-              {students && <p className="opDayCounts">{students.length} öğrenci <span>{presentStudents?.length ?? 0} geldi</span></p>}
+              {students && <p className="opDayCounts">{students.filter((student) => student.expected).length} devam eden <span>{presentStudents?.length ?? 0} geldi</span></p>}
             </header>
             {students === null ? <p className="opDayEmpty" role="alert">Öğrenci listesi yüklenemedi.</p>
               : !visibleStudents?.length ? <p className="opDayEmpty">{onlyPresent ? "Bu seansta geldi olarak kaydedilen öğrenci yok." : "Bu seansta öğrenci görünmüyor."}</p>
-              : <ul className="opDayStudents">{visibleStudents.map((student) => {
-                const coachIds = [...new Set([student.ownCoachId, student.groupCoachId].filter(Boolean))];
-                const individual = coachIds.length ? [...new Set(coachIds.map(resolveCoach))].join(", ") : null;
-                return <li key={student.id}>
-                  <div><Link href={`/ogrenciler/${student.id}`}>{adSoyad(student)}</Link>
-                    {individual && individual !== mainCoach && <small>{individual}</small>}
-                    {!individual && !mainCoach && <small>Eğitmen atanmamış</small>}
-                  </div>
-                  <span className={`opDayStatus opDayStatus-${student.attendanceStatus || "pending"}`}>
-                    {attendanceLabels[student.attendanceStatus] || (student.makeup ? "Telafi planlandı" : "Yoklama bekliyor")}
-                  </span>
-                </li>;
-              })}</ul>}
+              : <><div className="opDayColumnNames" aria-hidden="true"><span>Öğrenci</span><span>Kayıt durumu</span><span>Yoklama</span></div>{studentRows(visibleStudents)}</>}
+            {!onlyPresent && !!pausedStudents?.length && <details className="opDayPaused">
+              <summary>Pasif ve dondurulanlar ({pausedStudents.length})</summary>
+              {studentRows(pausedStudents)}
+            </details>}
             <footer>
               {!session.makeup_date && <Link href={`/operasyon-plani?atama=1&tarih=${date}&seans=${session.id}`}>Eğitmen ata</Link>}
               <Link href={`/yoklama?date=${date}&scheduleId=${session.id}`}>Yoklamayı aç</Link>
