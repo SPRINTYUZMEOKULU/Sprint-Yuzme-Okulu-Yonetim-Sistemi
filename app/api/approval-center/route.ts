@@ -79,6 +79,7 @@ type UnifiedApprovalRequest = {
   reviewed_by_name?: string | null;
   reviewed_at?: string | null;
   review_note?: string | null;
+  staff_note?: string | null;
   applied_at?: string | null;
 
   student: StudentInfo | null;
@@ -421,7 +422,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (action !== "approve" && action !== "reject") {
+    const followUp = action === "cancel" || action === "note";
+    if (action !== "approve" && action !== "reject" && !followUp) {
       return NextResponse.json(
         {
           ok: false,
@@ -453,6 +455,35 @@ export async function POST(request: NextRequest) {
 
     const actorId = profile?.id ?? user.id;
     const actorName = profile?.full_name ?? user.email ?? "Yönetici";
+
+    if (followUp && source !== "student_status") {
+      if (!profile?.organization_id || !["owner", "admin"].includes(profile.role ?? "")) {
+        return NextResponse.json({ ok: false, error: "Yönetici yetkisi gerekiyor." }, { status: 403 });
+      }
+      const { data, error } = await attendanceOperationsDb().rpc("follow_up_locked_approval", {
+        p_actor: actorId, p_request: id, p_source: source, p_action: action, p_note: reviewNote,
+      });
+      if (error || !data) {
+        const status = ({ "42501": 403, P0002: 404, "40001": 409, "22023": 400, "22P02": 400 } as Record<string, number>)[error?.code ?? ""] ?? 500;
+        if (status === 500) console.error("Approval follow-up failed:", error);
+        return NextResponse.json({ ok: false, error: status === 500 ? "Talep işlemi tamamlanamadı." : error?.message }, { status });
+      }
+      if (data.student_id) revalidateStudentSurfaces(data.student_id);
+      if (action === "cancel") {
+        try {
+          const notification = await publishEventNotification({
+            organization_id: profile.organization_id, category: "approvals", notification_type: "approval_cancelled",
+            include_requester: data.requested_by, title: data.title, body: `${actorName} talebi iptal etti.`,
+            severity: "warning", source_type: source, source_id: id, student_id: data.student_id,
+            target_path: `/onay-merkezi?status=cancelled&requestId=${id}`, push_requested: true, created_by: actorId,
+          });
+          if (notification.error) console.error("Approval cancellation notification failed:", notification.error);
+        } catch (notificationError) {
+          console.error("Approval cancellation notification failed:", notificationError);
+        }
+      }
+      return NextResponse.json({ ok: true, action: action === "cancel" ? "cancelled" : "noted", id, source, message: `${data.title}.` });
+    }
 
     /* =====================================================
        MERKEZİ approval_requests TALEBİ
@@ -1203,23 +1234,29 @@ export async function POST(request: NextRequest) {
       }
 
       const approved = action === "approve";
+      const cancelled = action === "cancel";
+      const decision = approved ? "approved" : cancelled ? "cancelled" : "rejected";
       revalidateStudentSurfaces(data.student_id);
+
+      if (action === "note") {
+        return NextResponse.json({ ok: true, action: "noted", id, source, message: `${data.title}.` });
+      }
 
       try {
         const { error: notificationError } = await publishEventNotification({
           organization_id: profile.organization_id,
           category: "approvals",
-          notification_type: approved ? "student_status_approved" : "student_status_rejected",
+          notification_type: `student_status_${decision}`,
           include_requester: data.requested_by,
           title: data.title,
           body: approved
             ? `${data.student_name} öğrencisinin durum değişikliği ${actorName} tarafından onaylandı.`
-            : `${actorName} tarafından reddedildi.`,
+            : `${actorName} tarafından ${cancelled ? "iptal edildi" : "reddedildi"}.`,
           severity: approved ? "success" : "warning",
           student_id: data.student_id,
           source_type: "student_status",
           source_id: id,
-          target_path: approved ? `/ogrenciler/${data.student_id}` : "/onay-merkezi?status=rejected",
+          target_path: approved ? `/ogrenciler/${data.student_id}` : `/onay-merkezi?status=${decision}&requestId=${id}`,
           push_requested: true,
           created_by: actorId,
         });
@@ -1230,7 +1267,7 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         ok: true,
-        action: approved ? "approved" : "rejected",
+        action: decision,
         source,
         id,
         student_id: data.student_id,
@@ -2025,6 +2062,7 @@ export async function GET(request: NextRequest) {
           reviewed_by_name: item.reviewed_by_name ?? null,
           reviewed_at: item.reviewed_at ?? null,
           review_note: item.review_note ?? null,
+          staff_note: item.staff_note ?? null,
           applied_at: item.applied_at ?? null,
           student,
           recipient_phone: recipient.phone,
@@ -2100,6 +2138,7 @@ export async function GET(request: NextRequest) {
           reviewed_by: item.reviewed_by ?? null,
           reviewed_at: item.reviewed_at ?? null,
           review_note: item.review_note ?? null,
+          staff_note: item.staff_note ?? null,
           student,
           recipient_phone: recipient.phone,
           recipient_type: recipient.type,
@@ -2165,8 +2204,10 @@ export async function GET(request: NextRequest) {
             lesson_count: item.lesson_count ?? null,
           },
           metadata: {dated_plan_status:item.request_type==="individual_compensation"&&item.status==="approved"?(datedPlans.error?"unavailable":plannedRequestIds.has(item.id)?"planned":"missing"):null},
-          reviewed_by:item.approved_by||null,
-          reviewed_at:item.approved_at||null,
+          reviewed_by: item.cancelled_by ?? item.approved_by ?? null,
+          reviewed_at: item.cancelled_at ?? item.approved_at ?? null,
+          review_note: item.cancellation_note ?? null,
+          staff_note: item.staff_note ?? null,
           status: item.status ?? "pending",
           requested_by: item.requested_by ?? null,
           requested_at: item.requested_at ?? null,

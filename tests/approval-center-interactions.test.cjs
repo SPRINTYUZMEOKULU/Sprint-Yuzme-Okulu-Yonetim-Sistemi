@@ -74,3 +74,35 @@ test('page navigation shows the selected request and changing page size resets p
     await close();
   }
 });
+
+test('student request note keeps the request pending and cancellation moves it to history', async () => {
+  let item = { ...request('one'), source: 'student_status', request_type: 'deactivate' };
+  const submitted = [];
+  global.fetch = async (_, options) => {
+    if (options.method === 'POST') {
+      const body = JSON.parse(options.body);
+      submitted.push(body);
+      if (body.action === 'note') item = { ...item, staff_note: body.review_note };
+      else item = { ...item, status: 'cancelled', review_note: body.review_note };
+    }
+    return response({ ok: true, requests: [item] });
+  };
+  const close = await mount({ canManageStudentRequests: true });
+  const action = label => [...document.querySelectorAll('.requestActions button')].find(button => button.textContent === label);
+  try {
+    window.prompt = () => 'Yönetim notu';
+    await React.act(async () => action('Not Ekle').click());
+    assert.match(document.querySelector('.requestDetails').textContent, /Yönetim notu/);
+    assert.ok(action('Talebi İptal Et'));
+    window.prompt = () => 'Talep geri çekildi';
+    await React.act(async () => action('Talebi İptal Et').click());
+    assert.equal(document.querySelectorAll('.approvalRow').length, 0);
+    const cancelledTab = [...document.querySelectorAll('.statusTabs button')].find(button => button.textContent.startsWith('İptal Edilen'));
+    await React.act(async () => cancelledTab.click());
+    assert.match(document.querySelector('.requestDetails').textContent, /Yönetim notu.*Talep geri çekildi/);
+    assert.equal(action('Talebi İptal Et'), undefined);
+    assert.deepEqual(submitted.map(body => body.action), ['note', 'cancel']);
+  } finally {
+    await close();
+  }
+});

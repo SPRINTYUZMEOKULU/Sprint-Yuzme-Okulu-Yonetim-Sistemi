@@ -50,6 +50,7 @@ type ApprovalRequest = {
   reviewed_by_name?: string | null;
   reviewed_at?: string | null;
   review_note?: string | null;
+  staff_note?: string | null;
   applied_at?: string | null;
   student: StudentInfo | null;
   recipient_phone?: string | null;
@@ -193,7 +194,7 @@ async function readJsonSafely(response: Response) {
   }
 }
 
-export default function ApprovalCenterClientV2({initialStatus,initialRequestId,initialStudentId}:{initialStatus?:string;initialRequestId?:string;initialStudentId?:string}) {
+export default function ApprovalCenterClientV2({initialStatus,initialRequestId,initialStudentId,canManageStudentRequests=false}:{initialStatus?:string;initialRequestId?:string;initialStudentId?:string;canManageStudentRequests?:boolean}) {
   const processingRef=useRef(false);
   const [focused,setFocused]=useState(Boolean(initialRequestId||initialStudentId));
   const [allRequests, setAllRequests] = useState<ApprovalRequest[]>([]);
@@ -287,10 +288,21 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
   const pageRequests = visibleRequests.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const selectedRequest = pageRequests.find(request => `${request.source}:${request.id}` === selectedId) ?? pageRequests[0];
 
-  async function processRequest(request: ApprovalRequest, action: "approve" | "reject") {
+  async function processRequest(request: ApprovalRequest, action: "approve" | "reject" | "cancel" | "note") {
     if(processingRef.current)return;
     let reviewNote = "";
-    if (action === "reject") {
+    if (action === "cancel" || action === "note") {
+      const note = window.prompt(
+        action === "cancel" ? "Talebi iptal etme gerekçesini yazınız:" : "Yönetici notunu yazınız:",
+        action === "note" ? request.staff_note || "" : "",
+      );
+      if (note === null) return;
+      reviewNote = note.trim();
+      if (!reviewNote) {
+        window.alert("Lütfen bir açıklama yazın.");
+        return;
+      }
+    } else if (action === "reject") {
       const note = window.prompt(`${getRequestLabel(request)} talebini reddetme gerekçesini yazınız:`);
       if (note === null) return;
       reviewNote = note.trim();
@@ -464,7 +476,8 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
                 {(selectedRequest.reason || selectedRequest.description) && <div className="requestReason"><strong>Açıklama</strong><br/>{selectedRequest.reason || selectedRequest.description}</div>}
                 {selectedRequest.metadata?.dated_plan_status === "missing" && <details className="legacyPlanNotice"><summary>Telafi planı kontrol edilmeli</summary><p>Bu eski onayın tarihli telafi planı bulunmuyor. Telafi adedini ve uygulanacağı dönemi kontrol edin.</p></details>}
                 <div className="requestDetails">
-                  {selectedRequest.review_note && <p>Yönetici notu · {selectedRequest.review_note}</p>}
+                  {selectedRequest.staff_note && <p>Yönetici notu · {selectedRequest.staff_note}</p>}
+                  {selectedRequest.review_note && <p>Karar notu · {selectedRequest.review_note}</p>}
                   {Array.from(new Set([...Object.keys(selectedRequest.old_values ?? {}), ...Object.keys(selectedRequest.new_values ?? {})])).map(key => (
                     <div className="diffRow" key={key}><span>{FIELD_LABELS[key] || `Ek işlem alanı (${key})`}</span><div><small>Mevcut durum</small><strong>{formatValue(selectedRequest.old_values?.[key])}</strong></div><div><small>İşlem sonrası</small><strong>{formatValue(selectedRequest.new_values?.[key])}</strong></div></div>
                   ))}
@@ -473,6 +486,10 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
                   <div className="requestActions">
                     <button type="button" className="approveButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "approve")}>{processingId ? "İşleniyor..." : selectedRequest.requested_status === "passive" ? "Onayla ve Pasife Al" : "Onayla"}</button>
                     <button type="button" className="rejectButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "reject")}>Reddet</button>
+                    {canManageStudentRequests && (selectedRequest.source === "student_status" || selectedRequest.request_type === "enrollment_freeze" || selectedRequest.request_type === "individual_compensation") && <>
+                      <button type="button" className="secondaryButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "cancel")}>Talebi İptal Et</button>
+                      <button type="button" className="secondaryButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "note")}>{selectedRequest.staff_note ? "Notu Düzenle" : "Not Ekle"}</button>
+                    </>}
                   </div>
                 )}
                 <small className="approvalReference">Talep No · {selectedRequest.id}</small>

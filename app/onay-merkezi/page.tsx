@@ -22,7 +22,7 @@ export default async function ApprovalCenterPage({ searchParams }: { searchParam
 
   return (
     <>
-      <ApprovalCenterClient initialStatus={params.status} initialRequestId={params.archiveRequestId||params.requestId} initialStudentId={params.studentId} key={`${params.archiveRequestId||params.requestId||params.studentId||"all"}:${params.status||"pending"}`} />
+      <ApprovalCenterClient canManageStudentRequests={canPermanentlyDelete} initialStatus={params.status} initialRequestId={params.archiveRequestId||params.requestId} initialStudentId={params.studentId} key={`${params.archiveRequestId||params.requestId||params.studentId||"all"}:${params.status||"pending"}`} />
 
       {canPermanentlyDelete ? (
         <div className="approvalDangerLauncher">
