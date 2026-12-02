@@ -5,7 +5,6 @@ import { IsnetEsmmTestClient, IsnetEsmmError, type EsmmTestDraft } from "@/lib/i
 import { revalidatePath } from "next/cache";
 
 const TEST_COMPANIES = new Set(["4810173324"]);
-const PREVIOUS_TEST_NUMBERS = new Set(["DTR2026000000002", "AAB2026000000539"]);
 const DOC_NUMBER=/^[A-Z]{3}20[0-9]{11}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refresh=()=>revalidatePath("/fatura-merkezi/esmm-test");
@@ -15,11 +14,11 @@ async function actor(){
  if(!profile.organization_id||!profile.is_active||!["owner","admin"].includes(profile.base_role)) throw new Error(forbidden);
  return profile;
 }
-function sampleTestDraft(companyCode:string,ettn:string,externalDocumentNumber:string,documentNumber:string):EsmmTestDraft{
+function sampleTestDraft(companyCode:string,ettn:string,externalDocumentNumber:string):EsmmTestDraft{
  // No real student, customer, payment, issuer tax data, or production credential.
  const now=new Date(Date.now()+3*60*60*1000).toISOString().slice(0,19)+"+03:00";
  return {
- ettn,externalDocumentNumber,documentNumber,documentDate:now,createdDate:now,
+ ettn,externalDocumentNumber,documentNumber:"",documentDate:now,createdDate:now,
  note:"SADECE ISNET TEST ORTAMI / GERCEK MAKBUZ DEGIL",
  receiver:{taxCode:companyCode,name:"ISNET SENTETIK TEST ALICISI",address:"Ornek Test Sokak No 1",city:"Ankara",town:"Cankaya",taxOffice:"",email:"test@example.invalid"},
  lines:[{
@@ -34,19 +33,17 @@ function sampleTestDraft(companyCode:string,ettn:string,externalDocumentNumber:s
  totalVatAmount:"20.00",totalWitholdingAmount:"0.00"
  };
 }
-export async function submitEsmmSandbox(companyCode:string,documentNumber:string,confirmed:boolean){
+export async function submitEsmmSandbox(companyCode:string,requestEttn:string,confirmed:boolean){
  const p=await actor();
- if(!confirmed||!TEST_COMPANIES.has(companyCode)||!DOC_NUMBER.test(documentNumber))
-   return {ok:false,message:"Yalnızca yetkili İşNet test firması ve yeni bir TEST makbuz numarasıyla açık onay verilerek işlem başlatılabilir."};
- if(PREVIOUS_TEST_NUMBERS.has(documentNumber))
-   return {ok:false,message:"Bu makbuz numarası önceki İşNet testinde kullanıldı. Geçerli ve kullanılmamış bir test numarası girin."};
+ if(!confirmed||!TEST_COMPANIES.has(companyCode)||!UUID.test(requestEttn))
+   return {ok:false,message:"Test firması, ETTN veya gönderim onayı geçersiz."};
  const db=documentAdmin();
- const {data,error}=await db.rpc("reserve_isnet_esmm_sandbox_test",{
-  p_org:p.organization_id,p_actor:p.id,p_test_company:companyCode,p_document_no:documentNumber
+ const {data,error}=await db.rpc("reserve_isnet_esmm_sandbox_auto_test",{
+  p_org:p.organization_id,p_actor:p.id,p_test_company:companyCode,p_ettn:requestEttn
  });
  const row=Array.isArray(data)?data[0]:null;
  if(error||!row?.ok||!UUID.test(row.run_ettn||"")){
-  const known:Record<string,string>={document_already_tested:"Bu test makbuz numarası daha önce kullanılmış. Aynısını göndermeyin.",daily_limit:"Bir günlük üç sentetik test sınırına ulaşıldı.",unauthorized:forbidden,invalid_test_parameters:"Test firma veya yeni test makbuz numarası geçersiz."};
+  const known:Record<string,string>={document_already_tested:"Bu ETTN daha önce kullanıldı. Test kaydını sorgulayın.",daily_limit:"Bir günlük üç sentetik test sınırına ulaşıldı.",unauthorized:forbidden,invalid_test_parameters:"Test firması veya ETTN geçersiz."};
   return {ok:false,message:known[row?.result_code]||"Test rezervasyonu oluşturulamadı. Hiçbir belge gönderilmedi."};
  }
  const runId=String(row.run_id),ettn=String(row.run_ettn),external=String(row.run_external);
@@ -55,7 +52,7 @@ export async function submitEsmmSandbox(companyCode:string,documentNumber:string
    .eq("organization_id",p.organization_id).eq("id",runId).eq("state","reserved").select("id").maybeSingle();
  if(started.error||!started.data) return {ok:false,runId,message:"Test kimliği ayrıldı ancak gönderim kilidi açılamadı. Yeniden gönderim yapmayın; aynı test kaydını inceleyin."};
  try{
-  const result=await new IsnetEsmmTestClient(companyCode).send(sampleTestDraft(companyCode,ettn,external,documentNumber));
+  const result=await new IsnetEsmmTestClient(companyCode).send(sampleTestDraft(companyCode,ettn,external));
   const update=await db.from("isnet_esmm_sandbox_runs").update({state:"send_confirmed",provider_document_number:result.documentNumber})
     .eq("organization_id",p.organization_id).eq("id",runId).eq("state","send_started").select("id").maybeSingle();
   refresh();

@@ -22,7 +22,7 @@ export default async function EsmmSandboxPage(){
   <section style={{border:"1px solid #e4d7aa",borderRadius:14,padding:18,marginTop:18,background:"#fffaf0"}}>
    <h2>Canlı geçiş için ayrı onay gerekiyor</h2>
    <p>TEST sonucu yalnızca <strong>“GibRaporuKabulEtti”</strong> olursa başarılı sayılabilir. Sağlayıcıdan alınan PDF ve XML'nin kimliği ayrıca doğrulanmalı, ardından kabul edilen XML, gerçek mükellef kimliği ve statik çıkış IP'si İşNet ile paylaşılmalıdır. Bu ekran canlı gönderim veya otomatik tekrar yapmaz.</p>
-   <p>Test seri/numara kuralı için İşNet'in verdiği yetkili TEST numarasını kullanın. Eski DTR2026000000002 veya AAB2026000000539 numaralarını ve eski ETTN'leri yeniden kullanmayın.</p>
+   <p>İşNet makbuz numarasını otomatik atar. Gönderimden sonra aynı ETTN ile durumu sorgulayın.</p>
   </section>
  </main>;
 }
