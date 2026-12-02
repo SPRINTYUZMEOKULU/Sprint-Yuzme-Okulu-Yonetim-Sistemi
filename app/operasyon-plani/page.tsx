@@ -411,7 +411,7 @@ async function DailyPlan({ organizationId, date, branchId }: { organizationId: s
         {cards.map(({ session, students }) => {
           const coaches = [...session.coaches].filter(([, role]) => role === "coach").map(([id]) => resolveCoach(id));
           const mainCoach = [...new Set(coaches)].join(", ");
-          const groupName = session.group.name.split(" · ").filter((part) =>
+          const groupName = String(session.group.name).split(" · ").filter((part) =>
             part !== session.branch.name && part !== session.branch.short_name && !/^\d{2}:\d{2}$/.test(part)).join(" · ");
           const present = students?.filter((student) => student.attendanceStatus === "present" || student.attendanceStatus === "compensation").length;
           return <article key={session.id} className="opDayCard">
