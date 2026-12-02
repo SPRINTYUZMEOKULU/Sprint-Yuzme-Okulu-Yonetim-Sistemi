@@ -1220,9 +1220,15 @@ export async function POST(request: NextRequest) {
           .from("student_status_change_requests")
           .update({
             status: "rejected",
+            reviewed_by: actorId,
+            reviewed_at: new Date().toISOString(),
+            review_note: reviewNote,
           })
           .eq("id", id)
-          .eq("status", "pending");
+          .eq("organization_id", organizationId)
+          .eq("status", "pending")
+          .select("id")
+          .single();
 
         if (rejectError) {
           return NextResponse.json(
@@ -1389,9 +1395,15 @@ export async function POST(request: NextRequest) {
         .from("student_status_change_requests")
         .update({
           status: "approved",
+          reviewed_by: actorId,
+          reviewed_at: new Date().toISOString(),
+          review_note: reviewNote,
         })
         .eq("id", id)
-        .eq("status", "pending");
+        .eq("organization_id", organizationId)
+        .eq("status", "pending")
+        .select("id")
+        .single();
 
       if (requestUpdateError) {
         return NextResponse.json(
@@ -1500,6 +1512,8 @@ export async function POST(request: NextRequest) {
           notificationError
         );
       }
+
+      revalidateStudentSurfaces(studentId);
 
       return NextResponse.json({
         ok: true,
