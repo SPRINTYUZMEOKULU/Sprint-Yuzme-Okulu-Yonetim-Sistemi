@@ -289,7 +289,14 @@ export async function POST(request: NextRequest) {
     const schedule = (await loadPersonnelSessions(ctx.admin, ctx.organizationId, dateKey)).find((row) => row.id === scheduleId);
     if (!schedule) return NextResponse.json({ error: "Bu ders bugün için aktif değil." }, { status: 400 });
     if (!schedule.coaches.has(ctx.staff.id) && !schedule.coaches.has(ctx.user.id)) {
-      return NextResponse.json({ error: "Bu ders size atanmış değil." }, { status: 403 });
+      const { data: students, error } = await ctx.admin.from("lesson_student_assignments")
+        .select("student_id")
+        .eq("organization_id", ctx.organizationId).eq("is_active", true)
+        .in("coach_id", [ctx.staff.id, ctx.user.id]).not("student_id", "is", null)
+        .or(`schedule_id.eq.${schedule.id},and(schedule_id.is.null,group_id.eq.${schedule.group_id})`)
+        .limit(1);
+      if (error) throw error;
+      if (!students?.length) return NextResponse.json({ error: "Bu ders size atanmış değil." }, { status: 403 });
     }
 
     const startMinutes = minutes(schedule.start_time);
