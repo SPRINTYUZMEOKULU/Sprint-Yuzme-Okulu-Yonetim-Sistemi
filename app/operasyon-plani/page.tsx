@@ -191,11 +191,10 @@ function CoachLabels({ groupCoachName, sessionCoachName, backupCoachName }: Coac
   return (
     <span style={coachLabelsStyle}>
       <span>
-        Grup eğitmeni: <strong>{groupCoachName || "Atanmamış"}</strong>
+        {sessionCoachName || groupCoachName
+          ? <>Ana eğitmen <strong>{sessionCoachName || groupCoachName}</strong></>
+          : <strong className="opUnassignedCoach">Ana eğitmen eksik</strong>}
       </span>
-      {sessionCoachName && (
-        <span>Seans eğitmeni: <strong>{sessionCoachName}</strong></span>
-      )}
       {backupCoachName && (
         <span>Yedek eğitmen: <strong>{backupCoachName}</strong></span>
       )}
@@ -1523,11 +1522,20 @@ export default async function OperasyonPlaniPage({
             adSoyad(a).localeCompare(adSoyad(b), "tr")
           );
 
+        const coachByStudent = new Map<string, string>();
+        for (const assignment of studentAssignments) {
+          if (!assignment.coach_id || !assignment.student_id) continue;
+          if (assignment.schedule_id === slotSchedule.id ||
+            (!assignment.schedule_id && assignment.group_id === slotSchedule.group_id && !coachByStudent.has(assignment.student_id))) {
+            coachByStudent.set(assignment.student_id, assignment.coach_id);
+          }
+        }
         return {
           scheduleId: slotSchedule.id,
+          individualCount: dayStudents.filter((student: any) => coachByStudent.has(student.id)).length,
           groupName: slotGroup?.name || "Grup Atanmamış",
           capacity: Number(slotGroup?.capacity || 0),
-          students: dayStudents,
+          students: dayStudents.map((student: any) => ({ ...student, individualCoachName: coachName(coachByStudent.get(student.id)) })),
           ...scheduleCoaches(slotSchedule),
         };
       });
@@ -2065,9 +2073,9 @@ export default async function OperasyonPlaniPage({
         {params.kapsam !== "tumu" && sharedSlots.length > 0 ? (
           <section id="ortak-seanslar" style={dailySharedSectionStyle}>
             <div style={dailySharedHeaderStyle}>
-              <h2 style={dailySharedTitleStyle}>Ortak Seanslar</h2>
+              <h2 style={dailySharedTitleStyle}>Aynı Saatteki Gruplar</h2>
               <span style={dailySharedCountStyle}>
-                {sharedSlots.length} ortak saat
+                {sharedSlots.length} saat dilimi
               </span>
             </div>
 
@@ -2083,7 +2091,7 @@ export default async function OperasyonPlaniPage({
                     </span>
                     <span style={dailySharedSummaryRightStyle}>
                       <b>{slot.groups.length} grup</b>
-                      <small>{slot.totalStudents} öğrenci</small>
+                      <small>{slot.totalStudents} öğrenci · Grupları gör</small>
                     </span>
                   </summary>
 
@@ -2110,26 +2118,27 @@ export default async function OperasyonPlaniPage({
                             group: item.groupName,
                           }))
                         )}
-                        label="Ortak Seans Çıktısı"
+                        label="Bu saatteki grupları yazdır"
                       />
                     </div>
 
                     {slot.groups.map((groupRow: any) => (
                       <details key={groupRow.scheduleId} style={dailySharedGroupStyle}>
-                        <summary style={dailySharedGroupSummaryStyle}>
+                        <summary className="opSharedGroupSummary" style={dailySharedGroupSummaryStyle}>
                           <span>
                             <strong style={{ display: "block", overflowWrap: "anywhere" }}>
                               {groupRow.groupName.startsWith(`${slot.branchName} · `)
                                 ? groupRow.groupName.slice(slot.branchName.length + 3)
                                 : groupRow.groupName}
                             </strong>
-                            <small>
-                              {groupRow.students.length}
-                              {groupRow.capacity ? ` / ${groupRow.capacity}` : ""} öğrenci
-                            </small>
+                            <span className="opSharedGroupStats">
+                              <strong>{groupRow.students.length ? `${groupRow.students.length} öğrenci` : "Öğrenci yok"}</strong>
+                              {groupRow.capacity > 0 && <span>Kapasite {groupRow.capacity} kişi</span>}
+                              {groupRow.individualCount > 0 && <span>{groupRow.individualCount} öğrencide özel eğitmen ataması</span>}
+                            </span>
                             <CoachLabels {...groupRow} />
                           </span>
-                          <span style={dailySharedOpenStyle}>Öğrenciler ⌄</span>
+                          <span style={dailySharedOpenStyle}>Grubu aç ⌄</span>
                         </summary>
 
                         <div style={dailySharedStudentListStyle}>
@@ -2138,8 +2147,13 @@ export default async function OperasyonPlaniPage({
                               Yoklamaya Git
                             </Link>
                             <Link style={dailySharedStudentLinkStyle} href={`/operasyon-plani?tarih=${slot.date}&kapsam=gun&seans=${groupRow.scheduleId}#seans-plani`}>
-                              Seans İşlemleri
+                              Grup işlemleri
                             </Link>
+                            {canEdit ? (
+                              <Link style={dailySharedStudentLinkStyle} href={`/operasyon-plani?atama=1&tarih=${slot.date}&seans=${groupRow.scheduleId}`}>
+                                Eğitmen ata
+                              </Link>
+                            ) : null}
                             {canEdit ? (
                               <form action={ortakSeansModuAyarla}>
                                 <input type="hidden" name="schedule_id" value={groupRow.scheduleId} />
@@ -2180,6 +2194,9 @@ export default async function OperasyonPlaniPage({
                                     {adSoyad(student)}
                                   </strong>
                                   <small style={dailySharedStudentMetaStyle}>
+                                    {student.individualCoachName || groupRow.primaryCoachName || "Eğitmen atanmamış"}
+                                  </small>
+                                  <small style={dailySharedStudentMetaStyle}>
                                     {student.swimming_level || "Seviye yok"}
                                     {" · "}
                                     {student.age !== null ? `${student.age} yaş` : "Yaş bilgisi yok"}
@@ -2197,7 +2214,7 @@ export default async function OperasyonPlaniPage({
                             ))
                           ) : (
                             <div style={smallEmptyStyle}>
-                              Bu gün için seçili öğrenci yok.
+                              Bu grupta bu gün için öğrenci görünmüyor.
                             </div>
                           )}
                         </div>
@@ -2482,7 +2499,8 @@ export default async function OperasyonPlaniPage({
 
                       <div className="opSessionMeta opSessionStudentMetric" style={sessionStudentMetricStyle}>
                         <span style={sessionSummaryLabelStyle}>ÖĞRENCİ</span>
-                        <strong style={sessionStudentValueStyle}>{groupStudents.length}{capacity ? ` / ${capacity}` : ""}</strong>
+                        <strong style={sessionStudentValueStyle}>{groupStudents.length}</strong>
+                        {capacity > 0 && <small style={sessionSummarySubStyle}>Kapasite {capacity} kişi</small>}
                       </div>
 
                       <div className="opSessionLevels" style={sessionLevelWrapStyle}>
@@ -2570,12 +2588,7 @@ export default async function OperasyonPlaniPage({
                         </span>
 
                         <strong>
-                          {
-                            groupStudents.length
-                          }
-                          /
-                          {capacity ||
-                            "—"}
+                          {capacity > 0 ? `${capacity} kişi` : "Belirtilmemiş"}
                         </strong>
 
                         {capacity >
