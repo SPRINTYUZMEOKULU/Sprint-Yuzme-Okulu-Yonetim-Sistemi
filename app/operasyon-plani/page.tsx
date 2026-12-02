@@ -391,14 +391,14 @@ async function DailyPlan({ organizationId, date, branchId, onlyPresent }: { orga
     <UstGezinme />
     <main className="opDay">
       <header className="opDayHeader">
-        <div><h1>Operasyon Planı</h1><p>{GUNLER[gunNo(date)]} · {formatDisplayDate(date)}</p></div>
+        <div><h1>Günlük Gruplar</h1><p>{GUNLER[gunNo(date)]} · {formatDisplayDate(date)}</p></div>
         <nav aria-label="Plan görünümleri">
-          <Link href={`/operasyon-plani?kapsam=hafta&tarih=${date}`}>Haftalık plan</Link>
+          <Link href={`/operasyon-plani?kapsam=gun&tarih=${date}`}>Operasyon Planı</Link>
           <Link href={`/operasyon-plani?kapsam=tumu&tarih=${date}`}>Öğrenci yönetimi</Link>
         </nav>
       </header>
       <form className="opDayFilters" action="/operasyon-plani">
-        <input type="hidden" name="kapsam" value="gun" />
+        <input type="hidden" name="kapsam" value="gruplar" />
         <label>Ders tarihi<input required name="tarih" type="date" defaultValue={date} /></label>
         <label>Şube<select name="sube" defaultValue={branchId || ""}>
           <option value="">Tüm şubeler</option>
@@ -965,7 +965,7 @@ export default async function OperasyonPlaniPage({
     return <FocusedAssignment params={params} organizationId={organizationId} date={selectedDate} />;
   }
 
-  if ((!params.kapsam || params.kapsam === "gun") &&
+  if ((params.kapsam === "gruplar" || (params.kapsam === "gun" && params.yoklama === "gelen")) &&
     ["owner", "admin", "branch_manager"].includes(profile.role) &&
     !params.seans && !params.gorunum && !params.grup && !params.saat && !params.egitmen && !params.yas && !params.seviye) {
     return <DailyPlan organizationId={organizationId} date={selectedDate} branchId={params.sube} onlyPresent={params.yoklama === "gelen"} />;
@@ -1754,6 +1754,16 @@ export default async function OperasyonPlaniPage({
           </div>
 
           <div style={topButtonsStyle}>
+            {canEdit && (
+              <>
+                <Link href={`/operasyon-plani?${new URLSearchParams({ kapsam: "gruplar", tarih: selectedDate, ...(params.sube ? { sube: params.sube } : {}) })}`} style={secondaryButtonStyle}>
+                  Günlük Gruplar
+                </Link>
+                <Link href="/tesis-sezon-yonetimi" style={secondaryButtonStyle}>
+                  Sezon Kapanışı ve Dondurma
+                </Link>
+              </>
+            )}
             {canEdit ? (
               <Link
                 href="/ders-programi"

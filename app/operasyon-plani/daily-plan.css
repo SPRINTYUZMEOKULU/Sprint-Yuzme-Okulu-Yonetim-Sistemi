@@ -1,5 +1,5 @@
 .opDay {
-  max-width: 1480px;
+  max-width: 1240px;
   margin: auto;
   padding: clamp(16px, 3vw, 36px);
   color: #132741;
@@ -36,7 +36,7 @@
   min-width: 0;
 }
 .opDayFilters button { background: #164d88; border-color: #164d88; color: #fff; cursor: pointer; }
-.opDayGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; align-items: start; }
+.opDayGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .opDayCard { min-width: 0; border: 1px solid #dbe5ef; border-radius: 14px; background: #fff; overflow: hidden; }
 .opDayCard header { padding: 15px 16px; background: #f4f8fc; }
 .opDayCard h2 { margin: 5px 0; font-size: 17px; overflow-wrap: anywhere; }
@@ -45,7 +45,7 @@
 .opDayCoach { color: #475569; }
 .opDayCounts span { margin-left: 10px; color: #17633a; }
 .opDayStudents { margin: 0; padding: 0; list-style: none; }
-.opDayStudents li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 16px; border-top: 1px solid #edf2f7; }
+.opDayStudents li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 110px); align-items: start; gap: 10px; padding: 9px 16px; border-top: 1px solid #edf2f7; }
 .opDayStudents li > div { min-width: 0; overflow-wrap: anywhere; }
 .opDayStudents a { font-weight: 700; }
 .opDayStudents small { display: block; margin-top: 3px; color: #475569; }
@@ -55,3 +55,11 @@
 .opDayEmpty { padding: 12px 16px; color: #475569; }
 .opDayCard footer { border-top: 1px solid #dbe5ef; padding: 8px 16px; }
 .opDayCard footer a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 700; }
+
+@media (max-width: 820px) {
+  .opDayGrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .opDayFilters label, .opDayFilters button { flex: 1 1 100%; }
+  .opDayStudents li { grid-template-columns: minmax(0, 1fr) minmax(0, 90px); }
+}
