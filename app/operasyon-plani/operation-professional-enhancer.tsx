@@ -12,7 +12,7 @@ export default function OperationProfessionalEnhancer() {
     if (!root) return;
 
     const enhance = () => {
-      const articles = Array.from(root.querySelectorAll("article"));
+      const articles = Array.from(root.querySelectorAll("article:not(.opDayCard)"));
 
       for (const article of articles) {
         if (article.classList.contains("sprintSessionCard")) continue;

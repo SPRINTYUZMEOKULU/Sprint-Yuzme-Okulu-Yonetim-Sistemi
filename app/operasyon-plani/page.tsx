@@ -1762,11 +1762,6 @@ export default async function OperasyonPlaniPage({
               Operasyon Planı
             </h1>
 
-            <p style={subtitleStyle}>
-              Havuz, saat, seans, grup,
-              eğitmen ve öğrencilerinizi
-              tek ekrandan görün ve yönetin.
-            </p>
           </div>
 
           <div style={topButtonsStyle}>
@@ -1790,13 +1785,6 @@ export default async function OperasyonPlaniPage({
             ) : null}
 
             <Link
-              href="/yoklama"
-              style={secondaryButtonStyle}
-            >
-              Yoklama
-            </Link>
-
-            <Link
               href="/"
               style={secondaryButtonStyle}
             >
@@ -1805,33 +1793,21 @@ export default async function OperasyonPlaniPage({
           </div>
         </section>
 
-        <section style={operationCenterStyle}>
-          <div style={operationCenterHeaderStyle}>
-            <div>
-              <div style={operationCenterEyebrowStyle}>HIZLI OPERASYON MERKEZİ</div>
-              <strong style={operationCenterTitleStyle}>Bugünün ders ve tesis işlemleri</strong>
-              <p style={operationCenterTextStyle}>Havuz kapanışı, yapılmayan ders, telafi ve yeniden başlangıç işlemlerini buradan yönetin. Yapılan işlemler merkezi ders bakiyesine otomatik yansır.</p>
-            </div>
-            <span style={liveBadgeStyle}>● CANLI</span>
-          </div>
+        <details className="opQuickActions" style={operationCenterStyle}>
+          <summary>Yoklama, ders iptali ve telafi</summary>
           <div style={operationActionGridStyle}>
-            <Link href="/tesis-sezon-yonetimi" style={operationActionPrimaryStyle}>
-              <span style={{ ...operationIconStyle, ...operationIconPrimaryStyle }}><Icons.branch /></span>
-              <span style={operationActionTextStyle}><b>Havuz / Tesis İşlemleri</b><small>Kapat · hakkı dondur · yeniden başlat · aktar</small></span>
-              <span style={operationArrowStyle}>→</span>
-            </Link>
             <Link href="/ders-operasyonlari" style={operationActionStyle}>
               <span style={operationIconStyle}><Icons.calendar /></span>
               <span style={operationActionTextStyle}><b>Ders Yapılmadı / Telafi</b><small>Seans iptali · hak düşme · telafi planla</small></span>
               <span style={operationArrowStyle}>→</span>
             </Link>
-            <Link href="/yoklama" style={operationActionStyle}>
+            <Link href={`/yoklama?date=${selectedDate}`} style={operationActionStyle}>
               <span style={operationIconStyle}><Icons.check /></span>
               <span style={operationActionTextStyle}><b>Yoklama</b><small>Katılımı kaydet · merkezi bakiyeyi güncelle</small></span>
               <span style={operationArrowStyle}>→</span>
             </Link>
           </div>
-        </section>
+        </details>
 
         {/* =================================================
             GÖRÜNÜM / FİLTRE KONTROLÜ
@@ -1840,7 +1816,7 @@ export default async function OperasyonPlaniPage({
         <section className="opControlPanel" style={controlPanelStyle}>
           <div style={scopeSwitchStyle}>
             <Link
-              href={`/operasyon-plani?tarih=${selectedDate}&kapsam=hafta`}
+              href={`/operasyon-plani?${new URLSearchParams({ tarih: selectedDate, kapsam: "hafta", ...(params.sube ? { sube: params.sube } : {}) })}`}
               style={
                 planScope === "hafta"
                   ? scopeButtonActiveStyle
@@ -1857,7 +1833,7 @@ export default async function OperasyonPlaniPage({
             </Link>
 
             <Link
-              href={`/operasyon-plani?tarih=${selectedDate}&kapsam=gun`}
+              href={`/operasyon-plani?${new URLSearchParams({ tarih: selectedDate, kapsam: "gun", ...(params.sube ? { sube: params.sube } : {}) })}`}
               style={
                 planScope === "gun"
                   ? scopeButtonActiveStyle
@@ -1874,7 +1850,7 @@ export default async function OperasyonPlaniPage({
             </Link>
 
             <Link
-              href={`/operasyon-plani?tarih=${selectedDate}&gorunum=ogrenci&kapsam=tumu`}
+              href={`/operasyon-plani?${new URLSearchParams({ tarih: selectedDate, kapsam: "tumu", gorunum: "ogrenci", ...(params.sube ? { sube: params.sube } : {}) })}`}
               style={
                 planScope === "tumu"
                   ? scopeButtonActiveStyle
@@ -1891,21 +1867,6 @@ export default async function OperasyonPlaniPage({
             </Link>
           </div>
 
-          <div className="opControlHeader" style={controlPanelHeaderStyle}>
-            <div>
-              <strong style={controlPanelTitleStyle}>Plan özeti</strong>
-              <p style={controlPanelTextStyle}>
-                Haftalık veya günlük kapsamı seçin; yaş, seviye, havuz, saat, eğitmen ve grup ayrımlarını aşağıdaki filtrelerden yönetin.
-              </p>
-            </div>
-            <span style={controlDateBadgeStyle}>
-              {planScope === "hafta"
-                ? "Haftalık aktif plan"
-                : planScope === "tumu"
-                  ? "Tüm aktif kursiyerler"
-                  : `${GUNLER[selectedWeekday]} · ${selectedDate.split("-").reverse().join(".")}`}
-            </span>
-          </div>
         </section>
 
         {/* =================================================
@@ -3529,10 +3490,6 @@ const scopeIconActiveStyle = { background:"rgba(255,255,255,.16)", border:"1px s
 const scopeButtonActiveStyle = { ...scopeButtonStyle, borderColor:"#1769e8", background:"linear-gradient(135deg,#1769e8 0%,#0f5fd8 100%)", color:"#fff", boxShadow:"0 8px 18px rgba(23,105,232,.18)" } as const;
 
 const controlPanelStyle = { background:"#fff", border:"1px solid #d9e4f2", borderRadius:18, padding:14, marginBottom:12 } as const;
-const controlPanelHeaderStyle = { display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, marginBottom:10, flexWrap:"wrap" } as const;
-const controlPanelTitleStyle = { fontSize:15, color:"#13233f" } as const;
-const controlPanelTextStyle = { margin:"3px 0 0", color:"#718096", fontSize:11 } as const;
-const controlDateBadgeStyle = { fontSize:11, fontWeight:800, color:"#1769e8", background:"#eef5ff", padding:"7px 9px", borderRadius:10 } as const;
 const filterDetailsStyle = { background:"#fff", border:"1px solid #d9e4f2", borderRadius:18, marginBottom:14, overflow:"hidden" } as const;
 const filterSummaryStyle = { display:"flex", justifyContent:"space-between", alignItems:"center", gap:10, padding:"14px 16px", cursor:"pointer", color:"#13233f", fontSize:13 } as const;
 const filterSummaryTextStyle = { color:"#7a899f", fontWeight:500 } as const;
@@ -3540,16 +3497,9 @@ const filterSummaryBadgeStyle = { fontSize:10, fontWeight:800, color:"#1769e8", 
 const filterPanelCompactStyle: React.CSSProperties = { display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(155px,1fr))", gap:10, alignItems:"end", background:"#fff", padding:16, border:0, borderTop:"1px solid #edf2f8", borderRadius:0, margin:0, boxShadow:"none" };
 
 const operationCenterStyle = { background: "#fff", border: "1px solid #d9e4f2", borderRadius: 20, padding: 18, marginBottom: 18, boxShadow: "0 8px 28px rgba(31,76,135,.06)" } as const;
-const operationCenterHeaderStyle = { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 14 } as const;
-const operationCenterEyebrowStyle = { fontSize: 10, fontWeight: 900, letterSpacing: ".12em", color: "#1769e8", marginBottom: 5 } as const;
-const operationCenterTitleStyle = { display: "block", fontSize: 18, color: "#13233f" } as const;
-const operationCenterTextStyle = { margin: "6px 0 0", color: "#65758d", fontSize: 12, lineHeight: 1.45, maxWidth: 720 } as const;
-const liveBadgeStyle = { flexShrink: 0, fontSize: 10, fontWeight: 900, color: "#16824b", background: "#eaf8f0", border: "1px solid #ccebd9", padding: "7px 9px", borderRadius: 999 } as const;
 const operationActionGridStyle = { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12 } as const;
 const operationActionStyle = { minHeight: 78, display: "flex", alignItems: "center", gap: 12, textDecoration: "none", background: "#fbfdff", border: "1px solid #dce7f5", borderRadius: 15, padding: "13px 14px", color: "#13233f", boxShadow:"0 4px 14px rgba(15,23,42,.035)" } as const;
-const operationActionPrimaryStyle = { ...operationActionStyle, background: "linear-gradient(135deg,#1769e8 0%,#0f5fd8 100%)", borderColor: "#1769e8", color: "#fff", boxShadow:"0 8px 20px rgba(23,105,232,.18)" } as const;
 const operationIconStyle = { width: 40, height: 40, borderRadius: 11, display: "grid", placeItems: "center", background: "#eaf3ff", color:"#1769e8", border:"1px solid #d8e8fb", flexShrink: 0 } as const;
-const operationIconPrimaryStyle = { background:"rgba(255,255,255,.16)", color:"#fff", border:"1px solid rgba(255,255,255,.22)" } as const;
 const operationActionTextStyle = { display:"flex", minWidth:0, flexDirection:"column", gap:3, lineHeight:1.25 } as const;
 const operationArrowStyle = { marginLeft: "auto", fontSize: 20, fontWeight: 800 } as const;
 
@@ -3589,11 +3539,6 @@ const titleStyle: React.CSSProperties = {
   letterSpacing: "-0.8px",
 };
 
-const subtitleStyle: React.CSSProperties = {
-  margin: "7px 0 0",
-  color: "#64748b",
-  fontSize: 14,
-};
 
 const topButtonsStyle: React.CSSProperties = {
   display: "flex",
