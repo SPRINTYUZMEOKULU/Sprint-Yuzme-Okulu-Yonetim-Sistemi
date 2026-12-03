@@ -1,3 +1,4 @@
+import { paymentCancellationBlock } from "@/lib/payments/cancellation";
 import { publishEnrollmentFreeze } from "@/lib/messaging/publish-enrollment-freeze";
 import { enrollmentFreezeMessage } from "@/lib/messaging/enrollment-freeze-message";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
@@ -861,31 +862,48 @@ export async function POST(request: NextRequest) {
           );
         }
 
+        const { data: payment, error: paymentError } = await supabase
+          .from("student_payments")
+          .select("id,student_id,enrollment_id,payment_status,cancelled_at,payment_installment_id")
+          .eq("id", appliedEntityId)
+          .eq("organization_id", organizationId)
+          .maybeSingle();
+        if (paymentError || !payment) {
+          return NextResponse.json({ ok: false, error: "Ödeme kaydı doğrulanamadı." }, { status: 409 });
+        }
+        // A retry can finish the approval if the payment update already succeeded.
+        if (!payment.cancelled_at && payment.payment_status !== "cancelled") {
+          const blocked = await paymentCancellationBlock(organizationId, payment);
+          if (blocked) return NextResponse.json({ ok: false, error: blocked }, { status: 409 });
+        }
+
         const cancellationReason =
           typeof newValues.cancellation_reason === "string"
             ? newValues.cancellation_reason
             : approvalRequest.reason ?? "Yönetici onayı ile iptal edildi.";
 
-        const { error: applyError } = await supabase
-          .from("student_payments")
-          .update({
-            payment_status: "cancelled",
-            cancellation_reason: cancellationReason,
-            cancelled_by: actorId,
-            cancelled_at: decidedAt,
-          })
-          .eq("id", appliedEntityId)
-          .eq("organization_id", organizationId);
+        if (!payment.cancelled_at && payment.payment_status !== "cancelled") {
+          const { data: cancelled, error: applyError } = await supabase
+            .from("student_payments")
+            .update({
+              payment_status: "cancelled",
+              cancellation_reason: cancellationReason,
+              cancelled_by: actorId,
+              cancelled_at: decidedAt,
+            })
+            .eq("id", appliedEntityId)
+            .eq("organization_id", organizationId)
+            .eq("payment_status", payment.payment_status)
+            .is("cancelled_at", null)
+            .select("id")
+            .maybeSingle();
 
-        if (applyError) {
-          return NextResponse.json(
-            {
-              ok: false,
-              error: "Ödeme iptali uygulanamadı.",
-              details: applyError.message,
-            },
-            { status: 500 }
-          );
+          if (applyError || !cancelled) {
+            return NextResponse.json(
+              { ok: false, error: "Ödeme iptali uygulanamadı. Kaydı yenileyip kontrol edin." },
+              { status: 409 },
+            );
+          }
         }
       } else if (requestType === "cash_handover_approve") {
         if (!appliedEntityId) {

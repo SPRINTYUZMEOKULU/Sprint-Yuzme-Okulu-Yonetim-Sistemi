@@ -51,7 +51,7 @@ export async function loadStudentPaymentCenter(organizationId: string, studentId
     includeHistory ? supabase
       .from("student_payments")
       .select(
-        "id,organization_id,student_id,enrollment_id,amount,currency,payment_method,payment_status,description,received_at,created_at,cash_handover_status,cancelled_at",
+        "id,organization_id,student_id,enrollment_id,amount,currency,payment_method,payment_status,description,received_at,created_at,cash_handover_status,cancelled_at,cancellation_reason,payment_installment_id",
       )
       .eq("organization_id", organizationId)
       .eq("student_id", studentId)
@@ -114,9 +114,20 @@ export async function loadStudentPaymentCenter(organizationId: string, studentId
     packageInfo = packageResult.data;
   }
 
-  const allPayments = (paymentsResult.data || []).filter(
-    (row: any) => !row.cancelled_at && row.payment_status !== "cancelled",
-  );
+  const allPayments = paymentsResult.data || [];
+  const paymentIds = allPayments.map((row) => row.id);
+  const pendingCancellationIds = new Set<string>();
+  if (paymentIds.length) {
+    const { data, error } = await supabase.from("approval_requests")
+      .select("entity_id")
+      .eq("organization_id", organizationId)
+      .eq("request_type", "payment_cancel")
+      .eq("entity_type", "student_payment")
+      .eq("status", "pending")
+      .in("entity_id", paymentIds);
+    if (error) throw error;
+    for (const row of data ?? []) pendingCancellationIds.add(row.entity_id);
+  }
 
   const historicalEnrollmentIds = [
     ...new Set(
@@ -257,7 +268,11 @@ export async function loadStudentPaymentCenter(organizationId: string, studentId
         method: row.payment_method || "other",
         description: row.description || null,
         receivedAt: row.received_at || row.created_at || null,
-        status: row.payment_status || "received",
+        status: row.cancelled_at ? "cancelled" : row.payment_status || "received",
+        cancellationReason: row.cancellation_reason || null,
+        cancellationPending: pendingCancellationIds.has(row.id),
+        canCancel: !row.cancelled_at && isReceivedPayment(row.payment_status) &&
+          !row.payment_installment_id && !extraPaymentIds.has(row.id),
         cashHandoverStatus: row.cash_handover_status || null,
         periodStartDate: period?.start_date || null,
         periodEndDate: period?.planned_end_date || null,

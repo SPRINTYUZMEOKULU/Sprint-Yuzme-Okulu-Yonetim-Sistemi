@@ -14,7 +14,10 @@ async function paymentCenter(requested=''){
   student_payment_installments:[
    {plan_id:'next-plan',student_id:'child',organization_id:'org',enrollment_id:'next',amount:1000,paid_amount:1000,status:'paid',due_date:'2026-10-22'},
    {plan_id:'next-plan',student_id:'child',organization_id:'org',enrollment_id:'next',amount:5000,paid_amount:0,status:'pending',due_date:'2026-11-05'}],
+  approval_requests:[
+   {entity_id:'advance',entity_type:'student_payment',organization_id:'org',request_type:'payment_cancel',status:'pending'}],
   student_payments:[
+   {id:'cancelled-payment',student_id:'child',organization_id:'org',enrollment_id:'next',amount:5000,payment_status:'received',cancelled_at:'2026-10-26',cancellation_reason:'Yanlış tutar'},
    {id:'old-payment',student_id:'child',organization_id:'org',enrollment_id:'current',amount:6000,payment_status:'completed'},
    {id:'advance',student_id:'child',organization_id:'org',enrollment_id:'next',amount:1000,payment_status:'completed'},
    {id:'pending',student_id:'child',organization_id:'org',enrollment_id:'next',amount:5000,payment_status:'pending'}]};
@@ -51,4 +54,17 @@ test('payment center includes saved renewal notes with period dates even without
   {id:'next-renewal',note:'Sonraki dönem notu',startDate:'2026-10-22',plannedEndDate:'2026-11-17'},
   {id:'past-renewal',note:'Geçmiş dönem notu',startDate:'2026-08-22',plannedEndDate:'2026-09-17'},
  ]);
+});
+
+
+test('cancelled payments stay in history without reducing the balance, and pending cancellations remain received', async () => {
+ const {body}=await paymentCenter('next');
+ const cancelled=body.payments.find(row=>row.id==='cancelled-payment');
+ const pending=body.payments.find(row=>row.id==='advance');
+ assert.equal(cancelled.status,'cancelled');
+ assert.equal(cancelled.cancellationReason,'Yanlış tutar');
+ assert.equal(cancelled.canCancel,false);
+ assert.equal(pending.cancellationPending,true);
+ assert.equal(body.enrollment.totalReceived,1000);
+ assert.equal(body.enrollment.remainingPayment,5000);
 });

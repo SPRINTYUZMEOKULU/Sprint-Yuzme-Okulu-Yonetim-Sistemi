@@ -4,6 +4,7 @@ import { publishEventNotification } from "@/lib/notifications/publish-event";
 import { revalidatePath } from "next/cache";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 
+import { paymentCancellationBlock } from "@/lib/payments/cancellation";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 
@@ -1307,7 +1308,7 @@ export async function requestPaymentCancellation(
     const { data: payment, error } = await supabase
       .from("student_payments")
       .select(
-        "id,student_id,enrollment_id,amount,payment_method,payment_status,cash_handover_status,cancelled_at",
+        "id,student_id,enrollment_id,amount,payment_method,payment_status,cash_handover_status,cancelled_at,payment_installment_id",
       )
       .eq("id", paymentId)
       .eq("organization_id", organizationId)
@@ -1320,12 +1321,8 @@ export async function requestPaymentCancellation(
       };
     }
 
-    if (payment.cancelled_at || payment.payment_status === "cancelled") {
-      return {
-        ok: false,
-        message: "Bu ödeme zaten iptal edilmiş.",
-      };
-    }
+    const blocked = await paymentCancellationBlock(organizationId, payment);
+    if (blocked) return { ok: false, message: blocked };
 
     const rule = await getApprovalRule(
       supabase,
@@ -1355,7 +1352,7 @@ export async function requestPaymentCancellation(
         },
       });
 
-      if (rule.dashboard_notification || rule.push_notification) {
+      if (!request.alreadyExists && (rule.dashboard_notification || rule.push_notification)) {
         await addSystemNotification(supabase, {
           organizationId,
           createdBy: profile.id,
@@ -1391,7 +1388,7 @@ export async function requestPaymentCancellation(
 
     const now = new Date().toISOString();
 
-    const { error: cancelError } = await supabase
+    const { data: cancelled, error: cancelError } = await supabase
       .from("student_payments")
       .update({
         payment_status: "cancelled",
@@ -1400,13 +1397,21 @@ export async function requestPaymentCancellation(
         cancelled_at: now,
       })
       .eq("id", paymentId)
-      .eq("organization_id", organizationId);
+      .eq("organization_id", organizationId)
+      .eq("payment_status", payment.payment_status)
+      .is("cancelled_at", null)
+      .select("id")
+      .maybeSingle();
 
     if (cancelError) {
       return {
         ok: false,
         message: `Ödeme iptal edilemedi: ${cancelError.message}`,
       };
+    }
+
+    if (!cancelled) {
+      return { ok: false, message: "Ödeme durumu değişti. Ödeme geçmişini yenileyip kontrol edin." };
     }
 
     if (rule.dashboard_notification || rule.push_notification) {

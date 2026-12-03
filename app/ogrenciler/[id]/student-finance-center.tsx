@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   createStudentPayment,
+  requestPaymentCancellation,
   updatePaymentDueDate,
 } from "../../odemeler/actions";
 
@@ -24,6 +25,9 @@ type PaymentRow = {
   description: string | null;
   receivedAt: string | null;
   status: string | null;
+  cancellationReason: string | null;
+  cancellationPending: boolean;
+  canCancel: boolean;
   isObligationPayment?:boolean;
   periodStartDate?: string | null;
   periodEndDate?: string | null;
@@ -113,6 +117,7 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
   const [data, setData] = useState<CenterData | null>(null);
   const [obligations, setObligations] = useState<Obligation[]>([]);
   const [collection,setCollection]=useState<{id:string;amount:string;method:PaymentMethod;requestId:string}|null>(null);
+  const [cancellation, setCancellation] = useState<{ id: string; reason: string } | null>(null);
   const [lastPayment, setLastPayment] = useState<PaymentRow | null>(null);
 
   const [amountValue, setAmountValue] = useState("");
@@ -152,7 +157,7 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
       const remaining = Number(finance.enrollment?.remainingPayment || 0);
       setAmountValue(remaining > 0 ? String(remaining) : "");
       setDueDate(finance.enrollment?.paymentDueDate || today());
-      setLastPayment(finance.payments?.[0] || null);
+      setLastPayment(finance.payments?.find((row: PaymentRow) => row.status !== "cancelled") || null);
     } catch (e) {
       setError(true);
       setMessage(e instanceof Error ? e.message : "Finans bilgileri yüklenemedi.");
@@ -162,6 +167,7 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
   }
 
   async function show(nextTab: Tab = "payment") {
+    setCancellation(null);
     setTab(nextTab);
     setOpen(true);
     setMessage("");
@@ -299,6 +305,28 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
     catch{setError(true);setMessage("Tahsilat sonucu doğrulanamadı. Yeniden denemeden önce ödeme geçmişini kontrol edin.");}finally{setBusy(false);}
   }
 
+  async function cancelPayment() {
+    if (busy || !cancellation?.reason.trim()) return;
+    setBusy(true);
+    try {
+      const result = await requestPaymentCancellation(cancellation.id, cancellation.reason);
+      setError(!result.ok);
+      setMessage(result.message);
+      if (result.ok) {
+        setCancellation(null);
+        await load();
+        window.dispatchEvent(new Event("sprint:payment-updated"));
+        router.refresh();
+      }
+    } catch {
+      setError(true);
+      setMessage("İşlem doğrulanamadı. Tekrar denemeden önce ödeme geçmişini kontrol edin.");
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function cancelDebt(obligationId: string) {
     if (busy) return;
     setBusy(true);
@@ -423,7 +451,7 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
             <PaymentInfoShortcut studentId={studentId} inFinancePanel />
           </nav>
 
-          {message ? <div className={`sfcMessage ${error ? "error" : "success"}`}>{message}</div> : null}
+          {message ? <div className={`sfcMessage ${error ? "error" : "success"}`} role={error ? "alert" : "status"}>{message}</div> : null}
 
           {tab === "payment" ? (
             <section className="sfcCard">
@@ -545,10 +573,44 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
                       <div>
                         <b>{money(row.amount)} · {methodLabels[row.method] || row.method}</b>
                         <span>{row.isObligationPayment?"Ek borç tahsilatı":row.packageName || "Kurs paketi"}</span>
-                        <span>{dateText(row.periodStartDate)} - {dateText(row.periodEndDate)} tarihleri arasındaki paketin ücreti ödendi.</span>
+                        {!row.isObligationPayment && row.periodStartDate && (
+                          <span>Dönem {dateText(row.periodStartDate)} – {dateText(row.periodEndDate)}</span>
+                        )}
+                        {row.status === "cancelled" && <strong className="sfcCancelled">İptal edildi</strong>}
+                        {row.status === "cancelled" && row.cancellationReason && <small>{row.cancellationReason}</small>}
+                        {row.status !== "cancelled" && row.cancellationPending && <strong>İptal için yönetici onayı bekleniyor</strong>}
                         <small>{row.receivedAt ? formatDisplayDateTime(new Date(row.receivedAt)) : "—"}</small>
                       </div>
-                      <button className="sfcMini" type="button" onClick={() => openPaymentReceivedMessage(row)}>WhatsApp · Ödeme Alındı</button>
+                      {row.status !== "cancelled" && (
+                        <div className="sfcPaymentActions">
+                          {cancellation?.id === row.id && row.canCancel && !row.cancellationPending ? (
+                            <form className="sfcPaymentCancellation" onSubmit={(event) => {
+                              event.preventDefault();
+                              void cancelPayment();
+                            }}>
+                              <label>
+                                İptal gerekçesi
+                                <textarea value={cancellation.reason} required maxLength={1000} rows={2} disabled={busy}
+                                  onChange={(event) => setCancellation({ id: row.id, reason: event.target.value })} />
+                              </label>
+                              <button className="sfcCancelDebt" type="submit" disabled={busy || !cancellation.reason.trim()}>
+                                {busy ? "İşleniyor…" : "İptali Onayla"}
+                              </button>
+                              <button className="sfcMini" type="button" disabled={busy} onClick={() => setCancellation(null)}>Vazgeç</button>
+                            </form>
+                          ) : (
+                            <>
+                              {!row.cancellationPending && (
+                                <button className="sfcMini" type="button" onClick={() => openPaymentReceivedMessage(row)}>WhatsApp · Ödeme Alındı</button>
+                              )}
+                              {row.canCancel && !row.cancellationPending && (
+                                <button className="sfcCancelDebt" type="button" disabled={busy || loading}
+                                  onClick={() => setCancellation({ id: row.id, reason: "" })}>Ödemeyi İptal Et</button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
                     </article>
                   ))}
                 </div>
