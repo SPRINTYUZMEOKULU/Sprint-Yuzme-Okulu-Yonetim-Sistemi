@@ -1,3 +1,7 @@
+import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
+import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
+import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
+import { templateFields } from "@/lib/messaging/template-fields";
 import { currentMakeupNotice } from "@/lib/students/compensation-management";
 import { revalidateStudentSurfaces } from "@/lib/students/revalidate";
 import { compensationChangeMessage, compensationEndDate, latestPlannedMakeupDate, makeupPlanLabel } from "@/lib/students/compensation-message";
@@ -41,6 +45,7 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
   const [previous,next]=await Promise.all([plan(current.lesson_date,current.target_schedule_id,current.target_group_id),changes.status==="cancelled"?Promise.resolve(null):plan(changes.lesson_date,changes.target_schedule_id,changes.target_group_id)]);
   let message = compensationChangeMessage([student.first_name,student.last_name].filter(Boolean).join(" "),previous,next,Boolean(current.reserved));
   const enrollmentId = current.enrollment_id || changes.enrollment_id;
+  let periodDates: ReturnType<typeof compensationMessageDates> | undefined;
   if (enrollmentId) {
     const [period, lessons] = await Promise.all([
       ctx.admin.from("student_enrollments").select("planned_end_date").eq("organization_id",ctx.organizationId)
@@ -50,6 +55,7 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
     ]);
     if (period.error || lessons.error) throw new Error("Dönemin telafi bitiş tarihi doğrulanamadı.");
     const normalEnd = period.data.planned_end_date;
+    periodDates = compensationMessageDates(normalEnd, lessons.data);
     const lastMakeup = latestPlannedMakeupDate(lessons.data);
     const plannedEnd = compensationEndDate(normalEnd, lessons.data);
     const dates = [
@@ -58,6 +64,19 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
       lastMakeup && plannedEnd && `*Telafi dahil planlanan bitiş:* ${makeupPlanLabel({date:plannedEnd})}`,
     ].filter(Boolean);
     if (dates.length) message = message.replace("\n\n*Sprint Yüzme Okulu*", `\n\n${dates.join("\n")}\n\n*Sprint Yüzme Okulu*`);
+  }
+  if (next && current.reserved) {
+    const { compensation: edited } = await loadEditedMessageBodies(ctx.admin, ctx.organizationId, ["compensation"]);
+    const fields: Record<string, string | null | undefined> = {
+      ogrenci_adi: [student.first_name, student.last_name].filter(Boolean).join(" "),
+      telafi_tarihi: makeupPlanLabel({ date: next.date }),
+      telafi_grubu: next.group,
+      telafi_saati: next.time,
+      ...periodDates,
+    };
+    if (edited && templateFields(edited).every(key => fields[key])) {
+      message = renderSprintMessage(edited, fields);
+    }
   }
   let recipient=String(student.guardian_phone||student.phone||"").replace(/\D/g,"");
   if(recipient.length===11&&recipient.startsWith("0"))recipient=`90${recipient.slice(1)}`;

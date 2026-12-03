@@ -1,5 +1,11 @@
 "use server";
 
+import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
+import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
+import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
+import { templateFields } from "@/lib/messaging/template-fields";
+
+
 import { compatibleMakeupGroups, isAdultCourse } from "@/lib/lesson-operations/course";
 import { participationDays, participationWeekday } from "@/lib/lesson-operations/participation";
 import { istanbulDate } from "@/lib/enrollment/dates";
@@ -270,6 +276,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
     let collisionReserved = 0;
     let movedMakeups = 0;
 
+    const { compensation: editedCompensation } = await loadEditedMessageBodies(supabase, organizationId, ["compensation"]);
     for (const student of studentsResult.data || []) {
       if (student.is_deleted) continue;
       const enrollment = enrollmentMap.get(student.id);
@@ -400,13 +407,31 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
       const targetSchedule = customSchedule || groupSchedules.find(row => row.id === targetScheduleId);
       const targetTime = targetSchedule ? `${String(targetSchedule.start_time || "").slice(0, 5)}-${String(targetSchedule.end_time || "").slice(0, 5)}` : "";
       const targetDetails = [formatDateTR(compensationDate), targetTime, customGroupName || group.name].filter(Boolean).join(" · ");
-      const compensationText = sourceMakeup && compensationDate
+      const defaultCompensationText = sourceMakeup && compensationDate
         ? `İptal edilen telafi dersiniz yeni seansa taşındı.\n\n*Yeni telafi dersi:* ${targetDetails}`
         : mode === "reserve"
         ? `İptal edilen dersinize ait telafi hakkınız saklıdır. Telafi tarihi ve saati planlandığında ayrıca tarafınıza bildirilecektir.`
         : mode === "append_end"
           ? `İptal edilen dersiniz telafi olarak sisteminize eklenmiş ve mevcut programınızın sonuna, aynı ders gün/saat düzeniniz korunarak planlanmıştır.\n\n📌 *Normal planlanan bitiş tarihi:* ${formatDateTR(oldNormalEndDate)}\n✅ *Telafi sonrası güncellenen bitiş tarihi:* ${formatDateTR(newCompensationEndDate)}\n🟣 *Telafi dersi:* ${targetDetails}`
           : `İptal edilen dersiniz telafi olarak sisteminize eklenmiştir.\n\n📌 *Normal planlanan bitiş tarihi:* ${formatDateTR(oldNormalEndDate)}\n✅ *Telafi sonrası güncellenen bitiş tarihi:* ${formatDateTR(newCompensationEndDate)}\n🟣 *Telafi dersi:* ${targetDetails}`;
+
+      let compensationText = defaultCompensationText;
+      if (editedCompensation && compensationDate && !sourceMakeup && mode !== "reserve") {
+        const periodDates = compensationMessageDates(oldNormalEndDate, [
+          ...(currentMakeups.data || []).filter(lesson => lesson.status === "planned"),
+          { lesson_date: compensationDate, status: "planned" },
+        ]);
+        const fields: Record<string, string | null | undefined> = {
+          ogrenci_adi: studentName,
+          telafi_tarihi: formatDateTR(compensationDate),
+          telafi_grubu: customGroupName || group.name,
+          telafi_saati: targetTime,
+          ...periodDates,
+        };
+        if (templateFields(editedCompensation).every(key => fields[key])) {
+          compensationText = renderSprintMessage(editedCompensation, fields);
+        }
+      }
 
       const message =
         `*SPRİNT YÜZME OKULU | DERS BİLGİLENDİRMESİ*\n\n` +

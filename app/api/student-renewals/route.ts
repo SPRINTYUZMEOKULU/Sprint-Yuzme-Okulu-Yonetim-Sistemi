@@ -1,3 +1,5 @@
+import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
+import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
 import { registrationPaymentDue, registrationPaymentHoldMessage } from "@/lib/students/registration-payment-hold";
 import { renewalNoteTarget } from "@/lib/enrollment/renewal-lifecycle";
 import { renewalNote } from "@/lib/enrollment/renewal-presentation";
@@ -600,7 +602,7 @@ export async function POST(request: NextRequest) {
       })
       .filter(Boolean)
       .join(" / ");
-    const renewalMessage =
+    const defaultRenewalMessage =
       `Merhaba${student.guardian_name ? ` ${student.guardian_name}` : ""},\n\n` +
       `${studentName} öğrencimizin Sprint Yüzme Okulu kaydı başarıyla yenilenmiştir.\n\n` +
       `*Yeni Dönem Bilgileri*\n` +
@@ -614,6 +616,20 @@ export async function POST(request: NextRequest) {
       `Ödeme Vadesi: ${formatDateTR(paymentDueDate || startDate)}\n\n` +
       `Yeni döneminizin sağlıklı ve başarılı geçmesini dileriz.\n` +
       `*Sprint Yüzme Okulu*`;
+
+    const { registration_renewed: editedRenewal } = await loadEditedMessageBodies(supabase, organizationId, ["registration_renewed"]);
+    const renewalMessage = editedRenewal ? renderSprintMessage(editedRenewal, {
+      veli_adi: student.guardian_name || "Velimiz / Kursiyerimiz",
+      ogrenci_adi: studentName,
+      sube: branch?.name,
+      grup: group.name,
+      program: scheduleText,
+      paket: packageText,
+      ders_sayisi: lessonCount,
+      baslangic: formatDateTR(startDate),
+      bitis: formatDateTR(plannedEndDate),
+      odeme_vadesi: formatDateTR(paymentDueDate || startDate),
+    }) : defaultRenewalMessage;
 
     const registrationNote = renewalNote(startDate, plannedEndDate, lessonCount);
     const optionalWrites = await Promise.allSettled([

@@ -1,5 +1,7 @@
 "use client";
 
+import TemplateEditor, { type EditableTemplate } from "@/app/ayarlar/template-form";
+import { compensationDateFields, fieldExamples, templateFields } from "@/lib/messaging/template-fields";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   SPRINT_MESSAGE_TEMPLATES,
@@ -17,7 +19,7 @@ type Schedule = { id:string; group_id:string; branch_id:string; weekday:number; 
 type Student = { id:string; first_name:string; last_name:string; phone?:string|null; guardian_phone?:string|null; branch_id?:string|null; preferred_group_id?:string|null; status:string };
 type Membership = { student_id:string; group_id:string; is_active:boolean };
 type AttendancePlan = { student_id:string; group_id?:string|null; selected_weekdays?:number[]|null; is_active:boolean };
-type Props = { templates?:SprintMessageTemplate[]; branches:Branch[]; groups:Group[]; schedules:Schedule[]; students:Student[]; memberships:Membership[]; attendancePlans:AttendancePlan[]; whatsappApiReady?:boolean };
+type Props = { editableTemplates: EditableTemplate[] | null; compensationDates: Record<string, Record<string, string | null>>; templates?:SprintMessageTemplate[]; branches:Branch[]; groups:Group[]; schedules:Schedule[]; students:Student[]; memberships:Membership[]; attendancePlans:AttendancePlan[]; whatsappApiReady?:boolean };
 type QueueItem = { interactionId?:string; portalDeliveryId?:string; templateKey?:string; templateTitle?:string; studentId:string; studentName:string; phone:string; message:string; status:"waiting"|"opened"|"sent"|"error" };
 
 const STATUS_LABELS:Record<string,string>={sent:"Gönderildi",confirmed:"Gönderim onaylandı",opened:"WhatsApp açıldı · Onay bekliyor",failed:"Gönderilemedi",prepared:"Hazırlandı"};
@@ -39,7 +41,7 @@ function cleanPhone(v?:string|null){
   return digits;
 }
 
-export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branches,groups,schedules,students,memberships,attendancePlans,whatsappApiReady=false}:Props){
+export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branches,groups,schedules,students,memberships,attendancePlans,editableTemplates,compensationDates,whatsappApiReady=false}:Props){
   const [tab,setTab] = useState<"compose"|"templates"|"media"|"history"|"gift">("compose");
   const [templateSearch,setTemplateSearch]=useState("");
   const [category,setCategory]=useState("");
@@ -171,13 +173,24 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
       hediye_ders: giftCount,
       mesaj: "",
       ...fieldValues,
+      ...(student && templateKey === "compensation"
+        ? Object.fromEntries(Object.entries(compensationDates[student.id] || {}).filter(([, value]) => value))
+        : {}),
     };
   }
 
-  const requiredFields=Array.from(new Set(Array.from(message.matchAll(/\{([a-z_]+)\}/g),m=>m[1]))).filter(key=>!["ogrenci_adi","sube","grup","program","hediye_ders","telafi_grubu","telafi_saati"].includes(key));
-  const incompleteFields=requiredFields.filter(key=>!fieldValues[key]?.trim());
+  const selectedFields = templateFields(message);
+  const requiredFields = selectedFields.filter(key => {
+    if (["ogrenci_adi", "sube", "grup", "program", "hediye_ders", "telafi_grubu", "telafi_saati"].includes(key)) return false;
+    if (templateKey !== "compensation" || !compensationDateFields.includes(key)) return true;
+    return key !== "telafi_bitis_tarihi" && activeStudents.some(student => !compensationDates[student.id]?.[key]);
+  });
+  const incompleteFields = requiredFields.filter(key => !fieldValues[key]?.trim());
+  const missingDates = templateKey === "compensation" && selectedFields.includes("telafi_bitis_tarihi")
+    ? activeStudents.filter(student => !compensationDates[student.id]?.telafi_bitis_tarihi) : [];
   function validateMessage(){
     if(!message.trim()){window.alert("Mesaj içeriği boş olamaz.");return false;}
+    if (missingDates.length) { window.alert("Bazı kursiyerlerin kayıt döneminde gerekli telafi tarihi bulunamadı."); return false; }
     if(incompleteFields.length){window.alert("Gönderimden önce mesajdaki bilgi alanlarını doldurun: "+incompleteFields.map(k=>k.replaceAll("_"," ")).join(", "));return false;}
     return true;
   }
@@ -376,7 +389,8 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
           <p role="status" className={styles.muted}>{historyState||(!historyStudentId?"Geçmişini görmek istediğiniz kursiyeri seçin.":!history.length?"Henüz mesaj kaydı yok.":`${history.length} iletişim kaydı`)}</p>
           {history.map(item=><article className={styles.historyCard} key={item.id}><header><b>{item.title||"WhatsApp mesajı"}</b><span>{STATUS_LABELS[item.status]||item.status}</span></header><small>{item.recipient} · {item.sentAt?new Date(item.sentAt).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"}):"—"}</small><details><summary>Mesaj içeriğini göster</summary><p>{item.body}</p></details></article>)}
         </div>}
-        {tab==="templates" ? <div className={styles.card}><div className={styles.cardHead}><div><span>2</span><h2>Merkezi Akıllı Mesaj Kütüphanesi</h2></div><strong>{templates.length} şablon</strong></div><p className={styles.muted}>Öğrenci, ödeme, ders operasyonu ve Hazır Mesajlar ekranlarında aynı durum için aynı mesaj dili kullanılacak merkezi katalog budur.</p><div className={styles.templateGrid}>{templates.map(t=><button key={t.key} className={styles.templateCard} onClick={()=>chooseTemplate(t.key)}><i><TemplateIcon category={t.category}/></i><b>{t.title}</b><small>{CATEGORY_LABELS[t.category]} · şablonu aç ve düzenle</small></button>)}</div></div> : null}
+        {tab==="templates" && editableTemplates && <div className={styles.card}><h2>Şablon düzenleyici</h2><TemplateEditor templates={editableTemplates}/></div>}
+        {tab==="templates" ? <div className={styles.card}><div className={styles.cardHead}><div><span>2</span><h2>Merkezi Akıllı Mesaj Kütüphanesi</h2></div><strong>{templates.length} şablon</strong></div><p className={styles.muted}>Öğrenci, ödeme, ders operasyonu ve Hazır Mesajlar ekranlarında aynı durum için aynı mesaj dili kullanılacak merkezi katalog budur.</p><div className={styles.templateGrid}>{templates.map(t=><button key={t.key} className={styles.templateCard} onClick={()=>chooseTemplate(t.key)}><i><TemplateIcon category={t.category}/></i><b>{t.title}</b><small>{CATEGORY_LABELS[t.category]} · taslağa aktar</small></button>)}</div></div> : null}
 
         {tab==="gift" ? <div className={styles.card}><div className={styles.cardHead}><div><span>🎁</span><h2>SPRİNT Hediye Ders Merkezi</h2></div></div><div className={styles.giftBanner}><div className={styles.giftIcon}>🎁</div><div><b>Kursiyerinize özel hediye ders tanımlayın</b><p>Ders hakkı otomatik artar, planlanan bitiş tarihi seçilen grup/seans düzenine göre uzar ve kursiyer işlem geçmişine kaydedilir.</p></div></div><div className={styles.filters}><label>Hediye ders sayısı<select value={giftCount} onChange={e=>setGiftCount(Number(e.target.value))}>{[1,2,3,4,5,6,8,10,12].map(n=><option key={n} value={n}>{n} ders</option>)}</select></label><label className={styles.wide}>Özel not<input value={giftNote} onChange={e=>setGiftNote(e.target.value)} placeholder="Örn. SPRİNT tarafından başarı hediyesi"/></label></div><div className={styles.summaryBox}><span>Seçili kursiyer <b>{activeIds.length}</b></span><span>Grup <b>{selectedGroup?.name||"Seçilmedi"}</b></span><span>Seans <b>{programText}</b></span></div><button className={styles.primary} disabled={pending||!activeIds.length||!groupId} onClick={applyGift}>{pending?"Hediye dersler işleniyor…":`${activeIds.length} Kişiye Hediye Ders Ekle`}</button>{result&&<div className={result.ok?styles.success:styles.error}>{result.message}</div>}</div> : null}
 
@@ -388,7 +402,11 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
           {!filteredTemplates.length&&<p className={styles.muted}>Aramanıza uygun şablon bulunamadı.</p>}
           <label className={styles.editorLabel} htmlFor="ready-message-body">Mesaj metni <small>{message.length} karakter</small></label>
           <textarea id="ready-message-body" className={styles.textarea} value={message} onChange={e=>{setMessage(e.target.value);setQueue([]);}} rows={13}/>
-          {requiredFields.length>0&&<div className={styles.messageFields}>{requiredFields.map(key=><label key={key}>{key.replaceAll("_"," ")}<input value={fieldValues[key]||""} onChange={e=>{setFieldValues(prev=>({...prev,[key]:e.target.value}));setQueue([]);}} placeholder="Gönderim için doldurun"/></label>)}</div>}
+          {missingDates.length > 0 && <p className={styles.error} role="status">
+            Planlanan telafi tarihi bulunamadı: {missingDates.slice(0, 5).map(studentName).join(", ")}
+            {missingDates.length > 5 ? ` ve ${missingDates.length - 5} kişi daha` : ""}.
+          </p>}
+          {requiredFields.length>0&&<div className={styles.messageFields}>{requiredFields.map(key=><label key={key}>{fieldExamples[key]?.[0] ?? key.replaceAll("_"," ")}<input value={fieldValues[key]||""} onChange={e=>{setFieldValues(prev=>({...prev,[key]:e.target.value}));setQueue([]);}} placeholder="Gönderim için doldurun"/></label>)}</div>}
           <div className={styles.variables}><b>Akıllı alanlar:</b> <code>{`{ogrenci_adi}`}</code> <code>{`{sube}`}</code> <code>{`{grup}`}</code> <code>{`{program}`}</code> <code>{`{bitis_tarihi}`}</code> <code>{`{kalan_ders}`}</code></div>
           <label className={styles.mediaField}>Afiş / görsel bağlantısı<input value={mediaUrl} onChange={e=>{setMediaUrl(e.target.value);setQueue([]);}} placeholder="https://... görsel bağlantısı"/></label>
         </div> : null}

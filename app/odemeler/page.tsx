@@ -1,3 +1,5 @@
+import { settingsAdmin } from "@/lib/settings/server";
+import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
 import FinanceQuickNav from "@/app/components/finance-quick-nav";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
@@ -449,6 +451,7 @@ export default async function PaymentsPage({
     };
   });
 
+  const messageBodies = await loadEditedMessageBodies(profile.is_active ? settingsAdmin() : supabase, organizationId, ["payment", "renewal"]);
   const paymentRefreshKey = `payments-${validPayments.length}-${validPayments[0]?.id || "none"}`;
 
   return (
@@ -470,6 +473,7 @@ export default async function PaymentsPage({
         key={paymentRefreshKey}
         students={preparedStudents}
         payments={validPayments}
+        messageBodies={messageBodies}
         currentProfileId={profile.id}
         initialStudentId={query.student || null}
         initialAction={

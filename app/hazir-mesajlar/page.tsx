@@ -1,3 +1,5 @@
+import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
+import { settingsAdmin } from "@/lib/settings/server";
 import { loadMessageTemplates } from "@/lib/messaging/settings-catalog";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/profile";
@@ -12,21 +14,49 @@ export default async function ReadyMessagesPage() {
   const organizationId = profile.organization_id;
   if (!organizationId) throw new Error("Organizasyon bilgisi bulunamadı.");
   const supabase = await createClient();
-  const templates = await loadMessageTemplates(supabase, organizationId);
+  const templateDb = profile.is_active ? settingsAdmin() : supabase;
+  const templates = await loadMessageTemplates(templateDb, organizationId);
+  const canEdit = profile.is_active && (["owner", "admin"].includes(profile.role) || profile.is_super_user);
   const canDirectWhatsApp = ["owner","admin","branch_manager","registration_staff"].includes(profile.role);
   const whatsappApiReady = canDirectWhatsApp && Boolean(
     process.env.WHATSAPP_ACCESS_TOKEN?.trim() &&
     process.env.WHATSAPP_PHONE_NUMBER_ID?.trim(),
   );
 
-  const [branchesRes, groupsRes, schedulesRes, studentsRes, membershipsRes, plansRes] = await Promise.all([
+  const [branchesRes, groupsRes, schedulesRes, studentsRes, membershipsRes, plansRes, editRes] = await Promise.all([
     supabase.from("branches").select("id,name,is_active").eq("organization_id",organizationId).eq("is_active",true).order("name"),
     supabase.from("training_groups").select("id,name,branch_id,course_type,is_active").eq("organization_id",organizationId).eq("is_active",true).order("name"),
     supabase.from("lesson_schedules").select("id,group_id,branch_id,weekday,start_time,end_time,is_active").eq("organization_id",organizationId).eq("is_active",true).order("weekday").order("start_time"),
     supabase.from("students").select("id,first_name,last_name,phone,guardian_phone,branch_id,preferred_group_id,status").eq("organization_id",organizationId).eq("status","active").order("first_name"),
     supabase.from("student_group_memberships").select("student_id,group_id,is_active").eq("organization_id",organizationId).eq("is_active",true),
     supabase.from("student_attendance_plans").select("student_id,group_id,selected_weekdays,is_active").eq("organization_id",organizationId).eq("is_active",true),
+    canEdit ? templateDb.from("message_templates").select("template_key,title,body,version")
+      .eq("organization_id", organizationId).eq("is_active", true).order("title") : Promise.resolve({ data: null, error: null }),
   ]);
+
+  const compensationDates: Record<string, ReturnType<typeof compensationMessageDates>> = {};
+  const activeIds = (studentsRes.data || []).map(student => student.id);
+  for (let offset = 0; offset < activeIds.length; offset += 100) {
+    const batch = activeIds.slice(offset, offset + 100);
+    const periods = await supabase.from("student_enrollments").select("id,student_id,planned_end_date")
+      .eq("organization_id", organizationId).eq("status", "active").in("student_id", batch)
+      .order("created_at", { ascending: false }).order("id");
+    if (periods.error) continue;
+    const current = new Map<string, NonNullable<typeof periods.data>[number]>();
+    for (const period of periods.data) {
+      if (!current.has(period.student_id)) current.set(period.student_id, period);
+    }
+    if (!current.size) continue;
+    const lessons = await supabase.from("student_compensation_lessons").select("enrollment_id,lesson_date,status")
+      .eq("organization_id", organizationId).eq("status", "planned")
+      .in("enrollment_id", [...current.values()].map(period => period.id))
+      .order("lesson_date", { ascending: false });
+    if (lessons.error) continue;
+    for (const period of current.values()) {
+      compensationDates[period.student_id] = compensationMessageDates(period.planned_end_date,
+        lessons.data.filter(lesson => lesson.enrollment_id === period.id));
+    }
+  }
 
   const loadError = branchesRes.error || groupsRes.error || schedulesRes.error || studentsRes.error || membershipsRes.error || plansRes.error;
 
@@ -46,6 +76,8 @@ export default async function ReadyMessagesPage() {
       ) : (
         <MessageCenter
           templates={templates}
+          editableTemplates={canEdit ? editRes.data ?? [] : null}
+          compensationDates={compensationDates}
           branches={branchesRes.data || []}
           groups={groupsRes.data || []}
           schedules={schedulesRes.data || []}

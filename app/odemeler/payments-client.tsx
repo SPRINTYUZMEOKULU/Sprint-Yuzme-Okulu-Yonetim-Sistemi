@@ -1,5 +1,7 @@
 "use client";
 
+import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
+
 import { reviewCollection } from "@/lib/payments/collection-review";
 
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/dates/display";
@@ -85,6 +87,7 @@ type Props = {
   students: PaymentStudent[];
   payments: PaymentRecord[];
   currentProfileId: string;
+  messageBodies?: Record<string, string>;
   initialStudentId?: string | null;
   initialAction?: "payment" | "due" | null;
 };
@@ -346,7 +349,8 @@ function messageLabel(type: MessageType) {
 
 function buildMessage(
   student: PaymentStudent,
-  requestedType: MessageType
+  requestedType: MessageType,
+  messageBodies: Record<string, string>,
 ) {
   const type =
     requestedType === "smart"
@@ -354,6 +358,18 @@ function buildMessage(
       : requestedType;
 
   const name = studentName(student);
+  const saved = type === "renewal" ? messageBodies.renewal
+    : ["payment_reminder", "payment_due", "payment_overdue"].includes(type) ? messageBodies.payment : undefined;
+  if (saved) return renderSprintMessage(saved, {
+    ogrenci_adi: name,
+    sube: student.branch_name,
+    grup: student.group_name,
+    kalan_odeme: money(student.remaining_payment),
+    vade_tarihi: formatDate(student.due_date),
+    kalan_ders: student.remaining_lessons,
+    bitis_tarihi: formatDate(student.end_date),
+  });
+
 
   const greeting = student.is_adult
     ? `Değerli Kursiyerimiz, *${name}*`
@@ -476,6 +492,7 @@ export default function PaymentsClient({
   payments,
   initialStudentId,
   initialAction,
+  messageBodies = {},
 }: Props) {
   const router = useRouter();
   const initialActionOpened = useRef(false);
@@ -848,7 +865,7 @@ export default function PaymentsClient({
     setMessageStudent(student);
     setMessageType(type);
     setMessageText(
-      buildMessage(student, type)
+      buildMessage(student, type, messageBodies)
     );
   }
 
@@ -861,7 +878,8 @@ export default function PaymentsClient({
       setMessageText(
         buildMessage(
           messageStudent,
-          type
+          type,
+          messageBodies,
         )
       );
     }
@@ -2120,7 +2138,8 @@ export default function PaymentsClient({
                   setMessageText(
                     buildMessage(
                       messageStudent,
-                      messageType
+                      messageType,
+                      messageBodies,
                     )
                   )
                 }

@@ -9,3 +9,20 @@ test('save action obtains organization from auth and ignores forged organization
 test('save action refuses stale changes and does not report success',async()=>{const actions=load('app/ayarlar/central-actions.ts',{'next/cache':{revalidatePath(){throw Error('unexpected invalidate')}},'@/lib/auth/profile':{requireProfile:async()=>({id:'actor',organization_id:'org'})},'@/lib/settings/server':{settingsAdmin:()=>({rpc:async()=>({error:{message:'Ayarlar başka bir oturumda değiştirildi.'}})})}});const f=new FormData();f.set('section','ders');f.set('revision','1');f.set('missing_alert_minutes','30');const state=await actions.saveCentralSettings({ok:false,message:''},f);assert.equal(state.ok,false);assert.match(state.message,/yenileyip/)});
 test('catalog overlays saved templates and supports legacy double-brace variables',async()=>{const{loadMessageTemplates}=load('lib/messaging/settings-catalog.ts');const q={select(){return q},eq(){return q},then(resolve){return Promise.resolve({data:[{template_key:'bank_info',title:'Saved',body:'Ödeme: {ogrenci_adi}'},{template_key:'registration_completed',title:'Legacy',body:'Merhaba {{ogrenci_adi}}'}],error:null}).then(resolve)}};const list=await loadMessageTemplates({from:()=>q},'org');assert.equal(list.find(t=>t.key==='bank_info').title,'Saved');const{renderSprintMessage}=load('lib/messaging/sprint-message-catalog.ts');assert.equal(renderSprintMessage(list.find(t=>t.key==='registration').body,{ogrenci_adi:'Test'}),'Merhaba Test')});
 test('online registration has a server-side acceptance gate and center preview uses icons',()=>{const route=fs.readFileSync('app/api/pre-registrations/route.ts','utf8');assert.ok(route.indexOf('!registrationSettings.public_enabled')<route.indexOf('CANLI FORM AYARLARI'));const page=fs.readFileSync('app/ayarlar/page.tsx','utf8');assert.match(page,/Ön Kayıt Önizlemesi/);assert.match(page,/rel="noopener noreferrer"/);assert.doesNotMatch(page,/Formunu Gör ↗/)});
+
+test("telafi message distinguishes the last planned makeup from the effective package end", () => {
+  const { compensationMessageDates } = load("lib/messaging/compensation-fields.ts");
+  const plannedEnd = "2026-12-12";
+  const lessons = [
+    { lesson_date: "2026-12-05", status: "planned" },
+    { lesson_date: "2026-12-26", status: "cancelled" },
+  ];
+  assert.deepEqual(compensationMessageDates(plannedEnd, lessons), {
+    normal_bitis_tarihi: "12.12.2026",
+    bitis_tarihi: "12.12.2026",
+    telafi_bitis_tarihi: "05.12.2026",
+  });
+  const extended = lessons.concat({ lesson_date: "2026-12-19", status: "planned" });
+  assert.equal(compensationMessageDates(plannedEnd, extended).bitis_tarihi, "19.12.2026");
+  assert.equal(compensationMessageDates(plannedEnd, []).telafi_bitis_tarihi, null);
+});

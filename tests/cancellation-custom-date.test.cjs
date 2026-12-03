@@ -16,6 +16,8 @@ function setup(targetBranch='b',targetCourse='adult',sundayDay=0,failureTable=nu
   return {data:p_makeup?'makeup-id':null,error:null};
  },from(table){let single=false,inserted=false;const filters=[];const q={select(){return q},eq(k,v){if(k!=='organization_id')filters.push([k,v]);return q},in(){return q},order(){return q},maybeSingle(){single=true;return q},insert(v){inserted=true;writes.push({table,value:v});return q},update(v){writes.push({table,value:v});return q},then(resolve){const data=(rows[table]||[]).filter(row=>filters.every(([k,v])=>row[k]===v));return Promise.resolve({data:single?data[0]||null:data,error:inserted&&table===failureTable?{message:'write failed'}:null}).then(resolve)}};return q;}};
  const actions=load('app/ders-operasyonlari/actions.ts',name=>{
+  if(name==='@/lib/messaging/settings-catalog')return {loadEditedMessageBodies:async()=>({})};
+  if(name.startsWith('@/lib/messaging/'))return {};
   if(name==='next/cache')return {revalidatePath(){}};
   if(name==='next/headers')return {cookies:async()=>({get(){}})};
   if(name==='@/lib/auth/profile')return {requireProfile:async()=>({id:'admin',organization_id:'org'})};

@@ -1,4 +1,6 @@
 "use server";
+
+import { editableFields, templateFields } from "@/lib/messaging/template-fields";
 import { revalidatePath } from "next/cache";
 import { requireProfile } from "@/lib/auth/profile";
 import { isSettingSection, settingDefinitions, validateSettingValues } from "@/lib/settings/schema";
@@ -26,11 +28,12 @@ export async function saveSettingsTemplate(_previous: SaveState, form: FormData)
   const db = settingsAdmin();
   const { data: existing, error: readError } = await db.from("message_templates").select("body").eq("organization_id",profile.organization_id).eq("template_key",key).maybeSingle();
   if (readError || !existing) return {revision:_previous.revision,ok:false,message:"Şablon bulunamadı."};
-  const placeholders=(s:string)=>new Set(Array.from(s.matchAll(/\{\{?([a-zA-Z0-9_]+)\}\}?/g),m=>m[1]));
-  const original=placeholders(existing.body), updated=placeholders(body);
-  if (Array.from(updated).some(p=>!original.has(p))) return {revision:_previous.revision,ok:false,message:"Yeni bir değişken adı eklendi. Mevcut süslü parantezli değişken adlarını kullanın."};
+  const allowed = new Set(editableFields(key, existing.body));
+  if (templateFields(body).some(field => !allowed.has(field))) {
+    return { revision: _previous.revision, ok: false, message: "Bu şablonun desteklediği bilgi alanlarını kullanın." };
+  }
   const { data, error } = await db.rpc("save_settings_message_template", { p_organization_id: profile.organization_id, p_key: key, p_title: title, p_body: body, p_version: version, p_actor: profile.id });
   if (error) return {revision:_previous.revision,ok:false,message:error.message.includes("başka bir oturumda")?"Şablon başka bir oturumda değiştirildi. Sayfayı yenileyin.":"Şablon kaydedilemedi."};
-  revalidatePath("/ayarlar");revalidatePath("/hazir-mesajlar");revalidatePath("/odeme-bilgileri");revalidatePath("/kayit-tamamlama","layout");
+  revalidatePath("/ayarlar");revalidatePath("/hazir-mesajlar");revalidatePath("/odeme-bilgileri");revalidatePath("/odemeler");revalidatePath("/kayit-tamamlama","layout");
   return {ok:true,message:"Şablon kaydedildi. Yeni hazırlanacak mesajlarda kullanılacak.",revision:Number(data),savedAt:new Date().toISOString()};
 }
