@@ -1,0 +1,12 @@
+.editor { display: grid; gap: 1rem; min-width: 0; color: #172444; }
+.editor label { display: grid; gap: .45rem; font-weight: 650; }
+.editor input, .editor select, .editor textarea { width: 100%; padding: .75rem; border: 1px solid #aab9d3; border-radius: .65rem; background: white; color: inherit; font: inherit; font-weight: 400; }
+.editor textarea { resize: vertical; }
+.fields { display: flex; flex-wrap: wrap; gap: .5rem; }
+.fields button { border: 1px solid #cbdcff; border-radius: 2rem; background: #edf4ff; color: #143b9e; min-height: 44px; padding: .4rem .75rem; cursor: pointer; }
+.preview { padding: 1rem; background: #f6f8fc; border: 1px solid #d7e1f0; border-radius: .8rem; }
+.preview header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.preview small { color: #495d7a; }
+.preview p { margin: .75rem 0 0; padding: .85rem; background: #def5e6; color: #163d32; border-radius: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.save { width: 100%; min-height: 46px; border: 0; border-radius: .65rem; background: #1847c8; color: white; font-weight: 700; cursor: pointer; }
+.save:disabled { opacity: .65; }

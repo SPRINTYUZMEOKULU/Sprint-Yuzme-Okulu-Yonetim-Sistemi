@@ -6,7 +6,9 @@ function setup(row={id:'m',status:'prepared',metadata:{source_schedule_id:'s',ca
  if(name==='@/lib/enrollment/dates')return {istanbulDate:()=> '2026-10-10'};
  if(name==='@/lib/lesson-operations/participation'){const m={exports:{}};new Function('module','exports',ts.transpileModule(fs.readFileSync('lib/lesson-operations/participation.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m,m.exports);return m.exports;}
  if(name==='@/lib/lesson-operations/outcomes'||name==='@/lib/lesson-operations/course')return {};
- if(name==='next/cache')return {revalidatePath(p){invalidated.push(p)}};if(name==='next/headers')return {cookies(){}};
+ if(name==='@/lib/messaging/settings-catalog')return {loadEditedMessageBodies:async()=>({})};
+  if(name.startsWith('@/lib/messaging/'))return {};
+  if(name==='next/cache')return {revalidatePath(p){invalidated.push(p)}};if(name==='next/headers')return {cookies(){}};
  if(name==='@/lib/auth/profile')return {requireProfile:async()=>({organization_id:'org',id:'admin'})};
  if(name==='@/lib/supabase/server')return {createClient:async()=>client};throw Error(name);
  },mod,mod.exports);return {call:()=>mod.exports.confirmCancellationMessageSent({studentId:'student',message:'Cancellation message'}),writes,filters,invalidated};

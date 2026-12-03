@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { readSettings, settingsAdmin } from "@/lib/settings/server";
 import { isSettingSection, settingDefinitions } from "@/lib/settings/schema";
 import SettingsForm from "./settings-form";
-import TemplateForm from "./template-form";
+import TemplateEditor from "./template-form";
 import ApprovalEditor from "./approval-editor";
 import FormFieldsSettings from "./on-kayit-formu/page";
 import LevelsSettings from "./seviyeler/page";
@@ -63,7 +63,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   else if(current.key==="mesajlar") {
     const {data,error}=await (await createClient()).from("message_templates").select("template_key,title,body,version").eq("organization_id",profile.organization_id).eq("is_active",true).order("title");
     if(error)throw Error("Mesaj şablonları yüklenemedi.");
-    content=<><aside className="centralReadOnly">Şablonlar kaydedildiğinde yeni hazırlanacak mesajlarda kullanılır. Önceden hazırlanmış taslaklar ve gönderilmiş mesajlar korunur. Süslü parantezli değişkenlerin adlarını koruyun.</aside>{(data||[]).map(t=><TemplateForm key={t.template_key} template={t}/>)}</>;
+    content=<><aside className="centralReadOnly">Şablonlar kaydedildiğinde yeni hazırlanacak mesajlarda kullanılır. Önceden hazırlanmış taslaklar ve gönderilmiş mesajlar korunur.</aside><TemplateEditor templates={data || []}/></>;
   } else if(current.key==="gecmis") {
     const db=settingsAdmin();const{data,error}=await db.from("organization_settings_history").select("id,section,old_values,new_values,revision,changed_by,changed_at").eq("organization_id",profile.organization_id).order("changed_at",{ascending:false}).limit(100);
     if(error)throw Error("Ayar geçmişi yüklenemedi.");
