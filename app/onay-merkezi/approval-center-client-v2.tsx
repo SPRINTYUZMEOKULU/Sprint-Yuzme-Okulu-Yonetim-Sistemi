@@ -64,6 +64,7 @@ type ApiResponse = {
   ok: boolean;
   error?: string;
   details?: string;
+  paymentRequired?: boolean;
   requests?: ApprovalRequest[];
   message?: string;
 };
@@ -210,6 +211,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
   const [successMessage, setSuccessMessage] = useState("");
   const [whatsappDraft, setWhatsappDraft] = useState<{ url: string; message: string; studentId: string | null } | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [confirmedActivation, setConfirmedActivation] = useState<{ id: string; debt: number } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -288,7 +290,14 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
   const pageRequests = visibleRequests.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const selectedRequest = pageRequests.find(request => `${request.source}:${request.id}` === selectedId) ?? pageRequests[0];
 
-  async function processRequest(request: ApprovalRequest, action: "approve" | "reject" | "cancel" | "note") {
+  const isActivation = selectedRequest?.source === "student_status" && selectedRequest.request_type === "activate";
+  const activationDebt = selectedRequest?.metadata?.activation_debt;
+  const debt = typeof activationDebt === "number" ? activationDebt : null;
+  const confirmingDebt = debt !== null && debt > 0 && confirmedActivation?.id === selectedRequest?.id &&
+    confirmedActivation?.debt === debt;
+  const debtLabel = debt?.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  async function processRequest(request: ApprovalRequest, action: "approve" | "reject" | "cancel" | "note", confirmedDebt?: number) {
     if(processingRef.current)return;
     let reviewNote = "";
     if (action === "cancel" || action === "note") {
@@ -310,7 +319,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
         window.alert("Reddetme gerekçesi zorunludur.");
         return;
       }
-    } else {
+    } else if (confirmedDebt === undefined) {
       const confirmed = window.confirm(`"${getRequestLabel(request)}" talebini onaylamak istediğinize emin misiniz?\n\nBu işlem ilgili modülde uygulanacaktır.`);
       if (!confirmed) return;
       reviewNote = window.prompt("İsterseniz yönetici notu ekleyebilirsiniz:", "")?.trim() || "";
@@ -329,10 +338,15 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(isHistory
           ? { action, requestId: request.id, reviewNote: reviewNote || null }
-          : { id: request.id, source: request.source, action, review_note: reviewNote || null }),
+          : { id: request.id, source: request.source, action, review_note: reviewNote || null, confirmed_debt: confirmedDebt }),
       });
       const data = await readJsonSafely(response) as ApiResponse;
+      if (data.paymentRequired) {
+        setConfirmedActivation(null);
+        await loadRequests();
+      }
       if (!response.ok || !data.ok) throw new Error(data.details || data.error || "İşlem tamamlanamadı.");
+      setConfirmedActivation(null);
       setSuccessMessage(data.message || (action === "approve" ? "Talep onaylandı." : "Talep reddedildi."));
       await loadRequests();
       const whatsappMessage = data.suggested_message || request.suggested_message;
@@ -430,6 +444,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
                     return (
                       <li key={key}>
                         <button type="button" className={`approvalRow requestCard ${request.priority === "critical" ? "critical" : ""}`} aria-pressed={selectedRequest === request} onClick={() => {
+                          setConfirmedActivation(null);
                           setSelectedId(key);
                           if (window.matchMedia?.("(max-width:860px)").matches) {
                             document.getElementById("approval-detail-title")?.scrollIntoView({ block: "start" });
@@ -472,6 +487,11 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
                   {selectedRequest.reviewed_by_name && <div><dt>İşleyen</dt><dd>{selectedRequest.reviewed_by_name}</dd></div>}
                   {selectedRequest.reviewed_at && <div><dt>Karar Tarihi</dt><dd>{formatDate(selectedRequest.reviewed_at)}</dd></div>}
                   {typeof selectedRequest.lesson_count === "number" && <div><dt>Ders Sayısı</dt><dd>{selectedRequest.lesson_count}</dd></div>}
+                  {isActivation && selectedRequest.status === "pending" && <>
+                    <div><dt>Şube</dt><dd>{String(selectedRequest.metadata?.activation_branch ?? "Şube bilgisi yok")}</dd></div>
+                    <div><dt>Grup</dt><dd>{String(selectedRequest.metadata?.activation_group ?? "Grup bilgisi yok")}</dd></div>
+                    {canManageStudentRequests && <div><dt>Güncel önceki dönem borcu</dt><dd>{debt !== null ? `${debtLabel} TL` : "Tutar alınamadı"}</dd></div>}
+                  </>}
                 </dl>
                 {(selectedRequest.reason || selectedRequest.description) && <div className="requestReason"><strong>Açıklama</strong><br/>{selectedRequest.reason || selectedRequest.description}</div>}
                 {selectedRequest.metadata?.dated_plan_status === "missing" && <details className="legacyPlanNotice"><summary>Telafi planı kontrol edilmeli</summary><p>Bu eski onayın tarihli telafi planı bulunmuyor. Telafi adedini ve uygulanacağı dönemi kontrol edin.</p></details>}
@@ -482,15 +502,30 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
                     <div className="diffRow" key={key}><span>{FIELD_LABELS[key] || `Ek işlem alanı (${key})`}</span><div><small>Mevcut durum</small><strong>{formatValue(selectedRequest.old_values?.[key])}</strong></div><div><small>İşlem sonrası</small><strong>{formatValue(selectedRequest.new_values?.[key])}</strong></div></div>
                   ))}
                 </div>
-                {!loading && selectedRequest.status === "pending" && (
+                {!loading && selectedRequest.status === "pending" && (selectedRequest.source !== "student_status" || canManageStudentRequests) && (
+                  <>
+                  {isActivation && debt !== null && debt > 0 && <div className="requestReason" role={confirmingDebt ? "status" : undefined}>
+                    Kursiyer aktife alınacak. {debtLabel} TL borç ödeme ekranında açık kalacak.
+                  </div>}
                   <div className="requestActions">
-                    <button type="button" className="approveButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "approve")}>{processingId ? "İşleniyor..." : selectedRequest.requested_status === "passive" ? "Onayla ve Pasife Al" : "Onayla"}</button>
+                    {isActivation ? <button type="button" className="approveButton"
+                      disabled={processingId !== null || debt === null}
+                      onClick={() => {
+                        if (debt !== null && debt > 0 && !confirmingDebt) {
+                          setConfirmedActivation({ id: selectedRequest.id, debt });
+                        } else {
+                          void processRequest(selectedRequest, "approve", confirmingDebt && debt !== null ? debt : undefined);
+                        }
+                      }}>{processingId ? "İşleniyor..." : confirmingDebt ? "Borcu Açık Bırak ve Aktife Al" : "Onayla ve Aktife Al"}</button> :
+                      <button type="button" className="approveButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "approve")}>{processingId ? "İşleniyor..." : selectedRequest.requested_status === "passive" ? "Onayla ve Pasife Al" : "Onayla"}</button>}
+                    {confirmingDebt && <button type="button" className="secondaryButton" disabled={processingId !== null} onClick={() => setConfirmedActivation(null)}>Vazgeç</button>}
                     <button type="button" className="rejectButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "reject")}>Reddet</button>
                     {canManageStudentRequests && (selectedRequest.source === "student_status" || selectedRequest.request_type === "enrollment_freeze" || selectedRequest.request_type === "individual_compensation") && <>
                       <button type="button" className="secondaryButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "cancel")}>Talebi İptal Et</button>
                       <button type="button" className="secondaryButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "note")}>{selectedRequest.staff_note ? "Notu Düzenle" : "Not Ekle"}</button>
                     </>}
                   </div>
+                  </>
                 )}
                 <small className="approvalReference">Talep No · {selectedRequest.id}</small>
               </>

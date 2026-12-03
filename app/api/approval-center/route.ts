@@ -3,7 +3,7 @@ import { publishEnrollmentFreeze } from "@/lib/messaging/publish-enrollment-free
 import { enrollmentFreezeMessage } from "@/lib/messaging/enrollment-freeze-message";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import { revalidateStudentSurfaces } from "@/lib/students/revalidate";
-import { registrationPaymentHoldMessage } from "@/lib/students/registration-payment-hold";
+import { registrationPaymentDue } from "@/lib/students/registration-payment-hold";
 import { applyPreRegistrationClosure } from "@/lib/registrations/close-pre-registration";
 import { publishEventNotification } from "@/lib/notifications/publish-event";
 import {
@@ -101,6 +101,7 @@ type ApprovalActionBody = {
   source?: string;
   action?: string;
   review_note?: string;
+  confirmed_debt?: number;
 };
 
 function clean(
@@ -1219,11 +1220,15 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      const confirmedDebt = body.confirmed_debt;
+      const confirmsBalance = action === "approve" && typeof confirmedDebt === "number" &&
+        Number.isFinite(confirmedDebt) && confirmedDebt > 0;
       const { data, error } = await attendanceOperationsDb().rpc("decide_student_status", {
         p_actor: actorId,
         p_request: id,
         p_action: action,
         p_review: reviewNote,
+        ...(confirmsBalance ? { p_confirmed_debt: confirmedDebt } : {}),
       });
 
       if (error || !data) {
@@ -1245,7 +1250,7 @@ export async function POST(request: NextRequest) {
       if (data.outstanding > 0) {
         return NextResponse.json({
           ok: false,
-          error: registrationPaymentHoldMessage(data.outstanding),
+          error: "Güncel borç tutarını kontrol edip aktife alma işlemini yeniden onaylayın.",
           paymentRequired: true,
           outstanding: data.outstanding,
         }, { status: 409 });
@@ -2103,6 +2108,33 @@ export async function GET(request: NextRequest) {
         };
       });
 
+    const pendingActivations = statusRequests.filter(item =>
+      item.status === "pending" && item.request_type === "activate" && studentMap.has(item.student_id)
+    );
+    const debts = new Map<string, number>();
+    const branches = new Map<string, string>();
+    const groups = new Map<string, string>();
+    if (pendingActivations.length) {
+      const branchIds = [...new Set(pendingActivations
+        .map(item => item.branch_id ?? studentMap.get(item.student_id)?.branch_id).filter(Boolean))];
+      const groupIds = [...new Set(pendingActivations.map(item => item.group_id).filter(Boolean))];
+      const [branchResult, groupResult] = await Promise.all([
+        branchIds.length ? supabase.from("branches").select("id,name")
+          .eq("organization_id", profile.organization_id).in("id", branchIds) : null,
+        groupIds.length ? supabase.from("training_groups").select("id,name")
+          .eq("organization_id", profile.organization_id).in("id", groupIds) : null,
+        ...(["owner", "admin"].includes(profile.role ?? "") ? pendingActivations.map(async item => {
+          try {
+            debts.set(item.id, await registrationPaymentDue(attendanceOperationsDb(), item.student_id));
+          } catch (error) {
+            console.error("Activation request payment balance lookup failed:", error);
+          }
+        }) : []),
+      ]);
+      branchResult?.data?.forEach(branch => branches.set(branch.id, branch.name));
+      groupResult?.data?.forEach(group => groups.set(group.id, group.name));
+    }
+
     const statusItems: UnifiedApprovalRequest[] =
       statusRequests.map((item) => {
         const student =
@@ -2148,7 +2180,11 @@ export async function GET(request: NextRequest) {
           new_values: {
             status: requestedStatus,
           },
-          metadata: {},
+          metadata: item.status === "pending" && item.request_type === "activate" ? {
+            activation_debt: debts.get(item.id) ?? null,
+            activation_branch: branches.get(item.branch_id ?? student?.branch_id) ?? null,
+            activation_group: groups.get(item.group_id) ?? null,
+          } : {},
           status: item.status ?? "pending",
           requested_by: item.requested_by ?? null,
           requested_at: item.requested_at ?? null,

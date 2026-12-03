@@ -1,4 +1,3 @@
-import { registrationPaymentDue, registrationPaymentHoldMessage } from "@/lib/students/registration-payment-hold";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createNotification } from "@/lib/notifications/create-notification";
@@ -39,7 +38,7 @@ export async function POST(request: NextRequest) {
     if (userError || !user) return NextResponse.json({ ok: false, error: "Oturum bulunamadı." }, { status: 401 });
 
     const { data: studentRecord, error: studentError } = await supabase
-      .from("students").select("organization_id,first_name,last_name,status").eq("id", studentId).single();
+      .from("students").select("organization_id,first_name,last_name,status,branch_id,preferred_group_id").eq("is_deleted", false).eq("id", studentId).single();
     if (studentError || !studentRecord?.organization_id) return NextResponse.json({ ok:false,error:"Öğrencinin organizasyon bilgisi bulunamadı.",details:studentError?.message },{status:400});
 
     if (studentRecord.status === newStatus) {
@@ -48,20 +47,40 @@ export async function POST(request: NextRequest) {
 
     const organizationId = studentRecord.organization_id;
     if (requestedType === "activate") {
-      const due = await registrationPaymentDue(supabase, studentId);
-      if (due > 0) return NextResponse.json({ok:false,error:registrationPaymentHoldMessage(due),paymentRequired:true,outstanding:due},{status:409});
+      const { data: profile } = await supabase.from("profiles").select("organization_id,role,is_active")
+        .eq("id", user.id).maybeSingle();
+      if (!profile?.is_active || profile.organization_id !== organizationId ||
+        !["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)) {
+        return NextResponse.json({ ok: false, error: "Aktife alma talebi için yetkiniz bulunmuyor." }, { status: 403 });
+      }
+      if (!["passive", "pasif"].includes(studentRecord.status?.toLowerCase() ?? "")) {
+        return NextResponse.json({ ok: false, error: "Aktife alma talebi pasif kursiyerler için açılabilir." }, { status: 409 });
+      }
     }
 
-    const { data: existingRequest, error: existingError } = await supabase
-      .from("student_status_change_requests").select("*").eq("organization_id", organizationId).eq("student_id", studentId).eq("request_type", requestedType).eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (existingError) return NextResponse.json({ok:false,error:"Bekleyen talepler kontrol edilemedi.",details:existingError.message},{status:500});
-    if (existingRequest) return NextResponse.json({ok:true,reused:true,request:existingRequest,message:"Mevcut pasif / aktif durum talebi açıldı. İşlem Onay Merkezi üzerinden tamamlanabilir.",approvalPath:`/onay-merkezi?status=pending&archiveRequestId=${encodeURIComponent(existingRequest.id)}`});
+    const findPending = () => supabase.from("student_status_change_requests").select("*")
+      .eq("organization_id", organizationId).eq("student_id", studentId).eq("request_type", requestedType)
+      .eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const reusePending = (pending: { id: string }) => NextResponse.json({
+      ok: true, reused: true, request: pending, message: "Mevcut talep yönetici onayı bekliyor.",
+      approvalPath: `/onay-merkezi?status=pending&requestId=${encodeURIComponent(pending.id)}`,
+    });
+    const existing = await findPending();
+    if (existing.error) return NextResponse.json({ok:false,error:"Bekleyen talepler kontrol edilemedi."},{status:500});
+    if (existing.data) return reusePending(existing.data);
 
     const { data, error } = await supabase.from("student_status_change_requests").insert({
       request_type: requestedType, student_id: studentId, organization_id: organizationId,
-      branch_id: branchId || null, group_id: groupId || null, reason, description: description || null,
-      old_status: oldStatus, new_status: newStatus, requested_status: newStatus, status: "pending", requested_by: user.id,
+      branch_id: requestedType === "activate" ? studentRecord.branch_id : branchId || null,
+      group_id: requestedType === "activate" ? studentRecord.preferred_group_id : groupId || null,
+      reason, description: description || null,
+      old_status: requestedType === "activate" ? studentRecord.status : oldStatus,
+      new_status: newStatus, requested_status: newStatus, status: "pending", requested_by: user.id,
     }).select().single();
+    if (error?.code === "23505") {
+      const pending = await findPending();
+      if (pending.data) return reusePending(pending.data);
+    }
     if (error) return NextResponse.json({ok:false,error:"Öğrenci durum değişikliği talebi oluşturulamadı.",details:error.message},{status:500});
 
     try {
@@ -76,7 +95,7 @@ export async function POST(request: NextRequest) {
         category:"approvals", eventKey: activating ? "student_status_activate_requested" : "student_status_deactivate_requested",
         notificationType:"student_status_requested", severity: activating ? "info" : "warning", priority:"high", studentId,
         sourceType:"student_status", sourceId:data.id, entityType:"student_status_request", entityId:data.id,
-        targetPath:`/onay-merkezi?status=pending&archiveRequestId=${encodeURIComponent(data.id)}`,
+        targetPath:`/onay-merkezi?status=pending&requestId=${encodeURIComponent(data.id)}`,
         metadata:{request_id:data.id,student_id:studentId,request_type:requestedType,requested_by:user.id,requested_status:newStatus},
         createdBy:user.id,recipientProfileIds:managerIds.length?managerIds:undefined,push:true,
       });

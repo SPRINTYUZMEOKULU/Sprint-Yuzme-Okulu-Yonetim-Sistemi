@@ -9,6 +9,7 @@ export default function PassiveReactivationWorkflow(){
   const pathname=usePathname()||"/";
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
+  const [dismissedFor,setDismissedFor]=useState("");
   const studentId=pathname.match(/^\/ogrenciler\/([^/]+)$/)?.[1]||"";
   const isFlow=Boolean(studentId&&typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("reactivate")==="1");
 
@@ -33,12 +34,20 @@ export default function PassiveReactivationWorkflow(){
     apply();const observer=new MutationObserver(apply);observer.observe(document.body,{childList:true,subtree:true});return()=>observer.disconnect();
   },[pathname]);
 
-  if(!isFlow)return null;
+  if(!isFlow || dismissedFor === studentId)return null;
 
   function openProfile(){const button=findButton("Bilgileri Düzenle");if(button){button.click();setMessage("Öğrenci ve veli bilgi merkezi açıldı.")}else setMessage("Bilgileri Düzenle butonu bulunamadı.")}
   function openRenewal(){window.dispatchEvent(new CustomEvent("sprint:open-renewal"));setMessage("Yeni dönem kayıt yenileme merkezi açıldı. Eski dönem korunur.")}
   function openTransfer(){const button=findButton("Grup / Şube Değiştir")||findButton("Grup Değiştir");if(button){button.click();setMessage("Şube, grup ve program düzenleme alanı açıldı.")}else setMessage("Grup / Şube düzenleme alanı bulunamadı.")}
-  async function activate(){if(!studentId||busy)return;if(!window.confirm("Öğrenci tekrar aktif duruma alınacak. Geçmiş kayıtlar korunacaktır. Devam edilsin mi?"))return;setBusy(true);setMessage("Aktife alma işlemi hazırlanıyor…");try{
+  async function activate(){
+    const approval = document.getElementById("reactivation-approval");
+    if (approval) {
+      approval.scrollIntoView({ block: "start" });
+      approval.querySelector<HTMLElement>("button, a")?.focus({ preventScroll: true });
+      setDismissedFor(studentId);
+      return;
+    }
+    if(!studentId||busy)return;if(!window.confirm("Öğrenci tekrar aktif duruma alınacak. Geçmiş kayıtlar korunacaktır. Devam edilsin mi?"))return;setBusy(true);setMessage("Aktife alma işlemi hazırlanıyor…");try{
     const createRes=await fetch("/api/student-status-requests",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({request_type:"activate",student_id:studentId,reason:"Kursiyer yeniden kursa başladı",description:"Pasif Öğrenci Merkezi yeniden aktifleştirme akışı üzerinden oluşturuldu.",old_status:"passive",new_status:"active"})});
     const created=await createRes.json().catch(()=>({}));if(!createRes.ok||!created?.ok){setMessage(created?.error||"Aktife alma talebi oluşturulamadı.");return}
     if(created?.request?.id){const approveRes=await fetch("/api/approval-center",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:created.request.id,source:"student_status",action:"approve",review_note:"Yeniden aktifleştirme akışı üzerinden onaylandı."})});const approved=await approveRes.json().catch(()=>({}));if(approveRes.ok&&approved?.ok){setMessage("Öğrenci tekrar aktif duruma alındı. Geçmiş kayıtlar korunuyor.");setTimeout(()=>window.location.assign(`/ogrenciler/${studentId}`),900);return}}

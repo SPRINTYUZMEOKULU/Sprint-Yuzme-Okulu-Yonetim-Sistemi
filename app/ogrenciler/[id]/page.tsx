@@ -1,7 +1,7 @@
 import RegistrationPeriodNotes from "./registration-period-notes";
 import { loadStudentObligations, loadStudentPaymentCenter } from "@/lib/payments/student-finance";
 import { summarizeStudentDebt } from "@/lib/payments/student-open-debt";
-import { registrationPaymentDue, registrationPaymentHoldMessage } from "@/lib/students/registration-payment-hold";
+import { registrationPaymentDue } from "@/lib/students/registration-payment-hold";
 import { renewalPresentation } from "@/lib/enrollment/renewal-presentation";
 import AttendanceSummary from "@/app/components/attendance-summary";
 import { attendanceSummary, loadStudentAttendance, otherPackageMakeupCount } from "@/lib/students/attendance-summary";
@@ -26,6 +26,7 @@ import {
   updateStudentProfile,
 } from "./actions";
 import StudentFileOperations from "./student-file-operations";
+import ReactivationApproval from "./reactivation-approval";
 import StudentStatusButton from "./student-status-button";
 import PendingSubmitButton from "./pending-submit-button";
 import "./student-detail.css";
@@ -359,7 +360,15 @@ export default async function StudentFile({
   const contactLogs = contactLogsResult.data ?? [];
   const lessonLedger = lessonLedgerResult.data ?? [];
   const paymentSummary = paymentSummaryResult.data;
-  const heldDebt = student.registration_payment_hold ? await registrationPaymentDue(supabase, id) : 0;
+  const isPassive = ["passive", "pasif"].includes(student.status?.toLowerCase() ?? "");
+  const [heldDebt, latestActivation] = await Promise.all([
+    student.registration_payment_hold ? registrationPaymentDue(supabase, id) : 0,
+    isPassive ? supabase.from("student_status_change_requests").select("id,status,review_note")
+      .eq("organization_id", profile.organization_id).eq("student_id", id).eq("request_type", "activate")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle() : null,
+  ]);
+  const activationRequest = latestActivation?.data;
+  const showActivationApproval = isPassive && (heldDebt > 0 || activationRequest?.status === "pending");
   const payments = paymentsResult.data ?? [];
   const paymentNotes = canReadFinance
     ? payments.filter((payment) => payment.description?.trim())
@@ -799,9 +808,16 @@ export default async function StudentFile({
           ÜST KART
           ===================================================== */}
 
-      {heldDebt > 0 && <aside role="alert" style={{padding:16,marginBottom:16,border:"1px solid #fecdd3",borderRadius:14,background:"#fff1f2",color:"#9f1239",lineHeight:1.6}}>
+      {showActivationApproval ? <ReactivationApproval
+        key={activationRequest?.id ? `${activationRequest.id}:${activationRequest.status}` : id}
+        studentId={id}
+        debt={heldDebt}
+        canRequest={["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)}
+        canApprove={canManageDestructiveActions}
+        request={activationRequest}
+      /> : heldDebt > 0 && <aside style={{padding:16,marginBottom:16,border:"1px solid #fecdd3",borderRadius:14,background:"#fff1f2",color:"#9f1239",lineHeight:1.6}}>
         <strong>Yeniden Kayıt İçin Ödeme Gerekli</strong>
-        <p style={{margin:"6px 0 0"}}>{registrationPaymentHoldMessage(heldDebt)}</p>
+        <p style={{margin:"6px 0 0"}}>Yeni kayıt ve kayıt yenileme için önceki dönem borcu ödenmelidir.</p>
       </aside>}
 
       <header className="studentHero">
@@ -818,9 +834,11 @@ export default async function StudentFile({
           </h1>
 
           <div className="heroBadges">
-            <StudentStatusButton key={`${student.id}:${student.status}`} studentId={student.id}
-              name={`${student.first_name} ${student.last_name}`} status={student.status}
-              canApprove={canManageDestructiveActions} />
+            {showActivationApproval ? <span>Pasif</span> :
+              <StudentStatusButton key={`${student.id}:${student.status}`} studentId={student.id}
+                name={`${student.first_name} ${student.last_name}`} status={student.status}
+                canApprove={canManageDestructiveActions} />}
+
 
             <span className="ageBadge">
               {studentAge != null ? `${studentAge} yaş` : "Yaş bilgisi yok"}
