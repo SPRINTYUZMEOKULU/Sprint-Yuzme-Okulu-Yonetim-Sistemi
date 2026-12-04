@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icons } from "@/app/components/dashboard-icons";
 import { formatDisplayDate } from "@/lib/dates/display";
 import { badgeColors, coachHues, levelHue, levelKey } from "@/lib/personnel/plan-colors";
+import LevelAssignment from "./level-assignment";
 import PlanEditor from "./plan-editor";
 import SessionAssignmentForm from "./session-assignment-form";
 import "./daily-workspace.css";
@@ -38,6 +39,7 @@ type Props = {
   assignmentId?: string;
   onlyPresent: boolean;
   levels: string[];
+  activeLevels: string[];
   coaches: Coach[];
   coachIds: string[];
   hasError: boolean;
@@ -188,6 +190,7 @@ export default function DailyWorkspace(p: Props) {
                 const levels = new Map((group.groupLevel ? [group.groupLevel] : (group.students || []).filter((student) => student.expected && student.level).map((student) => student.level!)).map((level) => [levelKey(level), level]));
                 const level = levels.values().next().value;
                 const sameLevel = (name: string) => [...new Map((group.students || []).filter((student) => student.expected && student.level && levelKey(student.level) === levelKey(name) && student.coach).map((student) => [student.coach!.id, student.coach!])).values()];
+                const eligible = shown(group)?.filter((student) => student.expected) || [];
                 const paused = group.students?.filter((student) => student.registrationState) || [];
                 return <tr key={group.id} role="row" style={{ borderInlineStartColor: level ? `hsl(${levelHue(level, p.levels)} 65% 45%)` : undefined }}>
                   <th role="rowheader" className="planGroupCell" scope="row" style={{ borderInlineStartColor: level ? `hsl(${levelHue(level, p.levels)} 65% 45%)` : undefined }}>
@@ -211,6 +214,7 @@ export default function DailyWorkspace(p: Props) {
                     {!group.makeup && <Link href={`${url(p.date, selected.id, group.id)}#plan-assignment`}>Eğitmen ata</Link>}
                     <Link href={`/operasyon-plani?kapsam=gun&tarih=${p.date}&seans=${group.id}#seans-plani`}>Grup işlemleri</Link>
                     {!group.makeup && <Link className="planDanger" href={`/ders-operasyonlari?tarih=${p.date}&seans=${group.id}`}>Dersi iptal et</Link>}
+                    {!!eligible.length && !!p.activeLevels.length && <LevelAssignment key={p.date} groupName={group.name} students={eligible} levels={p.activeLevels} />}
                   </div></td>
                 </tr>;
               })}</tbody>
