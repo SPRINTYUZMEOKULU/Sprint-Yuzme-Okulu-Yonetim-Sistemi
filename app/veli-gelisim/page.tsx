@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Gua
     <div className="guardianContent">
       <header className="courseIdentity">
         <span className="courseMonogram"><GuardianIcon name="progress" size={24} /></span>
-        <div><h1>Gelişim Merkezi</h1>{student && <p>{student.first_name} {student.last_name}</p>}</div>
+        <div><h1>Gelişim Merkezi</h1>{student && <p>{student.first_name} {student.last_name} · {student.swimming_level?.trim() || "Seviye atanmamış"}</p>}</div>
       </header>
       {!student ? <EmptyGuardian title="Bağlı öğrenci bulunamadı" text="Öğrenci bağlantısı tamamlandığında gelişim notları burada görünecek." /> :
         <section className="guardianCard courseProgress" aria-labelledby="progress-notes">

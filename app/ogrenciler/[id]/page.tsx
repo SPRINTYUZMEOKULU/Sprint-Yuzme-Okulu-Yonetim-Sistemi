@@ -1,3 +1,4 @@
+import LevelAssignment from "@/app/operasyon-plani/level-assignment";
 import RegistrationPeriodNotes from "./registration-period-notes";
 import { loadStudentObligations, loadStudentPaymentCenter } from "@/lib/payments/student-finance";
 import { summarizeStudentDebt } from "@/lib/payments/student-open-debt";
@@ -180,6 +181,11 @@ export default async function StudentFile({
   const supabase = await createClient();
   if (!profile.organization_id) notFound();
 
+  const levelsRequest = ["owner", "admin", "branch_manager"].includes(profile.role)
+    ? supabase.from("swimming_levels").select("name").eq("organization_id", profile.organization_id)
+      .eq("is_active", true).order("name")
+    : Promise.resolve({ data: [] });
+
   const canManageDestructiveActions = ["owner", "admin"].includes(
     String((profile as any).role || ""),
   );
@@ -191,6 +197,7 @@ export default async function StudentFile({
    */
 
   const [
+    levelsResult,
     studentResult,
     enrollmentResult,
     membershipResult,
@@ -209,6 +216,7 @@ export default async function StudentFile({
     attendanceResult,
     consentResult,
   ] = await Promise.all([
+    levelsRequest,
     supabase.from("students").select("*").eq("id", id).single(),
 
     supabase
@@ -847,6 +855,11 @@ export default async function StudentFile({
             <span>{branchInfo?.name || "Şube atanmadı"}</span>
 
             <span>{activeGroupName || "Grup atanmadı"}</span>
+            <span>Seviye · {student.swimming_level?.trim() || "Atanmadı"}</span>
+            {!!levelsResult.data?.length && <LevelAssignment compact
+              groupName={activeGroupName || "Kursiyer dosyası"}
+              students={[{ id: student.id, name: `${student.first_name} ${student.last_name || ""}`.trim(), level: student.swimming_level }]}
+              levels={[...new Set(levelsResult.data.map(({ name }) => name))]} />}
             {programMismatch ? <span>Katılım: {attendanceDays}</span> : null}
           </div>
         </div>

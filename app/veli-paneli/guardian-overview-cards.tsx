@@ -34,7 +34,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
   return <>
     <section className="courseIdentity">
       <div className="courseMonogram" aria-hidden="true">{[data.selected.first_name, data.selected.last_name].map(part => part?.trim().slice(0,1).toLocaleUpperCase("tr-TR")).join("")}</div>
-      <div><small>{data.selected.swimming_level || "Kursiyer özeti"}</small>
+      <div><small>Kursiyer özeti</small>
         <StudentHeading>{data.selected.first_name} {data.selected.last_name}</StudentHeading>
         <p><GuardianIcon name="location" size={16}/>{data.branch?.name || "Şube belirlenmedi"}</p>
       </div>
@@ -81,6 +81,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
       <article className="guardianCard courseDetails">
         <div className="guardianCardHeader"><div><h2>Kurs Bilgileri</h2></div><Link href={management ? `${studentFile}#kurs-kaydi` : attendanceUrl}><GuardianIcon name="calendar" size={16}/> {management ? "Kayıt ve programı yönet" : "Takvimi aç"}</Link></div>
         <dl className="courseFacts">
+          <div><dt>Yüzme seviyesi</dt><dd>{data.selected.swimming_level?.trim() || "Atanmadı"}</dd></div>
           <div><dt>Grup</dt><dd>{data.group?.name || "—"}</dd></div>
           <div><dt>Eğitmen</dt><dd>{data.coach?.full_name || "Atanmadı"}</dd></div>
           <div><dt>Paket</dt><dd>{data.coursePackage?.name || `${total || 0} Ders`}</dd></div>

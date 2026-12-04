@@ -1,3 +1,4 @@
+import { assignStudentLevel } from "@/lib/students/assign-level";
 import "./session-assignment.css";
 import DailyWorkspace, { type DailySlot } from "./daily-workspace";
 import { cleanStaffName } from "@/lib/personnel/display";
@@ -828,67 +829,11 @@ async function ogrenciSeviyeAta(formData: FormData) {
     throw new Error("Öğrenci ve seviye seçilmelidir.");
   }
 
-  const supabase = await createClient();
-
-  const { data: existingLevel, error: lookupError } = await supabase
-    .from("swimming_levels")
-    .select("id,name,is_active")
-    .eq("organization_id", organizationId)
-    .eq("name", levelName)
-    .limit(1)
-    .maybeSingle();
-
-  if (lookupError) {
-    throw new Error(`Seviye doğrulanamadı: ${lookupError.message}`);
+  const response = await assignStudentLevel(organizationId, profile.id, [studentId], levelName);
+  if (!response.ok) {
+    const result = await response.json();
+    throw new Error(result.error || "Seviye kaydedilemedi.");
   }
-
-  const levelRow = existingLevel;
-  if (!levelRow || !levelRow.is_active) {
-    throw new Error("Aktif bir seviye seçin. Seviyeler Ayarlar > Seviye Yönetimi ekranından yönetilir.");
-  }
-
-  const { data: updatedStudent, error: studentLevelError } = await supabase
-    .from("students")
-    .update({ swimming_level: levelRow.name })
-    .eq("organization_id", organizationId)
-    .eq("id", studentId).select("id,swimming_level").single();
-
-  if (studentLevelError || !updatedStudent || updatedStudent.swimming_level !== levelRow.name) {
-    throw new Error(`Öğrenci seviyesi güncellenemedi: ${studentLevelError?.message || "Kayıt doğrulanamadı"}`);
-  }
-
-  const { error: membershipLevelError } = await supabase
-    .from("student_group_memberships")
-    .update({ level_id: levelRow.id })
-    .eq("organization_id", organizationId)
-    .eq("student_id", studentId)
-    .eq("is_active", true);
-
-  if (membershipLevelError) {
-    throw new Error(`Grup üyeliği seviyesi güncellenemedi: ${membershipLevelError.message}`);
-  }
-
-  const [studentCheck, membershipCheck] = await Promise.all([
-    supabase.from("students").select("swimming_level").eq("organization_id", organizationId).eq("id", studentId).single(),
-    supabase.from("student_group_memberships").select("level_id").eq("organization_id", organizationId).eq("student_id", studentId).eq("is_active", true),
-  ]);
-  if (studentCheck.error || membershipCheck.error || studentCheck.data?.swimming_level !== levelRow.name || membershipCheck.data?.some((row: any) => row.level_id !== levelRow.id)) {
-    throw new Error("Seviye kaydı tüm ekranlar için doğrulanamadı. Yeniden deneyin.");
-  }
-
-  await supabase.from("student_timeline_events").insert({
-    organization_id: organizationId,
-    student_id: studentId,
-    event_type: "level_updated",
-    title: "Yüzme seviyesi güncellendi",
-    description: levelRow.name,
-    created_by: profile.id,
-  });
-
-  revalidatePath("/operasyon-plani");
-  revalidatePath("/yoklama");
-  revalidatePath("/");
-  revalidatePath(`/ogrenciler/${studentId}`);
 }
 
 /* =========================================================
