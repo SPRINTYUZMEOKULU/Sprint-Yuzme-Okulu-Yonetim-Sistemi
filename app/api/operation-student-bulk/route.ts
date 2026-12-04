@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { assignStudentLevel, refreshStudentOperations } from "@/lib/students/assign-level";
 import { NextRequest, NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
@@ -16,11 +16,6 @@ function cleanIds(value: unknown) {
   ).slice(0, 500);
 }
 
-function refreshStudentOperations(studentIds: string[]) {
-  for (const route of ["/operasyon-plani", "/yoklama", "/yoklama/aylik", "/yoklama/gecmis", "/ogrenciler", "/raporlar", "/", "/veli-paneli", "/veli-devam"]) revalidatePath(route);
-  for (const id of studentIds) revalidatePath(`/ogrenciler/${id}`);
-}
-
 export async function POST(request: NextRequest) {
   const profile = await requireProfile([...editRoles]);
   const organizationId = profile.organization_id;
@@ -35,6 +30,8 @@ export async function POST(request: NextRequest) {
   if (!studentIds.length) {
     return NextResponse.json({ error: "En az bir kursiyer seçilmelidir." }, { status: 400 });
   }
+
+  if (action === "level") return assignStudentLevel(organizationId, profile.id, studentIds, payload.level);
 
   const supabase = await createClient();
 
@@ -52,118 +49,6 @@ export async function POST(request: NextRequest) {
   const validIds = (validStudents || []).map((item: any) => item.id);
   if (!validIds.length) {
     return NextResponse.json({ error: "Seçili kursiyer bulunamadı." }, { status: 404 });
-  }
-
-  if (action === "level") {
-    const level = typeof payload.level === "string" ? payload.level.trim().slice(0, 100) : "";
-    if (!level) {
-      return NextResponse.json({ error: "Seviye seçilmelidir." }, { status: 400 });
-    }
-
-    const { data: levelRow, error: levelLookupError } = await supabase
-      .from("swimming_levels")
-      .select("id,name,is_active")
-      .eq("organization_id", organizationId)
-      .eq("name", level)
-      .limit(1)
-      .maybeSingle();
-
-    if (levelLookupError) {
-      return NextResponse.json({ error: levelLookupError.message }, { status: 500 });
-    }
-
-    const canonicalLevel = levelRow;
-    if (!canonicalLevel || !canonicalLevel.is_active) {
-      return NextResponse.json({ error: "Aktif bir seviye seçin. Seviye Yönetimi ekranını kullanın." }, { status: 400 });
-    }
-
-    const { data: currentMemberships, error: membershipLookupError } = await supabase
-      .from("student_group_memberships")
-      .select("id,student_id,level_id")
-      .eq("organization_id", organizationId)
-      .eq("is_active", true)
-      .in("student_id", validIds);
-
-    if (membershipLookupError) {
-      return NextResponse.json({ error: membershipLookupError.message }, { status: 500 });
-    }
-
-    const studentChanges = (validStudents || [])
-      .filter((student: any) => student.swimming_level !== canonicalLevel.name)
-      .map((student: any) => student.id);
-    const membershipChanges = (currentMemberships || [])
-      .filter((membership: any) => membership.level_id !== canonicalLevel.id)
-      .map((membership: any) => membership.id);
-
-    if (studentChanges.length) {
-      const { data, error } = await supabase
-        .from("students")
-        .update({ swimming_level: canonicalLevel.name })
-        .eq("organization_id", organizationId)
-        .in("id", studentChanges)
-        .select("id");
-      if (error || data?.length !== studentChanges.length) {
-        return NextResponse.json({ error: error?.message || "Seviye değişikliği doğrulanamadı." }, { status: 500 });
-      }
-    }
-
-    if (membershipChanges.length) {
-      const { data, error } = await supabase
-        .from("student_group_memberships")
-        .update({ level_id: canonicalLevel.id })
-        .eq("organization_id", organizationId)
-        .eq("is_active", true)
-        .in("id", membershipChanges)
-        .select("id");
-      if (error || data?.length !== membershipChanges.length) {
-        return NextResponse.json({ error: error?.message || "Grup üyeliğindeki seviye doğrulanamadı." }, { status: 500 });
-      }
-    }
-
-    const changedIds = Array.from(new Set([
-      ...studentChanges,
-      ...(currentMemberships || [])
-        .filter((membership: any) => membershipChanges.includes(membership.id))
-        .map((membership: any) => membership.student_id),
-    ]));
-    if (changedIds.length) await supabase.from("student_timeline_events").insert(
-      changedIds.map((studentId) => ({
-        organization_id: organizationId,
-        student_id: studentId,
-        event_type: "level_updated",
-        title: "Yüzme seviyesi güncellendi",
-        description: canonicalLevel.name,
-        created_by: profile.id,
-      })),
-    );
-
-    const { data: verifiedStudents, error: verifyStudentError } = await supabase
-      .from("students")
-      .select("id,swimming_level")
-      .eq("organization_id", organizationId)
-      .in("id", validIds);
-    if (verifyStudentError || verifiedStudents?.length !== validIds.length ||
-      verifiedStudents.some((student: any) => student.swimming_level !== canonicalLevel.name)) {
-      return NextResponse.json({ error: verifyStudentError?.message || "Seviye ataması doğrulanamadı." }, { status: 500 });
-    }
-
-    const { data: verifiedMemberships, error: verifyMembershipError } = await supabase
-      .from("student_group_memberships").select("id,level_id")
-      .eq("organization_id", organizationId).eq("is_active", true).in("student_id", validIds);
-    if (verifyMembershipError || verifiedMemberships?.some((row: any) => row.level_id !== canonicalLevel.id)) {
-      return NextResponse.json({ error: "Grup üyeliği seviyesi yeniden doğrulanamadı." }, { status: 500 });
-    }
-    refreshStudentOperations(validIds);
-
-    return NextResponse.json({
-      ok: true,
-      updated: changedIds.length,
-      unchanged: validIds.length - changedIds.length,
-      appliedIds: validIds,
-      action: "level",
-      level_id: canonicalLevel.id,
-      level: canonicalLevel.name,
-    });
   }
 
   if (action === "coach") {

@@ -2,13 +2,15 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import "./level-assignment.css";
 
 type Student = { id: string; name: string; level: string | null };
 
-export default function LevelAssignment({ groupName, students, levels }: {
+export default function LevelAssignment({ groupName, students, levels, compact = false }: {
   groupName: string;
   students: Student[];
   levels: string[];
+  compact?: boolean;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -53,7 +55,7 @@ export default function LevelAssignment({ groupName, students, levels }: {
       setError("");
       setSaved("");
       dialog.current?.showModal();
-    }}>Seviye ata</button>
+    }}>{compact && students[0]?.level ? "Seviye değiştir" : "Seviye ata"}</button>
     {saved && <p className="planLevelStatus" role="status">{saved}</p>}
     <dialog className="planLevelDialog" aria-labelledby={titleId} ref={dialog}
       onCancel={(event) => { if (pending) event.preventDefault(); }}>

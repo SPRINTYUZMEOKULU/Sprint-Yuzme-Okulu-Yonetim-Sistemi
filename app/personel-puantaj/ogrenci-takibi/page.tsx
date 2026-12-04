@@ -69,12 +69,12 @@ export default async function TrackingPage({ searchParams }: {
   }
 
   const studentIds = [...history.keys()];
-  const names = new Map<string, string>();
+  const roster = new Map<string, { name: string; level: string | null }>();
   const latest = new Map<string, { body: string; created_at: string }>();
   for (let start = 0; start < studentIds.length; start += 150) {
     const ids = studentIds.slice(start, start + 150);
     const [students, notes] = await Promise.all([
-      db.from("students").select("id, first_name, last_name").eq("organization_id", org).eq("is_deleted", false).in("id", ids),
+      db.from("students").select("id, first_name, last_name, swimming_level").eq("organization_id", org).eq("is_deleted", false).in("id", ids),
       db.from("student_notes").select("student_id,body,created_at").eq("organization_id", org).eq("author_id", profile.id)
         .eq("note_type", "coach").eq("is_guardian_visible", true).in("student_id", ids)
         .or(`target.eq.${developmentReportTitle},target.like.Aylık gelişim raporu*`)
@@ -82,10 +82,10 @@ export default async function TrackingPage({ searchParams }: {
     ]);
     if (students.error || notes.error) throw students.error || notes.error;
     for (const note of notes.data ?? []) if (!latest.has(note.student_id)) latest.set(note.student_id, note);
-    for (const student of students.data) names.set(student.id, `${student.first_name} ${student.last_name || ""}`.trim());
+    for (const student of students.data) roster.set(student.id, { name: `${student.first_name} ${student.last_name || ""}`.trim(), level: student.swimming_level });
   }
   const byStudent = new Map(reviewResult.data.map((review) => [review.student_id, review]));
-  const students = [...names].sort((a, b) => a[1].localeCompare(b[1], "tr"));
+  const students = [...roster].sort((a, b) => a[1].name.localeCompare(b[1].name, "tr"));
   const missing = students.filter(([id]) => !byStudent.has(id) && history.get(id)?.some((row) => row.status === "present"));
   const visible = pending === "1" ? missing : students;
   const availableReviews = reviewResult.data.flatMap((review) =>
@@ -117,7 +117,7 @@ export default async function TrackingPage({ searchParams }: {
         {coach ? (
           <div className="ppTrackList">
             <p>Ders geçmişi, size bağlı veya hesabınızla kaydedilmiş yoklamalardan oluşturulur.</p>
-            {visible.map(([id, name]) => {
+            {visible.map(([id, { name, level }]) => {
               const records = history.get(id) ?? [];
               const attended = new Set(records.filter((row) => row.status === "present").map((row) => `${row.lesson_date}:${row.schedule_id || row.id}`)).size;
               const review = byStudent.get(id);
@@ -127,7 +127,7 @@ export default async function TrackingPage({ searchParams }: {
                 review ? "Onay bekliyor" : attended ? "Değerlendirme eksik" : "Katılım kaydı yok";
               return (
                 <details key={id} id={review ? `review-${review.id}` : undefined} open={Boolean(review && focusedReview === review.id)}>
-                  <summary><strong>{name}</strong><span>{attended} katılım · {statusLabel}</span></summary>
+                  <summary><strong>{name}</strong><span>{level?.trim() || "Seviye atanmamış"} · {attended} katılım · {statusLabel}</span></summary>
                   <ul>{records.map((row) => <li key={row.id}>{formatDisplayDate(row.lesson_date)} · {attendanceStatusLabels[row.status] ?? "Kayıtlı"}</li>)}</ul>
                   {lastReport && !review?.approved_at ? <details>
                     <summary>Son yayımladığım rapor · {formatDisplayDate(lastReport.created_at.slice(0, 10))}</summary>
