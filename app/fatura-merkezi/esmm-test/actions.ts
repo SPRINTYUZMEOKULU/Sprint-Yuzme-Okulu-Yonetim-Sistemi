@@ -49,17 +49,26 @@ export async function submitEsmmSandbox(companyCode:string,requestEttn:string,co
  }
  const runId=String(row.run_id),ettn=String(row.run_ettn),external=String(row.run_external);
  // Atomic one-way transition: if DB reservation cannot move to send_started, do not call SendESMM.
- const started=await db.from("isnet_esmm_sandbox_runs").update({state:"send_started",send_started_at:new Date().toISOString()})
-   .eq("organization_id",p.organization_id).eq("id",runId).eq("state","reserved").select("id").maybeSingle();
- if(started.error||!started.data) return {ok:false,runId,message:"Test kimliği ayrıldı ancak gönderim kilidi açılamadı. Yeniden gönderim yapmayın; aynı test kaydını inceleyin."};
+ let sendStarted = false;
  try{
-  const result=await new IsnetEsmmTestClient(companyCode).send(sampleTestDraft(companyCode,ettn,external));
+  const result = await new IsnetEsmmTestClient(companyCode).send(
+   sampleTestDraft(companyCode, ettn, external),
+   async (body) => {
+    // This SOAP envelope contains only the synthetic fixture and the test company code.
+    const started = await db.from("isnet_esmm_sandbox_runs")
+     .update({state:"send_started",send_started_at:new Date().toISOString(),soap_request_xml:body})
+     .eq("organization_id",p.organization_id).eq("id",runId).eq("state","reserved").select("id").maybeSingle();
+    if (started.error || !started.data) throw new Error("SOAP isteği kaydedilemedi.");
+    sendStarted = true;
+   },
+  );
   const update=await db.from("isnet_esmm_sandbox_runs").update({state:"send_confirmed",provider_document_number:result.documentNumber})
     .eq("organization_id",p.organization_id).eq("id",runId).eq("state","send_started").select("id").maybeSingle();
   refresh();
   if(update.error||!update.data) return {ok:false,runId,message:"Test sağlayıcısı yanıt verdi ama kayıt kesinleştirilemedi. Yeniden göndermeyin; ETTN ile sorgulayın."};
   return {ok:true,runId,message:"Sentetik e-SMM TEST ortamına bir kez gönderildi. Bu yanıt GİB kabulü değildir. Aynı ETTN ile rapor durumunu sorgulayın."};
  }catch(err){
+  if (!sendStarted) return {ok:false,runId,message:"SOAP isteği kaydedilemedi. İşNet’e test isteği gönderilmedi."};
   const rejected=err instanceof IsnetEsmmError&&err.outcome==="rejected";
   const identity=err instanceof IsnetEsmmError ? err.documentIdentity : undefined;
   const documentNumber=identity?.ettn===ettn && DOC_NUMBER.test(identity.documentNumber) ? identity.documentNumber : null;
