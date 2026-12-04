@@ -1,0 +1,111 @@
+.card {
+  scroll-margin-top: 90px;
+  margin-bottom: 16px;
+  padding: 18px;
+  border: 1px solid #dfc16d;
+  border-radius: 16px;
+  background: #fffcf2;
+  color: #122e51;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.card p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+
+.form {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.form label {
+  font-weight: 700;
+}
+
+.form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid #a3b5cc;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+  background: white;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 15px;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary {
+  margin-top: 12px;
+  border: 1px solid #17365d;
+  background: #17365d;
+  color: white;
+}
+
+.secondary {
+  border: 1px solid #a3b5cc;
+  background: white;
+  color: #122e51;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions .primary {
+  margin-top: 0;
+}
+
+.pending {
+  display: block;
+  margin-top: 12px;
+  color: #78480e;
+}
+
+.error {
+  color: #a51e2e;
+}
+
+.card :is(button, a, textarea):focus-visible {
+  outline: 3px solid #2563a9;
+  outline-offset: 2px;
+}
+
+.card button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+@media (max-width: 640px) {
+  .actions {
+    flex-direction: column;
+  }
+
+  .primary,
+  .secondary {
+    box-sizing: border-box;
+    width: 100%;
+  }
+}

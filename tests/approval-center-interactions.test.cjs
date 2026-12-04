@@ -106,3 +106,43 @@ test('student request note keeps the request pending and cancellation moves it t
     await close();
   }
 });
+
+test('activating an indebted student requires confirmation of the current balance', async () => {
+  const posts = [];
+  let balance = 6000;
+  let approved = false;
+  global.fetch = async (_, options) => {
+    if (options.method === 'GET') return response({
+      ok: true, requests: approved ? [] : [{
+        ...request('activation'), source: 'student_status', request_type: 'activate', requested_status: 'active',
+        metadata: { activation_debt: balance, activation_branch: 'Meltem', activation_group: 'Yetişkin' },
+      }],
+    });
+    posts.push(JSON.parse(options.body));
+    if (posts.length === 1) {
+      balance = 5000;
+      return { ...response({ ok: false, paymentRequired: true, error: 'Güncel tutarı onaylayın.' }), ok: false };
+    }
+    approved = true;
+    return response({ ok: true, message: 'Öğrenci aktif hale getirildi.' });
+  };
+
+  const close = await mount({ canManageStudentRequests: true });
+  const clickApprove = () => React.act(async () => document.querySelector('.requestActions .approveButton').click());
+  try {
+    assert.match(document.querySelector('.approvalDetail').textContent, /Meltem.*Yetişkin.*6\.000,00 TL/);
+    await clickApprove();
+    assert.equal(posts.length, 0);
+    assert.equal(document.querySelector('.requestActions .approveButton').textContent, 'Borcu Açık Bırak ve Aktife Al');
+    await clickApprove();
+    assert.equal(posts[0].confirmed_debt, 6000);
+    assert.match(document.querySelector('.approvalDetail').textContent, /5\.000,00 TL/);
+    await clickApprove();
+    assert.equal(posts.length, 1);
+    await clickApprove();
+    assert.equal(posts[1].confirmed_debt, 5000);
+    assert.equal(document.querySelectorAll('.approvalRow').length, 0);
+  } finally {
+    await close();
+  }
+});
