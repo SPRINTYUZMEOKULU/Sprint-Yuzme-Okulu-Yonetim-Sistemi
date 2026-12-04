@@ -2,6 +2,7 @@
 import {useState,useTransition} from "react";
 import {useRouter} from "next/navigation";
 import {submitEsmmSandbox,searchEsmmSandbox} from "./actions";
+import {esmmReportLabel} from "./report-status";
 type Run={id:string;company:string;number:string|null;ettn:string;state:string;reportedNumber:string|null;report:string|null;date:string};
 const states:Record<string,string>={
  reserved:"Kimlik ayrıldı · gönderim başlamadı",send_started:"Gönderim başlatıldı · sonuç sorgulanmalı",
@@ -44,9 +45,9 @@ export default function SandboxClient({runs}:{runs:Run[]}){
    <div style={{display:"grid",gap:12}}>
    {runs.map(run=><article key={run.id} style={{border:"1px solid #e1eaf1",borderRadius:10,padding:14,display:"grid",gap:7,overflowWrap:"anywhere"}}>
     <strong>{run.reportedNumber || run.number || "İşNet numarası bekleniyor"} · {run.company}</strong>
-    <span style={{fontSize:13}}>{states[run.state]||"Kontrol gerekli"}</span>
+    <span style={{fontSize:13}}>{run.report ? esmmReportLabel(run.report) : states[run.state] || "Kontrol gerekli"}</span>
     <span style={{fontSize:12}}>ETTN: {run.ettn}</span>
-    {run.report?<span style={{fontSize:13}}>İşNet rapor durumu: {run.report}</span>:null}
+    {run.report?<span style={{fontSize:13}}>İşNet durum kodu: {run.report}</span>:null}
     <button disabled={busy||run.state==="reserved"} style={{padding:"9px 12px",background:"#e7f2fa",border:"1px solid #b1d0e8",borderRadius:8,width:"max-content",maxWidth:"100%"}} onClick={()=>startTransition(async()=>{
      setQueryFeedback(null);
      try{const r=await searchEsmmSandbox(run.id);setQueryFeedback({runId:run.id,message:r.message});router.refresh();}

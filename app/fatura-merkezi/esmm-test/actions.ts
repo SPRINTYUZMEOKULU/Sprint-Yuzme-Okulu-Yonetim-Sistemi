@@ -2,6 +2,7 @@
 import { requireProfile } from "@/lib/auth/profile";
 import { documentAdmin } from "@/lib/payments/document-admin";
 import { IsnetEsmmTestClient, IsnetEsmmError, type EsmmTestDraft } from "@/lib/invoicing/isnet-esmm-test";
+import { esmmReportLabel } from "./report-status";
 import { revalidatePath } from "next/cache";
 
 const TEST_COMPANIES = new Set(["4810173324"]);
@@ -60,7 +61,12 @@ export async function submitEsmmSandbox(companyCode:string,requestEttn:string,co
   return {ok:true,runId,message:"Sentetik e-SMM TEST ortamına bir kez gönderildi. Bu yanıt GİB kabulü değildir. Aynı ETTN ile rapor durumunu sorgulayın."};
  }catch(err){
   const rejected=err instanceof IsnetEsmmError&&err.outcome==="rejected";
-  await db.from("isnet_esmm_sandbox_runs").update({state:rejected?"provider_rejected":"send_uncertain"})
+  const identity=err instanceof IsnetEsmmError ? err.documentIdentity : undefined;
+  const documentNumber=identity?.ettn===ettn && DOC_NUMBER.test(identity.documentNumber) ? identity.documentNumber : null;
+  await db.from("isnet_esmm_sandbox_runs").update({
+   state:rejected?"provider_rejected":"send_uncertain",
+   ...(documentNumber ? {provider_document_number:documentNumber} : {}),
+  })
     .eq("organization_id",p.organization_id).eq("id",runId).eq("state","send_started");
   refresh();
   return {ok:false,runId,message:rejected?"İşNet test gönderimini reddetti. Yeni denemeden önce sebebi kontrol edin.":"Test gönderiminin sonucu belirsiz. Kesinlikle tekrar göndermeyin; aynı ETTN ile SearchESMM sorgulayın."};
@@ -100,7 +106,9 @@ export async function searchEsmmSandbox(runId:string){
   refresh();
   return {ok:true,message:report==="GibRaporuKabulEtti"?
    "İşNet GİB raporu kabul durumunu bildirdi. Canlı geçiş için XML ve PDF kimlikleri ayrıca doğrulanıp arşivlenmeli.":
-   "İşNet test rapor durumu: "+(report||"henüz bilgi yok")+". Yeniden gönderim yapılmadı."};
+   report==="ErrorOccuredAtGIB" ?
+    "İşNet, GİB raporunda hata olduğunu bildirdi. Yeni testten önce GİB hata ayrıntısını İşNet’ten alın." :
+    (report ? esmmReportLabel(report)+" ("+report+")." : "İşNet henüz rapor durumu döndürmedi.")};
  }catch{
   return {ok:false,message:"İşNet sorgusu başarısız veya belirsiz sonuç verdi. Makbuz tekrar gönderilmedi."};
  }
