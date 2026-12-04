@@ -332,14 +332,16 @@ export class IsnetEsmmTestClient {
   private async call(
     operation: "HealthCheck" | "SendESMM" | "SearchESMM",
     request: string,
+    beforeSend?: (body: string) => Promise<void>,
   ) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
     const inner =
       operation === "HealthCheck"
         ? ""
         : `<request xmlns:a="${model}" xmlns:i="http://www.w3.org/2001/XMLSchema-instance">${request}</request>`;
     const body = `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><${operation} xmlns="http://tempuri.org/">${inner}</${operation}></s:Body></s:Envelope>`;
+    await beforeSend?.(body);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
     try {
       const response = await this.transport(ISNET_ESMM_TEST_URL, {
         method: "POST",
@@ -377,10 +379,11 @@ export class IsnetEsmmTestClient {
   health() {
     return this.call("HealthCheck", "");
   }
-  async send(draft: EsmmTestDraft) {
+  async send(draft: EsmmTestDraft, beforeSend?: (body: string) => Promise<void>) {
     const result = await this.call(
       "SendESMM",
       buildEsmmTestSend(this.companyTaxCode, draft),
+      beforeSend,
     );
     if (
       result.Ettn !== draft.ettn ||
