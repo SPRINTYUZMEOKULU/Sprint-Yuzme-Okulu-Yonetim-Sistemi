@@ -389,7 +389,7 @@ async function DailyPlan({ organizationId, date, params }: {
     db.from("branches").select("id,name,short_name").eq("organization_id", organizationId).eq("is_active", true).order("name"),
     db.from("profiles").select("id,full_name,role,is_active").eq("organization_id", organizationId),
     db.from("staff").select("id,first_name,last_name,auth_user_id").eq("organization_id", organizationId).eq("is_active", true),
-    db.from("swimming_levels").select("id,name").eq("organization_id", organizationId),
+    db.from("swimming_levels").select("id,name,is_active").eq("organization_id", organizationId),
     db.from("training_groups").select("id,level_id,course_type").eq("organization_id", organizationId).eq("is_active", true),
     db.from("lesson_shared_session_preferences").select("schedule_id,lane_label,mode").eq("organization_id", organizationId),
     db.from("operation_session_plans").select("schedule_id,lane_label,note,published_at").eq("organization_id", organizationId).eq("lesson_date", date),
@@ -464,6 +464,7 @@ async function DailyPlan({ organizationId, date, params }: {
       onlyPresent={params.yoklama === "gelen"} coachIds={[...names.keys()]} coaches={coaches}
       branches={(branches.data || []).map((branch) => ({ id: branch.id, name: branch.short_name || branch.name }))}
       levels={[...(levels.data || []).map((level) => level.name), ...[...rosters.values()].flatMap((rows) => (rows || []).map((row) => row.swimming_level).filter(Boolean))]}
+      activeLevels={[...new Set((levels.data || []).filter((level) => level.is_active).map((level) => level.name))].sort((a, b) => a.localeCompare(b, "tr"))}
       metadataError={Boolean(plans.error || preferences.error)}
       hasError={sessionsResult === null || Boolean(branches.error || profiles.error || staff.error || groups.error || levels.error)}
       assignmentAction={saveFocusedAssignment} />
