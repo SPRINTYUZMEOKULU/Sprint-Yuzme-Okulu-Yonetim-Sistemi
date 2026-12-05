@@ -31,6 +31,7 @@ import PassiveCenterNavEnhancer from "./components/passive-center-nav-enhancer";
 import PassiveReactivationWorkflow from "./components/passive-reactivation-workflow";
 import RenewalDecisionCenter from "./components/renewal-decision-center";
 import PermissionUiGuard from "./components/permission-ui-guard";
+import AssistantHelpLink from "./components/assistant-help-link";
 import PersonelNavEnhancer from "./components/personel-nav-enhancer";
 
 export const metadata: Metadata = {
@@ -63,6 +64,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <GlobalDesktopNav />
         </Suspense>
         {children}
+        <AssistantHelpLink />
         <PersonelNavEnhancer />
         <DashboardHomeEnhancer />
         <DashboardHomeCleanup />

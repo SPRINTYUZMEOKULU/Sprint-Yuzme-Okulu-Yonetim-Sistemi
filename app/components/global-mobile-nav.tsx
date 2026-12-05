@@ -15,6 +15,7 @@ const groups: NavGroup[] = [
     title: "GENEL",
     items: [
       { label: "Ana Sayfa", href: "/" },
+      { label: "Yapay Zekâ Asistanı", href: "/yapay-zeka" },
       {
         label: "Ön Kayıtlar",
         href: "/on-kayitlar",

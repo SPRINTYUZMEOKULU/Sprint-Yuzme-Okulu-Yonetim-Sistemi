@@ -74,6 +74,7 @@ const staff: UserRole[] = [
 ];
 
 const menu: MenuItem[] = [
+  { label: "Yapay Zekâ Asistanı", href: "/yapay-zeka", roles: allRoles, icon: "message", group: "GENEL", moduleKey: "dashboard" },
   {
     label: "Ana Sayfa",
     href: "/",
@@ -452,7 +453,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const visibleMenu = menu.filter(
     (item) =>
       item.roles.includes(profile.role) &&
-      canAccessModule(item.moduleKey)
+      (item.href === "/yapay-zeka" || canAccessModule(item.moduleKey))
   );
 
   const isCoach =
