@@ -1,3 +1,24 @@
+.developmentTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid #cbdcf3;
+  border-radius: 10px;
+  background: #f4f8ff;
+  color: #245db6;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.developmentTrigger svg { flex: none; }
+.developmentTrigger:disabled { opacity: .5; cursor: default; }
+.developmentTrigger:focus-visible { outline: 2px solid #1769df; outline-offset: 2px; }
+
 .developmentDialog {
   position: fixed;
   inset: 0;

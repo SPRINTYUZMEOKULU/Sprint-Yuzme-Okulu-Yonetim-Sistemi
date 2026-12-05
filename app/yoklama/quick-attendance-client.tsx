@@ -305,14 +305,21 @@ export default function QuickAttendanceClient(p:Props){
        <div className="qaRegistrationDays">{comp?"Bu tarih için telafi dersi":`Kayıt günleri: ${registrationDaysLabel(e?.lesson_weekdays)}`}</div>
        {nextPeriod&&<div className="qaRenewalNotice">Yeni dönem: <b>{formatDisplayDate(nextPeriod.start_date!)}</b> · {remaining(nextPeriod)} ders · Başlangıç tarihinde otomatik açılır. <a href="/baslayacak-kursiyerler">Başlayacak Kursiyerler</a></div>}
        <div className="qaButtons">
-         <button disabled={expired||pending} className={cur==="present"||cur==="compensation"?"on present":""} onClick={()=>setStatus(g,s,"present")}>✓ Geldi</button>
-         <button disabled={expired||pending} className={cur==="absent"?"on absent":""} onClick={()=>setStatus(g,s,"absent")}>✕ Gelmedi</button>
-         <StudentAttendanceFollowup key={`${date}:${g.schedule.id}:${s.id}`} studentId={s.id} studentName={fullName(s)} scheduleId={g.schedule.id} date={date} disabled={pending}/>
-         {s.status==="active"&&date<=today()&&
-           (p.reportScope?.[g.schedule.id]===null||p.reportScope?.[g.schedule.id]?.includes(s.id))&&
-           <DevelopmentReportButton key={`report:${date}:${g.schedule.id}:${s.id}`} studentId={s.id}
-             studentName={fullName(s)} scheduleId={g.schedule.id} date={date} disabled={pending}/>}
-
+         <div className="qaStatuses" role="group" aria-label="Yoklama durumu">
+           <button type="button" disabled={expired||pending} className="present" aria-pressed={cur==="present"||cur==="compensation"} onClick={()=>setStatus(g,s,"present")}>
+             <span aria-hidden="true">✓</span> Geldi
+           </button>
+           <button type="button" disabled={expired||pending} className="absent" aria-pressed={cur==="absent"} onClick={()=>setStatus(g,s,"absent")}>
+             <span aria-hidden="true">✕</span> Gelmedi
+           </button>
+         </div>
+         <div className="qaStudentTools">
+           <StudentAttendanceFollowup key={`${date}:${g.schedule.id}:${s.id}`} studentId={s.id} studentName={fullName(s)} scheduleId={g.schedule.id} date={date} disabled={pending}/>
+           {s.status==="active"&&date<=today()&&
+             (p.reportScope?.[g.schedule.id]===null||p.reportScope?.[g.schedule.id]?.includes(s.id))&&
+             <DevelopmentReportButton key={`report:${date}:${g.schedule.id}:${s.id}`} studentId={s.id}
+               studentName={fullName(s)} scheduleId={g.schedule.id} date={date} disabled={pending}/>}
+         </div>
        </div>
      </article>})}</div>)}</details>)}</div>
      <div className="qaGroupSave"><div>{savedGroups[groupSaveKey(g.group.id,g.schedule.id)]?<><b>✓ Seans kaydedildi</b><span>Değişiklik yaparsanız tekrar kaydedebilirsiniz.</span></>:<><b>Bu seansın kaydı tamamlanmadı</b><span>{g.students.filter(s=>storedStatuses[attendanceKey(g.schedule.id,s.id)]).length}/{g.students.length} sunucuda kayıtlı · Seçimler kaydedilene kadar bu cihazda taslaktır.</span></>}</div><button disabled={pending||!ready||!eligibleStudents(g).length} onClick={()=>saveGroup(g)}>{pending?"Kaydediliyor…":savedGroups[groupSaveKey(g.group.id,g.schedule.id)]?"Tekrar Kaydet":"Bu Seansı Kaydet"}</button></div>
@@ -336,12 +343,22 @@ export default function QuickAttendanceClient(p:Props){
      .qaGroup .qaCoachBadge{border-radius:6px}
      .qaLevel{border:1px solid #dce6ee;border-radius:14px;overflow:hidden;margin:8px;background:white}.qaLevel summary{cursor:pointer;padding:12px 14px;font-weight:800}.qaCoachTitle{padding:10px 12px 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.qaCoachSize{font-size:12px;color:#526781}.qaCoachTitle :global(.qaCoachBadge){padding:3px 8px;border-radius:7px;font-weight:700;font-size:13px}.qaList{display:grid}.qaList article{padding:11px 12px;border-bottom:1px solid #edf1f5}.qaList article:last-child{border-bottom:0}.qaList article.last{background:#fffaf0}.qaList article.expired{background:#fff1f2}.qaStudent{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px}.qaStudent b{font-size:13px}.qaStudent span{font-size:9px;font-weight:850;color:#607287}.last .qaStudent span{color:#a56800}.expired .qaStudent span{color:#b42333}
      .qaList article.renewalPlanned{background:#eef6ff}.renewalPlanned .qaStudent span{color:#1769d2}.qaRenewalNotice{padding:9px;margin:8px 0;background:#fff;border:1px solid #bed8f7;border-radius:9px;font-size:11px;line-height:1.5}.qaRenewalNotice a{color:#1769d2;margin-left:6px}
-     .qaButtons{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.qaButtons button{min-height:42px;border:1px solid #d8e2ec;border-radius:10px;background:#fff;font-size:10px;font-weight:900;color:#53677e}.qaButtons button.on.present{background:#eaf9ef;border-color:#9bd8af;color:#14733a}.qaButtons button.on.absent{background:#fff0f2;border-color:#f1b6bf;color:#b42333}.qaButtons button.on.excused{background:#fff8e8;border-color:#ebd08b;color:#8a6200}.qaButtons button:disabled{opacity:.45}
+     .qaButtons{display:flex;flex-wrap:wrap;gap:8px 12px}
+     .qaStatuses,.qaStudentTools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex:1 1 235px;min-width:0}
+     .qaStatuses button,.qaStudentTools > :global(button){box-sizing:border-box;min-width:0;min-height:44px;padding:7px 6px;border:1px solid #d8e2ec;border-radius:10px;background:#fff;color:#38516e;font:inherit;font-size:12px;font-weight:700;line-height:1.25;cursor:pointer}
+     .qaStatuses button{display:flex;align-items:center;justify-content:center;gap:6px}
+     .qaStatuses button span{font-size:14px}
+     .qaStatuses button.present[aria-pressed="true"]{background:#eaf9ef;border-color:#63ae80;color:#14733a}
+     .qaStatuses button.absent[aria-pressed="true"]{background:#fff0f2;border-color:#d98695;color:#a82030}
+     .qaStudentTools > :global(.recorded){background:#edf9f2;border-color:#b8dcca;color:#176344}
+     .qaStudentTools > :global(.developmentTrigger){background:#f4f8ff;border-color:#cbdcf3;color:#245db6}
+     .qaStatuses button:disabled,.qaStudentTools > :global(button:disabled){opacity:.5;cursor:default}
+     .qaStatuses button:focus-visible,.qaStudentTools > :global(button:focus-visible){outline:2px solid #1769df;outline-offset:2px}
      .qaGroupSave{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:#f8fbff;border-top:1px solid #e5edf6}.qaGroupSave div{display:grid;gap:2px}.qaGroupSave b{font-size:11px}.qaGroupSave span{font-size:9px;color:#6d7d90}.qaGroupSave button{min-height:40px;border:0;border-radius:10px;background:#1769df;color:#fff;padding:0 14px;font-size:10px;font-weight:950}.qaGroupSave button:disabled{opacity:.5}
      .qaLoading,.qaMessage{margin:10px 0;padding:13px;border-radius:12px;background:#f4f8fc;border:1px solid #dce7f2;font-size:11px;font-weight:800}.qaMessage{position:sticky;bottom:78px;z-index:4;background:#fff7df;border-color:#edd18b}
      .qaSticky{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.97);border-top:1px solid #dce5ef;padding:10px max(12px,calc((100vw - 900px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px;backdrop-filter:blur(8px)}.qaSticky div{font-size:11px;color:#6d7d90}.qaSticky div b{font-size:16px;color:#10213a}.qaSticky button{min-height:48px;min-width:180px;border:0;border-radius:12px;background:#1769df;color:#fff;font-weight:950;font-size:12px}.qaSticky button:disabled{opacity:.55}
      .qaGroup header .qaFacility{font-size:18px;line-height:1.3;color:#142d50}.qaGroup header .qaSessionLine{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}.qaSessionLine strong{border-radius:8px;background:#1565ce;color:white;padding:4px 9px;font-size:13px}.qaGroup header .qaSessionLine span,.qaGroup header .qaSessionDate{font-size:12px;color:#476078}.qaSelectors>*{min-width:0}.qaTop h1{font-size:23px}
-     @media(max-width:620px){.qaRoot{padding:8px 8px 92px}.qaTop{padding:11px}.qaSelectors{grid-template-columns:1fr 1fr}.qaSelectors select:last-child{grid-column:1/-1}.qaGroup{border-radius:14px}.qaStudent{align-items:flex-start}.qaButtons button{min-height:46px}.qaGroupSave{align-items:stretch;flex-direction:column}.qaGroupSave button{width:100%;min-height:44px}.qaSticky{padding:9px 10px}.qaSticky button{flex:1;min-width:0}}
+     @media(max-width:620px){.qaRoot{padding:8px 8px 92px}.qaTop{padding:11px}.qaSelectors{grid-template-columns:1fr 1fr}.qaSelectors select:last-child{grid-column:1/-1}.qaGroup{border-radius:14px}.qaStudent{align-items:flex-start}.qaStatuses,.qaStudentTools{flex-basis:100%}.qaGroupSave{align-items:stretch;flex-direction:column}.qaGroupSave button{width:100%;min-height:44px}.qaSticky{padding:9px 10px}.qaSticky button{flex:1;min-width:0}}
    `}</style>
  </main>
 }
