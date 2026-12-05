@@ -2,10 +2,10 @@
 
 import { assistantProviderConfigured, generateAssistantText } from "@/lib/assistant/provider";
 import { assistantAccess } from "./access";
-import { findGuide, type Guide } from "@/lib/assistant/guide";
+import { searchGuides, type Guide } from "@/lib/assistant/guide";
 
 type Mode = "guide" | "training" | "progress" | "level" | "message";
-export type AssistantReply = { text: string; guide?: Guide; copy?: boolean };
+export type AssistantReply = { text: string; guide?: Guide; related?: Guide[]; copy?: boolean };
 const draftInstructions = {
   training: "Türkçe yüzme antrenmanı taslağı üret. Verilen seviyeyi, hedefi ve süreyi kullan. Isınma, ana çalışma ve kapanışı süreleriyle ver. Toplam süreyi koru. Çocuklar için eğitmen gözetimine uygun, seviyeye uyarlanabilir çalışmalar öner.",
   progress: "Verilen gözlemlerden veliye yönelik kısa Türkçe gelişim raporu taslağı hazırla. Gözlem, üzerinde çalışılan beceri ve sonraki hedefi açıkça belirt. Öğrenci adı, sonuç veya seviye atlama kararı uydurma.",
@@ -13,7 +13,7 @@ const draftInstructions = {
   message: "Verilen amaç ve ayrıntılardan kısa, doğal Türkçe WhatsApp mesajı taslağı hazırla. Eksik ad, seans veya tarih alanlarını köşeli parantezle göster. Varsayılan bilgi uydurma.",
 };
 
-export async function askAssistant(mode: Mode, question: string, context: string, levelId?: string): Promise<AssistantReply> {
+export async function askAssistant(mode: Mode, question: string, context: string, levelId?: string, minutes?: number): Promise<AssistantReply> {
   if (typeof question !== "string" || typeof context !== "string" || !question.trim() || question.length > 1800 || context.length > 180) {
     return { text: "Sorunuzu 1–1800 karakter arasında yazın." };
   }
@@ -21,9 +21,10 @@ export async function askAssistant(mode: Mode, question: string, context: string
   if (!access) return { text: "Asistanı kullanmak için SprintOS oturumunuzu açın." };
 
   if (mode === "guide") {
-    const guide = findGuide(question, context, access.profile.role === "guardian");
+    const role = access.profile.role;
+    const [guide, ...related] = searchGuides(question, context, role === "guardian", ["owner", "admin", "accounting"].includes(role));
     return guide
-      ? { text: guide.title, guide }
+      ? { text: guide.title, guide, related: related.filter(item => item.href !== guide.href).slice(0, 2) }
       : { text: "İlgili rehberi bulamadım. Ekran adını ve karşılaştığınız durumu yazın. Örneğin “Yoklama ekranında öğrenci görünmüyor.”" };
   }
   const { db, profile } = access;
@@ -32,6 +33,10 @@ export async function askAssistant(mode: Mode, question: string, context: string
     return { text: "Bu taslak için yetkili SprintOS hesabıyla giriş yapın." };
   }
   if (!assistantProviderConfigured()) return { text: "Yapay zekâ bağlantısı henüz etkinleştirilmemiş." };
+
+  if (mode === "training" && minutes !== undefined && (!Number.isInteger(minutes) || minutes < 15 || minutes > 120)) {
+    return { text: "15–120 dakika arasında bir ders süresi seçin." };
+  }
 
   let levelContext = "";
   if ((mode === "training" || mode === "level") && levelId) {
@@ -53,10 +58,11 @@ export async function askAssistant(mode: Mode, question: string, context: string
     return { text: "Değerlendirme için öğrencinin mevcut seviyesini seçin." };
   }
 
+  const duration = mode === "training" && minutes ? `\nSeçilen sabit ders süresi: ${minutes} dakika. Aşamaların süreleri bu toplamı vermeli.` : "";
   try {
     const text = await generateAssistantText(
       `${draftInstructions[mode]} Yalnızca taslak metni döndür. İşlem yapıldığına veya sisteme kaydedildiğine dair iddiada bulunma.`,
-      question.trim() + levelContext,
+      question.trim() + levelContext + duration,
     );
     return { text, copy: true };
   } catch {

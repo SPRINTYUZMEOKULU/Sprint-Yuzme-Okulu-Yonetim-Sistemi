@@ -19,14 +19,22 @@ const guardianGuides: Guide[] = [
   { title: "Ders ve yoklama bilgisi", terms: "ders yoklama telafi kayıt kalan seans takvim", steps: ["Veli Paneli’nde ilgili kursiyeri seçin.", "Ders ve Katılım ekranında tarihleri ve yoklama durumunu karşılaştırın."], href: "/veli-devam", action: "Ders ve Katılım’ı aç" },
   { title: "Öğrenci gelişimi", terms: "gelişim seviye antrenman rapor", steps: ["Gelişim ekranında ilgili kursiyeri seçin.", "Paylaşılan raporları ve eğitmen değerlendirmelerini inceleyin."], href: "/veli-gelisim", action: "Gelişimi aç" },
 ];
-export function findGuide(question: string, context: string, guardian: boolean) {
-  const normalize = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ı", "i");
-  const words = new Set(normalize(question).split(/[^a-z0-9]+/).filter(word => word.length > 2));
-  const allowed = guardian ? guardianGuides : guides;
-  const ranked = allowed.map(guide => ({
-    guide,
-    score: normalize(guide.terms).split(" ").filter(term => words.has(term)).length * 2 +
-      Number(context === guide.href || context.startsWith(guide.href + "/")),
-  })).sort((a, b) => b.score - a.score);
-  return ranked[0]?.score ? ranked[0].guide : null;
+const normalize = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD")
+  .replace(/\p{M}/gu, "").replaceAll("ı", "i");
+const tokenize = (value: string) => normalize(value).split(/[^a-z0-9]+/).filter(word => word.length > 2);
+const generalTerms = new Set(["ders", "ogrenci", "kayit", "donem", "hata", "odeme", "antrenman", "gorunmuyor"]);
+
+export function searchGuides(question: string, context: string, guardian: boolean, finance = true) {
+  const words = tokenize(question);
+  const allowed = guardian ? guardianGuides : guides.filter(guide => finance || !guide.href.startsWith("/fatura-merkezi"));
+  return allowed.map(guide => {
+    const score = [...new Set(tokenize(guide.terms))].reduce((total, term) => {
+      const exact = words.includes(term);
+      const suffixed = term.length >= 4 && words.some(word =>
+        word.startsWith(term) && /^(?:[yiun]?(?:i|u|e|a|in|un|den|dan|de|da)|l[ae]r(?:i|in|da|de)?|[iu]n[iu]|m[iu]|si|su|im|um|miz|muz)$/.test(word.slice(term.length)));
+      return total + (exact || suffixed ? (generalTerms.has(term) ? 1 : 4) : 0);
+    }, 0);
+    const contextual = context === guide.href || context.startsWith(guide.href + "/");
+    return { guide, score: score + Number(contextual) };
+  }).filter(result => result.score > 0).sort((a, b) => b.score - a.score).map(result => result.guide);
 }
