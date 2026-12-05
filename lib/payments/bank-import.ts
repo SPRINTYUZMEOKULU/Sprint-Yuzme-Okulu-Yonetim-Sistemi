@@ -1,3 +1,6 @@
+import { parsePaymentAmount as parseBankAmount } from "./payment-amount";
+export { parseBankAmount };
+
 export const PAYMENT_IBAN = "TR140001500158007357481506";
 export const MAX_BANK_ROWS = 500;
 export type BankImportRow = { sourceRow: number; occurredAt: string; senderName: string; amount: number; description: string; reference: string };
@@ -34,29 +37,6 @@ export function parseVakifBankTransfer(cells: string[], sourceRow: number): { ro
 
 export function normalizeBankName(value: string) {
   return value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g,"i").replace(/[^a-z0-9]+/g, " ").trim();
-}
-
-export function parseBankAmount(value: unknown): number | null {
-  if (typeof value === "number") return Number.isFinite(value) ? Math.round(value * 100) / 100 : null;
-  let text = String(value ?? "").trim().replace(/(?:TRY|TL|₺)/gi, "").replace(/\s/g, "");
-  if (!text) return null;
-  if (/^\(.+\)$/.test(text)) text = `-${text.slice(1,-1)}`;
-  if (!/^[+-]?[\d.,]+$/.test(text)) return null;
-  if (text.includes(",") && text.includes(".")) {
-    if (text.lastIndexOf(",") > text.lastIndexOf(".")) {
-      if (!/^[+-]?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{1,2}$/.test(text)) return null;
-      text = text.replace(/\./g, "").replace(",", ".");
-    } else {
-      if (!/^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{1,2}$/.test(text)) return null;
-      text = text.replace(/,/g, "");
-    }
-  } else if (text.includes(",")) {
-    if (!/^[+-]?\d+,\d{1,2}$/.test(text)) return null;
-    text = text.replace(",", ".");
-  } else if (/^[+-]?\d{1,3}(?:\.\d{3})+$/.test(text)) text = text.replace(/\./g, "");
-  else if (!/^[+-]?\d+(?:\.\d{1,2})?$/.test(text)) return null;
-  const amount = Number(text);
-  return Number.isFinite(amount) && Math.abs(amount) < 1e10 ? Math.round(amount * 100) / 100 : null;
 }
 
 // The bank file is Turkish local time; do not interpret it in the browser's timezone.
