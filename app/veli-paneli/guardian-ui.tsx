@@ -36,6 +36,7 @@ const navItems: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/veli-duyurular", label: "Duyurular", icon: "bell" },
   { href: "/veli-belgeler", label: "Kurallar ve Belgeler", icon: "document" },
   { href: "/veli-hesabim", label: "Hesabım ve Şifrem", icon: "key" },
+  { href: "/yapay-zeka", label: "SprintOS Rehberi", icon: "book" },
   { href: "/portal-rehberi", label: "Kullanım Rehberi", icon: "book" },
   { href: "/veli-talepleri", label: "Talepler ve Yanıtlar", icon: "request" },
 ];
