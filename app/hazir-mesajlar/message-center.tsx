@@ -1,5 +1,7 @@
 "use client";
 
+import { assistantMessageKey } from "@/lib/assistant/message-format";
+
 import TemplateEditor, { type EditableTemplate } from "@/app/ayarlar/template-form";
 import { compensationDateFields, fieldExamples, templateFields } from "@/lib/messaging/template-fields";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -19,7 +21,7 @@ type Schedule = { id:string; group_id:string; branch_id:string; weekday:number; 
 type Student = { id:string; first_name:string; last_name:string; phone?:string|null; guardian_phone?:string|null; branch_id?:string|null; preferred_group_id?:string|null; status:string };
 type Membership = { student_id:string; group_id:string; is_active:boolean };
 type AttendancePlan = { student_id:string; group_id?:string|null; selected_weekdays?:number[]|null; is_active:boolean };
-type Props = { editableTemplates: EditableTemplate[] | null; compensationDates: Record<string, Record<string, string | null>>; templates?:SprintMessageTemplate[]; branches:Branch[]; groups:Group[]; schedules:Schedule[]; students:Student[]; memberships:Membership[]; attendancePlans:AttendancePlan[]; whatsappApiReady?:boolean };
+type Props = { assistantUserId?: string; editableTemplates: EditableTemplate[] | null; compensationDates: Record<string, Record<string, string | null>>; templates?:SprintMessageTemplate[]; branches:Branch[]; groups:Group[]; schedules:Schedule[]; students:Student[]; memberships:Membership[]; attendancePlans:AttendancePlan[]; whatsappApiReady?:boolean };
 type QueueItem = { interactionId?:string; portalDeliveryId?:string; templateKey?:string; templateTitle?:string; studentId:string; studentName:string; phone:string; message:string; status:"waiting"|"opened"|"sent"|"error" };
 
 const STATUS_LABELS:Record<string,string>={sent:"Gönderildi",confirmed:"Gönderim onaylandı",opened:"WhatsApp açıldı · Onay bekliyor",failed:"Gönderilemedi",prepared:"Hazırlandı"};
@@ -41,7 +43,7 @@ function cleanPhone(v?:string|null){
   return digits;
 }
 
-export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branches,groups,schedules,students,memberships,attendancePlans,editableTemplates,compensationDates,whatsappApiReady=false}:Props){
+export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branches,groups,schedules,students,memberships,attendancePlans,editableTemplates,compensationDates,assistantUserId,whatsappApiReady=false}:Props){
   const [tab,setTab] = useState<"compose"|"templates"|"media"|"history"|"gift">("compose");
   const [templateSearch,setTemplateSearch]=useState("");
   const [category,setCategory]=useState("");
@@ -65,6 +67,14 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
   const [scheduleId,setScheduleId] = useState("");
   const [selected,setSelected] = useState<string[]>([]);
   const [templateKey,setTemplateKey] = useState<SprintMessageKey>("registration");
+  const [assistantDraft,setAssistantDraft] = useState("");
+  useEffect(() => {
+    if (!assistantUserId) return;
+    try {
+      const draft = sessionStorage.getItem(assistantMessageKey(assistantUserId));
+      if (draft?.trim() && draft.length <= 12000) setAssistantDraft(draft);
+    } catch { /* The message editor still accepts pasted text. */ }
+  }, [assistantUserId]);
   const [message,setMessage] = useState(templates[0].body);
   const [mediaUrl,setMediaUrl] = useState("");
   const [giftCount,setGiftCount] = useState(1);
@@ -400,6 +410,13 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
           <div className={styles.templateTools}><input aria-label="Hazır mesaj ara" placeholder="Mesaj şablonu ara…" value={templateSearch} onChange={e=>setTemplateSearch(e.target.value)}/><select aria-label="Mesaj kategorisi" value={category} onChange={e=>setCategory(e.target.value)}><option value="">Tüm kategoriler</option>{Object.entries(CATEGORY_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></div>
           <div className={styles.quickTemplates}>{filteredTemplates.map(t=><button key={t.key} aria-pressed={templateKey===t.key} className={templateKey===t.key?styles.chipActive:""} onClick={()=>chooseTemplate(t.key)}><i><TemplateIcon category={t.category}/></i><span><b>{t.title}</b><small>{CATEGORY_LABELS[t.category]}</small></span></button>)}</div>
           {!filteredTemplates.length&&<p className={styles.muted}>Aramanıza uygun şablon bulunamadı.</p>}
+          {assistantDraft && <p role="status">
+            Asistan taslağı hazır. {queue.length > 0 && !queueComplete ? "Mevcut gönderim kuyruğu tamamlanınca aktarabilirsiniz." :
+              <button type="button" onClick={() => {
+                setMessage(assistantDraft);setAssistantDraft("");setQueue([]);setFieldValues({});setMediaUrl("");
+                try { if (assistantUserId) sessionStorage.removeItem(assistantMessageKey(assistantUserId)); } catch {}
+              }}>Taslağı düzenleyiciye al</button>}
+          </p>}
           <label className={styles.editorLabel} htmlFor="ready-message-body">Mesaj metni <small>{message.length} karakter</small></label>
           <textarea id="ready-message-body" className={styles.textarea} value={message} onChange={e=>{setMessage(e.target.value);setQueue([]);}} rows={13}/>
           {missingDates.length > 0 && <p className={styles.error} role="status">

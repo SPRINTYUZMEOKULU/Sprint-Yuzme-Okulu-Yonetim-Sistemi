@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icons } from "@/app/components/dashboard-icons";
 import { askAssistant, type AssistantReply } from "./actions";
+import { assistantReminderDraftKey } from "@/lib/assistant/message-format";
+import MessageTools from "./message-tools";
 import styles from "./workspace.module.css";
 
 const modes = {
@@ -23,10 +25,11 @@ const examples = {
 
 type Mode = keyof typeof modes;
 
-export default function AssistantWorkspace({ context, guardian, finance, owner, canDraft, aiReady, levels }: {
-  context: string; guardian: boolean; finance: boolean; owner: boolean; canDraft: boolean; aiReady: boolean; levels: { id: string; name: string }[];
+export default function AssistantWorkspace({ context, guardian, finance, owner, canDraft, aiReady, levels, userId, startMessage, canManageCompensation, reminderId }: {
+  userId: string; reminderId?: string; startMessage: boolean; canManageCompensation: boolean; context: string; guardian: boolean; finance: boolean; owner: boolean; canDraft: boolean; aiReady: boolean; levels: { id: string; name: string }[];
 }) {
-  const [mode, setMode] = useState<Mode>("guide");
+  const [mode, setMode] = useState<Mode>(startMessage && owner ? "message" : "guide");
+  const editor = useRef<HTMLTextAreaElement>(null);
   const [levelId, setLevelId] = useState("");
   const [minutes, setMinutes] = useState(60);
   const [question, setQuestion] = useState("");
@@ -34,9 +37,16 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
   const [edited, setEdited] = useState("");
   const [pending, setPending] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
+  useEffect(() => {
+    if (!owner || !reminderId) return;
+    try {
+      const remembered = localStorage.getItem(assistantReminderDraftKey(userId, reminderId));
+      if (remembered) { setEdited(remembered); setReply({ text: remembered, copy: true }); }
+    } catch { /* A reminder can still reopen the message workspace. */ }
+  }, [owner, reminderId, userId]);
   const quickPrompts = guardian
     ? ["Veli şifremi nasıl yenilerim?", "Yoklama nerede?", "Gelişim raporunu nasıl görürüm?"]
-    : ["Yoklamada öğrenci görünmüyor", "Telafi bitiş tarihini nereden kontrol ederim?", ...(finance ? ["Dekontu nasıl eşleştiririm?"] : [])];
+    : ["Yoklamada öğrenci görünmüyor", ...(canManageCompensation ? ["Telafi bitiş tarihini nereden kontrol ederim?"] : []), ...(finance ? ["Dekontu nasıl eşleştiririm?"] : [])];
   const prompts = mode === "guide" ? quickPrompts : examples[mode];
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -91,6 +101,9 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
           {pending ? "Hazırlanıyor…" : mode === "guide" ? "Rehberde ara" : "Taslak hazırla"}
         </button>
       </div>
+      {mode === "message" && !reply && <button type="button" disabled={pending} onClick={() => {
+        setEdited(question); setReply({text: question, copy: true}); setCopyStatus("");
+      }}>Mesajı elle yaz</button>}
       {mode === "level" && !levels.length && <p className={styles.note}>Değerlendirme için en az bir aktif Sprint seviyesi gerekir.</p>}
     </form>
     <div aria-live="polite">
@@ -104,7 +117,8 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
           </div>}
         </> : reply.copy ? <>
           <label htmlFor="assistant-draft">Düzenlenebilir taslak</label>
-          <textarea id="assistant-draft" rows={10} value={edited} onChange={event => { setEdited(event.target.value); setCopyStatus(""); }}/>
+          <textarea ref={editor} id="assistant-draft" rows={10} value={edited} onChange={event => { setEdited(event.target.value); setCopyStatus(""); }}/>
+          {mode === "message" && <MessageTools text={edited} editor={editor} userId={userId} edit={value => {setEdited(value);setCopyStatus("");}}/>}
           <div className={styles.controls}>
             <button type="button" disabled={!edited.trim()} onClick={async () => {
               try { await navigator.clipboard.writeText(edited); setCopyStatus("Düzenlenen taslak kopyalandı."); }

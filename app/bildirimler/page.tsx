@@ -1,3 +1,4 @@
+import { dueAssistantReminders } from "@/lib/assistant/reminder";
 import {decorateNoteReminders} from "@/lib/notifications/note-reminder-state";
 import { formatDisplayDateTime, formatDisplayDate } from "@/lib/dates/display";
 import Link from "next/link";
@@ -235,6 +236,7 @@ export default async function BildirimlerPage() {
       .or(
         `recipient_profile_id.eq.${profile.id},recipient_user_id.eq.${user.id},and(recipient_profile_id.is.null,recipient_user_id.is.null)`
       )
+      .or(dueAssistantReminders(new Date().toISOString()))
       .order("created_at", { ascending: false })
       .limit(100),
 

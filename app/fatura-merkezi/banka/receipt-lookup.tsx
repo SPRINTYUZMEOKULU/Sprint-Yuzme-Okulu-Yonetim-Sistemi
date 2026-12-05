@@ -54,7 +54,7 @@ export default function ReceiptLookup({ canReadPhoto }: { canReadPhoto: boolean 
     finally { setPending(false); }
   }
 
-  return <section className="invoice-card">
+  return <section id="dekont-dogrula" className="invoice-card" style={{scrollMarginTop: 100}}>
     <h2>Dekont doğrula</h2>
     <p>İşlem referansını ve tutarı banka listesindeki mevcut tahsilatla karşılaştırın.</p>
     {canReadPhoto && <>
