@@ -6,7 +6,6 @@ import Link from "next/link";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import { reportStudentScope } from "@/lib/attendance/development-report";
 import { cleanStaffName } from "@/lib/personnel/display";
-import { coachHues } from "@/lib/personnel/plan-colors";
 import { coachStudentScope } from "@/lib/attendance/coach-roster";
 import AttendanceBackButton from "./attendance-back-button";
 import { requireProfile } from "@/lib/auth/profile";
@@ -14,17 +13,35 @@ import { createClient } from "@/lib/supabase/server";
 import { filterEffectivelyActiveSchedules } from "@/lib/schedules/effective";
 import QuickAttendanceClient from "./quick-attendance-client";
 import "./session-attendance-nav.css";
+import "./quick-attendance.css";
 export const dynamic="force-dynamic";
 const Icon=({name}:{name:"back"|"today"|"month"|"history"})=>{const common={width:20,height:20,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.9,strokeLinecap:"round" as const,strokeLinejoin:"round" as const,"aria-hidden":true};if(name==="back")return <svg {...common}><path d="M15 18l-6-6 6-6"/><path d="M9 12h10"/></svg>;if(name==="today")return <svg {...common}><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M9 15l2 2 4-4"/></svg>;if(name==="month")return <svg {...common}><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg>;return <svg {...common}><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>};
-export default async function AttendancePage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){const params=await searchParams;const todayDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const attendanceDate=params.date||todayDate;const profile=await requireProfile(["owner","admin","branch_manager","registration_staff","accounting","coach"]);const organizationId=profile.organization_id;const supabase=await createClient();if(!organizationId||!profile.is_active)return <main style={{minHeight:"100vh",padding:32,background:"#f4f7fb",color:"#10213a"}}><h1>Yoklama</h1><p>Organizasyon bilgisi bulunamadı.</p><Link href="/">← Yönetim Paneline Dön</Link></main>;
-const [branches,groups,schedules,memberships,students,enrollments,compensation,staffAssignments,studentAssignments]=await Promise.all([supabase.from("branches").select("id,name,short_name").eq("organization_id",organizationId).eq("is_active",true).order("name"),supabase.from("training_groups").select("id,branch_id,name,course_type,primary_coach_id,is_active").eq("organization_id",organizationId).eq("is_active",true).order("sort_order"),supabase.from("lesson_schedules").select("id,branch_id,group_id,coach_id,weekday,start_time,end_time,is_active,makeup_date").eq("organization_id",organizationId).or("is_active.eq.true,makeup_date.not.is.null").order("weekday").order("start_time"),supabase.from("student_group_memberships").select("student_id,group_id,is_active").eq("organization_id",organizationId).eq("is_active",true),supabase.from("students").select("id,first_name,last_name,birth_date,status,swimming_level").eq("organization_id",organizationId).eq("is_deleted",false).order("first_name"),supabase.from("student_enrollments").select("id,student_id,group_id,total_lessons,used_lessons,lesson_weekdays,status,start_date,planned_end_date,created_at,updated_at,start_confirmation_required,actual_started_at,freeze_start_date,freeze_resume_date,freeze_restart_pending").eq("organization_id",organizationId).in("status",["active","scheduled"]).order("created_at",{ascending:false}),supabase.from("student_compensation_lessons").select("student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status").eq("organization_id",organizationId).in("status",["planned","completed"]),supabase.from("lesson_staff_assignments").select("schedule_id,group_id,coach_id,sort_order,is_active,assignment_role").eq("organization_id",organizationId).eq("is_active",true).order("sort_order"),supabase.from("lesson_student_assignments").select("schedule_id,group_id,student_id,coach_id,is_active").eq("organization_id",organizationId).eq("is_active",true)]);const error=branches.error||groups.error||schedules.error||memberships.error||students.error||enrollments.error||compensation.error||staffAssignments.error||studentAssignments.error;if(error)return <main style={{minHeight:"100vh",padding:32,background:"#f4f7fb",color:"#10213a"}}><h1>Yoklama</h1><div style={{marginTop:18,padding:18,background:"#fff",border:"1px solid #fecaca",borderRadius:14,color:"#991b1b"}}>Veriler yüklenemedi: {error.message}</div></main>;
+export default async function AttendancePage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){const params=await searchParams;const todayDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const attendanceDate=isLessonDate(params.date||"")?params.date!:todayDate;const profile=await requireProfile(["owner","admin","branch_manager","registration_staff","accounting","coach"]);const organizationId=profile.organization_id;const supabase=await createClient();if(!organizationId||!profile.is_active)return <main style={{minHeight:"100vh",padding:32,background:"#f4f7fb",color:"#10213a"}}><h1>Yoklama</h1><p>Organizasyon bilgisi bulunamadı.</p><Link href="/">← Yönetim Paneline Dön</Link></main>;
+const calendarDay = new Date(`${attendanceDate}T12:00:00Z`).getUTCDay();
+const [branches, groups, schedules, compensation] = await Promise.all([
+  supabase.from("branches").select("id,name,short_name").eq("organization_id",organizationId).eq("is_active",true).order("name"),
+  supabase.from("training_groups").select("id,branch_id,name,course_type,primary_coach_id,is_active").eq("organization_id",organizationId).eq("is_active",true).order("sort_order"),
+  supabase.from("lesson_schedules").select("id,branch_id,group_id,coach_id,weekday,start_time,end_time,is_active,makeup_date")
+    .eq("organization_id",organizationId).or(`makeup_date.eq.${attendanceDate},and(makeup_date.is.null,is_active.eq.true,weekday.in.(${calendarDay || "0,7"}))`).order("start_time"),
+  supabase.from("student_compensation_lessons").select("student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status")
+    .eq("organization_id",organizationId).eq("lesson_date",attendanceDate).in("status",["planned","completed"]),
+]);
+const error=branches.error||groups.error||schedules.error||compensation.error;
+if(error)return <main style={{minHeight:"100vh",padding:32,background:"#f4f7fb",color:"#10213a"}}><h1>Yoklama</h1><div style={{marginTop:18,padding:18,background:"#fff",border:"1px solid #fecaca",borderRadius:14,color:"#991b1b"}}>Veriler yüklenemedi: {error.message}</div></main>;
 const bookedScheduleIds = new Set((compensation.data||[]).map(row=>row.target_schedule_id));
 const visibleSchedules = (schedules.data||[]).filter(row=>!row.makeup_date || bookedScheduleIds.has(row.id));
 const effectiveSchedules=filterEffectivelyActiveSchedules(visibleSchedules.map(row=>row.makeup_date?{...row,is_active:true}:row),branches.data||[],groups.data||[]);
 let allowedStudentIdsBySchedule:Record<string,string[]>|undefined;
 let coachVisibleSchedules=effectiveSchedules;
 let coachVisibleGroups=groups.data||[];
-let coachVisibleMemberships=memberships.data||[];
+const scheduleIds = effectiveSchedules.map(row => row.id);
+const groupIds = [...new Set(effectiveSchedules.map(row => row.group_id).filter(Boolean))];
+const assignmentScope = `schedule_id.in.(${scheduleIds.join(",")}),and(schedule_id.is.null,group_id.in.(${groupIds.join(",")}))`;
+const [staffAssignments, studentAssignments] = scheduleIds.length && groupIds.length ? await Promise.all([
+  supabase.from("lesson_staff_assignments").select("schedule_id,group_id,coach_id,sort_order,is_active,assignment_role").eq("organization_id",organizationId).eq("is_active",true).or(assignmentScope).order("sort_order"),
+  supabase.from("lesson_student_assignments").select("schedule_id,group_id,student_id,coach_id,is_active").eq("organization_id",organizationId).eq("is_active",true).or(assignmentScope),
+]) : [{data: [], error: null}, {data: [], error: null}];
+if (staffAssignments.error || studentAssignments.error) return <main><h1>Yoklama</h1><p role="alert">Eğitmen atamaları yüklenemedi.</p></main>;
 const { data: coachStaff } = profile.base_role === "coach"
   ? await supabase.from("staff").select("id").eq("organization_id", organizationId).eq("auth_user_id", profile.id)
     .eq("is_active", true).eq("login_enabled", true).maybeSingle()
@@ -41,16 +58,6 @@ if (requestedStaffId && profile.is_active && ["owner", "admin"].includes(profile
 const useOwnRoster = requestedStaffId && coachStaff?.id === requestedStaffId;
 const scopedAttendance = Boolean(selectedStaff || useOwnRoster || (profile.role === "coach" && !profile.is_super_user));
 const coachIds = new Set((selectedStaff ? [selectedStaff.auth_user_id, selectedStaff.id] : [profile.id, coachStaff?.id]).filter(Boolean) as string[]);
-let reportScope: Record<string, string[] | null> | undefined;
-if (coachStaff && profile.is_active) {
-  const studentIds = (students.data || []).map((student) => student.id);
-  const primaryCoaches = new Map((groups.data || []).map((group) => [group.id, group.primary_coach_id]));
-  reportScope = Object.fromEntries(effectiveSchedules.map((schedule) => [
-    schedule.id,
-    reportStudentScope(schedule, primaryCoaches.get(schedule.group_id), staffAssignments.data || [],
-      studentAssignments.data || [], coachIds, studentIds) ?? null,
-  ]));
-}
 if(scopedAttendance){
   if(coachIds.size){
     const assignedRows=(staffAssignments.data||[]).filter((item:any)=>item.coach_id&&coachIds.has(item.coach_id));
@@ -66,27 +73,75 @@ if(scopedAttendance){
     }
     const visibleGroupIds=new Set(coachVisibleSchedules.map((schedule:any)=>schedule.group_id).filter(Boolean));
     coachVisibleGroups=(groups.data||[]).filter((group:any)=>visibleGroupIds.has(group.id));
+  }else{
+    coachVisibleSchedules=[];
+    coachVisibleGroups=[];
+  }
+}
+const selectableBranches = scopedAttendance ? (branches.data||[]).filter(branch =>
+  coachVisibleSchedules.some(schedule => schedule.branch_id === branch.id)) : branches.data||[];
+const linkedSchedule = coachVisibleSchedules.find(schedule => schedule.id === params.scheduleId);
+const branchId = linkedSchedule?.branch_id || selectableBranches.find(branch => branch.id === params.branchId)?.id
+  || coachVisibleSchedules[0]?.branch_id || selectableBranches[0]?.id || "";
+const branchSchedules = coachVisibleSchedules.filter(schedule => schedule.branch_id === branchId);
+const atTime = (schedule?: typeof branchSchedules[number]) => schedule?.start_time?.slice(0, 5);
+const time = atTime(linkedSchedule) ||
+  (branchSchedules.some(schedule => atTime(schedule) === params.time) ? params.time : atTime(branchSchedules[0])) || "";
+const selectedSchedules = branchSchedules.filter(schedule => atTime(schedule) === time);
+const selectedGroupIds = [...new Set(selectedSchedules.map(schedule => schedule.group_id))];
+const selectedCompensation = (compensation.data || []).filter(lesson => selectedSchedules.some(schedule =>
+  schedule.group_id === lesson.target_group_id && (!lesson.target_schedule_id || lesson.target_schedule_id === schedule.id)));
+const selectedScheduleIds = selectedSchedules.map(schedule => schedule.id);
+const initialAttendance = selectedScheduleIds.length ? Promise.all([
+  supabase.from("attendance_records").select("schedule_id,student_id,status").eq("organization_id",organizationId)
+    .eq("lesson_date",attendanceDate).in("schedule_id",selectedScheduleIds),
+  Promise.all(selectedScheduleIds.map(async scheduleId => {
+    const plan = await supabase.rpc("get_published_operation_plan",{p_schedule_id:scheduleId,p_lesson_date:attendanceDate}).maybeSingle();
+    return [scheduleId,plan.error ? null : plan.data as {lane_label:string|null}|null] as const;
+  })),
+]) : undefined;
+const memberships = selectedGroupIds.length ? await supabase.from("student_group_memberships")
+  .select("student_id,group_id,is_active").eq("organization_id",organizationId).eq("is_active",true)
+  .in("group_id", selectedGroupIds) : {data: [], error: null};
+const rosterIds = [...new Set([...(memberships.data || []).map(row => row.student_id),
+  ...selectedCompensation.map(row => row.student_id)].filter(Boolean))];
+const [students, enrollments] = rosterIds.length ? await Promise.all([
+  supabase.from("students").select("id,first_name,last_name,birth_date,status").eq("organization_id",organizationId)
+    .eq("is_deleted",false).in("id",rosterIds).order("first_name"),
+  supabase.from("student_enrollments").select("id,student_id,group_id,total_lessons,used_lessons,lesson_weekdays,status,start_date,planned_end_date,created_at,updated_at,start_confirmation_required,actual_started_at,freeze_start_date,freeze_resume_date,freeze_restart_pending")
+    .eq("organization_id",organizationId).in("student_id",rosterIds).in("status",["active","scheduled"]).order("created_at",{ascending:false}),
+]) : [{data: [], error: null}, {data: [], error: null}];
+if (memberships.error || students.error || enrollments.error) return <main><h1>Yoklama</h1><p role="alert">Seans öğrenci listesi yüklenemedi.</p></main>;
+if (scopedAttendance) {
+  const assignedRows=(staffAssignments.data||[]).filter(row=>coachIds.has(row.coach_id));
+  const assignedScheduleIds=new Set(assignedRows.map(row=>row.schedule_id).filter(Boolean));
+  const assignedGroupIds=new Set(assignedRows.filter(row=>!row.schedule_id).map(row=>row.group_id));
+  for(const group of coachVisibleGroups) if(coachIds.has(group.primary_coach_id)) assignedGroupIds.add(group.id);
     allowedStudentIdsBySchedule={};
-    for(const schedule of coachVisibleSchedules as any[]){
+    for(const schedule of selectedSchedules){
       const broad=(schedule.coach_id&&coachIds.has(schedule.coach_id))||assignedScheduleIds.has(schedule.id)||assignedGroupIds.has(schedule.group_id);
       const allowed=coachStudentScope(studentAssignments.data||[],schedule.id,schedule.group_id,coachIds,Boolean(broad),(students.data||[]).map(student=>student.id));
       if(allowed)allowedStudentIdsBySchedule[schedule.id]=allowed;
     }
-
-  }else{
-    coachVisibleSchedules=[];
-    coachVisibleGroups=[];
-    coachVisibleMemberships=[];
-  }
+}
+let reportScope: Record<string, string[] | null> | undefined;
+if (coachStaff && profile.is_active) {
+  const studentIds = (students.data || []).map((student) => student.id);
+  const primaryCoaches = new Map((groups.data || []).map((group) => [group.id, group.primary_coach_id]));
+  reportScope = Object.fromEntries(selectedSchedules.map((schedule) => [
+    schedule.id,
+    reportStudentScope(schedule, primaryCoaches.get(schedule.group_id), staffAssignments.data || [],
+      studentAssignments.data || [], coachIds, studentIds) ?? null,
+  ]));
 }
 const cancellations: Record<string, string[]> = {};
 const cancellationDb = attendanceOperationsDb();
-const visibleScheduleIds = coachVisibleSchedules.map((schedule) => schedule.id);
+const visibleScheduleIds = selectedSchedules.map((schedule) => schedule.id);
 for (let offset = 0; visibleScheduleIds.length > 0; offset += 500) {
   const result = await cancellationDb.from("student_activity_logs")
     .select("id,student_id,source_id,cancelled_date:old_value->>cancelled_lesson_date")
     .eq("organization_id", organizationId).eq("activity_type", "lesson_cancellation_compensation")
-    .in("source_id", visibleScheduleIds).order("id").range(offset, offset + 499);
+    .in("source_id", visibleScheduleIds).eq("old_value->>cancelled_lesson_date",attendanceDate).order("id").range(offset, offset + 499);
   if (result.error) return <main><h1>Yoklama</h1><p role="alert">İptal kayıtları doğrulanamadı. Lütfen sayfayı yenileyin.</p></main>;
   for (const row of result.data || []) {
     const permitted = row.source_id ? allowedStudentIdsBySchedule?.[row.source_id] : undefined;
@@ -114,7 +169,7 @@ if (params.gorunum === "gelisim" && (selectedStaff || profile.base_role === "coa
     students: students.data || [],
     enrollments: enrollments.data || [],
     memberships: session.makeup_date ? [] : memberships.data || [],
-    compensationLessons: compensation.data || [],
+    compensationLessons: selectedCompensation,
   }, session.group_id, session.id, attendanceDate, session.weekday || 7) : null;
   const cancelled = session ? new Set(cancellations[`${attendanceDate}:${session.id}`]) : new Set<string>();
   const eligible = session && roster ? coachStudentScope(studentAssignments.data || [], session.id,
@@ -144,10 +199,9 @@ if (params.gorunum === "gelisim" && (selectedStaff || profile.base_role === "coa
     </main>
   );
 }
-const [attendanceStaff, attendanceProfiles, attendanceLevels] = await Promise.all([
+const [attendanceStaff, attendanceProfiles] = await Promise.all([
   supabase.from("staff").select("id,auth_user_id,first_name,last_name").eq("organization_id", organizationId).eq("is_active", true),
   supabase.from("profiles").select("id,full_name").eq("organization_id", organizationId),
-  supabase.from("swimming_levels").select("name").eq("organization_id", organizationId),
 ]);
 const aliases = new Map<string, string>();
 const names = new Map((attendanceProfiles.data || []).filter((row) => row.full_name).map((row) => [row.id, row.full_name]));
@@ -160,7 +214,7 @@ const canonical = (id: string) => aliases.get(id) || id;
 const baseCoachBySchedule: Record<string, string> = {};
 const studentCoachBySchedule: Record<string, Record<string, string>> = {};
 const assignedIds = new Set<string>();
-for (const schedule of coachVisibleSchedules) {
+for (const schedule of selectedSchedules) {
   const group = coachVisibleGroups.find((row) => row.id === schedule.group_id);
   const staffRows = (staffAssignments.data || []).filter((row) => row.coach_id && (row.assignment_role || "coach") === "coach");
   const baseId = schedule.coach_id || staffRows.find((row) => row.schedule_id === schedule.id)?.coach_id
@@ -180,12 +234,39 @@ for (const schedule of coachVisibleSchedules) {
   }
   studentCoachBySchedule[schedule.id] = byStudent;
 }
-const hues = coachHues([...names.keys(), ...assignedIds]);
+// The instructor identifier anchors the color across dates, branches and staff changes.
+function coachHue(id: string) {
+  let hash = 2166136261;
+  for (const character of id) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  return (hash >>> 0) / 4294967296 * 360;
+}
 const coachDisplay = Object.fromEntries([...assignedIds].map((id) =>
-  [id, { name: names.get(id) || "Eğitmen bilgisi eksik", hue: hues.get(id)! }]));
-const levelNames = [...(attendanceLevels.data || []).map((row) => row.name),
-  ...(students.data || []).map((row) => row.swimming_level).filter(Boolean)];
-return <>{selectedStaff || useOwnRoster ? <div className="saTopNav" aria-label="Eğitmen öğrenci görünümü">
+  [id, { name: names.get(id) || "Eğitmen bilgisi eksik", hue: coachHue(id) }]));
+const [initialRecords, initialPlans] = await (initialAttendance || Promise.resolve([null, []] as const));
+const roster = {students:students.data||[],enrollments:enrollments.data||[],memberships:memberships.data||[],compensationLessons:selectedCompensation};
+const sessionStudentIds = new Map(selectedSchedules.map(schedule => [schedule.id, new Set(
+  attendanceRoster(schedule.makeup_date ? {...roster,memberships:[]} : roster, schedule.group_id, schedule.id,
+    attendanceDate, calendarDay || 7).students.filter(student =>
+      (!allowedStudentIdsBySchedule?.[schedule.id] || allowedStudentIdsBySchedule[schedule.id].includes(student.id)) &&
+      !cancellations[`${attendanceDate}:${schedule.id}`]?.includes(student.id)).map(student => student.id)
+)]));
+const displayedIds = [...new Set([...sessionStudentIds.values()].flatMap(ids => [...ids]))];
+const followupRows = displayedIds.length ? await supabase.from("student_timeline_events").select("student_id,metadata")
+  .eq("organization_id",organizationId).eq("title","Yoklama takibi oluşturuldu")
+  .eq("metadata->>lesson_date",attendanceDate).in("student_id",displayedIds) : {data:[]};
+const initialFollowups: Record<string,string> = {};
+for (const row of followupRows.data || []) {
+  const scheduleId = row.metadata?.schedule_id;
+  const noteId = row.metadata?.note_id;
+  if (typeof scheduleId === "string" && typeof noteId === "string" && sessionStudentIds.get(scheduleId)?.has(row.student_id)) {
+    initialFollowups[`${scheduleId}:${row.student_id}`] = noteId;
+  }
+}
+const initialRows = initialRecords?.error || !initialRecords ? undefined : {
+  records: (initialRecords.data||[]).filter(row => sessionStudentIds.get(row.schedule_id)?.has(row.student_id)),
+  plans: Object.fromEntries(initialPlans),
+};
+return <div className="qaPage"><header className="qaMasthead"><img src="/sprint-portal-logo.webp" alt="SprintOS"/><h1>Yoklama</h1></header>{selectedStaff || useOwnRoster ? <div className="saTopNav" aria-label="Eğitmen öğrenci görünümü">
   <Link href={personnelPanelUrl}>Personel Paneline Dön</Link>
   {selectedStaff ? <strong>{selectedStaff.first_name} {selectedStaff.last_name} · Öğrenci listesi</strong> : null}
-</div> : null}<nav className="saTopNav" aria-label="Yoklama hızlı erişim"><AttendanceBackButton><span className="saTopNavIcon"><Icon name="back"/></span><span><b>Geri</b><small>Önceki ekran</small></span></AttendanceBackButton><Link href={`/yoklama?date=${todayDate}`} className="saTopNavItem active"><span className="saTopNavIcon"><Icon name="today"/></span><span><b>Bugün</b><small>Günlük yoklama</small></span></Link><Link href="/yoklama/aylik" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="month"/></span><span><b>Tüm Ay</b><small>Aylık görünüm</small></span></Link><Link href="/yoklama/gecmis" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="history"/></span><span><b>Geçmiş</b><small>Ders kayıtları</small></span></Link></nav><QuickAttendanceClient key={`${attendanceDate}:${params.branchId||""}:${params.time||""}:${params.scheduleId||""}:${selectedStaff?.id||""}`} coachDisplay={coachDisplay} baseCoachBySchedule={baseCoachBySchedule} studentCoachBySchedule={studentCoachBySchedule} levelNames={levelNames} viewerId={selectedStaff ? `${profile.id}:${selectedStaff.id}` : profile.id} cancellations={cancellations} branches={scopedAttendance?(branches.data||[]).filter(branch=>coachVisibleSchedules.some(schedule=>schedule.branch_id===branch.id)):branches.data||[]} groups={coachVisibleGroups} schedules={coachVisibleSchedules} allowedStudentIdsBySchedule={allowedStudentIdsBySchedule} reportScope={reportScope} memberships={coachVisibleMemberships} students={students.data||[]} enrollments={enrollments.data||[]} compensationLessons={compensation.data||[]} initialBranchId={params.branchId||""} initialDate={attendanceDate} initialTime={params.time} initialScheduleId={params.scheduleId}/></>}
+</div> : null}<nav className="saTopNav" aria-label="Yoklama hızlı erişim"><AttendanceBackButton><span className="saTopNavIcon"><Icon name="back"/></span><span><b>Geri</b><small>Önceki ekran</small></span></AttendanceBackButton><Link href={`/yoklama?date=${todayDate}`} className="saTopNavItem active"><span className="saTopNavIcon"><Icon name="today"/></span><span><b>Bugün</b><small>Günlük yoklama</small></span></Link><Link href="/yoklama/aylik" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="month"/></span><span><b>Tüm Ay</b><small>Aylık görünüm</small></span></Link><Link href="/yoklama/gecmis" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="history"/></span><span><b>Geçmiş</b><small>Ders kayıtları</small></span></Link></nav><QuickAttendanceClient key={`${attendanceDate}:${params.branchId||""}:${params.time||""}:${params.scheduleId||""}:${selectedStaff?.id||""}`} initialRows={initialRows} initialFollowups={initialFollowups} coachDisplay={coachDisplay} baseCoachBySchedule={baseCoachBySchedule} studentCoachBySchedule={studentCoachBySchedule} viewerId={selectedStaff ? `${profile.id}:${selectedStaff.id}` : profile.id} cancellations={cancellations} branches={selectableBranches} groups={coachVisibleGroups} schedules={coachVisibleSchedules} allowedStudentIdsBySchedule={allowedStudentIdsBySchedule} reportScope={reportScope} memberships={memberships.data||[]} students={roster.students.filter(row=>displayedIds.includes(row.id))} enrollments={roster.enrollments.filter(row=>displayedIds.includes(row.student_id))} compensationLessons={selectedCompensation} initialBranchId={branchId} initialDate={attendanceDate} initialTime={time} initialScheduleId={params.scheduleId}/></div>}

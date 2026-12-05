@@ -4,8 +4,8 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { formatDisplayDate } from "@/lib/dates/display";
 
-type Props = {studentId:string;studentName:string;scheduleId:string;date:string;disabled?:boolean};
-export default function StudentAttendanceFollowup({studentId,studentName,scheduleId,date,disabled}:Props) {
+type Props = {studentId:string;studentName:string;scheduleId:string;date:string;disabled?:boolean;initialNoteId?:string;onRecorded?:(noteId:string)=>void};
+export default function StudentAttendanceFollowup({studentId,studentName,scheduleId,date,disabled,initialNoteId,onRecorded}:Props) {
   const id=useId();
   const [open,setOpen]=useState(false),[kind,setKind]=useState(""),[note,setNote]=useState(""),[saving,setSaving]=useState(false),[message,setMessage]=useState(""),[noteId,setNoteId]=useState("");
   const saveLock=useRef(false);
@@ -15,17 +15,18 @@ export default function StudentAttendanceFollowup({studentId,studentName,schedul
   async function save(){if(saveLock.current||!kind)return;saveLock.current=true;setSaving(true);setMessage("");try{
     const response=await fetch("/api/attendance-student-followups",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({studentId,scheduleId,date,kind,note})});
     const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||"Takip kaydedilemedi.");
-    setNoteId(result.note_id);setMessage([result.message,result.warning].filter(Boolean).join(" "));window.dispatchEvent(new Event("sprintos-followup-changed"));
+    setNoteId(result.note_id);onRecorded?.(result.note_id);setMessage([result.message,result.warning].filter(Boolean).join(" "));window.dispatchEvent(new Event("sprintos-followup-changed"));
   }catch(error){setMessage(error instanceof Error?error.message:"Bağlantı hatası. Tekrar deneyin.");}finally{saveLock.current=false;setSaving(false);}}
+  const recordedNoteId=noteId||initialNoteId;
   return <>
-    <button ref={trigger} type="button" className={`followupTrigger ${noteId?"recorded":""}`} disabled={disabled} aria-haspopup="dialog" onClick={()=>setOpen(true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zM9 12h6M9 16h4"/></svg><span>{noteId?"Takip kayıtlı":"Takip"}</span></button>
+    <button ref={trigger} type="button" className={`followupTrigger ${recordedNoteId?"recorded":""}`} disabled={disabled} aria-haspopup="dialog" onClick={()=>setOpen(true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v4H9zM9 12h6M9 16h4"/></svg><span>{recordedNoteId?"Takip kayıtlı":"Takip"}</span></button>
     {open&&createPortal(<div className="followupBackdrop" onClick={e=>{if(e.target===e.currentTarget)close();}}><div ref={dialog} className="followupDialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
       <header><div><small>YOKLAMA · ÖĞRENCİ TAKİBİ</small><h2 id={`${id}-title`}>{studentName}</h2><p>{formatDisplayDate(date)}</p></div><button type="button" onClick={close} disabled={saving} aria-label="Takip panelini kapat">×</button></header>
       <p>Gerekli bir arama veya kontrol için takip oluşturun. Geldi / Gelmedi seçiminiz ve ders hakları bu işlemden etkilenmez.</p>
       <label htmlFor={`${id}-kind`}>Takip türü</label><select ref={choice} id={`${id}-kind`} value={kind} disabled={saving||!!noteId} onChange={e=>setKind(e.target.value)}><option value="">Seçin · isteğe bağlı</option><option value="call">Veli aranacak</option><option value="absence">Devamsızlık takibi</option><option value="information">Bilgi alınacak</option><option value="other">Diğer</option></select>
       <label htmlFor={`${id}-note`}>Açıklama <small>İsteğe bağlı</small></label><textarea id={`${id}-note`} rows={3} maxLength={2000} value={note} disabled={saving||!!noteId} onChange={e=>setNote(e.target.value)} placeholder="Arama nedeni veya kontrol edilecek bilgi"/>
       {message&&<p className="followupMessage" role="status" aria-live="polite">{message}</p>}
-      {noteId&&<Link href={`/ogrenciler/${studentId}?noteId=${noteId}#notlar`}>Öğrenci dosyasında takibi aç</Link>}
+      {recordedNoteId&&<Link href={`/ogrenciler/${studentId}?noteId=${recordedNoteId}#notlar`}>Öğrenci dosyasında takibi aç</Link>}
       <footer><button type="button" disabled={saving} onClick={close}>{noteId?"Kapat":"Vazgeç"}</button>{!noteId&&<button type="button" className="followupSave" disabled={saving||!kind} onClick={()=>void save()}>{saving?"Kaydediliyor…":"Takibi Kaydet"}</button>}</footer>
     </div></div>,document.body)}
     <style jsx>{`
