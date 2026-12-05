@@ -249,6 +249,27 @@ export default function QuickAttendanceClient(p:Props){
 
  function markAllPresent(g:(typeof groups)[number],students:Student[]){mutationVersion.current++;setStatuses(v=>{const n={...v};students.forEach(s=>{const e=g.enrollmentByStudent.get(s.id);if((e?.status==="scheduled"||remaining(e)<=0)&&!g.compensationIds.has(s.id)&&!storedStatuses[attendanceKey(g.schedule.id,s.id)])return;n[attendanceKey(g.schedule.id,s.id)]=g.compensationIds.has(s.id)?"compensation":"present"});return n});setSavedGroups(v=>({...v,[groupSaveKey(g.group.id,g.schedule.id)]:false}))}
 
+ function clearCardDraft(g:(typeof groups)[number], keys:string[]){
+   if(!ready||pending||navigating||!keys.length)return;
+   mutationVersion.current++;
+   setStatuses(previous=>{
+     const next={...previous};
+     for(const key of keys){
+       if(storedStatuses[key])next[key]=storedStatuses[key];
+       else delete next[key];
+     }
+     return next;
+   });
+   const clearedKeys=new Set(keys);
+   const eligible=eligibleStudents(g);
+   const restored=eligible.length>0&&eligible.every(student=>{
+     const key=attendanceKey(g.schedule.id,student.id);
+     return Boolean(storedStatuses[key])&&(clearedKeys.has(key)||statuses[key]===storedStatuses[key]);
+   });
+   setSavedGroups(previous=>({...previous,[groupSaveKey(g.group.id,g.schedule.id)]:restored}));
+   setMessage("Bu karttaki kaydedilmemiş seçimler temizlendi.");
+ }
+
  function eligibleStudents(g:(typeof groups)[number]){return g.students.filter(s=>!((g.enrollmentByStudent.get(s.id)?.status==="scheduled"||remaining(g.enrollmentByStudent.get(s.id))<=0)&&!g.compensationIds.has(s.id)&&!storedStatuses[attendanceKey(g.schedule.id,s.id)]))}
  function missingStudents(g:(typeof groups)[number]){return eligibleStudents(g).filter(s=>!statuses[attendanceKey(g.schedule.id,s.id)])}
  async function persistGroup(g:(typeof groups)[number]){
@@ -335,6 +356,8 @@ export default function QuickAttendanceClient(p:Props){
        {Array.from(coaches,([coach,students])=>{
          const display=p.coachDisplay[coach];
          const counts=groupCounts(g,students);
+         const draftKeys=students.map(student=>attendanceKey(g.schedule.id,student.id))
+           .filter(key=>statuses[key]!==storedStatuses[key]);
          const filtered=students.filter(s=>fullName(s).toLocaleLowerCase("tr-TR").includes(search.trim().toLocaleLowerCase("tr-TR")));
          return <section key={coach} className="qaCoachCard" style={{"--coach-hue":display?.hue??210} as CSSProperties}>
            <header className="qaCoachBanner"><i><AttendanceIcon name="people"/></i><div><h2>{display?.name || "Eğitmen atanmamış"}</h2><p>{attendanceCourseLabel(g.group)} · {students.length} öğrenci</p>
@@ -345,8 +368,9 @@ export default function QuickAttendanceClient(p:Props){
              <label><AttendanceIcon name="search"/><input type="search" aria-label="Öğrenci ara" placeholder="Öğrenci ara…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
              <details><summary>ϟ Hızlı İşlemler</summary><div>
                <button type="button" disabled={controlsDisabled||!ready} onClick={()=>markAllPresent(g,students)}>Tümünü Geldi</button>
+               <button type="button" disabled={controlsDisabled||!ready||!draftKeys.length} title="Bu karttaki kaydedilmemiş seçimleri temizle" onClick={()=>clearCardDraft(g,draftKeys)}>Tümünü Temizle</button>
                <button type="button" disabled={controlsDisabled||!ready||!eligibleStudents(g).length} onClick={()=>saveGroup(g)}>Bu Seansı Kaydet</button>
-               <button type="button" disabled={controlsDisabled||syncing||!ready} onClick={()=>setRefreshRequest(v=>v+1)}>Sunucudan Güncelle</button>
+               <button type="button" disabled={controlsDisabled||syncing||!ready} title="Son kaydedilen yoklamayı getir, taslak seçimleri koru" onClick={()=>setRefreshRequest(v=>v+1)}>Sunucudan Güncelle</button>
              </div></details>
            </div>
            <div className="qaList">{filtered.map(s=>{
