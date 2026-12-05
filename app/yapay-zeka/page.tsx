@@ -1,3 +1,4 @@
+import { Icons } from "@/app/components/dashboard-icons";
 import Link from "next/link";
 import { assistantProviderConfigured } from "@/lib/assistant/provider";
 import { redirect } from "next/navigation";
@@ -35,11 +36,11 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   return <main className={styles.page}>
     <header className={styles.hero}>
       <Link href={guardian ? "/veli-paneli" : "/"} className={styles.back}>← {guardian ? "Veli Paneli" : "Ana Sayfa"}</Link>
-      <h1>Yapay Zekâ Asistanı</h1>
+      <h1><Icons.assistant width={32} height={32}/> Sprint Yüzme Okulu Asistanı</h1>
       <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "SprintOS’ta bir işlemi öğrenin, öğrenci kaydını inceleyin veya taslak hazırlayın."}</p>
     </header>
     <div className={styles.grid}>
-      <AssistantWorkspace context={context} guardian={guardian} owner={owner} canDraft={canDraft} aiReady={canDraft && assistantProviderConfigured()} levels={levels?.data ?? []} />
+      <AssistantWorkspace context={context} guardian={guardian} finance={finance} owner={owner} canDraft={canDraft} aiReady={canDraft && assistantProviderConfigured()} levels={levels?.data ?? []} />
       <aside className={styles.stack} aria-label="İlgili SprintOS ekranları">
         {student?.data && <section className={styles.card}>
           <h2>{student.data.first_name} {student.data.last_name}</h2>

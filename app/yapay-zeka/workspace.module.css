@@ -25,3 +25,24 @@
 .reply p { white-space: pre-wrap; margin: 0 0 8px; }
 @media (max-width: 740px) { .grid { grid-template-columns: 1fr; } }
 .card select { display: block; width: 100%; margin-top: 6px; min-height: 44px; padding: 8px; border: 1px solid #9bb6c6; border-radius: 10px; background: #fff; color: #142b48; font: inherit; }
+.hero h1 { display: flex; align-items: center; gap: 14px; }
+.hero h1 svg { flex: 0 0 32px; color: #87d9ea; }
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; }
+.modes button { display: flex; gap: 10px; align-items: flex-start; padding: 12px; text-align: left; }
+.modes svg { flex: 0 0 20px; }
+.modes small { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; }
+.fields { display: flex; flex-wrap: wrap; gap: 12px; }
+.fields:empty { display: none; }
+.fields label { flex: 1 1 180px; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.suggestions button { font-size: 13px; text-align: left; }
+.controls { align-items: center; justify-content: flex-end; }
+.controls .note { margin-right: auto; flex: 1 1 210px; }
+.reply textarea { display: block; margin: 8px 0 12px; }
+.related { display: grid; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #d3e5ed; }
+.related h3 { margin: 0; }
+@media (max-width: 540px) {
+  .hero h1 { align-items: flex-start; font-size: 28px; }
+  .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modes button { flex-direction: column; font-size: 13px; }
+}
