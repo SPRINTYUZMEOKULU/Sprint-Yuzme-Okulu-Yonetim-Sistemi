@@ -5,15 +5,20 @@
   background: linear-gradient(#e5f1fe, #f5faff 32%, #e9f4fe);
 }
 .qaMasthead {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  padding: 10px 14px 12px;
-  color: white;
-  background: linear-gradient(143deg, #052e5e 15%, #07529c 51%, #032b58 88%);
+  max-width: 1040px;
+  margin: auto;
+  padding: 10px 14px;
 }
-.qaMasthead img { width: 150px; height: 35px; object-fit: contain; }
-.qaMasthead h1 { margin: 0; font-size: 24px; }
+.qaMasthead h1 { margin: 0; font-size: 23px; }
+.qaOverview {
+  margin-top: 12px;
+  padding: 10px 0;
+  border: 1px solid #d8e6f6;
+  border-radius: 16px;
+  background: #fafdff;
+  box-shadow: 0 4px 12px #0c5a9c12;
+}
+.qaOverview h2 { margin: 0 12px; font-size: 15px; }
 .qaPage .saTopNav { margin: 0 auto; max-width: 1040px; }
 .qaRoot { max-width: 1040px; margin: auto; padding: 10px 14px 112px; }
 .qaSelectors, .qaCounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

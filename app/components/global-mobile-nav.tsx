@@ -255,6 +255,8 @@ export default function GlobalMobileNav() {
 
   if (shouldHide(pathname)) return null;
 
+  const showAttendanceBrand = pathname === "/yoklama";
+
   return (
     <>
       <div className="globalMobileNavSpacer" />
@@ -263,7 +265,11 @@ export default function GlobalMobileNav() {
           <UiIcon name="menu" size={22}/>
         </button>
         <div className="globalMobileSearch"><GlobalSearch /></div>
-        <Link href="/" className="globalMobileHomeButton" aria-label="Ana sayfa" title="Ana Sayfa"><UiIcon name="home" size={22}/></Link>
+        <Link href="/" className="globalMobileHomeButton" aria-label="Ana sayfa" title="Ana Sayfa">
+          {showAttendanceBrand
+            ? <img className="globalMobileAttendanceLogo" src="/sprint-logo.png?v=6" width={38} height={38} alt="" />
+            : <UiIcon name="home" size={22}/>}
+        </Link>
       </header>
 
       {open ? (
@@ -330,6 +336,7 @@ export default function GlobalMobileNav() {
           .globalMobileNavBar{position:fixed;z-index:7600;left:0;right:0;top:0;display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:10px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(248,251,255,.96);border-bottom:1px solid #dfe7f2;box-shadow:0 8px 24px rgba(15,35,70,.07);backdrop-filter:blur(14px)}
           .globalMobileMenuButton,.globalMobileHomeButton{width:48px;height:48px;border-radius:14px;border:1px solid #d8e2ef;background:#fff;color:#102442;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(15,35,70,.07)}
           .globalMobileMenuButton{flex-direction:column;gap:5px;padding:0}.globalMobileMenuButton span{width:21px;height:2px;border-radius:999px;background:currentColor}.globalMobileHomeButton{text-decoration:none;font-size:25px;font-weight:900}
+          .globalMobileAttendanceLogo{display:block;object-fit:contain}
           .globalMobileSearch{min-width:0}.globalMobileSearch .searchBox{min-height:48px!important;height:48px!important;display:flex!important;align-items:center!important;gap:10px!important;padding:0 12px!important;border-radius:14px!important;background:#fff!important;border:1px solid #d8e2ef!important;box-shadow:none!important;color:#8a97aa!important}.globalMobileSearch .searchBox svg{width:18px!important;flex:0 0 18px}.globalMobileSearch .searchBox input{font-size:13px!important}.globalMobileSearch kbd{display:none!important}
           .globalMobileDrawerRoot{display:block;position:fixed;z-index:9000;inset:0}.globalMobileDrawerOverlay{position:absolute;inset:0;border:0;background:rgba(5,18,40,.46)}
           .globalMobileDrawer{position:absolute;left:0;top:0;bottom:0;width:min(92vw,430px);overflow:auto;background:#071a36;color:#fff;box-shadow:18px 0 50px rgba(0,0,0,.24);padding:calc(18px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}

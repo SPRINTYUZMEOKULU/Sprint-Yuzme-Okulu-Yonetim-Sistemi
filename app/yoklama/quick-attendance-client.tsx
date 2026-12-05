@@ -55,6 +55,23 @@ function AttendanceIcon({name}:{name:keyof typeof iconPaths}) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[name]}/></svg>;
 }
 
+type AttendanceTotals = { present: number; absent: number; followup: number };
+
+function AttendanceCounts({ counts, total, label }: { counts: AttendanceTotals; total: number; label: string }) {
+  const cards = [
+    ["present", "✓", "Geldi", counts.present],
+    ["absent", "×", "Gelmedi", counts.absent],
+    ["followup", "▤", "Takip", counts.followup],
+    ["total", "♙", "Toplam", total],
+  ] as const;
+
+  return <div className="qaCounts" aria-label={label}>
+    {cards.map(([kind, icon, title, count]) => <div key={kind} className={kind}>
+      <i aria-hidden="true">{icon}</i><span>{title}<strong>{count}</strong></span>
+    </div>)}
+  </div>;
+}
+
 export default function QuickAttendanceClient(p:Props){
  const router=useRouter();
  const mutationVersion=useRef(0);
@@ -198,10 +215,9 @@ export default function QuickAttendanceClient(p:Props){
      const status=statuses[attendanceKey(g.schedule.id,s.id)];
      if(status==="present"||status==="compensation")counts.present++;
      else if(status==="absent")counts.absent++;
-     if(status==="excused")counts.excused++;
      if(followups[attendanceKey(g.schedule.id,s.id)])counts.followup++;
      return counts;
-   },{present:0,absent:0,excused:0,followup:0});
+   },{present:0,absent:0,followup:0});
  }
 
  function setStatus(g:(typeof groups)[number],s:Student,status:"present"|"absent"){
@@ -279,6 +295,14 @@ export default function QuickAttendanceClient(p:Props){
    })
  }
 
+ const sessionCounts=groups.reduce((counts, group)=>{
+   const current=groupCounts(group,group.students);
+   return {
+     present:counts.present+current.present,
+     absent:counts.absent+current.absent,
+     followup:counts.followup+current.followup,
+   };
+ },{present:0,absent:0,followup:0});
  const percent=total ? Math.round(marked/total*100) : 0;
  const controlsDisabled=pending||navigating;
  return <main className="qaRoot" aria-busy={navigating}>
@@ -291,6 +315,11 @@ export default function QuickAttendanceClient(p:Props){
      {date!==today()&&<p className="qaDateNotice">{date>today()?"İleri tarih":"Geçmiş tarih"} · {formatDisplayDate(date)} <button type="button" disabled={controlsDisabled} onClick={()=>selectSession(today(),branchId,time)}>Bugüne dön</button></p>}
      {navigating&&<p role="status">Seans yükleniyor…</p>}
    </section>
+
+   {ready && times.length > 0 && <section className="qaOverview" aria-labelledby="qaOverviewHeading">
+     <h2 id="qaOverviewHeading">Genel Yoklama Özeti</h2>
+     <AttendanceCounts counts={sessionCounts} total={total} label="Seans geneli yoklama sayıları"/>
+   </section>}
 
    {ready&&Object.keys(legacyDraft).length>0&&<div className="qaMessage">Bu cihazda önceki sürümden {Object.keys(legacyDraft).length} kaydedilmemiş seçim bulundu. <button onClick={()=>{setStatuses(v=>({...v,...legacyDraft}));setLegacyDraft({});setMessage("Önceki taslak getirildi. Tarihi ve seçimleri kontrol edip Kaydet'e basın.")}}>Eski Taslağı Getir</button></div>}
    {!times.length&&<div className="qaLoading">Seçilen tarih ve şubede size açık ders yok.</div>}
@@ -311,9 +340,7 @@ export default function QuickAttendanceClient(p:Props){
            <header className="qaCoachBanner"><i><AttendanceIcon name="people"/></i><div><h2>{display?.name || "Eğitmen atanmamış"}</h2><p>{attendanceCourseLabel(g.group)} · {students.length} öğrenci</p>
              {publishedPlans[g.schedule.id] && <small className="qaPublishedPlan">{publishedPlans[g.schedule.id]?.lane_label || "Yayımlanmış plan"}</small>}
            </div></header>
-           <div className="qaCounts" aria-label="Eğitmen yoklama özeti">
-             {([["present","✓","Geldi",counts.present],["absent","×","Gelmedi",counts.absent],["followup","▤","Takip",counts.followup],["total","♙","Toplam",students.length]] as const).map(([kind,icon,label,count])=><div key={kind} className={kind}><i aria-hidden="true">{icon}</i><span>{label}<strong>{count}</strong></span></div>)}
-           </div>
+           <AttendanceCounts counts={counts} total={students.length} label="Eğitmen yoklama özeti"/>
            <div className="qaToolbar">
              <label><AttendanceIcon name="search"/><input type="search" aria-label="Öğrenci ara" placeholder="Öğrenci ara…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
              <details><summary>ϟ Hızlı İşlemler</summary><div>
