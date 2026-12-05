@@ -74,7 +74,7 @@ const staff: UserRole[] = [
 ];
 
 const menu: MenuItem[] = [
-  { label: "Yapay Zekâ Asistanı", href: "/yapay-zeka", roles: allRoles, icon: "message", group: "GENEL", moduleKey: "dashboard" },
+  { label: "Yapay Zekâ Asistanı", href: "/yapay-zeka", roles: allRoles, icon: "assistant", group: "GENEL", moduleKey: "dashboard" },
   {
     label: "Ana Sayfa",
     href: "/",

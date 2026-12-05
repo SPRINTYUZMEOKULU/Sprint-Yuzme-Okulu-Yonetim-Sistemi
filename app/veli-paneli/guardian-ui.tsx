@@ -1,4 +1,5 @@
 "use client";
+import { Icons } from "@/app/components/dashboard-icons";
 import UiIcon from "@/app/components/ui-icon";
 
 import {useState} from "react";
@@ -9,9 +10,10 @@ import { usePathname } from "next/navigation";
 import type { GuardianStudent } from "@/lib/guardian/data";
 import GuardianAutoRefresh from "./guardian-auto-refresh";
 
-type IconName = "home" | "calendar" | "progress" | "wallet" | "message" | "bell" | "document" | "request" | "logout" | "swimmer" | "location" | "key" | "book";
+type IconName = "home" | "calendar" | "progress" | "wallet" | "message" | "bell" | "document" | "request" | "logout" | "swimmer" | "location" | "key" | "book" | "assistant";
 
 export function GuardianIcon({ name, size = 20 }: { name: IconName; size?: number }) {
+  if (name === "assistant") return <Icons.assistant width={size} height={size}/>;
   if (name === "key" || name === "book") return <UiIcon name={name} size={size}/>;
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
   if (name === "home") return <svg {...common}><path d="m3 10 9-7 9 7"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-7h6v7"/></svg>;
@@ -36,7 +38,7 @@ const navItems: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/veli-duyurular", label: "Duyurular", icon: "bell" },
   { href: "/veli-belgeler", label: "Kurallar ve Belgeler", icon: "document" },
   { href: "/veli-hesabim", label: "Hesabım ve Şifrem", icon: "key" },
-  { href: "/yapay-zeka", label: "SprintOS Rehberi", icon: "book" },
+  { href: "/yapay-zeka", label: "SprintOS Rehberi", icon: "assistant" },
   { href: "/portal-rehberi", label: "Kullanım Rehberi", icon: "book" },
   { href: "/veli-talepleri", label: "Talepler ve Yanıtlar", icon: "request" },
 ];
