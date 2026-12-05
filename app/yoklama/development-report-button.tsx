@@ -69,8 +69,12 @@ export default function DevelopmentReportButton({
 
   return (
     <>
-      <button type="button" disabled={disabled} onClick={() => dialog.current?.showModal()}>
-        {sent ? "Gelişim Raporunu Gör" : "Gelişim Raporu"}
+      <button type="button" className="developmentTrigger" aria-haspopup="dialog" disabled={disabled} onClick={() => dialog.current?.showModal()}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="4" y="3" width="16" height="18" rx="3" />
+          <path d="M8 16v-3m4 3V8m4 8v-5" />
+        </svg>
+        <span>{sent ? "Gelişim Raporunu Gör" : "Gelişim Raporu"}</span>
       </button>
       <dialog className="developmentDialog" ref={dialog} aria-label={`Gelişim raporu · ${studentName}`}
         onCancel={(event) => { if (saving) event.preventDefault(); }}>
