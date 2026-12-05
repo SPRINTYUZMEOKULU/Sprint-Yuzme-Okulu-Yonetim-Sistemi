@@ -3,14 +3,24 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {stripTypeScriptTypes}=require('node:module');
-const {createHash}=require('node:crypto');
 const root=path.join(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+function loadMessaging(file) {
+  const module = { exports: {} };
+  const code = require('typescript').transpileModule(read(file), {
+    compilerOptions: { module: require('typescript').ModuleKind.CommonJS },
+  }).outputText;
+  new Function('require', 'module', 'exports', code)(require, module, module.exports);
+  return module.exports;
+}
+const { approvalWhatsAppTables, canNotifyApproval } = loadMessaging('lib/messaging/approval-whatsapp.ts');
+const { whatsappInteractionId } = loadMessaging('lib/messaging/whatsapp-interaction-id.ts');
+
 function compileRoute(p,name,client,deliverPortalMessage=async()=>({failed:0})){
   const source=read(p).replace(/^import .*;\n/gm,'').replace('export async function '+name,'async function '+name);
-  return new Function('NextResponse','requireProfile','createClient','createHash','deliverPortalMessage','messageDeliveryIdPattern',stripTypeScriptTypes(source)+';return '+name)(
+  return new Function('NextResponse','requireProfile','createClient','whatsappInteractionId','approvalWhatsAppTables','canNotifyApproval','deliverPortalMessage','messageDeliveryIdPattern',stripTypeScriptTypes(source)+';return '+name)(
     {json:(data,options={})=>({status:options.status||200,data})},
-    async()=>({id:'staff',organization_id:'org'}),async()=>client,createHash,deliverPortalMessage,/^[0-9a-f-]{36}$/i);
+    async()=>({id:'staff',organization_id:'org',role:'admin'}),async()=>client,whatsappInteractionId,approvalWhatsAppTables,canNotifyApproval,deliverPortalMessage,/^[0-9a-f-]{36}$/i);
 }
 function database(){
  const tables={students:[{id:'student-a',organization_id:'org'},{id:'student-b',organization_id:'org'}],message_logs:[],student_contact_logs:[],student_activity_logs:[]};
@@ -69,4 +79,25 @@ test('history cards escape HTML and expose the entire long message accessibly',(
  const html=render({id:'x',title:'Test',body:'<script>alert(1)</script>'+ 'x'.repeat(250)+'END',status:'opened',recipient:'05000000000',sentAt:'2026-10-28'});
  assert.ok(html.includes('<details'));assert.ok(html.includes('Mesajın tamamını göster'));assert.ok(html.includes('END'));
  assert.ok(!html.includes('<script>'));assert.ok(html.includes('&lt;script&gt;'));assert.ok(html.includes('Onay bekliyor'));
+});
+
+test('approval WhatsApp confirmations are scoped to the approved request and student', async () => {
+  const db = database();
+  db.tables.lesson_adjustment_requests = [{
+    id: payload.interactionId, organization_id: 'org', student_id: 'student-a',
+    status: 'approved', request_type: 'individual_compensation',
+  }];
+  const post = compileRoute('app/api/whatsapp-interactions/route.ts', 'POST', db);
+  const send = body => post({ json: async () => ({
+    ...payload, templateKey: undefined, sourcePath: '/onay-merkezi', approvalSource: 'lesson_adjustment',
+    message: 'Telafi dersiniz onaylandı.', ...body,
+  }) });
+  assert.equal((await send({ queueEvent: 'confirmed', studentId: 'student-b' })).status, 400);
+  await send({ queueEvent: 'opened' });
+  assert.equal(db.tables.message_logs[0].status, 'opened');
+  await send({ queueEvent: 'confirmed' });
+  await send({ queueEvent: 'opened' });
+  assert.equal(db.tables.message_logs.length, 1);
+  assert.equal(db.tables.message_logs[0].status, 'sent');
+  assert.equal(db.tables.student_contact_logs.length, 1);
 });

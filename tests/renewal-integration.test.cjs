@@ -44,6 +44,9 @@ async function decideRenewal(action, renewal=true){
   '@/lib/supabase/server':{createClient:async()=>db},
   '@/lib/registrations/close-pre-registration':{applyPreRegistrationClosure:async()=>{throw Error('Unexpected closure in a renewal test')}},
   '@/lib/messaging/publish-enrollment-freeze':{publishEnrollmentFreeze:async (...args)=>{freezeNotices.push(args);return ''; }},
+  '@/lib/payments/cancellation':{paymentCancellationBlock:()=>null},
+  '@/lib/messaging/approval-whatsapp':load('lib/messaging/approval-whatsapp.ts'),
+  '@/lib/messaging/whatsapp-interaction-id':load('lib/messaging/whatsapp-interaction-id.ts'),
   '@/lib/messaging/enrollment-freeze-message':load('lib/messaging/enrollment-freeze-message.ts'),
   '@/lib/notifications/publish-event':{publishEventNotification:async n=>{notifications.push(n);return {error:null}}}
  });

@@ -72,7 +72,7 @@ function extractWhatsAppPayload(input: string | URL) {
 
 const recentlyLogged = new Map<string, number>();
 
-function logWhatsAppInteraction(input: string | URL, studentId = extractStudentId()) {
+function logWhatsAppInteraction(input: string | URL, studentId = extractStudentId(), approval?: { id: string; source: string }) {
   if (!isWhatsAppUrl(input)) return;
   // The ready-message queue logs explicit student IDs and delivery confirmation itself.
   if (window.location.pathname === "/hazir-mesajlar") return;
@@ -80,7 +80,7 @@ function logWhatsAppInteraction(input: string | URL, studentId = extractStudentI
   const payload = extractWhatsAppPayload(input);
   if (!payload.message) return;
 
-  const key = JSON.stringify([studentId, payload.recipient, payload.message]);
+  const key = JSON.stringify([studentId, payload.recipient, payload.message, approval?.id, approval?.source]);
   const now = Date.now();
   const last = recentlyLogged.get(key) || 0;
   if (now - last < 5000) return;
@@ -93,7 +93,8 @@ function logWhatsAppInteraction(input: string | URL, studentId = extractStudentI
       studentId,
       recipient: payload.recipient || null,
       message: payload.message,
-      sourcePath: `${window.location.pathname}${window.location.search}`,
+      sourcePath: approval ? "/onay-merkezi" : `${window.location.pathname}${window.location.search}`,
+      ...(approval && { queueEvent: "opened", interactionId: approval.id, approvalSource: approval.source }),
     }),
     keepalive: true,
   }).catch(() => undefined);
@@ -147,7 +148,9 @@ export default function WhatsAppSafeOpen() {
       }
       const safeHref = sanitizeWhatsAppUrl(anchor.href);
       if (safeHref !== anchor.href) anchor.href = safeHref;
-      logWhatsAppInteraction(safeHref, anchor.dataset.whatsappStudentId || extractStudentId());
+      const { approvalRequestId, approvalSource, whatsappStudentId } = anchor.dataset;
+      const approval = approvalRequestId && approvalSource ? { id: approvalRequestId, source: approvalSource } : undefined;
+      logWhatsAppInteraction(safeHref, whatsappStudentId || extractStudentId(), approval);
     };
 
     document.addEventListener("click", onClick, true);

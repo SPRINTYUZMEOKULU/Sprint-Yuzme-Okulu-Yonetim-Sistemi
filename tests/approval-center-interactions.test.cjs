@@ -3,7 +3,7 @@ const dom=new JSDOM('<div id="root"></div>',{url:'https://test.invalid',pretendT
 const React=require('react'),{createRoot}=require('react-dom/client');
 function load(file,mocks={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8').replace(/<style jsx(?: global)?>/g,'<style>'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(n=>n in mocks?mocks[n]:require(n),m,m.exports);return m.exports;}
 const Link=({children,...props})=>React.createElement('a',props,children);
-const Approval=load('app/onay-merkezi/approval-center-client-v2.tsx',{'next/link':Link,'@/lib/dates/display':{formatDisplayDateTime:()=>''}}).default;
+const Approval=load('app/onay-merkezi/approval-center-client-v2.tsx',{'@/lib/messaging/approval-whatsapp':load('lib/messaging/approval-whatsapp.ts'),'next/link':Link,'@/lib/dates/display':{formatDisplayDateTime:()=>''}}).default;
 const request=(id,date='2026-11-13T12:00:00Z')=>({id,source:'lesson_adjustment',category:'lesson',status:'pending',request_type:'individual_compensation',student_id:'child-'+id,student:{first_name:id},lesson_count:1,requested_at:date});
 const response=body=>({ok:true,text:async()=>JSON.stringify(body)});
 async function mount(props={}){const root=createRoot(document.getElementById('root'));await React.act(async()=>root.render(React.createElement(Approval,props)));return async()=>{await React.act(async()=>root.unmount())};}
@@ -45,7 +45,7 @@ test('approved WhatsApp drafts attach history to the selected student for a shar
       const link = document.querySelector('a[data-whatsapp-student-id]');
       assert.equal(link.dataset.whatsappStudentId, requests[index].student_id);
       link.addEventListener('click', event => event.preventDefault(), { once: true });
-      link.click();
+      await React.act(async () => link.click());
     }
     assert.deepEqual(interactions.map(item => item.studentId), ['child-one', 'child-two']);
   } finally {
@@ -145,4 +145,41 @@ test('activating an indebted student requires confirmation of the current balanc
   } finally {
     await close();
   }
+});
+
+test('approved requests allow deferred WhatsApp sending and show only confirmed sends as sent', async () => {
+  let item = { ...request('telafi'), status: 'approved', recipient_phone: '05050001122',
+    suggested_message: 'Telafi dersiniz onaylandı.' };
+  const events = [];
+  global.fetch = async (url, options) => {
+    if (url === '/api/whatsapp-interactions') {
+      const body = JSON.parse(options.body);
+      events.push(body);
+      item = { ...item, whatsapp_status: 'sent' };
+      return response({ ok: true, status: 'sent' });
+    }
+    return response({ ok: true, requests: [item] });
+  };
+  const detail = () => document.querySelector('.approvalDetail [aria-label="WhatsApp bilgilendirme"]');
+  const close = await mount({ initialRequestId: item.id });
+  try {
+    assert.match(detail().textContent, /Mesaj olarak gönderilmedi/);
+    const link = detail().querySelector('a');
+    assert.equal(new URL(link.href).pathname, '/905050001122');
+    link.addEventListener('click', event => event.preventDefault());
+    await React.act(async () => link.click());
+    assert.match(detail().textContent, /Gönderim onayı bekleniyor/);
+    assert.equal(events.length, 0);
+    window.confirm = () => true;
+    await React.act(async () => detail().querySelector('button').click());
+    assert.equal(events[0].interactionId, item.id);
+    assert.equal(events[0].queueEvent, 'confirmed');
+    assert.match(detail().textContent, /Mesaj gönderildi olarak kaydedildi/);
+    assert.equal(detail().querySelector('a'), null);
+  } finally { await close(); }
+
+  const reopen = await mount({ initialRequestId: item.id });
+  try {
+    assert.match(detail().textContent, /Mesaj gönderildi olarak kaydedildi/);
+  } finally { await reopen(); }
 });
