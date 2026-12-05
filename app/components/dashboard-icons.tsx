@@ -112,6 +112,13 @@ export const Icons = {
       <circle cx="16.5" cy="14.5" r=".5" fill="currentColor" stroke="none" />
     </IconBase>
   ),
+  assistant: (props: IconProps) => (
+    <IconBase {...props}>
+      <rect x="5" y="5" width="14" height="14" rx="3" />
+      <path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3" />
+      <path d="M12 8.5 13 11l2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1Z" />
+    </IconBase>
+  ),
   message: (props: IconProps) => (
     <IconBase {...props}>
       <path d="M21 12a8 8 0 0 1-8 8H6l-4 2 1.5-4.5A9 9 0 1 1 21 12Z" />

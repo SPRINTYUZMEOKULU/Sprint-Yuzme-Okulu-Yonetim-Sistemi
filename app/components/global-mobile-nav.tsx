@@ -1,4 +1,5 @@
 "use client";
+import { Icons } from "@/app/components/dashboard-icons";
 import UiIcon from "@/app/components/ui-icon";
 
 import Link from "next/link";
@@ -286,7 +287,10 @@ export default function GlobalMobileNav() {
                     const isExpanded = expanded === item.href;
 
                     if (!hasChildren) {
-                      return <Link key={item.href} href={item.href} className={isActive(pathname, item.href) ? "active" : ""}>{item.label}<UiIcon name="chevronRight" size={16}/></Link>;
+                      return <Link key={item.href} href={item.href} className={isActive(pathname, item.href) ? "active" : ""}>
+                        {item.href === "/yapay-zeka" ? <span className="globalMobileAssistantLabel"><Icons.assistant width={18} height={18}/>{item.label}</span> : item.label}
+                        <UiIcon name="chevronRight" size={16}/>
+                      </Link>;
                     }
 
                     return (
@@ -332,6 +336,7 @@ export default function GlobalMobileNav() {
           .globalMobileDrawerHead{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 18px;border-bottom:1px solid rgba(255,255,255,.1)}.globalMobileDrawerHead small{display:block;color:#7fb4ff;font-weight:900;letter-spacing:2px;font-size:11px}.globalMobileDrawerHead strong{display:block;margin-top:4px;font-size:22px}.globalMobileDrawerHead button{display:grid;place-items:center;flex-shrink:0;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#fff;font-size:27px}
           .globalMobileDrawer .globalMobileSignout{margin-top:16px;border-top:1px solid rgba(255,255,255,.12);border-radius:0;color:#fca5a5}.globalMobileDrawer nav{padding-top:12px}.globalMobileDrawer section{margin:0 0 13px}.globalMobileDrawer section>p{margin:0 8px 6px;color:#6984a8;font-size:10px;font-weight:900;letter-spacing:1.6px}
           .globalMobileDrawer a,.globalMobileNavBranchButton{width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:0;border-radius:11px;background:transparent;color:#cbd9ed;text-decoration:none;font:inherit;font-size:13px;font-weight:760;text-align:left}.globalMobileDrawer a b,.globalMobileNavBranchButton b{color:#6f91bd}.globalMobileDrawer a:hover,.globalMobileDrawer a.active,.globalMobileNavBranchButton:hover,.globalMobileNavBranchButton.active{background:rgba(38,115,221,.18);color:#fff}.globalMobileDrawer a.active,.globalMobileNavBranchButton.active{box-shadow:inset 3px 0 0 #2f80ed}
+          .globalMobileAssistantLabel{display:inline-flex;align-items:center;gap:9px}.globalMobileAssistantLabel svg{flex:none}
           .globalMobileNavChildren{margin:2px 0 7px 14px;padding:4px 0 4px 10px;border-left:1px solid rgba(127,180,255,.22)}.globalMobileNavChildren a{min-height:39px;padding:8px 10px;display:grid;grid-template-columns:7px minmax(0,1fr) 15px;gap:8px;font-size:11.5px;color:#9fb3cf}.globalMobileNavChildren a i{width:5px;height:5px;border-radius:999px;background:#4e82c5;box-shadow:0 0 0 3px rgba(78,130,197,.12)}.globalMobileNavChildren a.active{background:rgba(38,115,221,.14);color:#fff;box-shadow:none}.globalMobileNavBranch.open>.globalMobileNavBranchButton{background:rgba(255,255,255,.045);color:#fff}
         }
       `}</style>
