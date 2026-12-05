@@ -24,3 +24,4 @@
 .reply { margin-top: 18px; border-radius: 12px; background: #eff7fa; padding: 16px; overflow-wrap: anywhere; }
 .reply p { white-space: pre-wrap; margin: 0 0 8px; }
 @media (max-width: 740px) { .grid { grid-template-columns: 1fr; } }
+.card select { display: block; width: 100%; margin-top: 6px; min-height: 44px; padding: 8px; border: 1px solid #9bb6c6; border-radius: 10px; background: #fff; color: #142b48; font: inherit; }

@@ -1,17 +1,19 @@
 "use server";
 
+import { assistantProviderConfigured, generateAssistantText } from "@/lib/assistant/provider";
 import { assistantAccess } from "./access";
 import { findGuide, type Guide } from "@/lib/assistant/guide";
 
-type Mode = "guide" | "training" | "progress" | "message";
+type Mode = "guide" | "training" | "progress" | "level" | "message";
 export type AssistantReply = { text: string; guide?: Guide; copy?: boolean };
 const draftInstructions = {
   training: "Türkçe yüzme antrenmanı taslağı üret. Verilen seviyeyi, hedefi ve süreyi kullan. Isınma, ana çalışma ve kapanışı süreleriyle ver. Toplam süreyi koru. Çocuklar için eğitmen gözetimine uygun, seviyeye uyarlanabilir çalışmalar öner.",
   progress: "Verilen gözlemlerden veliye yönelik kısa Türkçe gelişim raporu taslağı hazırla. Gözlem, üzerinde çalışılan beceri ve sonraki hedefi açıkça belirt. Öğrenci adı, sonuç veya seviye atlama kararı uydurma.",
+  level: "Gözlemleri ve verilen Sprint seviyesi tanımlarını karşılaştır. Gözlemle doğrulanan kazanımları, henüz gözlenmeyen kazanımları ve sonraki değerlendirme adımını belirt. Kayıt değiştirme veya kesin seviye kararı iddiasında bulunma. Seviye geçişi önerisini ancak mevcut kazanımların tamamı açıkça gözlenmişse ve hedef seviye tanımlıysa değerlendir.",
   message: "Verilen amaç ve ayrıntılardan kısa, doğal Türkçe WhatsApp mesajı taslağı hazırla. Eksik ad, seans veya tarih alanlarını köşeli parantezle göster. Varsayılan bilgi uydurma.",
 };
 
-export async function askAssistant(mode: Mode, question: string, context: string): Promise<AssistantReply> {
+export async function askAssistant(mode: Mode, question: string, context: string, levelId?: string): Promise<AssistantReply> {
   if (typeof question !== "string" || typeof context !== "string" || !question.trim() || question.length > 1800 || context.length > 180) {
     return { text: "Sorunuzu 1–1800 karakter arasında yazın." };
   }
@@ -24,30 +26,39 @@ export async function askAssistant(mode: Mode, question: string, context: string
       ? { text: guide.title, guide }
       : { text: "İlgili rehberi bulamadım. Ekran adını ve karşılaştığınız durumu yazın. Örneğin “Yoklama ekranında öğrenci görünmüyor.”" };
   }
-  if (access.profile.role !== "owner" || !Object.hasOwn(draftInstructions, mode)) {
-    return { text: "Yapay zekâ taslakları sistem sahibi hesabına açıktır." };
+  const { db, profile } = access;
+  if (!Object.hasOwn(draftInstructions, mode) ||
+      !(profile.role === "owner" || (profile.role === "coach" && mode !== "message"))) {
+    return { text: "Bu taslak için yetkili SprintOS hesabıyla giriş yapın." };
   }
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) return { text: "Yapay zekâ bağlantısı henüz etkinleştirilmemiş. SprintOS Rehberi ve kayıt inceleme kullanılabilir." };
+  if (!assistantProviderConfigured()) return { text: "Yapay zekâ bağlantısı henüz etkinleştirilmemiş." };
+
+  let levelContext = "";
+  if ((mode === "training" || mode === "level") && levelId) {
+    if (typeof levelId !== "string" || !/^[0-9a-f-]{36}$/i.test(levelId)) return { text: "Geçerli bir seviye seçin." };
+    const { data, error } = await db.from("swimming_levels").select("name,description,sort_order")
+      .eq("id", levelId).eq("organization_id", profile.organization_id).eq("is_active", true).maybeSingle();
+    if (error || !data) return { text: "Seviye tanımı okunamadı. Seviye seçimini kontrol edin." };
+    levelContext = `\nSprintOS seviye tanımı: ${data.name} — ${String(data.description ?? "").slice(0, 1200)}`;
+    if (mode === "level") {
+      const { data: following, error: followingError } = await db.from("swimming_levels").select("name,description")
+        .eq("organization_id", profile.organization_id).eq("is_active", true)
+        .gt("sort_order", data.sort_order).order("sort_order").order("name").limit(1).maybeSingle();
+      if (followingError) return { text: "Sonraki seviye tanımı okunamadı." };
+      if (!data.description?.trim()) return { text: "Mevcut seviyenin kazanımları tanımlanmamış. Seviye Yönetimi’nde tanımı tamamlayın." };
+      if (!following?.description?.trim()) return { text: "Kazanımları tanımlı bir sonraki aktif seviye bulunamadı." };
+      levelContext += `\nSonraki seviye: ${following.name} — ${following.description.slice(0, 1200)}`;
+    }
+  } else if (mode === "level") {
+    return { text: "Değerlendirme için öğrencinin mevcut seviyesini seçin." };
+  }
 
   try {
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(18_000),
-      body: JSON.stringify({
-        model: process.env.SPRINTOS_AI_MODEL || "gpt-4.1-mini",
-        instructions: `${draftInstructions[mode]} Yalnızca taslak metni döndür. İşlem yapıldığına veya sisteme kaydedildiğine dair iddiada bulunma.`,
-        input: question.trim(),
-        max_output_tokens: 700,
-        store: false,
-      }),
-    });
-    if (!response.ok) return { text: "Taslak şu anda hazırlanamadı. Tekrar deneyin." };
-    const result = await response.json() as { output?: { content?: { type: string; text?: string }[] }[] };
-    const text = result.output?.flatMap(item => item.content ?? [])
-      .filter(item => item.type === "output_text").map(item => item.text ?? "").join("\n").trim();
-    return text ? { text, copy: true } : { text: "Taslak oluşturulamadı. Hedefi biraz daha ayrıntılı yazıp tekrar deneyin." };
+    const text = await generateAssistantText(
+      `${draftInstructions[mode]} Yalnızca taslak metni döndür. İşlem yapıldığına veya sisteme kaydedildiğine dair iddiada bulunma.`,
+      question.trim() + levelContext,
+    );
+    return { text, copy: true };
   } catch {
     return { text: "Yapay zekâ bağlantısı yanıt vermedi. Tekrar deneyin." };
   }

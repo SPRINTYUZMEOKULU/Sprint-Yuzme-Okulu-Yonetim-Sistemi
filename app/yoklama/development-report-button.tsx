@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { developmentReportBody, developmentSections } from "@/lib/attendance/development-report";
 import { formatDisplayDate } from "@/lib/dates/display";
+import { polishDevelopmentDraft } from "./development-draft";
 import "./development-report.css";
 
 export default function DevelopmentReportButton({
@@ -18,6 +19,7 @@ export default function DevelopmentReportButton({
   const requestId = useRef<string | null>(null);
   const inFlight = useRef(false);
   const [fields, setFields] = useState({ strengths: "", focus: "", goal: "" });
+  const [drafting, setDrafting] = useState(false);
   const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sent, setSent] = useState(false);
@@ -34,6 +36,28 @@ export default function DevelopmentReportButton({
     }
     setPreview(true);
     setFeedback("");
+  }
+
+  async function prepareDraft() {
+    if (drafting || !developmentReportBody(fields)) return;
+    setDrafting(true);
+    setFeedback("");
+    setFailed(false);
+    try {
+      const result = await polishDevelopmentDraft(fields);
+      if (result.fields) {
+        setFields(result.fields);
+        setFeedback("Taslak düzenlendi. Paylaşmadan önce gözlemleri kontrol edin.");
+      } else {
+        setFailed(true);
+        setFeedback(result.error ?? "Taslak düzenlenemedi.");
+      }
+    } catch {
+      setFailed(true);
+      setFeedback("Taslak düzenlenemedi. Gözlemleriniz korunuyor.");
+    } finally {
+      setDrafting(false);
+    }
   }
 
   async function publish() {
@@ -77,13 +101,13 @@ export default function DevelopmentReportButton({
         <span>{sent ? "Gelişim Raporunu Gör" : "Gelişim Raporu"}</span>
       </button>
       <dialog className="developmentDialog" ref={dialog} aria-label={`Gelişim raporu · ${studentName}`}
-        onCancel={(event) => { if (saving) event.preventDefault(); }}>
+        onCancel={(event) => { if (saving || drafting) event.preventDefault(); }}>
         <header className="developmentHeader">
           <div>
             <h2>Gelişim raporu</h2>
             <p>{studentName} · {formatDisplayDate(date)}</p>
           </div>
-          <button type="button" disabled={saving} onClick={() => dialog.current?.close()}>Kapat</button>
+          <button type="button" disabled={saving || drafting} onClick={() => dialog.current?.close()}>Kapat</button>
         </header>
         {preview ? (
           <div className="developmentForm">
@@ -105,11 +129,15 @@ export default function DevelopmentReportButton({
           <form className="developmentForm" onSubmit={review}>
             {developmentSections.map(({ key, label }) => (
               <label key={key}>{label}
-                <textarea required maxLength={900} value={fields[key]} onChange={(event) => setFields({ ...fields, [key]: event.target.value })} />
+                <textarea required disabled={drafting} maxLength={900} value={fields[key]} onChange={(event) => setFields({ ...fields, [key]: event.target.value })} />
               </label>
             ))}
-            {feedback ? <p className="developmentError" role="alert">{feedback}</p> : null}
-            <div className="developmentActions"><button className="developmentPrimary" type="submit">Önizle</button></div>
+            {feedback ? <p className={failed ? "developmentError" : "developmentFeedback"} role={failed ? "alert" : "status"}>{feedback}</p> : null}
+            <p>Yapay zekâ ile düzenlerken yalnızca anonim gözlemleri yazın. Bu üç alan taslağı düzenlemek için sağlayıcıya gönderilir.</p>
+            <div className="developmentActions">
+              <button type="button" disabled={drafting || !developmentReportBody(fields)} onClick={() => void prepareDraft()}>{drafting ? "Düzenleniyor…" : "Yapay zekâ ile düzenle"}</button>
+              <button className="developmentPrimary" type="submit" disabled={drafting}>Önizle</button>
+            </div>
           </form>
         )}
       </dialog>

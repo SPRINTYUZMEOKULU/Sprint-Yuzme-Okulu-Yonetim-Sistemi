@@ -1,3 +1,5 @@
+import ReceiptLookup from "./receipt-lookup";
+import { assistantProviderConfigured } from "@/lib/assistant/provider";
 import Link from "next/link";
 import InvoiceNavigation from "../invoice-navigation";
 import { requireProfile } from "@/lib/auth/profile";
@@ -13,8 +15,10 @@ export default async function BankReview({searchParams}:{searchParams:Promise<Re
   const params=await searchParams;const page=Math.max(0,Math.min(10000,Number.parseInt(String(params.page||"0"),10)||0));const db=documentAdmin();
   const selectedStatus = typeof params.status === "string" && ["review","linked","excluded"].includes(params.status) ? params.status : "review";
   const nextHref = (nextPage:number) => `/fatura-merkezi/banka?status=${selectedStatus}&page=${nextPage}`;
+  let entryQuery = db.from("invoice_bank_review").select("id,occurred_at,sender_name,amount,description,transaction_reference,source_file,source_row,similar_count,status,review_note,document_request_id,matched_student_id",{count:"exact"}).eq("organization_id",profile.organization_id).eq("status",selectedStatus).order("created_at",{ascending:false}).order("source_row",{ascending:true}).range(page*25,page*25+24);
+  if (typeof params.hareket === "string" && /^[a-f0-9-]{36}$/i.test(params.hareket)) entryQuery = entryQuery.eq("id",params.hareket);
   const [entries,students,reviewCount,linkedCount,excludedCount]=await Promise.all([
-    db.from("invoice_bank_review").select("id,occurred_at,sender_name,amount,description,transaction_reference,source_file,source_row,similar_count,status,review_note,document_request_id,matched_student_id",{count:"exact"}).eq("organization_id",profile.organization_id).eq("status",selectedStatus).order("created_at",{ascending:false}).order("source_row",{ascending:true}).range(page*25,page*25+24),
+    entryQuery,
     db.from("students").select("id,first_name,last_name,guardian_name").eq("organization_id",profile.organization_id).order("first_name").limit(2000),
     db.from("invoice_bank_entries").select("id",{count:"exact",head:true}).eq("organization_id",profile.organization_id).eq("status","review"),
     db.from("invoice_bank_entries").select("id",{count:"exact",head:true}).eq("organization_id",profile.organization_id).eq("status","linked"),
@@ -39,7 +43,7 @@ export default async function BankReview({searchParams}:{searchParams:Promise<Re
   })).filter(row=>Number.isFinite(row.amount) && row.amount>0);
 
   const studentOptions=(students.data||[]).map(s=>({id:s.id,name:`${s.first_name} ${s.last_name}`}));
-  return <main className="invoice-center"><header><InvoiceNavigation home="/fatura-merkezi"/><h1>Banka Hareketleri ve Kontrol</h1><p>Excel alternatif yolu, güvenli ödeme talepleriyle aynı belge sürecini kullanır.</p></header><nav><Link href="/fatura-merkezi?tab=issued">Kesilen Faturalar</Link><Link href="/odeme-bilgileri/belgeler">Güvenli Ödeme Talepleri</Link><Link href="/odemeler">Ödeme Merkezi</Link></nav><ImportFile/>
+  return <main className="invoice-center"><header><InvoiceNavigation home="/fatura-merkezi"/><h1>Banka Hareketleri ve Kontrol</h1><p>Excel alternatif yolu, güvenli ödeme talepleriyle aynı belge sürecini kullanır.</p></header><nav><Link href="/fatura-merkezi?tab=issued">Kesilen Faturalar</Link><Link href="/odeme-bilgileri/belgeler">Güvenli Ödeme Talepleri</Link><Link href="/odemeler">Ödeme Merkezi</Link></nav><ReceiptLookup canReadPhoto={assistantProviderConfigured()} /><ImportFile/>
     <nav aria-label="Banka hareketi durum filtresi" className="invoice-bank-filters">
       <Link aria-current={selectedStatus==="review"?"page":undefined} className={selectedStatus==="review"?"active":""} href="/fatura-merkezi/banka?status=review">İnceleme Bekleyen ({reviewCount.error?"—":reviewCount.count??0})</Link>
       <Link aria-current={selectedStatus==="linked"?"page":undefined} className={selectedStatus==="linked"?"active":""} href="/fatura-merkezi/banka?status=linked">Belgeye Bağlanan ({linkedCount.error?"—":linkedCount.count??0})</Link>
