@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { approvalWhatsAppTables, canNotifyApproval, type ApprovalWhatsAppSource } from "@/lib/messaging/approval-whatsapp";
+import { whatsappInteractionId } from "@/lib/messaging/whatsapp-interaction-id";
 import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth/profile";
 import { deliverPortalMessage, messageDeliveryIdPattern } from "@/lib/messaging/deliver-portal-message";
@@ -111,6 +112,7 @@ export async function POST(request: Request) {
     sourcePath?: string | null;
     queueEvent?: "opened" | "confirmed";
     interactionId?: string;
+    approvalSource?: ApprovalWhatsAppSource;
     templateKey?: string;
     templateTitle?: string;
     portalDeliveryId?: string;
@@ -155,25 +157,44 @@ export async function POST(request: Request) {
     return NextResponse.json({ok:true,skipped:true,reason:"registration_requires_explicit_confirmation"});
   }
 
+  const approvalSource = body?.approvalSource;
+  const interactionId = body?.interactionId ?? "";
+  const approvalQueue = sourcePath === "/onay-merkezi" && Boolean(body?.queueEvent);
+  if (approvalQueue) {
+    if (!approvalSource || !Object.hasOwn(approvalWhatsAppTables, approvalSource)
+      || !["owner", "admin", "branch_manager"].includes(profile.role ?? "")) {
+      return NextResponse.json({ ok: false, message: "Talep için yetkiniz bulunmuyor." }, { status: 403 });
+    }
+    if (!/^[0-9a-f-]{36}$/i.test(interactionId)) {
+      return NextResponse.json({ ok: false, message: "Talep doğrulanamadı." }, { status: 400 });
+    }
+    const { data: approval, error } = await supabase.from(approvalWhatsAppTables[approvalSource])
+      .select("*").eq("organization_id", organizationId).eq("id", interactionId)
+      .eq("student_id", studentId).eq("status", "approved").maybeSingle();
+    if (error || !approval || !canNotifyApproval(approval)) {
+      return NextResponse.json({ ok: false, message: "Talep doğrulanamadı." }, { status: error ? 500 : 400 });
+    }
+  }
+
   // Ready-message queues always carry the student ID; never guess a sibling by phone.
-  if((sourcePath==="/hazir-mesajlar" || /^\/kayit-tamamlama\/[^/]+$/.test(sourcePath)) && body?.queueEvent){
-    if(!suppliedStudentId || !studentId || !/^[0-9a-f-]{36}$/i.test(body.interactionId||"") ||
+  if((approvalQueue || sourcePath==="/hazir-mesajlar" || /^\/kayit-tamamlama\/[^/]+$/.test(sourcePath)) && body?.queueEvent){
+    if(!suppliedStudentId || !studentId || !/^[0-9a-f-]{36}$/i.test(interactionId) ||
        !["opened","confirmed"].includes(body.queueEvent) || !recipient){
       return NextResponse.json({ok:false,message:"Mesaj ve öğrenci bilgileri doğrulanamadı."},{status:400});
     }
-    const digest=createHash("sha256").update(`${organizationId}|${studentId}|${body.interactionId}`).digest("hex").slice(0,32);
-    const id=`${digest.slice(0,8)}-${digest.slice(8,12)}-${digest.slice(12,16)}-${digest.slice(16,20)}-${digest.slice(20)}`;
+    const interaction = approvalQueue ? `approval:${approvalSource}:${interactionId}` : interactionId;
+    const id = whatsappInteractionId(organizationId, studentId, interaction);
     const {data:existing,error:readError}=await supabase.from("message_logs").select("id,prepared_at,sent_at,metadata,status")
       .eq("organization_id",organizationId).eq("student_id",studentId).eq("id",id).maybeSingle();
     if(readError)return NextResponse.json({ok:false,message:"Mesaj geçmişi okunamadı."},{status:500});
     const confirmed=body.queueEvent==="confirmed";
     const now=new Date().toISOString();
     const hint:Record<string,string>={registration:"hoş geld",renewal:"yenileme",payment:"ödeme",bank_info:"iban",compensation:"telafi",time_change:"seans",group_transfer:"seans"};
-    const kind=classify(hint[body.templateKey||""]||"","");
+    const kind=classify(approvalQueue ? message : hint[body.templateKey||""]||"","");
     const title=String(body.templateTitle||"WhatsApp Bilgilendirmesi").slice(0,180);
     const sentAt=existing?.sent_at||now;
-    const metadata={...existing?.metadata,source:sourcePath==="/hazir-mesajlar"?"ready_message_queue":"registration_wizard",source_path:sourcePath,
-      interaction_id:body.interactionId,template_key:body.templateKey||kind.templateKey,template_title:title,opened_at:existing?.metadata?.opened_at||now,
+    const metadata={...existing?.metadata,source:approvalQueue?"approval_center":sourcePath==="/hazir-mesajlar"?"ready_message_queue":"registration_wizard",source_path:sourcePath,
+      interaction_id:interactionId,template_key:body.templateKey||kind.templateKey,template_title:title,opened_at:existing?.metadata?.opened_at||now,
       delivery_confirmation:confirmed?"manual_confirmed":"whatsapp_opened",
       ...(confirmed?{confirmed_at:existing?.metadata?.confirmed_at||now,confirmed_by:profile.id}:{})};
     // An opened request arriving late cannot downgrade a confirmed row.
@@ -202,7 +223,7 @@ export async function POST(request: Request) {
       ]);
       if(results.some(r=>r.error))return NextResponse.json({ok:false,message:"Geçmişin bir bölümü kaydedilemedi. Onayı tekrar deneyin."},{status:500});
     }
-    const portalFailed = await sendPortalCopy(
+    const portalFailed = (!approvalQueue || !confirmed) && await sendPortalCopy(
       messageDeliveryIdPattern.test(body.portalDeliveryId || "") ? body.portalDeliveryId! : id,
       title,
     );

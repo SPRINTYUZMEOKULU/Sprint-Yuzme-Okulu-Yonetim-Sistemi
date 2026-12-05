@@ -1,3 +1,5 @@
+import { canNotifyApproval } from "@/lib/messaging/approval-whatsapp";
+import { whatsappInteractionId } from "@/lib/messaging/whatsapp-interaction-id";
 import { paymentCancellationBlock } from "@/lib/payments/cancellation";
 import { publishEnrollmentFreeze } from "@/lib/messaging/publish-enrollment-freeze";
 import { enrollmentFreezeMessage } from "@/lib/messaging/enrollment-freeze-message";
@@ -94,6 +96,7 @@ type UnifiedApprovalRequest = {
     | null;
 
   suggested_message: string;
+  whatsapp_status?: "opened" | "sent" | "unknown";
 };
 
 type ApprovalActionBody = {
@@ -2324,6 +2327,26 @@ export async function GET(request: NextRequest) {
 
         return haystack.includes(searchFilter);
       });
+    }
+
+    const whatsappRequests = new Map<string, (typeof requests)[number]>();
+    for (const item of requests) {
+      if (item.status !== "approved" || !item.student_id || !item.suggested_message || !canNotifyApproval(item)) continue;
+      const id = whatsappInteractionId(profile.organization_id, item.student_id, `approval:${item.source}:${item.id}`);
+      whatsappRequests.set(id, item);
+    }
+    const whatsappIds = [...whatsappRequests.keys()];
+    for (let offset = 0; offset < whatsappIds.length; offset += 100) {
+      const ids = whatsappIds.slice(offset, offset + 100);
+      const { data, error } = await supabase.from("message_logs").select("id,status")
+        .eq("organization_id", profile.organization_id).in("id", ids);
+      const statuses = new Map(data?.map(row => [row.id, row.status]));
+      for (const id of ids) {
+        const item = whatsappRequests.get(id)!;
+        const status = statuses.get(id);
+        if (error) item.whatsapp_status = "unknown";
+        else if (status === "sent" || status === "opened") item.whatsapp_status = status;
+      }
     }
 
     const counts = {
