@@ -75,6 +75,7 @@ export default async function ReadyMessagesPage() {
         <div className={styles.error}>Veriler yüklenemedi: {loadError.message}</div>
       ) : (
         <MessageCenter
+          assistantUserId={profile.role === "owner" ? profile.id : undefined}
           templates={templates}
           editableTemplates={canEdit ? editRes.data ?? [] : null}
           compensationDates={compensationDates}

@@ -46,3 +46,12 @@
   .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .modes button { flex-direction: column; font-size: 13px; }
 }
+.messageTools { display: grid; gap: 12px; margin-bottom: 16px; }
+.messageTools details, .messagePreview { border: 1px solid #c5dae2; border-radius: 10px; padding: 12px; }
+.messagePreview { background: #e5f3e8; }
+.messagePreview h3 { margin: 0 0 6px; }
+.messageTools summary { cursor: pointer; font-weight: 700; }
+.messageTools details[open] > :not(summary) { margin-top: 10px; }
+.messageTools input { display: block; width: 100%; min-height: 44px; box-sizing: border-box; margin-top: 6px; padding: 8px; border: 1px solid #9bb6c6; border-radius: 10px; background: #fff; color: #142b48; font: inherit; }
+.rememberChoice { display: flex; gap: 8px; align-items: center; }
+.rememberChoice input { width: 18px; min-height: auto; margin: 0; }

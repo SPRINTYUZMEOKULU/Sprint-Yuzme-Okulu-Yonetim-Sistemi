@@ -11,18 +11,20 @@ export const metadata = { title: "Yapay Zekâ Asistanı" };
 const contextRoots = ["/ogrenciler", "/yoklama", "/telafi-yonetimi", "/gelisim", "/fatura-merkezi", "/hazir-mesajlar", "/veli-paneli", "/veli-devam", "/veli-gelisim"];
 const date = (value: string | null) => value ? new Date(value + "T12:00:00Z").toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—";
 
-export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ ekran?: string }> }) {
+export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ ekran?: string; islem?: string; hatirlatma?: string }> }) {
   const access = await assistantAccess();
   if (!access) redirect("/yetkisiz");
   const { db, profile } = access;
   const guardian = profile.role === "guardian";
   const owner = profile.role === "owner";
   const canDraft = owner || profile.role === "coach";
+  const canManageCompensation = ["owner", "admin", "branch_manager"].includes(profile.role);
   const finance = ["owner", "admin", "accounting"].includes(profile.role);
   const levels = canDraft ? await db.from("swimming_levels").select("id,name")
     .eq("organization_id", profile.organization_id).eq("is_active", true).order("sort_order").order("name") : null;
 
-  const { ekran } = await searchParams;
+  const { ekran, islem, hatirlatma } = await searchParams;
+  const reminderId = owner && islem === "mesaj" && typeof hatirlatma === "string" && /^[a-f0-9-]{36}$/i.test(hatirlatma) ? hatirlatma : undefined;
   const path = typeof ekran === "string" && /^\/[a-z0-9/-]{1,175}$/.test(ekran) ? ekran : "";
   const context = contextRoots.find(root => path === root || path.startsWith(root + "/")) ?? "";
   const studentId = path.match(/^\/ogrenciler\/([0-9a-f-]{36})$/i)?.[1];
@@ -40,7 +42,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "SprintOS’ta bir işlemi öğrenin, öğrenci kaydını inceleyin veya taslak hazırlayın."}</p>
     </header>
     <div className={styles.grid}>
-      <AssistantWorkspace context={context} guardian={guardian} finance={finance} owner={owner} canDraft={canDraft} aiReady={canDraft && assistantProviderConfigured()} levels={levels?.data ?? []} />
+      <AssistantWorkspace key={reminderId ?? islem ?? "rehber"} reminderId={reminderId} userId={access.userId} startMessage={islem === "mesaj"} canManageCompensation={canManageCompensation} context={context} guardian={guardian} finance={finance} owner={owner} canDraft={canDraft} aiReady={canDraft && assistantProviderConfigured()} levels={levels?.data ?? []} />
       <aside className={styles.stack} aria-label="İlgili SprintOS ekranları">
         {student?.data && <section className={styles.card}>
           <h2>{student.data.first_name} {student.data.last_name}</h2>
@@ -54,10 +56,14 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
           <h2>İlgili ekranlar</h2>
           <div className={styles.links}>{guardian ? <>
             <Link href="/portal-rehberi">Veli giriş rehberi →</Link>
+            <Link href="/veli-devam">Dersler ve yoklama →</Link>
             <Link href="/veli-gelisim">Gelişim raporları →</Link>
           </> : <>
-            <Link href="/yoklama">Eğitmen gelişim raporları →</Link>
-            {finance && <><Link href="/fatura-merkezi/banka">VakıfBank Excel ve dekont doğrulama →</Link><Link href="/fatura-merkezi/esmm-hazirlik">İşNet canlı kesim hazırlığı →</Link></>}
+            <Link href="/yoklama">Yoklama ve öğrenci gelişim raporu →</Link>
+            <Link href="/hazir-mesajlar#ready-message-body">Hazır Mesajlar →</Link>
+            <Link href="/bildirimler">Bildirim Merkezi →</Link>
+            {canManageCompensation && <Link href="/telafi-yonetimi">Telafi Yönetimi →</Link>}
+            {finance && <><Link href="/fatura-merkezi/banka#dekont-dogrula">Dekont doğrula →</Link><Link href="/fatura-merkezi/esmm-hazirlik">İşNet canlı kesim hazırlığı →</Link></>}
           </>}</div>
         </section>
       </aside>

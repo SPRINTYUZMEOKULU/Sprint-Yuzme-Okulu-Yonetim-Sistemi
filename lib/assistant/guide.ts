@@ -24,9 +24,9 @@ const normalize = (value: string) => value.toLocaleLowerCase("tr-TR").normalize(
 const tokenize = (value: string) => normalize(value).split(/[^a-z0-9]+/).filter(word => word.length > 2);
 const generalTerms = new Set(["ders", "ogrenci", "kayit", "donem", "hata", "odeme", "antrenman", "gorunmuyor"]);
 
-export function searchGuides(question: string, context: string, guardian: boolean, finance = true) {
+export function searchGuides(question: string, context: string, guardian: boolean, finance = true, canManageCompensation = true) {
   const words = tokenize(question);
-  const allowed = guardian ? guardianGuides : guides.filter(guide => finance || !guide.href.startsWith("/fatura-merkezi"));
+  const allowed = guardian ? guardianGuides : guides.filter(guide => (finance || !guide.href.startsWith("/fatura-merkezi")) && (canManageCompensation || guide.href !== "/telafi-yonetimi"));
   return allowed.map(guide => {
     const score = [...new Set(tokenize(guide.terms))].reduce((total, term) => {
       const exact = words.includes(term);

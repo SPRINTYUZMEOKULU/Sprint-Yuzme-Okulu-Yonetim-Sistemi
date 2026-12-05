@@ -10,7 +10,7 @@ const draftInstructions = {
   training: "Türkçe yüzme antrenmanı taslağı üret. Verilen seviyeyi, hedefi ve süreyi kullan. Isınma, ana çalışma ve kapanışı süreleriyle ver. Toplam süreyi koru. Çocuklar için eğitmen gözetimine uygun, seviyeye uyarlanabilir çalışmalar öner.",
   progress: "Verilen gözlemlerden veliye yönelik kısa Türkçe gelişim raporu taslağı hazırla. Gözlem, üzerinde çalışılan beceri ve sonraki hedefi açıkça belirt. Öğrenci adı, sonuç veya seviye atlama kararı uydurma.",
   level: "Gözlemleri ve verilen Sprint seviyesi tanımlarını karşılaştır. Gözlemle doğrulanan kazanımları, henüz gözlenmeyen kazanımları ve sonraki değerlendirme adımını belirt. Kayıt değiştirme veya kesin seviye kararı iddiasında bulunma. Seviye geçişi önerisini ancak mevcut kazanımların tamamı açıkça gözlenmişse ve hedef seviye tanımlıysa değerlendir.",
-  message: "Verilen amaç ve ayrıntılardan kısa, doğal Türkçe WhatsApp mesajı taslağı hazırla. Eksik ad, seans veya tarih alanlarını köşeli parantezle göster. Varsayılan bilgi uydurma.",
+  message: "Verilen amaç ve ayrıntılardan kısa, doğal Türkçe WhatsApp mesajı taslağı hazırla. Öğrenci adı, şube ve program için gerektiğinde {ogrenci_adi}, {sube}, {program} yer tutucularını kullan. Eksik diğer bilgileri kısa yer tutucularla belirt. Vurgular için WhatsApp biçimini kullan: *kalın*, _italik_, listelerde - işareti. Varsayılan bilgi uydurma.",
 };
 
 export async function askAssistant(mode: Mode, question: string, context: string, levelId?: string, minutes?: number): Promise<AssistantReply> {
@@ -22,7 +22,7 @@ export async function askAssistant(mode: Mode, question: string, context: string
 
   if (mode === "guide") {
     const role = access.profile.role;
-    const [guide, ...related] = searchGuides(question, context, role === "guardian", ["owner", "admin", "accounting"].includes(role));
+    const [guide, ...related] = searchGuides(question, context, role === "guardian", ["owner", "admin", "accounting"].includes(role), ["owner", "admin", "branch_manager"].includes(role));
     return guide
       ? { text: guide.title, guide, related: related.filter(item => item.href !== guide.href).slice(0, 2) }
       : { text: "İlgili rehberi bulamadım. Ekran adını ve karşılaştığınız durumu yazın. Örneğin “Yoklama ekranında öğrenci görünmüyor.”" };
