@@ -59,6 +59,7 @@ export default function MessageTools({ text, edit, editor, userId }: {
       <button type="button" onClick={() => apply("bold")}>Kalın</button>
       <button type="button" onClick={() => apply("italic")}>İtalik</button>
       <button type="button" onClick={() => apply("bullet")}>Madde işareti</button>
+      {text.trim() && <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer" style={{display:"inline-flex",alignItems:"center",padding:"8px 14px",borderRadius:10,background:"#146343",color:"white",textDecoration:"none"}}>WhatsApp’tan gönder</a>}
       <button type="button" disabled={!text.trim() || text.length > 12000} onClick={openMessages}>Hazır Mesajlar’a aktar</button>
     </div>
     {!!text.trim() && <section className={styles.messagePreview} aria-label="WhatsApp önizlemesi">
