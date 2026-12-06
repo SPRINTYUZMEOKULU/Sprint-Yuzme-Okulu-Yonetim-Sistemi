@@ -1,0 +1,23 @@
+.preRegPage { background: #e7f3fa; }
+.preRegPage .preRegShell { display: block; max-width: 900px; background: #f3f8fc; }
+.preRegPage .preRegBrand { padding: clamp(18px, 4vw, 32px); border-radius: 0 0 20px 20px; }
+.preRegPage .preRegBrandTop { display: flex; align-items: center; gap: 18px; }
+.preRegPage .preRegMobileBrandText { display: block; min-width: 0; }
+.preRegPage .preRegBrandDesktopText, .preRegPage .preRegBrandEyebrow,
+.preRegPage .preRegBrandDescription, .preRegPage .preRegBenefit small { display: none; }
+.preRegPage .preRegBrand h1 { margin: 0; font-size: clamp(22px, 4.6vw, 42px); line-height: 1.12; }
+.preRegPage .preRegBrand h1 span { color: #63e8f3; }
+.preRegPage .preRegLogo { width: clamp(68px, 12vw, 100px); height: auto; background: white; object-fit: contain; }
+.preRegPage .preRegBenefits { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin-top: 14px; }
+.preRegPage .preRegBenefit { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 4px; background: transparent; border: 0; }
+.preRegPage .preRegBenefit i { margin: 0; color: #ffaf49; background: transparent; }
+.preRegPage .preRegBenefit strong { font-size: clamp(11px, 2.6vw, 15px); color: white; }
+.preRegPage .preRegContent { background: #f3f8fc; padding: clamp(14px, 4vw, 32px); }
+.preRegPage .formSection { background: white; border: 1px solid #d6e4ef; border-radius: 18px; }
+.preRegPage .formSectionTitle strong { color: #0b254b; }
+.preRegPage .registrationType { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.preRegPage .registrationType > label { min-width: 0; }
+.preRegPage .registrationType > label.selected { border-color: #176de9; background: #edf6ff; }
+.preRegPage .selectedSchedule { display: grid; grid-template-columns: 1fr; }
+.preRegPage .selectedSchedule .scheduleChoiceCopy { display: flex; flex: 1; flex-direction: row; align-items: center; justify-content: space-between; }
+.preRegPage .selectedSchedule .scheduleChoice.isSelected { background: #e9f5ff; border-color: #176de9; }

@@ -5,6 +5,7 @@ import PreRegistrationForm from "./pre-registration-form";
 import PreRegEnhancements from "./pre-reg-enhancements";
 
 import "./on-kayit.css";
+import "./form-gorunumu.css";
 
 export const dynamic = "force-dynamic";
 export default async function PreRegistrationPage({

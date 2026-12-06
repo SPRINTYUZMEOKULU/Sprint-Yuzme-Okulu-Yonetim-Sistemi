@@ -1104,7 +1104,7 @@ export default function PreRegistrationForm({
             </div>
 
             <div className="scheduleChoiceHeading">
-              <div><b>Ders günlerinizi seçin</b><p>Programınıza uygun iki veya üç günü işaretleyin.</p></div>
+              <div><b>Gün ve saat</b><p>Katılacağınız ders günlerini seçin.</p></div>
               <span>{selectedDays.length} gün seçildi</span>
             </div>
             <div className="selectedSchedule">
@@ -1197,13 +1197,11 @@ export default function PreRegistrationForm({
 
           <div>
             <strong>
-              Öğrenci / Katılımcı
-              bilgileri
+              Katılımcı bilgileri
             </strong>
 
             <span>
-              Kimin için kayıt
-              oluşturduğunuzu seçin
+              Kim için başvuruyorsunuz?
             </span>
           </div>
         </div>
@@ -1276,7 +1274,7 @@ export default function PreRegistrationForm({
 
         <div className="formGrid">
           <label>
-            Öğrenci / Katılımcı adı
+            {registrationFor === "child" ? "Çocuğun adı" : "Adınız"}
 
             <input
               name="firstName"
@@ -1287,7 +1285,7 @@ export default function PreRegistrationForm({
           </label>
 
           <label>
-            Soyadı
+            {registrationFor === "child" ? "Çocuğun soyadı" : "Soyadınız"}
 
             <input
               name="lastName"
@@ -1298,7 +1296,7 @@ export default function PreRegistrationForm({
           </label>
 
           <label>
-            Doğum tarihi
+            {registrationFor === "child" ? "Çocuğun doğum tarihi" : "Doğum tarihiniz"}
 
             <input
               name="birthDate"
@@ -1321,7 +1319,7 @@ export default function PreRegistrationForm({
           )}
 
           <label>
-            Telefon
+            {registrationFor === "child" ? "Veli telefonu" : "Telefonunuz"}
 
             <input
               name="phone"
