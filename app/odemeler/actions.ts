@@ -18,6 +18,7 @@ type CreatePaymentInput = {
   description?: string | null;
   dueDate?: string | null;
   installmentId?: string | null;
+  requestId?: string;
 };
 
 type PaymentActionResult = {
@@ -267,6 +268,11 @@ export async function createStudentPayment(
   try {
     const profile = await getAuthorizedProfile();
     const organizationId = profile.organization_id;
+    const requestId = input.requestId;
+    if (!profile.is_active || (requestId !== undefined &&
+        (typeof requestId !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId)))) {
+      return { ok: false, message: "Ödeme isteği doğrulanamadı." };
+    }
 
     if (!organizationId) {
       return {
@@ -322,6 +328,18 @@ export async function createStudentPayment(
         message: "Öğrenci bulunamadı veya bu kuruma ait değil.",
       };
     }
+
+    async function previousPayment() {
+      if (!requestId) return null;
+      const { data } = await supabase.from("student_payments").select("id")
+        .eq("id", requestId).eq("organization_id", organizationId!).eq("student_id", studentId)
+        .eq("enrollment_id", enrollmentId).eq("received_by", profile.id).eq("amount", amount)
+        .eq("payment_method", input.paymentMethod).eq("payment_status", "received").is("cancelled_at", null).maybeSingle();
+      return data ? { ok: true, paymentId: data.id, message: "Bu ödeme daha önce kaydedildi." } : null;
+    }
+
+    const previous = await previousPayment();
+    if (previous) return previous;
 
     /*
      * AKTİF KAYIT DOĞRULAMA
@@ -406,6 +424,7 @@ export async function createStudentPayment(
       cancelled_at: null,
     };
 
+    if (requestId) paymentInsert.id = requestId;
     if (input.installmentId)
       paymentInsert.payment_installment_id = input.installmentId;
 
@@ -416,6 +435,10 @@ export async function createStudentPayment(
       .single();
 
     if (paymentError || !payment) {
+      if (paymentError?.code === "23505") {
+        const existing = await previousPayment();
+        if (existing) return existing;
+      }
       return {
         ok: false,
         message: paymentError

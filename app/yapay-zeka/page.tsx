@@ -28,23 +28,24 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   const path = typeof ekran === "string" && /^\/[a-z0-9/-]{1,175}$/.test(ekran) ? ekran : "";
   const context = contextRoots.find(root => path === root || path.startsWith(root + "/")) ?? "";
   const studentId = path.match(/^\/ogrenciler\/([0-9a-f-]{36})$/i)?.[1];
-  const student = owner && studentId ? await db.from("students").select("id,first_name,last_name")
-    .eq("organization_id", profile.organization_id).eq("id", studentId).maybeSingle() : null;
-  const periods = student?.data ? await db.from("student_enrollments")
+  const student = !guardian && studentId ? await db.from("students").select("id,first_name,last_name")
+    .eq("organization_id", profile.organization_id).eq("is_deleted", false).eq("id", studentId).maybeSingle() : null;
+  const periods = owner && student?.data ? await db.from("student_enrollments")
     .select("start_date,planned_end_date,status,total_lessons")
     .eq("organization_id", profile.organization_id).eq("student_id", student.data.id)
     .order("start_date", { ascending: false }).limit(4) : null;
 
+  const contextStudent = student?.data ? { id: student.data.id, name: [student.data.first_name, student.data.last_name].filter(Boolean).join(" ") } : undefined;
   return <main className={styles.page}>
     <header className={styles.hero}>
       <Link href={guardian ? "/veli-paneli" : "/"} className={styles.back}>← {guardian ? "Veli Paneli" : "Ana Sayfa"}</Link>
       <h1><Icons.assistant width={32} height={32}/> Sprint Yüzme Okulu Asistanı</h1>
-      <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "SprintOS’ta bir işlemi öğrenin, öğrenci kaydını inceleyin veya taslak hazırlayın."}</p>
+      <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "Komut yazın, işlemi kontrol edin ve SprintOS’a kaydedin."}</p>
     </header>
     <div className={styles.grid}>
-      <AssistantWorkspace key={reminderId ?? islem ?? "rehber"} reminderId={reminderId} userId={access.userId} startMessage={islem === "mesaj"} canManageCompensation={canManageCompensation} context={context} guardian={guardian} finance={finance} owner={owner} canDraft={canDraft} aiReady={canDraft && assistantProviderConfigured()} levels={levels?.data ?? []} />
+      <AssistantWorkspace contextStudent={contextStudent} key={reminderId ?? islem ?? "rehber"} reminderId={reminderId} userId={access.userId} startMessage={islem === "mesaj"} canManageCompensation={canManageCompensation} context={context} guardian={guardian} finance={finance} owner={owner} canDraft={canDraft} aiReady={canDraft && assistantProviderConfigured()} levels={levels?.data ?? []} />
       <aside className={styles.stack} aria-label="İlgili SprintOS ekranları">
-        {student?.data && <section className={styles.card}>
+        {owner && student?.data && <section className={styles.card}>
           <h2>{student.data.first_name} {student.data.last_name}</h2>
           <h3>Son kayıt dönemleri</h3>
           {periods?.error ? <p>Kayıt dönemleri yüklenemedi.</p> : periods?.data?.length ? <ul>{periods.data.map((period, index) =>

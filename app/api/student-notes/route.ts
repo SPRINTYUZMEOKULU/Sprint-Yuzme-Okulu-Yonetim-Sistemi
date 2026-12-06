@@ -1,3 +1,4 @@
+import { istanbulReminderTime } from "@/lib/assistant/reminder";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import { loadVisibleRenewalNotes } from "@/lib/enrollment/renewal-lifecycle";
 import {notifySharedNote,hideSharedNoteNotifications} from "@/lib/guardian/note-sharing";
@@ -192,7 +193,12 @@ export async function POST(request: NextRequest) {
   const studentId = text(payload.student_id, 100);
   const body = text(payload.body, 4000);
   const noteType = normalizeNoteType(payload.note_type);
-  const reminderAt = reminderIso(payload.reminder_at);
+  const requestId = text(payload.request_id, 50);
+  const reminderAt = requestId && payload.reminder_at ? istanbulReminderTime(text(payload.reminder_at, 40)) : reminderIso(payload.reminder_at);
+  if (!profile.is_active || (requestId && (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId) ||
+      (payload.reminder_at && !reminderAt)))) {
+    return NextResponse.json({ error: "Not isteğini ve hatırlatma tarihini kontrol edin." }, { status: 400 });
+  }
 
   if (!organizationId || !studentId || !body) {
     return NextResponse.json({ error: "Not alanı zorunludur." }, { status: 400 });
@@ -203,9 +209,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Öğrenci bulunamadı." }, { status: 404 });
   }
 
-  const { data: note, error } = await supabase
+  const fields = "id,note_type,body,target,is_guardian_visible,created_at,author_id";
+  const { data: inserted, error } = await supabase
     .from("student_notes")
     .insert({
+      ...(requestId ? { id: requestId } : {}),
       organization_id: organizationId,
       student_id: studentId,
       author_id: profile.id,
@@ -213,15 +221,36 @@ export async function POST(request: NextRequest) {
       body,
       is_guardian_visible: false,
     })
-    .select("id,note_type,body,target,is_guardian_visible,created_at,author_id")
+    .select(fields)
     .single();
 
-  if (error || !note) {
+  const duplicate = Boolean(requestId && error?.code === "23505");
+  const note = duplicate ? (await supabase.from("student_notes").select(fields)
+    .eq("organization_id", organizationId).eq("student_id", studentId).eq("author_id", profile.id)
+    .eq("id", requestId).eq("body", body).maybeSingle()).data : inserted;
+  if (!note) {
     return NextResponse.json({ error: error?.message || "Not kaydedilemedi." }, { status: 500 });
   }
 
+  let reminderErrorMessage: string | undefined;
   try {
-    await replaceReminder({
+    if (requestId && reminderAt) {
+      const { error: reminderError } = await supabase.from("student_activity_logs").upsert({
+        id: requestId,
+        organization_id: organizationId,
+        student_id: studentId,
+        activity_type: "student_note_reminder",
+        title: "Öğrenci notu hatırlatması",
+        description: body,
+        source_type: "student_note",
+        source_id: note.id,
+        performed_by: profile.id,
+        performed_at: new Date().toISOString(),
+        reminder_at: reminderAt,
+        reminder_completed: false,
+      }, { onConflict: "id", ignoreDuplicates: true });
+      if (reminderError) throw reminderError;
+    } else if (!requestId) await replaceReminder({
       supabase,
       organizationId,
       studentId,
@@ -231,10 +260,11 @@ export async function POST(request: NextRequest) {
       reminderAt,
     });
   } catch (reminderError: any) {
-    return NextResponse.json({ error: reminderError?.message || "Hatırlatma kaydedilemedi." }, { status: 500 });
+    if (!requestId) return NextResponse.json({ error: reminderError?.message || "Hatırlatma kaydedilemedi." }, { status: 500 });
+    reminderErrorMessage = "Not kaydedildi. Hatırlatma kaydedilemedi. Aynı işlemi yeniden deneyebilirsiniz.";
   }
 
-  await supabase.from("student_timeline_events").insert({
+  if (!duplicate) await supabase.from("student_timeline_events").insert({
     organization_id: organizationId,
     student_id: studentId,
     event_type: "note_added",
@@ -244,7 +274,7 @@ export async function POST(request: NextRequest) {
   });
 
   revalidatePath(`/ogrenciler/${studentId}`);
-  return NextResponse.json({ ok: true, note: { ...note, reminder_at: reminderAt } });
+  return NextResponse.json({ ok: true, reminderError: reminderErrorMessage, note: { ...note, reminder_at: reminderErrorMessage ? null : reminderAt } });
 }
 
 export async function PATCH(request: NextRequest) {

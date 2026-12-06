@@ -118,6 +118,10 @@ export async function POST(request: Request) {
     portalDeliveryId?: string;
   } | null;
 
+  const assistantQueue = body?.sourcePath === "/yapay-zeka";
+  if (assistantQueue && (!profile.is_active || !body?.queueEvent)) {
+    return NextResponse.json({ ok: false, message: "Asistan mesajı doğrulanamadı." }, { status: 403 });
+  }
   const suppliedStudentId = String(body?.studentId || "").trim();
   const recipient = cleanPhone(body?.recipient);
   const message = String(body?.message || "").trim();
@@ -133,11 +137,14 @@ export async function POST(request: Request) {
   if (studentId) {
     const { data } = await supabase
       .from("students")
-      .select("id")
+      .select("id,phone,guardian_phone,is_deleted")
       .eq("organization_id", organizationId)
       .eq("id", studentId)
       .maybeSingle();
     if (!data) return NextResponse.json({ok:false,message:"Kursiyer doğrulanamadı."},{status:400});
+    if (assistantQueue && (data.is_deleted || ![cleanPhone(data.guardian_phone), cleanPhone(data.phone)].filter(Boolean).includes(recipient))) {
+      return NextResponse.json({ ok: false, message: "Kursiyerin güncel WhatsApp numarası doğrulanamadı." }, { status: 409 });
+    }
   }
 
   async function sendPortalCopy(deliveryId: string | undefined, title: string) {
@@ -176,8 +183,8 @@ export async function POST(request: Request) {
     }
   }
 
-  // Ready-message queues always carry the student ID; never guess a sibling by phone.
-  if((approvalQueue || sourcePath==="/hazir-mesajlar" || /^\/kayit-tamamlama\/[^/]+$/.test(sourcePath)) && body?.queueEvent){
+  // Queued messages carry the student ID because siblings can share a phone number.
+  if((approvalQueue || assistantQueue || sourcePath==="/hazir-mesajlar" || /^\/kayit-tamamlama\/[^/]+$/.test(sourcePath)) && body?.queueEvent){
     if(!suppliedStudentId || !studentId || !/^[0-9a-f-]{36}$/i.test(interactionId) ||
        !["opened","confirmed"].includes(body.queueEvent) || !recipient){
       return NextResponse.json({ok:false,message:"Mesaj ve öğrenci bilgileri doğrulanamadı."},{status:400});
@@ -190,10 +197,10 @@ export async function POST(request: Request) {
     const confirmed=body.queueEvent==="confirmed";
     const now=new Date().toISOString();
     const hint:Record<string,string>={registration:"hoş geld",renewal:"yenileme",payment:"ödeme",bank_info:"iban",compensation:"telafi",time_change:"seans",group_transfer:"seans"};
-    const kind=classify(approvalQueue ? message : hint[body.templateKey||""]||"","");
+    const kind=classify(approvalQueue || assistantQueue ? message : hint[body.templateKey||""]||"","");
     const title=String(body.templateTitle||"WhatsApp Bilgilendirmesi").slice(0,180);
     const sentAt=existing?.sent_at||now;
-    const metadata={...existing?.metadata,source:approvalQueue?"approval_center":sourcePath==="/hazir-mesajlar"?"ready_message_queue":"registration_wizard",source_path:sourcePath,
+    const metadata={...existing?.metadata,source:approvalQueue?"approval_center":assistantQueue?"assistant":sourcePath==="/hazir-mesajlar"?"ready_message_queue":"registration_wizard",source_path:sourcePath,
       interaction_id:interactionId,template_key:body.templateKey||kind.templateKey,template_title:title,opened_at:existing?.metadata?.opened_at||now,
       delivery_confirmation:confirmed?"manual_confirmed":"whatsapp_opened",
       ...(confirmed?{confirmed_at:existing?.metadata?.confirmed_at||now,confirmed_by:profile.id}:{})};
@@ -223,7 +230,7 @@ export async function POST(request: Request) {
       ]);
       if(results.some(r=>r.error))return NextResponse.json({ok:false,message:"Geçmişin bir bölümü kaydedilemedi. Onayı tekrar deneyin."},{status:500});
     }
-    const portalFailed = (!approvalQueue || !confirmed) && await sendPortalCopy(
+    const portalFailed = !assistantQueue && (!approvalQueue || !confirmed) && await sendPortalCopy(
       messageDeliveryIdPattern.test(body.portalDeliveryId || "") ? body.portalDeliveryId! : id,
       title,
     );

@@ -55,3 +55,13 @@
 .messageTools input { display: block; width: 100%; min-height: 44px; box-sizing: border-box; margin-top: 6px; padding: 8px; border: 1px solid #9bb6c6; border-radius: 10px; background: #fff; color: #142b48; font: inherit; }
 .rememberChoice { display: flex; gap: 8px; align-items: center; }
 .rememberChoice input { width: 18px; min-height: auto; margin: 0; }
+.hero { padding: clamp(18px, 3vw, 30px); }
+.hero h1 { margin: 12px 0 8px; font-size: clamp(25px, 4vw, 36px); }
+.modes { display: flex; gap: 6px; margin-bottom: 18px; }
+.modes button { flex-direction: row; align-items: center; padding: 7px 10px; font-size: 13px; }
+.modes small { display: none; }
+.reply input:not([type="checkbox"]) { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 6px; padding: 8px; border: 1px solid #9bb6c6; border-radius: 10px; background: #fff; color: #142b48; font: inherit; font-size: 16px; }
+.reply .suggestions { align-items: center; }
+.reply .suggestions small { display: block; font-weight: 500; }
+.reply .check { display: flex; align-items: center; gap: 8px; }
+.reply .whatsapp { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; color: white; background: #146343; text-decoration: none; }
