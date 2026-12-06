@@ -721,8 +721,17 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         canAccessModule(item.moduleKey)
     );
 
-  const favoriteRoutes = ["/ogrenciler", "/on-kayitlar", "/odemeler", "/yoklama", "/gruplar", "/hazir-mesajlar"];
-  const favorites = favoriteRoutes.flatMap(href => visibleQuickItems.filter(item => item.href === href));
+  const favoriteRoutes = [
+    { href: "/ogrenciler", tone: "blue" },
+    { href: "/on-kayitlar", tone: "amber" },
+    { href: "/odemeler", tone: "green" },
+    { href: "/yoklama", tone: "purple" },
+    { href: "/gruplar", tone: "navy" },
+    { href: "/hazir-mesajlar", tone: "teal" },
+  ];
+  const favorites = favoriteRoutes.flatMap(({ href, tone }) =>
+    visibleQuickItems.filter(item => item.href === href).map(item => ({ ...item, tone })),
+  );
   const canCreatePreRegistration = visibleQuickItems.some(item => item.href === "/on-kayit");
 
   const groups = [
@@ -899,8 +908,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <header className="proTopbar sprintHomeTopbar">
           <SidebarToggle />
           <div className="sprintHomeBrand">
-            <img className="sprintHomeTopbarLogo" src="/sprint-logo.png?v=6" width={38} height={38} alt="" />
-            <span>SPRİNT OS</span>
+            <img className="sprintHomeTopbarLogo" src="/sprint-logo.png?v=6" width={42} height={42} alt="" />
+            <span>SPRİNT YÜZME OKULU</span>
           </div>
           <div className="sprintHomeSearch"><GlobalSearch /></div>
           <div className="sprintHomeTopActions">
@@ -930,10 +939,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 ) : null}
               </div>
               <div className="sprintHomeQuickGrid">
-                {favorites.map(({ href, label, icon }) => {
+                {favorites.map(({ href, label, icon, tone }) => {
                   const Icon = Icons[icon];
                   return (
-                    <Link key={href} href={href} className="sprintHomeShortcut">
+                    <Link key={href} href={href} className={`sprintHomeShortcut ${tone}`}>
                       <span className="sprintHomeShortcutIcon" aria-hidden="true"><Icon /></span>
                       <span>{label}</span>
                       <span className="sprintHomeShortcutChevron" aria-hidden="true">›</span>
