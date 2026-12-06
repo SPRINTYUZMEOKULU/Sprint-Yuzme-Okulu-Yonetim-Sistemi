@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { Icons } from "@/app/components/dashboard-icons";
 import { cancellationMessageLabel } from "@/lib/dashboard/cancellation-summary";
+import DashboardAttendanceFollowup from "@/app/components/dashboard-attendance-followup";
 import DashboardSmartCalendar from "@/app/components/dashboard-smart-calendar";
 
 type PastSlot = {date:string;branchId:string;branchName:string;time:string;missingCount:number;href:string};
@@ -110,6 +111,7 @@ function OperationPanel() {
     void load();
     const refresh = () => { if (document.visibilityState === "visible") void load(); };
     window.addEventListener("focus", refresh);
+    window.addEventListener("sprintos-note-completed", refresh);
     document.addEventListener("visibilitychange", refresh);
     const timer = window.setInterval(refresh, 60000);
     return () => {
@@ -117,6 +119,7 @@ function OperationPanel() {
       controller?.abort();
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("sprintos-note-completed", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [retryVersion]);
@@ -256,7 +259,7 @@ function OperationPanel() {
         </a>
       </div>
 
-      {data.studentFollowups?.available && data.studentFollowups.items.length>0 && <section className="livePanel" aria-label="Öğrenci takipleri"><div className="livePanelHead"><div><span>YOKLAMA TAKİBİ</span><h3>Arama ve kontrol bekleyen kursiyerler</h3></div><Link href="/notlar">Tüm Takipler <Icons.arrow /></Link></div>{data.studentFollowups.items.map(item=><Link key={item.id} className="priorityRow" href={item.action_url||"/notlar"}><i><Icons.note /></i><div><strong>{item.title}</strong><span>{item.description}</span></div><b>Takibi Aç <Icons.arrow /></b></Link>)}</section>}
+      {data.studentFollowups?.available && data.studentFollowups.items.length>0 && <section className="livePanel" aria-label="Öğrenci takipleri"><div className="livePanelHead"><div><span>YOKLAMA TAKİBİ</span><h3>Arama ve kontrol bekleyen kursiyerler</h3></div><Link href="/notlar">Tüm Takipler <Icons.arrow /></Link></div>{data.studentFollowups.items.map(item=><DashboardAttendanceFollowup key={item.id} item={item} />)}</section>}
 
       {data.paymentDue?.available && <section className="sprintTodayDue" aria-label="Bugünkü ödeme hatırlatmaları">
         <div className="sprintTodayDueIcon"><Icons.wallet /></div>
