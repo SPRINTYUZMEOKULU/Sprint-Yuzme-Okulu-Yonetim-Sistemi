@@ -37,14 +37,14 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
 
   const contextStudent = student?.data ? { id: student.data.id, name: [student.data.first_name, student.data.last_name].filter(Boolean).join(" ") } : undefined;
   return <main className={styles.page}>
-    <header className={styles.hero}>
+    {guardian && <header className={styles.hero}>
       <Link href={guardian ? "/veli-paneli" : "/"} className={styles.back}>← {guardian ? "Veli Paneli" : "Ana Sayfa"}</Link>
       <h1><Icons.assistant width={32} height={32}/> Sprint Yüzme Okulu Asistanı</h1>
       <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "Komut yazın, işlemi kontrol edin ve SprintOS’a kaydedin."}</p>
-    </header>
+    </header>}
     <div className={styles.grid}>
       <AssistantWorkspace contextStudent={contextStudent} key={reminderId ?? islem ?? "rehber"} reminderId={reminderId} userId={access.userId} startMessage={islem === "mesaj"} canManageCompensation={canManageCompensation} context={context} guardian={guardian} finance={finance} owner={owner} canDraft={canDraft} aiReady={canDraft && assistantProviderConfigured()} levels={levels?.data ?? []} />
-      <aside className={styles.stack} aria-label="İlgili SprintOS ekranları">
+      <details className={styles.relatedScreens}><summary>İlgili ekranlar</summary><aside className={styles.stack} aria-label="İlgili SprintOS ekranları">
         {owner && student?.data && <section className={styles.card}>
           <h2>{student.data.first_name} {student.data.last_name}</h2>
           <h3>Son kayıt dönemleri</h3>
@@ -67,7 +67,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
             {finance && <><Link href="/fatura-merkezi/banka#dekont-dogrula">Dekont doğrula →</Link><Link href="/fatura-merkezi/esmm-hazirlik">İşNet canlı kesim hazırlığı →</Link></>}
           </>}</div>
         </section>
-      </aside>
+      </aside></details>
     </div>
   </main>;
 }
