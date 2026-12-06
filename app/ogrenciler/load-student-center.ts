@@ -338,6 +338,14 @@ export async function loadStudentCenter(organizationId: string) {
   const enrollmentMap = latestByStudent(
     (enrollmentsResult.data || []).filter((row:any) => row.status === "active") as any[]
   );
+  const freezeRequests = studentIds.length
+    ? await supabase.from("approval_requests").select("entity_id,student_id")
+      .eq("organization_id", organizationId).eq("request_type", "enrollment_freeze")
+      .eq("status", "pending").in("student_id", studentIds)
+    : { data: [], error: null };
+  const pendingFreezeEnrollments = new Set((freezeRequests.data || [])
+    .filter(row => enrollmentMap.get(row.student_id)?.id === row.entity_id)
+    .map(row => row.entity_id));
   const scheduledMap = latestByStudent((enrollmentsResult.data || []).filter((row:any) => row.status === "scheduled") as any[]);
 
   const membershipMap = latestByStudent(
@@ -583,6 +591,7 @@ export async function loadStudentCenter(organizationId: string) {
         last_name: student.last_name || "",
 
         status: student.status || null,
+        freeze_request_pending: pendingFreezeEnrollments.has(enrollment?.id),
         renewal_start_date: scheduledMap.get(student.id)?.start_date || null,
         renewal_end_date: scheduledMap.get(student.id)?.planned_end_date || null,
         renewal_lessons: scheduledMap.get(student.id)?.total_lessons || null,
@@ -680,5 +689,5 @@ export async function loadStudentCenter(organizationId: string) {
   );
 
   return { preparedStudents, branches, groups, schedules, passiveCount: (passiveCountResult.count ?? 0) + frozenIds.size,
-    lessonRightsIncomplete: Boolean(enrollmentsResult.error || lessonBalancesResult.error || branchesResult.error) };
+    lessonRightsIncomplete: Boolean(enrollmentsResult.error || lessonBalancesResult.error || branchesResult.error || freezeRequests.error) };
 }
