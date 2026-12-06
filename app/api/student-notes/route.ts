@@ -292,6 +292,18 @@ export async function PATCH(request: NextRequest) {
   }
 
   const supabase = await createClient();
+  if (payload.attendance_followup === true) {
+    if (!(await ensureStudent(supabase, organizationId, studentId))) {
+      return NextResponse.json({ error: "Öğrenci bulunamadı." }, { status: 404 });
+    }
+    const { error } = await attendanceOperationsDb().rpc("change_attendance_followup_note", {
+      p_actor: profile.id, p_student: studentId, p_note: noteId, p_body: body,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: error.code === "42501" ? 403 : 400 });
+    for (const path of ["/", "/notlar", "/uyarilar", `/ogrenciler/${studentId}`]) revalidatePath(path);
+    return NextResponse.json({ ok: true });
+  }
+
   const { data: note, error } = await supabase
     .from("student_notes")
     .update({ body, note_type: noteType })
@@ -346,6 +358,18 @@ export async function DELETE(request: NextRequest) {
   }
 
   const supabase = await createClient();
+  if (payload.attendance_followup === true) {
+    if (!(await ensureStudent(supabase, organizationId, studentId))) {
+      return NextResponse.json({ error: "Öğrenci bulunamadı." }, { status: 404 });
+    }
+    const { error } = await attendanceOperationsDb().rpc("change_attendance_followup_note", {
+      p_actor: profile.id, p_student: studentId, p_note: noteId, p_body: null,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: error.code === "42501" ? 403 : 400 });
+    for (const path of ["/", "/notlar", "/uyarilar", `/ogrenciler/${studentId}`]) revalidatePath(path);
+    return NextResponse.json({ ok: true });
+  }
+
   if(!(await ensureStudent(supabase,organizationId,studentId)))return NextResponse.json({error:"Öğrenci bulunamadı."},{status:404});
   const {data:existing}=await supabase.from("student_notes").select("id").eq("organization_id",organizationId).eq("student_id",studentId).eq("id",noteId).maybeSingle();
   if(!existing)return NextResponse.json({error:"Not bulunamadı."},{status:404});
