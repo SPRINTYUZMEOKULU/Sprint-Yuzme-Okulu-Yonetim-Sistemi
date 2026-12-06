@@ -1,3 +1,4 @@
+import { istanbulDate, isISODate } from "@/lib/enrollment/dates";
 import { canNotifyApproval } from "@/lib/messaging/approval-whatsapp";
 import { whatsappInteractionId } from "@/lib/messaging/whatsapp-interaction-id";
 import { paymentCancellationBlock } from "@/lib/payments/cancellation";
@@ -14,6 +15,13 @@ import {
 } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
+
+function freezeApprovalBlock(values: Record<string, unknown>) {
+  const start = values.freeze_start_date;
+  if (typeof start !== "string" || !isISODate(start) || start >= istanbulDate()) return null;
+  const date = start.split("-").reverse().join(".");
+  return `Dondurma başlangıç tarihi (${date}) geçti. Bu talebi iptal edip, ders hakkı uygunsa kursiyer dosyasından yeni bir tarihle talep oluşturabilirsiniz.`;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +80,7 @@ type UnifiedApprovalRequest = {
   metadata?: Record<string, unknown>;
 
   status: string;
+  approval_block_reason?: string | null;
 
   requested_by: string | null;
   requested_by_name?: string | null;
@@ -559,6 +568,8 @@ export async function POST(request: NextRequest) {
       const decidedAt = new Date().toISOString();
 
       if (requestType === "enrollment_freeze") {
+        const block = action === "approve" ? freezeApprovalBlock(newValues) : null;
+        if (block) return NextResponse.json({ ok: false, error: block }, { status: 409 });
         const { data: item, error } = await supabase.rpc("process_enrollment_freeze", {
           p_action: action, p_id: id, p_note: reviewNote,
         });
@@ -568,7 +579,7 @@ export async function POST(request: NextRequest) {
 
         revalidateStudentSurfaces(item.student_id);
         const title = item.status === "approved" ? "Kayıt dondurma onaylandı" : "Kayıt dondurma reddedildi";
-        const [delivery] = await Promise.all([
+        const results = await Promise.allSettled([
           publishEnrollmentFreeze(organizationId, actorId, item),
           publishEventNotification({
             organization_id: organizationId, recipient_profile_id: item.requested_by,
@@ -578,6 +589,10 @@ export async function POST(request: NextRequest) {
             target_path: `/ogrenciler/${item.student_id}`,
           }),
         ]);
+        for (const result of results) {
+          if (result.status === "rejected") console.error("Freeze decision notification failed:", result.reason);
+        }
+        const delivery = results[0].status === "fulfilled" ? results[0].value : "Mesaj durumu doğrulanamadı.";
         return NextResponse.json({ ok: true, action: item.status, source, id,
           student_id: item.student_id, suggested_message: enrollmentFreezeMessage(item.status, item.new_values),
           message: `${title}. ${delivery}` });
@@ -2077,6 +2092,8 @@ export async function GET(request: NextRequest) {
           new_values: newValues,
           metadata: asObject(item.metadata),
           status: item.status ?? "pending",
+          approval_block_reason: item.status === "pending" && item.request_type === "enrollment_freeze"
+            ? freezeApprovalBlock(asObject(item.new_values)) : null,
           requested_by: item.requested_by ?? null,
           requested_by_name: item.requested_by_name ?? null,
           requested_at:
