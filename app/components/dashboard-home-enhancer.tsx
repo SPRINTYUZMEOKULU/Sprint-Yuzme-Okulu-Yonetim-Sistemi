@@ -23,18 +23,17 @@ const favorites: FavoriteItem[] = [
   { label: "Hazır Mesajlar", href: "/hazir-mesajlar", icon: "message", tone: "cyan" },
 ];
 
-function FavoriteBar() {
+function FavoriteBar({ canRegister }: { canRegister: boolean }) {
   return (
     <div className="homeFavoriteWrap" aria-label="Sık kullanılan işlemler">
       <div className="homeFavoriteHead">
         <div>
-          <span>SIK KULLANILANLAR</span>
-          <strong>Hızlı işlem merkezi</strong>
+          <strong>Hızlı İşlemler</strong>
         </div>
-        <Link href="/on-kayit" className="favoritePrimary">
+        {canRegister && <Link href="/on-kayit" className="favoritePrimary">
           <b>+</b>
           <span>Yeni Ön Kayıt</span>
-        </Link>
+        </Link>}
       </div>
 
       <div className="homeFavoriteGrid">
@@ -56,7 +55,7 @@ function FavoriteBar() {
 export default function DashboardHomeEnhancer() {
   const pathname = usePathname();
   const [host, setHost] = useState<HTMLElement | null>(null);
-  const [isCoach, setIsCoach] = useState(false);
+  const [canRegister, setCanRegister] = useState(false);
 
   useEffect(() => {
     if (pathname !== "/") {
@@ -65,33 +64,26 @@ export default function DashboardHomeEnhancer() {
     }
 
     const timer = window.setTimeout(() => {
-      const target = document.querySelector<HTMLElement>(".heroActions");
-      if (!target) return;
+      const actions = document.querySelector<HTMLElement>(".heroActions");
+      const target = document.getElementById("sprint-home-shortcuts");
+      if (!actions || !target || actions.querySelector('a[href="/yoklama"]')) return;
 
-      const coachAction = target.textContent?.toLocaleLowerCase("tr-TR").includes("derse geldim") ?? false;
-      setIsCoach(coachAction);
-      if (!coachAction) {
-        target.dataset.homeEnhanced = "true";
-        setHost(target);
-      }
+      const registrationAction = actions.querySelector('a[href="/on-kayit"]');
+      setCanRegister(Boolean(registrationAction));
+      actions.dataset.homeEnhanced = "true";
+      setHost(target);
     }, 0);
 
     return () => window.clearTimeout(timer);
   }, [pathname]);
 
-  if (pathname !== "/" || isCoach || !host) return null;
+  if (pathname !== "/" || !host) return null;
 
   return (
     <>
-      {createPortal(<FavoriteBar />, host)}
+      {createPortal(<FavoriteBar canRegister={canRegister} />, host)}
       <style jsx global>{`
-        .heroActions[data-home-enhanced="true"] {
-          width: min(720px, 58vw);
-          display: block !important;
-        }
-        .heroActions[data-home-enhanced="true"] > a {
-          display: none !important;
-        }
+        .heroActions[data-home-enhanced="true"] > a[href="/on-kayit"] { display: none !important; }
         .homeFavoriteWrap {
           width: 100%;
           box-sizing: border-box;
@@ -148,9 +140,9 @@ export default function DashboardHomeEnhancer() {
           --favorite-color: #176de9;
           --favorite-tint: #edf4ff;
           min-width: 0;
-          min-height: 88px !important;
+          min-height: 56px !important;
           box-sizing: border-box;
-          padding: 14px !important;
+          padding: 9px !important;
           display: grid !important;
           grid-template-columns: 42px minmax(0,1fr) 16px;
           align-items: center;
@@ -315,7 +307,7 @@ export default function DashboardHomeEnhancer() {
           .liveSummaryCard strong { font-size: 25px !important; }
           .liveOpsGrid { gap: 10px !important; }
           .livePanel { border-radius: 16px !important; }
-          .livePanelHead { padding: 14px !important; }
+          .livePanelHead { padding: 9px !important; }
           .livePanelHead h3 { font-size: 15px !important; }
           .priorityRow { padding: 11px 13px !important; }
         }

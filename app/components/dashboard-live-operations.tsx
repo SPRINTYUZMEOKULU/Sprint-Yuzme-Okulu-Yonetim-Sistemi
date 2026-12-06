@@ -65,7 +65,7 @@ type PastSlot = {date:string;branchId:string;branchName:string;time:string;missi
   };
 };
 
-function OperationPanel() {
+function OperationPanel({ todayHost }: { todayHost: HTMLElement }) {
   const [data, setData] = useState<LiveData | null>(null);
   const [openedSession, setOpenedSession] = useState<string | null>(null);
   const [openingSession, setOpeningSession] = useState<string | null>(null);
@@ -233,10 +233,9 @@ function OperationPanel() {
   const todayAttendanceUrl = `/yoklama?date=${encodeURIComponent(data.date)}`;
 
   const summaryCards = [
-    { label: "Bugünkü Ders", value: data.sessions.filter(session=>!session.cancelled).length, note: data.sessions.some(session=>session.cancelled) ? `${data.sessions.filter(session=>session.cancelled).length} seans iptal edildi` : "Planlanan seans", href: "/ders-programi", tone: "blue", icon: Icons.calendar },
-    { label: "Yoklama Bekleyen", value: data.summary.pendingAttendance, note: data.summary.pendingAttendance ? "İşlem bekliyor" : "Tamamlandı", href: pendingAttendanceUrl, tone: data.summary.pendingAttendance ? "orange" : "green", icon: Icons.check },
-    { label: "Doğum Günü", value: data.summary.birthdays, note: data.summary.birthdays ? "Kutlama bekliyor" : "Bugün yok", href: "#sprint-birthdays", tone: data.summary.birthdays ? "purple" : "calm", icon: Icons.cake },
-    { label: "Yapılacak İşlem", value: actionCount, note: actionCount ? "Önceliklerinizi kontrol edin" : "Her şey yolunda", href: "/uyarilar", tone: actionCount ? "red" : "green", icon: Icons.bell },
+    { label: "Ders", value: data.sessions.filter(session => !session.cancelled).length, href: "/ders-programi", icon: Icons.calendar },
+    { label: "Yoklama bekleyen", value: data.summary.pendingAttendance, href: pendingAttendanceUrl, icon: Icons.check },
+    { label: "Yapılacak işlem", value: actionCount, href: "#sprint-home-priorities", icon: Icons.bell },
   ];
 
   return (
@@ -248,61 +247,21 @@ function OperationPanel() {
           <button type="button" onClick={retryLoad} disabled={loading}>{loading ? "Güncelleniyor…" : "Tekrar dene"}</button>
         </div>
       ) : null}
-      <div className="liveOpsHeadline">
-        <div>
-          <span>CANLI OPERASYON</span>
-          <h2>Bugün ne yapılması gerekiyor?</h2>
-          <p>Ders, yoklama, doğum günü ve bekleyen işlemler tek ekranda canlı takip edilir.</p>
-        </div>
-        <a href="/uyarilar" className={actionCount ? "liveOpsSignal active" : "liveOpsSignal"}>
-          <i /> {actionCount ? `${actionCount} işlem` : "Operasyon normal"}
-        </a>
-      </div>
-
-      {data.studentFollowups?.available && data.studentFollowups.items.length>0 && <section className="livePanel" aria-label="Öğrenci takipleri"><div className="livePanelHead"><div><span>YOKLAMA TAKİBİ</span><h3>Arama ve kontrol bekleyen kursiyerler</h3></div><Link href="/notlar">Tüm Takipler <Icons.arrow /></Link></div>{data.studentFollowups.items.map(item=><DashboardAttendanceFollowup key={item.id} item={item} />)}</section>}
-
-      {data.paymentDue?.available && <section className="sprintTodayDue" aria-label="Bugünkü ödeme hatırlatmaları">
-        <div className="sprintTodayDueIcon"><Icons.wallet /></div>
-        <div className="sprintTodayDueText">
-          <span>BUGÜNÜN ÖDEME TAKİBİ</span>
-          <strong>{data.paymentDue.count ? `${data.paymentDue.count} kursiyerin bugün ödemesi var` : "Bugün vadesi gelen ödeme yok"}</strong>
-          <small>{data.paymentDue.count ? `${data.paymentDue.total.toLocaleString("tr-TR", {style:"currency",currency:"TRY",maximumFractionDigits:2})} kalan tutar · ${data.paymentDue.preview.map(p => p.name).join(", ")}${data.paymentDue.count > data.paymentDue.preview.length ? ` ve ${data.paymentDue.count - data.paymentDue.preview.length} kişi daha` : ""}` : "Bugün ödenmemiş planlı taksit veya açık vadeli borç bulunmuyor."}</small>
-        </div>
-        <Link href="/odemeler" className="sprintTodayDueLink">Ödemeleri Aç <Icons.arrow /></Link>
-      </section>}
-
-      {data.registrationFollowups && (
-        <section className="sprintRenewalFollowups" aria-label="Bugünkü kayıt ve ödeme kontrolleri">
-          <div className="sprintRenewalFollowupsHeading">
-            <div><span>KAYIT VE VADE KONTROLÜ</span><strong>Bugünün kayıt hareketleri</strong><small>Kayıt bitişi tek başına ödeme borcu anlamına gelmez.</small></div>
-            <Link href="/ogrenciler">Öğrencilere Git <Icons.arrow /></Link>
+      {createPortal(
+        <section className="sprintHomeToday" aria-label="Bugün">
+          <h2><Icons.calendar /> Bugün</h2>
+          <div>
+            {summaryCards.map(item => (
+              <Link key={item.label} href={item.href}>
+                <item.icon />
+                <strong>{item.value}</strong>
+                <span>{item.label}</span>
+              </Link>
+            ))}
           </div>
-          <div className="sprintRenewalFollowupGrid">
-            {[
-              {label:"Bugün kaydı biten",items:data.registrationFollowups.endingToday, tone:"amber"},
-              {label:"Bugün yeni başlayan",items:data.registrationFollowups.beginningToday,tone:"blue"},
-              {label:"Ödeme vadesi kontrolü",items:data.registrationFollowups.manualDueReview,tone:"purple"}
-            ].map(group=><div className={`sprintRenewalFollowupCard ${group.tone}`} key={group.label}>
-              <div className="sprintRenewalFollowupTitle"><span>{group.label}</span><b>{group.items.length}</b></div>
-              <small>{group.items.length ? group.items.slice(0,3).map(item=>item.name).join(", ") : "Bugün kayıt bulunmuyor"}{group.items.length>3 ? ` +${group.items.length-3} kişi` : ""}</small>
-              {group.items.length>0 && <Link href={`/ogrenciler/${group.items[0].studentId}`}>Kursiyeri Aç <Icons.arrow /></Link>}
-            </div>)}
-          </div>
-        </section>
+        </section>,
+        todayHost,
       )}
-
-      <DashboardSmartCalendar />
-
-      <div className="liveOpsSummary">
-        {summaryCards.map((item) => (
-          <a key={item.label} href={item.href} className={`liveSummaryCard ${item.tone}`}>
-            <span className="liveSummaryLabel"><item.icon />{item.label}</span>
-            <strong>{item.value}</strong>
-            <small>{item.note}</small>
-            <b className="liveArrowIcon"><Icons.arrow /></b>
-          </a>
-        ))}
-      </div>
 
       <div className="liveOpsGrid">
         <article className="livePanel lessonsPanel">
@@ -369,7 +328,7 @@ function OperationPanel() {
           )}
         </article>
 
-        <article className="livePanel prioritiesPanel">
+        <article className="livePanel prioritiesPanel" id="sprint-home-priorities">
           <div className="livePanelHead"><div><span>ÖNCELİKLER</span><h3>Yapılacak İşlemler</h3></div><a href="/bildirimler">Bildirimler <Icons.arrow /></a></div>
           <div className="priorityRows">
             {data.paymentDue?.available && data.paymentDue.count > 0 && <Link href="/odemeler" className="priorityRow warning"><i><Icons.wallet /></i><div><strong>{data.paymentDue.count} kursiyerin bugün ödeme vadesi var</strong><span>Ödenmemiş taksit ve vadeli borçları kontrol edin.</span></div><b>Ödemeler <Icons.arrow /></b></Link>}
@@ -407,10 +366,50 @@ function OperationPanel() {
             {data.summary.openAlerts > 0 && <a href="/uyarilar" className="priorityRow urgent"><i><Icons.bell /></i><div><strong>{data.summary.openAlerts} açık uyarı var</strong><span>Öncelikli işlemleri kontrol edin.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
             {data.summary.todayStartingStudents > 0 && <a href="/baslayacak-kursiyerler?filter=today#kursiyer-listesi" className="priorityRow info"><i><Icons.message /></i><div><strong>{data.summary.todayStartingStudents} kursiyer bugün başlayacak</strong><span>İlk dersine başlayacak kursiyerleri kontrol edin.</span></div><b>Aç <Icons.arrow /></b></a>}
             {data.summary.preRegistrations > 0 && <a href="/on-kayitlar" className="priorityRow info"><i><Icons.message /></i><div><strong>{data.summary.preRegistrations} ön kayıt takipte</strong><span>Geri dönüş bekleyen kayıtları görüntüleyin.</span></div><b>Aç <Icons.arrow /></b></a>}
+            {data.studentFollowups?.available ? (
+              <details className="sprintHomeDetails">
+                <summary><Icons.note /> Kursiyer Takibi</summary>
+                {data.studentFollowups.items.map(item => <DashboardAttendanceFollowup key={item.id} item={item} />)}
+                {!data.studentFollowups.items.length && <p>Açık takip notu yok.</p>}
+                <Link className="sprintHomeAllFollowups" href="/notlar">Tüm Takipler <Icons.arrow /></Link>
+              </details>
+            ) : <Link className="sprintHomeAllFollowups" href="/notlar">Kursiyer Takibi <Icons.arrow /></Link>}
             {actionCount === 0 && <div className="priorityRow success"><i><Icons.check /></i><div><strong>Operasyon düzenli</strong><span>Şu anda kritik bekleyen işlem görünmüyor.</span></div></div>}
           </div>
         </article>
       </div>
+
+      {data.paymentDue?.available && <section className="sprintTodayDue" aria-label="Bugünkü ödeme hatırlatmaları">
+        <div className="sprintTodayDueIcon"><Icons.wallet /></div>
+        <div className="sprintTodayDueText">
+          <span>BUGÜNÜN ÖDEME TAKİBİ</span>
+          <strong>{data.paymentDue.count ? `${data.paymentDue.count} kursiyerin bugün ödemesi var` : "Bugün vadesi gelen ödeme yok"}</strong>
+          <small>{data.paymentDue.count ? `${data.paymentDue.total.toLocaleString("tr-TR", {style:"currency",currency:"TRY",maximumFractionDigits:2})} kalan tutar · ${data.paymentDue.preview.map(p => p.name).join(", ")}${data.paymentDue.count > data.paymentDue.preview.length ? ` ve ${data.paymentDue.count - data.paymentDue.preview.length} kişi daha` : ""}` : "Bugün ödenmemiş planlı taksit veya açık vadeli borç bulunmuyor."}</small>
+        </div>
+        <Link href="/odemeler" className="sprintTodayDueLink">Ödemeleri Aç <Icons.arrow /></Link>
+      </section>}
+
+      {data.registrationFollowups && (
+        <details className="sprintHomeDetails">
+          <summary><Icons.note /> Kayıt Hareketleri</summary>
+          {[
+            { label: "Bugün başlayacaklar", items: data.registrationFollowups.beginningToday },
+            { label: "Bugün kaydı bitenler", items: data.registrationFollowups.endingToday },
+            { label: "Ödeme vadesi kontrolü", items: data.registrationFollowups.manualDueReview },
+          ].map(group => (
+            <details key={group.label}>
+              <summary>{group.label} <span>{group.items.length}</span></summary>
+              {group.items.length ? (
+                <ul>{group.items.map(item => (
+                  <li key={item.studentId}><Link href={`/ogrenciler/${item.studentId}`}>{item.name}</Link></li>
+                ))}</ul>
+              ) : <p>Bugün kayıt bulunmuyor.</p>}
+            </details>
+          ))}
+        </details>
+      )}
+
+      <DashboardSmartCalendar />
 
       <article className="livePanel birthdayPanel" id="sprint-birthdays">
         <div className="livePanelHead"><div><span>KURSİYER İLETİŞİMİ</span><h3><Icons.cake />Bugünün Doğum Günleri</h3></div><a href="/ogrenciler">Öğrenciler <Icons.arrow /></a></div>
@@ -566,6 +565,8 @@ export default function DashboardLiveOperations() {
   }, [pathname]);
 
   if (pathname !== "/" || !host) return null;
-  return createPortal(<OperationPanel />, host);
+  const todayHost = document.getElementById("sprint-home-today");
+  if (!todayHost) return null;
+  return createPortal(<OperationPanel todayHost={todayHost} />, host);
 }
 

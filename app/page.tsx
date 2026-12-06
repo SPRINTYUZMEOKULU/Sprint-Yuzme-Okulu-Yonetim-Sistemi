@@ -501,7 +501,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const today =
     formatDisplayDate(new Date());
 
-  const firstName = profile.full_name?.trim().split(/\s+/)[0];
 
   /*
    * =========================================================
@@ -894,6 +893,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         =================================================== */}
 
         <header className="proTopbar">
+  <img className="sprintHomeTopbarLogo" src="/sprint-logo.png?v=6" width={38} height={38} alt="SPRİNT Yüzme Okulu" />
   <SidebarToggle />
 
   {/*
@@ -932,21 +932,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               KARŞILAMA
           ================================================= */}
 
-          <section className="heroRow">
+          <section className="heroRow sprintHomeHeading">
             <div>
-              <p className="heroEyebrow">
-                SPRİNT YÜZME OKULU
-              </p>
-
-              <h1>
-                {firstName ? `Hoş geldiniz, ${firstName}` : "Yönetim Merkezi"}
-              </h1>
-
-              <p>
-                {isCoach
-                  ? "Bugünkü derslerinizi, öğrencilerinizi ve yoklamalarınızı buradan yönetin."
-                  : "Günlük operasyonunuzu tek ekrandan yönetin."}
-              </p>
+              <h1>Ana Sayfa</h1>
             </div>
 
             <div className="heroActions">
@@ -991,6 +979,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </div>
           </section>
 
+          <div id="sprint-home-notifications" />
+          <div id="sprint-home-today" />
+          <div id="sprint-home-shortcuts" />
+
           {/* =================================================
               İSTATİSTİK KARTLARI
           ================================================= */}
@@ -1008,7 +1000,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     href={
                       stat.href
                     }
-                    className={`proStat ${stat.tone}${stat.label === "Bekleyen Ön Kayıt" && typeof stat.value === "number" && stat.value > 0 ? " sprintPreRegGlow" : ""}`}
+                    className={`proStat ${stat.tone}`}
                     key={
                       stat.label
                     }

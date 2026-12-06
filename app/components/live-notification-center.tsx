@@ -1,4 +1,7 @@
 "use client";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { Icons } from "@/app/components/dashboard-icons";
 import {usePathname} from "next/navigation";
 import { formatDatesInText } from "@/lib/dates/display";
 
@@ -53,12 +56,23 @@ function isLoginSupport(item: LiveNotification) {
   return item.eventKey?.startsWith("login_support_") === true;
 }
 
+function homePriority(item: LiveNotification) {
+  if (item.severity === "critical" || item.priority === "urgent" || item.eventKey === "lesson_cancelled" || item.eventKey === "session_cancelled") return 0;
+  if (item.eventKey === "new_pre_registration") return 1;
+  if (item.severity === "error" || item.priority === "high") return 2;
+  return 3;
+}
+
 export default function LiveNotificationCenter() {
   const pathname=usePathname();
   const portalRoute=pathname.startsWith("/veli-")||["/login","/on-kayit","/portal-rehberi"].includes(pathname);
   const [current, setCurrent] = useState<LiveNotification | null>(null);
+  const [homeHost, setHomeHost] = useState<HTMLElement | null>(null);
+  const [homeNotifications, setHomeNotifications] = useState<LiveNotification[] | null>(null);
+  const [homeExpanded, setHomeExpanded] = useState(false);
   const [navigating, setNavigating] = useState(false);
   const titleId = useId();
+  const homeListId = useId();
   const currentRef = useRef<LiveNotification | null>(null);
   const seenRef = useRef<Set<string>>(new Set());
   const checkingRef = useRef(false);
@@ -66,6 +80,10 @@ export default function LiveNotificationCenter() {
   useEffect(() => {
     currentRef.current = current;
   }, [current]);
+
+  useEffect(() => {
+    setHomeHost(pathname === "/" ? document.getElementById("sprint-home-notifications") : null);
+  }, [pathname]);
 
   const rememberHandled = useCallback((key: string) => {
     seenRef.current.add(key);
@@ -96,6 +114,12 @@ export default function LiveNotificationCenter() {
       if (!response.ok || !data?.ok || !Array.isArray(data.notifications)) return;
 
       const notifications: LiveNotification[] = data.notifications;
+      const unique = new Map<string, LiveNotification>();
+      for (const item of notifications) {
+        const key = logicalKey(item);
+        if (!unique.has(key)) unique.set(key, item);
+      }
+      setHomeNotifications([...unique.values()].sort((a, b) => homePriority(a) - homePriority(b)));
       const active = currentRef.current;
       let next = notifications.find((item) => !seenRef.current.has(logicalKey(item)));
       if (active && notifications.some((item) => item.id === active.id)) {
@@ -151,7 +175,40 @@ export default function LiveNotificationCenter() {
     };
   }, [check,portalRoute]);
 
-  if (portalRoute || pathname === "/bildirimler" || !current) return null;
+  if (pathname === "/" && homeHost) {
+    const [primary] = homeNotifications ?? [];
+    const renderRow = (item: LiveNotification, featured = false) => (
+      <Link key={item.id} className="sprintHomeNoticeRow" href={item.targetPath || "/bildirimler"}
+        onClick={() => {
+          rememberHandled(logicalKey(item));
+          if (!isSharedTask(item)) void markRead(item.id).then(() => check());
+        }}>
+        <span className={`sprintHomeNoticeDot${homePriority(item) === 0 ? " urgent" : ""}${featured && item.eventKey === "new_pre_registration" ? " pulse" : ""}`} aria-hidden="true" />
+        <span><strong>{formatDatesInText(item.title)}</strong><small>{formatDatesInText(item.body)}</small></span>
+        <Icons.arrow />
+      </Link>
+    );
+    return createPortal(
+      <section className="sprintHomeNotices" aria-label="Bildirim Notları">
+        <div className="sprintHomeNoticeHead">
+          <h2><Icons.bell /> Bildirim Notları</h2>
+          <button type="button" aria-expanded={homeExpanded} aria-controls={homeListId} onClick={() => setHomeExpanded(value => !value)}>
+            Tüm Bildirimler{homeNotifications ? ` · ${homeNotifications.length}` : ""}
+          </button>
+        </div>
+        <div className="sprintHomePrimaryNotice" aria-live="polite">
+          {primary ? renderRow(primary, true) : <p>{homeNotifications ? "Bekleyen bildirim yok." : "Bildirimler kontrol ediliyor…"}</p>}
+        </div>
+        <div id={homeListId} hidden={!homeExpanded}>
+          {homeNotifications?.slice(1).map(item => renderRow(item))}
+          <Link className="sprintHomeAllFollowups" href="/bildirimler">Bildirim Merkezini Aç <Icons.arrow /></Link>
+        </div>
+      </section>,
+      homeHost,
+    );
+  }
+
+  if (portalRoute || pathname === "/" || pathname === "/bildirimler" || !current) return null;
 
   const tone = ["success", "warning", "error", "critical"].includes(current.severity) ? current.severity : "info";
   const body = formatDatesInText(current.body);
