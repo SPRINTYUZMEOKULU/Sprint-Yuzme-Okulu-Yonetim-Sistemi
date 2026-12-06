@@ -1,4 +1,5 @@
 "use server";
+import { loadStartingCenter } from "@/lib/enrollment/starting-center";
 import { lessonRightsEnded } from "@/lib/students/ended-lessons";
 import { requireProfile } from "@/lib/auth/profile";
 import { loadPaymentCenter } from "@/app/odemeler/load-payment-center";
@@ -7,11 +8,11 @@ import { istanbulWeek, weekPaymentDue, weekPaymentReceived, type InsightKind } f
 import { assistantAccess } from "./access";
 import { assistantModuleAllowed } from "./module-access";
 
-type Row = { key: string; id: string; name: string; branch?: string | null; group?: string | null; amount?: number; date?: string };
+type Row = { key: string; id: string; name: string; branch?: string | null; group?: string | null; amount?: number; date?: string; time?: string };
 export type InsightResult = { rows: Row[]; start: string; last: string; href: string } | { error: string };
 
 export async function getAssistantInsight(kind: InsightKind): Promise<InsightResult> {
-  if (!["due", "received", "ended"].includes(kind)) return { error: "Bu liste bulunamadı." };
+  if (!["due", "received", "ended", "starting"].includes(kind)) return { error: "Bu liste bulunamadı." };
   try {
     const access = await assistantAccess();
     const week = istanbulWeek();
@@ -19,10 +20,19 @@ export async function getAssistantInsight(kind: InsightKind): Promise<InsightRes
     if (!access || access.profile.role === "guardian") return { error: "Bu listeyi görüntüleme yetkiniz yok." };
     const role = access.profile.role;
     const org = access.profile.organization_id;
-    if (role === "coach" || !await assistantModuleAllowed(access.userId, org, role, kind === "ended" ? "students" : "finance")) {
+    if (role === "coach" || !await assistantModuleAllowed(access.userId, org, role, kind === "ended" || kind === "starting" ? "students" : "finance")) {
       return { error: "Bu listeyi görüntüleme yetkiniz yok." };
     }
     await requireProfile(["owner", "admin", "branch_manager", "registration_staff", "accounting"]);
+    if (kind === "starting") {
+      const { today, students } = await loadStartingCenter(org);
+      const rows = students.flatMap(student =>
+        student.isFirstEnrollment && student.firstLesson?.date === today ? [{
+          key: student.id, id: student.id, name: student.name, branch: student.branchName,
+          group: student.groupName, time: student.firstLesson.startTime?.slice(0, 5),
+        }] : []);
+      return { rows, start: today, last: today, href: "/baslayacak-kursiyerler" };
+    }
     if (kind === "ended") {
       const { preparedStudents, lessonRightsIncomplete } = await loadStudentCenter(org);
       if (lessonRightsIncomplete) return { error: "Ders hakları doğrulanamadı. Tekrar deneyin." };
@@ -51,4 +61,20 @@ export async function getAssistantInsight(kind: InsightKind): Promise<InsightRes
   } catch {
     return { error: "Liste yüklenemedi. Tekrar deneyin." };
   }
+}
+
+export async function getAssistantCoaches() {
+  const access = await assistantAccess();
+  if (!access || !["owner", "admin", "branch_manager", "registration_staff", "accounting"].includes(access.profile.role) ||
+      !await assistantModuleAllowed(access.userId, access.profile.organization_id, access.profile.role, "students")) return [];
+  const { data, error } = await access.db.from("staff").select("id,first_name,last_name,phone")
+    .eq("organization_id", access.profile.organization_id).eq("is_active", true).eq("staff_type", "coach").order("first_name");
+  if (error) throw new Error("Eğitmen listesi yüklenemedi.");
+  return (data ?? []).flatMap(row => {
+    let phone = String(row.phone ?? "").replace(/\D/g, "");
+    if (/^0\d{10}$/.test(phone)) phone = "90" + phone.slice(1);
+    else if (/^\d{10}$/.test(phone)) phone = "90" + phone;
+    else if (phone.startsWith("00")) phone = phone.slice(2);
+    return /^[1-9]\d{9,14}$/.test(phone) ? [{ id: row.id, name: [row.first_name, row.last_name].filter(Boolean).join(" "), phone }] : [];
+  });
 }

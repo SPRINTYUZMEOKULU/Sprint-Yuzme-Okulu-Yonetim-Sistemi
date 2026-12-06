@@ -1,11 +1,14 @@
 import { normalizeAssistantText } from "./commands";
 
-export type InsightKind = "due" | "received" | "ended";
+export type InsightKind = "due" | "received" | "ended" | "starting";
 
 export function insightCommand(text: string): InsightKind | null {
   const value = normalizeAssistantText(text);
-  if (/\b(?:isle|kaydet|gonder|dondur)\b/.test(value)) return null;
+  if (/\b(?:isle|kaydet|dondur)\b/.test(value)) return null;
+  if (/baslayacak|ilk ders\w* (?:olan|baslayacak)/.test(value) && /bugun|yeni|ilk ders/.test(value) && !/yarin|gelecek hafta/.test(value)) return "starting";
   if (/ders hak\w*\s+(?:biten|kalmayan)|(?:kalan )?ders\w*\s+(?:biten|sifir)|\b0 ders\b/.test(value)) return "ended";
+  if (/\bgonder\b/.test(value)) return null;
+  if (/\bvadesi gelen\w*\b/.test(value)) return "due";
   if (!/\bodeme\w*|\btahsilat\w*/.test(value)) return null;
   if (/gereken|(?:vade\w*|tarih\w*)\s+gelen|bekleyen|odenmesi/.test(value)) return "due";
   if (/gelen|geldig|al[iı]nan|yapan|yapilan|odenen|tahsilat/.test(value)) return "received";

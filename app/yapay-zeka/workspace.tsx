@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import { assistantDraftCommand } from "@/lib/assistant/draft-command";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { insightCommand, type InsightKind } from "@/lib/assistant/insights";
@@ -11,7 +13,7 @@ import { askAssistant, type AssistantReply } from "./actions";
 import { assistantReminderDraftKey } from "@/lib/assistant/message-format";
 import AttendancePanel from "./attendance-panel";
 import CommandPanel from "./command-panel";
-import { assistantCommand, assistantScreen } from "@/lib/assistant/commands";
+import { assistantCommand, assistantScreen, normalizeAssistantText } from "@/lib/assistant/commands";
 import MessageTools from "./message-tools";
 import styles from "./workspace.module.css";
 
@@ -38,7 +40,8 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
   userId: string; reminderId?: string; startMessage: boolean; canManageCompensation: boolean; context: string; guardian: boolean; finance: boolean; owner: boolean; canDraft: boolean; aiReady: boolean; levels: { id: string; name: string }[];
 }) {
   const router = useRouter();
-  const [insight, setInsight] = useState<{ kind: InsightKind; result: InsightResult; id: number }>();
+  const [insight, setInsight] = useState<{ kind: InsightKind; result: InsightResult; id: number; share?: boolean }>();
+  const [submitted, setSubmitted] = useState("");
   const [paymentView, setPaymentView] = useState("/odemeler");
   const [mode, setMode] = useState<Mode>(startMessage && owner ? "message" : guardian ? "guide" : "command");
   const tools = useRef<HTMLDetailsElement>(null);
@@ -67,6 +70,7 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
     { label: "Vadesi gelenler", text: "Bu hafta ödemesi gerekenleri göster" },
     { label: "Gelen ödemeler", text: "Bu hafta ödemesi gelenleri göster" },
     { label: "Ders hakkı bitenler", text: "Ders hakkı bitenleri göster" },
+    { label: "Bugün başlayacaklar", text: "Bugün yeni başlayacak kursiyerler kimler?" },
   ];
   const prompts = mode === "command" ? shortcuts.map(item => item.text) : mode === "guide" ? quickPrompts : examples[mode];
 
@@ -75,35 +79,47 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
     await run(question);
   }
 
-  async function run(question: string) {
+  async function run(question: string, share = false) {
     if (pending || !question.trim()) return;
     setInsight(undefined);
+    setSubmitted(mode === "command" ? question.trim() : "");
     setPending(true);
     setReply(null);
     setCommand(null);
     setScreen(undefined);
     setCopyStatus("");
+    let nextMode = mode;
     if (mode === "command") {
       const report = insightCommand(question);
       if (report) {
         try {
           const result = await getAssistantInsight(report);
-          if (!("error" in result) && report !== "ended") setPaymentView(result.href);
-          if (!("error" in result) && report !== "ended" && assistantScreen(question)?.href === "/odemeler" && /\baç\b/iu.test(question)) router.push(result.href);
-          else setInsight({ kind: report, result, id: ++sequence.current });
+          if (!("error" in result) && (report === "due" || report === "received")) setPaymentView(result.href);
+          if (!("error" in result) && (report === "due" || report === "received") && assistantScreen(question)?.href === "/odemeler" && /\baç\b/iu.test(question)) router.push(result.href);
+          else setInsight({ kind: report, result, id: ++sequence.current, share: share || /\b(?:gonder|paylas)\b/.test(normalizeAssistantText(question)) });
         } catch {
           setInsight({ kind: report, result: { error: "Liste yüklenemedi. Tekrar deneyin." }, id: ++sequence.current });
         } finally { setPending(false); }
         return;
       }
+      const draft = assistantDraftCommand(question);
+      if (draft && canDraft && (draft !== "message" || owner)) {
+        if (draft === "level" && !levelId) {
+          setMode("level");
+          setReply({ text: "Mevcut Sprint yüzme seviyesini seçin ve değerlendirme için gözlemlerinizi ekleyin." });
+          setPending(false);
+          return;
+        }
+        nextMode = draft;
+      }
       const value = assistantCommand(question);
-      if (value.kind !== "guide") {
+      if (nextMode === "command" && value.kind !== "guide") {
         setCommand({ value, text: question.trim(), id: ++sequence.current });
         setPending(false);
         return;
       }
       const target = assistantScreen(question);
-      if (target) {
+      if (nextMode === "command" && target) {
         if (/\b(aç|git|götür)\b/iu.test(question)) router.push(target.href === "/odemeler" ? paymentView : target.href);
         else setScreen(target);
         setPending(false);
@@ -111,7 +127,9 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
       }
     }
     try {
-      const next = await askAssistant(mode === "command" ? "guide" : mode, question, context, levelId, mode === "training" ? minutes : undefined);
+      const requestedMinutes = Number(question.match(/\b(\d{2,3})\s*dakika/iu)?.[1]);
+      const duration = requestedMinutes >= 15 && requestedMinutes <= 120 ? requestedMinutes : minutes;
+      const next = await askAssistant(nextMode === "command" ? "guide" : nextMode, question, context, levelId, nextMode === "training" ? duration : undefined);
       setReply(next);
       setEdited(next.copy ? next.text : "");
     } catch {
@@ -123,7 +141,7 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
 
   return <section className={styles.card} aria-label="Asistan çalışma alanı">
     {!guardian && <header className={styles.workspaceHeader}>
-      <h1><Icons.assistant width={25} height={25}/> SprintOS Asistanı</h1>
+      <h1><Image src="/sprint-logo.png" width={42} height={42} alt="Sprint Yüzme Okulu"/> SprintOS Asistanı</h1>
       <details className={styles.toolMenu} ref={tools}><summary>Araçlar</summary>
       <div className={styles.modes} role="group" aria-label="Asistan işlemleri">
       {(Object.keys(modes) as Mode[]).filter(key => key === "command" || key === "guide" || (canDraft && (owner || key !== "message"))).map(key => {
@@ -134,6 +152,7 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
         </button>;
       })}
     </div></details></header>}
+    {mode === "command" && <div className={styles.chatWelcome}><Icons.assistant width={23} height={23}/><div><strong>Bugün ne yapmak istersiniz?</strong><p>Bir liste isteyin, bir ekran açın veya antrenman planı hazırlatın.</p></div></div>}
     <form className={styles.stack} onSubmit={submit} aria-busy={pending}>
       <label className={mode === "command" ? styles.srOnly : undefined} htmlFor="assistant-question">{mode === "command" ? "SprintOS’ta ne yapmak istiyorsunuz?" : mode === "guide" ? "SprintOS hakkında ne öğrenmek istiyorsunuz?" : mode === "training" ? "Dersin hedefi ne?" : "Taslağa hangi bilgileri ekleyelim?"}</label>
       <div className={styles.fields}>
@@ -150,7 +169,7 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
         </label>}
       </div>
       <div className={mode === "command" ? styles.composer : styles.stack}>
-        <textarea id="assistant-question" rows={mode === "command" ? 2 : 4} value={question} disabled={pending} maxLength={1800} placeholder={prompts[0]} onChange={event => setQuestion(event.target.value)} />
+        <textarea id="assistant-question" rows={mode === "command" ? 2 : 4} value={question} disabled={pending} maxLength={1800} placeholder={mode === "command" ? "SprintOS’a bir şey sorun…" : prompts[0]} onChange={event => setQuestion(event.target.value)} />
         {mode === "command" && <button type="submit" aria-label="Komutu gönder" disabled={pending || !question.trim()}>{pending ? "…" : "➤"}</button>}
       </div>
       <div className={mode === "command" ? styles.shortcutGrid : styles.suggestions} aria-label="Hızlı komutlar">
@@ -168,7 +187,11 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
       }}>Mesajı elle yaz</button>}
       {mode === "level" && !levels.length && <p className={styles.note}>Değerlendirme için en az bir aktif Sprint seviyesi gerekir.</p>}
     </form>
-    <div aria-live="polite">{insight && <InsightPanel key={insight.id} kind={insight.kind} data={insight.result} />}{pending && mode === "command" && <p role="status">SprintOS kayıtları sorgulanıyor…</p>}</div>
+    {mode === "command" && <details className={styles.shareEntry}><summary>Eğitmene liste gönder</summary>
+      <div className={styles.suggestions}>{shortcuts.slice(2).map(item => <button key={item.label} type="button" disabled={pending} onClick={() => { setQuestion(item.text); void run(item.text, true); }}>{item.label}</button>)}</div>
+    </details>}
+    {mode === "command" && submitted && <p className={styles.chatQuestion}>{submitted}</p>}
+    <div aria-live="polite">{insight && <InsightPanel key={insight.id} kind={insight.kind} data={insight.result} initialShare={insight.share} />}{pending && mode === "command" && <p role="status">SprintOS kayıtları sorgulanıyor…</p>}</div>
     {screen && <article className={styles.reply}><Link href={screen.href}>{screen.name} ekranını aç →</Link></article>}
     {command && (command.value.kind === "attendance" ? <AttendancePanel key={command.id} text={command.text} /> : <CommandPanel key={command.id} command={{ ...command.value, kind: command.value.kind }} text={command.text} contextStudent={contextStudent} />)}
     <div aria-live="polite">

@@ -96,3 +96,16 @@
 .insightRows .dueText { color:#924d00; text-align:right; }
 .insightRows .receivedText { color:#17613a; text-align:right; }
 .card .insightAction { display:block; background:#08777d; color:white; text-decoration:none; padding:12px; border-radius:10px; text-align:center; font-size:14px; }
+.chatWelcome { display:flex; gap:12px; align-items:flex-start; border-radius:15px; padding:14px; margin-bottom:12px; background:#eaf6f8; color:#102b47; }
+.chatWelcome svg { color:#08777d; flex-shrink:0; }
+.chatWelcome p { margin:4px 0 0; font-size:14px; }
+.shortcutGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.chatQuestion { width:fit-content; max-width:88%; margin:16px 0 0 auto; padding:10px 13px; border-radius:14px 14px 4px 14px; background:#e6f4fa; overflow-wrap:anywhere; }
+.shareEntry { margin-top:12px; border:1px solid #a3d3b4; border-radius:12px; padding:10px 12px; background:#edf8f0; color:#155f36; }
+.shareEntry summary { font-weight:750; cursor:pointer; }
+.shareEntry .suggestions { margin-top:9px; }
+.card .shareButton { background:#14733d; border-color:#14733d; color:#fff; }
+.shareDialog { box-sizing:border-box; width:min(440px,calc(100vw - 24px)); max-height:85dvh; border:1px solid #cbdce5; border-radius:16px; padding:16px; color:#102b47; }
+.shareDialog::backdrop { background:#0e213d88; }
+.shareDialog form { display:flex; justify-content:flex-end; }
+.sharePreview { white-space:pre-wrap; overflow-wrap:anywhere; max-height:32dvh; overflow:auto; border-radius:10px; background:#edf8f0; padding:12px; }
