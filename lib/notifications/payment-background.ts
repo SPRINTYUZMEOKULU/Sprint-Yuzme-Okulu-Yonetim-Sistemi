@@ -41,12 +41,14 @@ export async function runPaymentBackground(supabase: SupabaseClient, organizatio
   }
   let created = 0, pushSent = 0, pushFailed = 0;
   for (const { enrollment, student, remaining } of dueRows) {
+    const studentName = [student.first_name, student.last_name].filter(Boolean).join(" ").trim();
     const result = await createNotification({
       organizationId,
       category: "finance",
       eventKey: "payment_due",
       title: "Ödeme tarihi geldi",
-      body: `${student.first_name || ""} ${student.last_name || ""} · ${remaining.toLocaleString("tr-TR")} TL ödeme bekleniyor.`.trim(),
+      body: `${studentName || "Kursiyer"} · ${remaining.toLocaleString("tr-TR")} TL ödeme bekleniyor.`,
+      pushPreview: studentName || undefined,
       severity: "warning",
       priority: "high",
       studentId: enrollment.student_id,
