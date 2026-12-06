@@ -43,6 +43,7 @@ type ApprovalRequest = {
   new_values?: Record<string, unknown>;
   metadata?: Record<string, unknown>;
   status: string;
+  approval_block_reason?: string | null;
   requested_by: string | null;
   requested_by_name?: string | null;
   requested_at: string | null;
@@ -220,23 +221,31 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
+  const loadSequence = useRef(0);
+
   async function loadRequests() {
+    const sequence = ++loadSequence.current;
     setLoading(true);
     setError("");
     try {
       const response = await fetch("/api/approval-center?status=all", { method: "GET", cache: "no-store" });
       const data = (await readJsonSafely(response)) as ApiResponse;
       if (!response.ok || !data.ok) throw new Error(data.details || data.error || "Onay talepleri alınamadı.");
-      setAllRequests(data.requests ?? []);
+      if (sequence === loadSequence.current) setAllRequests(data.requests ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Onay talepleri yüklenirken hata oluştu.");
+      if (sequence === loadSequence.current) setError(err instanceof Error ? err.message : "Onay talepleri yüklenirken hata oluştu.");
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }
 
   useEffect(() => {
     void loadRequests();
+    function refreshOnFocus() {
+      if (!processingRef.current) void loadRequests();
+    }
+    window.addEventListener("focus", refreshOnFocus);
+    return () => window.removeEventListener("focus", refreshOnFocus);
   }, []);
 
   const globalCounts = useMemo(() => ({
@@ -302,7 +311,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
   const debtLabel = debt?.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   async function processRequest(request: ApprovalRequest, action: "approve" | "reject" | "cancel" | "note", confirmedDebt?: number) {
-    if(processingRef.current)return;
+    if (processingRef.current || (action === "approve" && request.approval_block_reason)) return;
     let reviewNote = "";
     if (action === "cancel" || action === "note") {
       const note = window.prompt(
@@ -345,7 +354,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
           : { id: request.id, source: request.source, action, review_note: reviewNote || null, confirmed_debt: confirmedDebt }),
       });
       const data = await readJsonSafely(response) as ApiResponse;
-      if (data.paymentRequired) {
+      if (data.paymentRequired || response.status === 409) {
         setConfirmedActivation(null);
         await loadRequests();
       }
@@ -561,6 +570,9 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
                 </div>
                 {!loading && selectedRequest.status === "pending" && (selectedRequest.source !== "student_status" || canManageStudentRequests) && (
                   <>
+                  {selectedRequest.approval_block_reason && <p className="requestReason" role="status">
+                    {selectedRequest.approval_block_reason}
+                  </p>}
                   {isActivation && debt !== null && debt > 0 && <div className="requestReason" role={confirmingDebt ? "status" : undefined}>
                     Kursiyer aktife alınacak. {debtLabel} TL borç ödeme ekranında açık kalacak.
                   </div>}
@@ -574,7 +586,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
                           void processRequest(selectedRequest, "approve", confirmingDebt && debt !== null ? debt : undefined);
                         }
                       }}>{processingId ? "İşleniyor..." : confirmingDebt ? "Borcu Açık Bırak ve Aktife Al" : "Onayla ve Aktife Al"}</button> :
-                      <button type="button" className="approveButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "approve")}>{processingId ? "İşleniyor..." : selectedRequest.requested_status === "passive" ? "Onayla ve Pasife Al" : "Onayla"}</button>}
+                      <button type="button" className="approveButton" disabled={processingId !== null || Boolean(selectedRequest.approval_block_reason)} onClick={() => void processRequest(selectedRequest, "approve")}>{processingId ? "İşleniyor..." : selectedRequest.requested_status === "passive" ? "Onayla ve Pasife Al" : "Onayla"}</button>}
                     {confirmingDebt && <button type="button" className="secondaryButton" disabled={processingId !== null} onClick={() => setConfirmedActivation(null)}>Vazgeç</button>}
                     <button type="button" className="rejectButton" disabled={processingId !== null} onClick={() => void processRequest(selectedRequest, "reject")}>Reddet</button>
                     {canManageStudentRequests && (selectedRequest.source === "student_status" || selectedRequest.request_type === "enrollment_freeze" || selectedRequest.request_type === "individual_compensation") && <>
