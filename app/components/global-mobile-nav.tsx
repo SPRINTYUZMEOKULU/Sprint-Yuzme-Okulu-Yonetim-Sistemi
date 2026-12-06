@@ -255,15 +255,17 @@ export default function GlobalMobileNav() {
 
   if (shouldHide(pathname)) return null;
 
+  const showPreRegistrationBrand = pathname === "/on-kayitlar";
   const showAttendanceBrand = pathname === "/yoklama";
 
   return (
     <>
-      <div className="globalMobileNavSpacer" />
-      <header className="globalMobileNavBar">
+      <div className={`globalMobileNavSpacer${showPreRegistrationBrand ? " globalMobileNavSpacerBranded" : ""}`} />
+      <header className={`globalMobileNavBar${showPreRegistrationBrand ? " globalMobileNavBranded" : ""}`}>
         <button type="button" className="globalMobileMenuButton" onClick={() => setOpen(true)} aria-label="Ana menüyü aç" aria-expanded={open}>
           <UiIcon name="menu" size={22}/>
         </button>
+        {showPreRegistrationBrand ? <img className="globalMobileCenterBrand" src="/sprint-logo.png?v=6" width={126} height={46} alt="SPRİNT Yüzme Okulu" /> : null}
         <div className="globalMobileSearch"><GlobalSearch /></div>
         <Link href="/" className="globalMobileHomeButton" aria-label="Ana sayfa" title="Ana Sayfa">
           {showAttendanceBrand
@@ -336,6 +338,10 @@ export default function GlobalMobileNav() {
           .globalMobileNavBar{position:fixed;z-index:7600;left:0;right:0;top:0;display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:10px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(248,251,255,.96);border-bottom:1px solid #dfe7f2;box-shadow:0 8px 24px rgba(15,35,70,.07);backdrop-filter:blur(14px)}
           .globalMobileMenuButton,.globalMobileHomeButton{width:48px;height:48px;border-radius:14px;border:1px solid #d8e2ef;background:#fff;color:#102442;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(15,35,70,.07)}
           .globalMobileMenuButton{flex-direction:column;gap:5px;padding:0}.globalMobileMenuButton span{width:21px;height:2px;border-radius:999px;background:currentColor}.globalMobileHomeButton{text-decoration:none;font-size:25px;font-weight:900}
+          .globalMobileNavSpacer.globalMobileNavSpacerBranded{height:calc(126px + env(safe-area-inset-top))}
+          .globalMobileNavBranded .globalMobileSearch{grid-column:1/-1;grid-row:2}
+          .globalMobileNavBranded .globalMobileHomeButton{grid-column:3;grid-row:1}
+          .globalMobileCenterBrand{display:block;justify-self:center;object-fit:contain}
           .globalMobileAttendanceLogo{display:block;object-fit:contain}
           .globalMobileSearch{min-width:0}.globalMobileSearch .searchBox{min-height:48px!important;height:48px!important;display:flex!important;align-items:center!important;gap:10px!important;padding:0 12px!important;border-radius:14px!important;background:#fff!important;border:1px solid #d8e2ef!important;box-shadow:none!important;color:#8a97aa!important}.globalMobileSearch .searchBox svg{width:18px!important;flex:0 0 18px}.globalMobileSearch .searchBox input{font-size:13px!important}.globalMobileSearch kbd{display:none!important}
           .globalMobileDrawerRoot{display:block;position:fixed;z-index:9000;inset:0}.globalMobileDrawerOverlay{position:absolute;inset:0;border:0;background:rgba(5,18,40,.46)}
