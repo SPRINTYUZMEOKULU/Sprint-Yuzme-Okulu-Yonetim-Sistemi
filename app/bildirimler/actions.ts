@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 
+const sharedTaskTypes = ["payment_due", "renewal_decision_required"];
+
 type ActionResult = {
   ok: boolean;
   message: string;
@@ -100,7 +102,7 @@ export async function markNotificationRead(
       await admin
         .from("system_notifications")
         .select(
-          "id, organization_id, recipient_profile_id, recipient_user_id, is_read"
+          "id, organization_id, recipient_profile_id, recipient_user_id, is_read, notification_type"
         )
         .eq("id", notificationId)
         .eq("organization_id", context.organizationId)
@@ -111,6 +113,10 @@ export async function markNotificationRead(
         ok: false,
         message: "Bildirim bulunamadı.",
       };
+    }
+
+    if (sharedTaskTypes.includes(notification.notification_type)) {
+      return { ok: false, message: "Bu bildirim, ilgili işlem tamamlandığında kapanır." };
     }
 
     if (!canAccessNotification(notification, context)) {
@@ -188,7 +194,7 @@ export async function markNotificationUnread(
       await admin
         .from("system_notifications")
         .select(
-          "id, organization_id, recipient_profile_id, recipient_user_id"
+          "id, organization_id, recipient_profile_id, recipient_user_id, notification_type"
         )
         .eq("id", notificationId)
         .eq("organization_id", context.organizationId)
@@ -199,6 +205,10 @@ export async function markNotificationUnread(
         ok: false,
         message: "Bildirim bulunamadı.",
       };
+    }
+
+    if (sharedTaskTypes.includes(notification.notification_type)) {
+      return { ok: false, message: "Bu bildirim, ilgili işlem tamamlandığında kapanır." };
     }
 
     if (!canAccessNotification(notification, context)) {
@@ -258,10 +268,11 @@ export async function markAllNotificationsRead(): Promise<ActionResult> {
       await admin
         .from("system_notifications")
         .select(
-          "id, recipient_profile_id, recipient_user_id, is_read"
+          "id, recipient_profile_id, recipient_user_id, is_read, notification_type"
         )
         .eq("organization_id", context.organizationId)
-        .eq("is_read", false);
+        .eq("is_read", false)
+        .not("notification_type", "in", `(${sharedTaskTypes.join(",")})`);
 
     if (notificationsError) {
       console.error(

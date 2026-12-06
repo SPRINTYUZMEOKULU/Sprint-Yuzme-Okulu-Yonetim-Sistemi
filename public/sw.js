@@ -57,7 +57,19 @@ self.addEventListener("push", (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(title, options)
+    (async () => {
+      if (payload.foregroundCard) {
+        const active = (await self.clients.matchAll({ type: "window" })).find((client) =>
+          client.visibilityState === "visible" && client.focused &&
+          !/^\/(login|on-kayit|portal-rehberi|veli-)/.test(new URL(client.url).pathname)
+        );
+        if (active) {
+          active.postMessage({ type: "sprintos-notification-refresh" });
+          return;
+        }
+      }
+      await self.registration.showNotification(title, options);
+    })()
   );
 });
 

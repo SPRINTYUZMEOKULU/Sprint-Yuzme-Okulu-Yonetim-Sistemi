@@ -541,9 +541,9 @@ export async function createStudentPayment(
       createdBy: profile.id,
       category: "finance",
       eventKey: "payment_received",
-      title: "Yeni ödeme alındı",
+      title: "İşlem tamamlandı · Ödeme kaydedildi",
       message:
-        `${studentName || "Öğrenci"} için ${amount.toLocaleString(
+        `${profile.full_name || "Yetkili personel"} · ${studentName || "Öğrenci"} için ${amount.toLocaleString(
           "tr-TR",
         )} TL ${methodLabel} ödeme alındı.` +
         (input.paymentMethod === "cash"

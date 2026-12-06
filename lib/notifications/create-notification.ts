@@ -150,10 +150,16 @@ function uniqueIds(values: string[]) {
   return Array.from(new Set(values.filter((value) => typeof value === "string" && value.trim().length > 0)));
 }
 
-function defaultRule(role: string | null, category: NotificationCategory, explicit: boolean) {
+function defaultRule(role: string | null, category: NotificationCategory, explicit: boolean, eventKey?: string | null) {
   if (explicit) return { inAppEnabled: true, pushEnabled: true, scope: "all" as NotificationScope };
   if (role === "owner" || role === "admin") {
     return { inAppEnabled: true, pushEnabled: true, scope: "all" as NotificationScope };
+  }
+  if (
+    (["payment_due", "payment_received"].includes(eventKey || "") && ["accounting", "branch_manager", "registration_staff"].includes(role || "")) ||
+    (["renewal_decision_required", "student_registration_renewed"].includes(eventKey || "") && ["branch_manager", "registration_staff"].includes(role || ""))
+  ) {
+    return { inAppEnabled: true, pushEnabled: true, scope: "branches" as NotificationScope };
   }
   const enabled = COACH_DEFAULT_CATEGORIES.has(category);
   return {
@@ -236,7 +242,7 @@ async function resolveRecipients(input: CreateNotificationInput): Promise<Recipi
           pushEnabled: stored.push_enabled,
           scope: stored.scope,
         }
-      : defaultRule(profile.role, input.category, explicit);
+      : defaultRule(profile.role, input.category, explicit, input.eventKey);
 
     if (!rule.inAppEnabled) return [];
 
@@ -263,6 +269,7 @@ function buildPushPayload(input: {
   notificationId: string;
   category: string;
   severity: string;
+  foregroundCard?: boolean;
 }) {
   return JSON.stringify({
     title: formatDatesInText(input.title),
@@ -273,6 +280,7 @@ function buildPushPayload(input: {
     category: input.category,
     severity: input.severity,
     requireInteraction: input.severity === "critical",
+    foregroundCard: input.foregroundCard === true,
   });
 }
 
@@ -295,6 +303,7 @@ type NotificationPushTarget = {
   severity: string;
   targetPath: string | null;
   urgency?: "high";
+  foregroundCard?: boolean;
 };
 
 async function sendPushToProfile(params: NotificationPushTarget) {
@@ -388,6 +397,14 @@ export async function createNotification(input: CreateNotificationInput): Promis
   const severity = input.severity ?? "info";
   const priority = input.priority ?? "normal";
   const notificationType = input.notificationType ?? input.eventKey ?? input.category;
+  if (input.dedupeKey && ["payment_due", "renewal_decision_required"].includes(notificationType)) {
+    const { data, error } = await admin.from("shared_notification_tasks").select("completed_at")
+      .eq("organization_id", input.organizationId).eq("task_key", input.dedupeKey).maybeSingle();
+    if (error) throw new Error("Ortak bildirim durumu doğrulanamadı.");
+    if (data?.completed_at) {
+      return { ok: true, notificationIds: [], recipientCount: 0, push: { requested: false, sent: 0, failed: 0 }, message: "İşlem tamamlandı." };
+    }
+  }
   const routes = await resolveRecipients(input);
 
   if (!routes.length) {
@@ -493,9 +510,12 @@ export async function createNotification(input: CreateNotificationInput): Promis
       profileId,
       notificationId: notification.id,
       title: input.title.trim(),
-      body: body || "SprintOS'ta yeni bir bildiriminiz var.",
+      body: ["payment_due", "payment_received", "renewal_decision_required", "student_registration_renewed", "shared_notification_task_completed"].includes(input.eventKey || "")
+        ? "Ayrıntıları SprintOS’ta görüntüleyin."
+        : body || "SprintOS'ta yeni bir bildiriminiz var.",
       category: input.category,
       severity,
+      foregroundCard: ["payment_due", "renewal_decision_required", "shared_notification_task_completed"].includes(input.eventKey || ""),
       targetPath: input.targetPath ?? "/bildirimler",
     });
     totalPushSent += result.sent;
