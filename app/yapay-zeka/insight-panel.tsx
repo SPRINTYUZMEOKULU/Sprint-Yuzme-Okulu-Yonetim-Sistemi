@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { normalizeAssistantText } from "@/lib/assistant/commands";
 import { getAssistantCoaches, type InsightResult } from "./insight-actions";
 import type { InsightKind } from "@/lib/assistant/insights";
 import styles from "./workspace.module.css";
@@ -15,7 +16,7 @@ function csvCell(value: string) {
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
-export default function InsightPanel({ kind, data, initialShare = false }: { kind: InsightKind; data: InsightResult; initialShare?: boolean }) {
+export default function InsightPanel({ kind, data, initialShare = false, preferredCoach }: { kind: InsightKind; data: InsightResult; initialShare?: boolean; preferredCoach?: string }) {
   const [branch, setBranch] = useState("");
   const [group, setGroup] = useState("");
   const [status, setStatus] = useState("");
@@ -33,6 +34,15 @@ export default function InsightPanel({ kind, data, initialShare = false }: { kin
     try {
       const result = await getAssistantCoaches();
       setCoaches(result);
+      if (preferredCoach) {
+        const name = normalizeAssistantText(preferredCoach);
+        const matches = result.filter(item => {
+          const candidate = normalizeAssistantText(item.name);
+          return candidate === name || candidate.startsWith(name + " ");
+        });
+        if (matches.length === 1) setCoachId(matches[0].id);
+        else { setCoachStatus("Eğitmeni listeden seçin."); return; }
+      }
       setCoachStatus(result.length ? "" : "Kayıtlı numarası olan eğitmen bulunamadı. WhatsApp’ta kişi seçebilirsiniz.");
     } catch { setCoachStatus("Eğitmen listesi yüklenemedi. WhatsApp’ta kişi seçebilirsiniz."); }
   }

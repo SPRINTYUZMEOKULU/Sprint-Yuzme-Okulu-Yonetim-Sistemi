@@ -109,3 +109,12 @@
 .shareDialog::backdrop { background:#0e213d88; }
 .shareDialog form { display:flex; justify-content:flex-end; }
 .sharePreview { white-space:pre-wrap; overflow-wrap:anywhere; max-height:32dvh; overflow:auto; border-radius:10px; background:#edf8f0; padding:12px; }
+.chatHeaderActions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px; }
+.workspaceHeader .chatHeaderActions button { min-height:38px; padding:5px 9px; font-size:13px; }
+.latestResponse { scroll-margin-top:110px; }
+.chatComposer { position:sticky; bottom:0; z-index:3; margin-top:16px; padding:8px 0 max(8px,env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #e2edf2; }
+.attachButton { position:relative; display:grid; place-items:center; flex:0 0 40px; min-height:44px; border-radius:10px; background:#eaf6f8; color:#08777d; cursor:pointer; }
+.attachButton:focus-within { outline:2px solid #08777d; }
+.attachButton input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
+.attachmentChip { display:flex; align-items:center; justify-content:space-between; gap:8px; overflow-wrap:anywhere; }
+.fileLabel { display:block; margin-top:5px; }
