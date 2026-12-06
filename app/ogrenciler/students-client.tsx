@@ -1,5 +1,7 @@
 "use client";
 
+import { lessonRightsEnded } from "@/lib/students/ended-lessons";
+
 import AttendanceSummary from "@/app/components/attendance-summary";
 
 import { formatDisplayDateTime, formatDisplayDate } from "@/lib/dates/display";
@@ -137,6 +139,7 @@ type StudentNoteItem = {
 };
 
 type Props = {
+  initialStatus?: "active" | "lesson_ended";
   students: StudentListItem[];
   passiveCount?: number;
   canManageStart?: boolean;
@@ -935,6 +938,7 @@ function noteDateTimeLocal(value?: string | null) {
 }
 
 export default function StudentsClient({
+  initialStatus = "active",
   students,
   passiveCount = 0,
   branches: branchOptions = [],
@@ -956,7 +960,7 @@ export default function StudentsClient({
   }, []);
 
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("active");
+  const [status, setStatus] = useState<StatusFilter>(initialStatus);
   const [branch, setBranch] = useState("all");
   const [group, setGroup] = useState("all");
   const [level, setLevel] = useState("all");
@@ -1803,7 +1807,7 @@ function closeLessonAction() {
       }
 
       if (status === "lesson_ended") {
-        statusMatch = student.status === "active" && !student.renewal_start_date && numberValue(student.total_remaining_lessons ?? student.remaining_lessons) <= 0;
+        statusMatch = lessonRightsEnded(student);
       }
 
       if (status === "payment_waiting") {

@@ -1,6 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { insightCommand, type InsightKind } from "@/lib/assistant/insights";
+import { getAssistantInsight, type InsightResult } from "./insight-actions";
+import InsightPanel from "./insight-panel";
 import { useEffect, useRef, useState } from "react";
 import { Icons } from "@/app/components/dashboard-icons";
 import { askAssistant, type AssistantReply } from "./actions";
@@ -33,7 +37,11 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
   contextStudent?: { id: string; name: string };
   userId: string; reminderId?: string; startMessage: boolean; canManageCompensation: boolean; context: string; guardian: boolean; finance: boolean; owner: boolean; canDraft: boolean; aiReady: boolean; levels: { id: string; name: string }[];
 }) {
+  const router = useRouter();
+  const [insight, setInsight] = useState<{ kind: InsightKind; result: InsightResult; id: number }>();
+  const [paymentView, setPaymentView] = useState("/odemeler");
   const [mode, setMode] = useState<Mode>(startMessage && owner ? "message" : guardian ? "guide" : "command");
+  const tools = useRef<HTMLDetailsElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const [levelId, setLevelId] = useState("");
   const [minutes, setMinutes] = useState(60);
@@ -55,22 +63,39 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
   const quickPrompts = guardian
     ? ["Veli şifremi nasıl yenilerim?", "Yoklama nerede?", "Gelişim raporunu nasıl görürüm?"]
     : ["Yoklamada öğrenci görünmüyor", ...(canManageCompensation ? ["Telafi bitiş tarihini nereden kontrol ederim?"] : []), ...(finance ? ["Dekontu nasıl eşleştiririm?"] : [])];
-  const prompts = mode === "command" ? [
-    ...(owner || finance || canManageCompensation ? ["4.000 TL ödeme alındı, mesajını gönder"] : []),
-    ...(owner || canManageCompensation ? ["Yeni kayıtları göster", "Öğrencinin kaydını dondur"] : []),
-    "Bugün 19:00 seansında Ali Yılmaz, Ece Kaya geldi",
-    "Bugün derse gelemeyeceğini not al", "Yarın 10:00’da beni hatırlat",
-  ] : mode === "guide" ? quickPrompts : examples[mode];
+  const shortcuts = [
+    { label: "Vadesi gelenler", text: "Bu hafta ödemesi gerekenleri göster" },
+    { label: "Gelen ödemeler", text: "Bu hafta ödemesi gelenleri göster" },
+    { label: "Ders hakkı bitenler", text: "Ders hakkı bitenleri göster" },
+  ];
+  const prompts = mode === "command" ? shortcuts.map(item => item.text) : mode === "guide" ? quickPrompts : examples[mode];
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    await run(question);
+  }
+
+  async function run(question: string) {
     if (pending || !question.trim()) return;
+    setInsight(undefined);
     setPending(true);
     setReply(null);
     setCommand(null);
     setScreen(undefined);
     setCopyStatus("");
     if (mode === "command") {
+      const report = insightCommand(question);
+      if (report) {
+        try {
+          const result = await getAssistantInsight(report);
+          if (!("error" in result) && report !== "ended") setPaymentView(result.href);
+          if (!("error" in result) && report !== "ended" && assistantScreen(question)?.href === "/odemeler" && /\baç\b/iu.test(question)) router.push(result.href);
+          else setInsight({ kind: report, result, id: ++sequence.current });
+        } catch {
+          setInsight({ kind: report, result: { error: "Liste yüklenemedi. Tekrar deneyin." }, id: ++sequence.current });
+        } finally { setPending(false); }
+        return;
+      }
       const value = assistantCommand(question);
       if (value.kind !== "guide") {
         setCommand({ value, text: question.trim(), id: ++sequence.current });
@@ -79,7 +104,8 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
       }
       const target = assistantScreen(question);
       if (target) {
-        setScreen(target);
+        if (/\b(aç|git|götür)\b/iu.test(question)) router.push(target.href === "/odemeler" ? paymentView : target.href);
+        else setScreen(target);
         setPending(false);
         return;
       }
@@ -96,17 +122,20 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
   }
 
   return <section className={styles.card} aria-label="Asistan çalışma alanı">
-    {!guardian && <div className={styles.modes} role="group" aria-label="Asistan işlemleri">
+    {!guardian && <header className={styles.workspaceHeader}>
+      <h1><Icons.assistant width={25} height={25}/> SprintOS Asistanı</h1>
+      <details className={styles.toolMenu} ref={tools}><summary>Araçlar</summary>
+      <div className={styles.modes} role="group" aria-label="Asistan işlemleri">
       {(Object.keys(modes) as Mode[]).filter(key => key === "command" || key === "guide" || (canDraft && (owner || key !== "message"))).map(key => {
         const Icon = Icons[modes[key].icon];
         return <button key={key} type="button" disabled={pending} aria-pressed={key === mode}
-          onClick={() => { if (mode !== key) { setMode(key); setQuestion(""); setReply(null); setCommand(null); setScreen(undefined); setCopyStatus(""); } }}>
+          onClick={() => { if (tools.current) tools.current.open = false; if (mode !== key) { setMode(key); setQuestion(""); setInsight(undefined); setReply(null); setCommand(null); setScreen(undefined); setCopyStatus(""); } }}>
           <Icon width={20} height={20}/><span>{modes[key].label}<small>{modes[key].note}</small></span>
         </button>;
       })}
-    </div>}
+    </div></details></header>}
     <form className={styles.stack} onSubmit={submit} aria-busy={pending}>
-      <label htmlFor="assistant-question">{mode === "command" ? "SprintOS’ta ne yapmak istiyorsunuz?" : mode === "guide" ? "SprintOS hakkında ne öğrenmek istiyorsunuz?" : mode === "training" ? "Dersin hedefi ne?" : "Taslağa hangi bilgileri ekleyelim?"}</label>
+      <label className={mode === "command" ? styles.srOnly : undefined} htmlFor="assistant-question">{mode === "command" ? "SprintOS’ta ne yapmak istiyorsunuz?" : mode === "guide" ? "SprintOS hakkında ne öğrenmek istiyorsunuz?" : mode === "training" ? "Dersin hedefi ne?" : "Taslağa hangi bilgileri ekleyelim?"}</label>
       <div className={styles.fields}>
         {(mode === "training" || mode === "level") && levels.length > 0 && <label>Sprint yüzme seviyesi
           <select value={levelId} required={mode === "level"} disabled={pending} onChange={event => setLevelId(event.target.value)}>
@@ -120,26 +149,26 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
           </select>
         </label>}
       </div>
-      <textarea id="assistant-question" rows={4} value={question} disabled={pending} maxLength={1800} placeholder={prompts[0]} onChange={event => setQuestion(event.target.value)} />
-      <div className={styles.suggestions} aria-label="Örnek sorular">
-        {prompts.map(prompt => <button key={prompt} disabled={pending} type="button" onClick={() => setQuestion(prompt)}>{prompt}</button>)}
+      <div className={mode === "command" ? styles.composer : styles.stack}>
+        <textarea id="assistant-question" rows={mode === "command" ? 2 : 4} value={question} disabled={pending} maxLength={1800} placeholder={prompts[0]} onChange={event => setQuestion(event.target.value)} />
+        {mode === "command" && <button type="submit" aria-label="Komutu gönder" disabled={pending || !question.trim()}>{pending ? "…" : "➤"}</button>}
       </div>
-      <div className={styles.controls}>
-        {mode !== "guide" && mode !== "command" && <p className={styles.note}>{aiReady ? "Anonim gözlemler yazın. Taslak yapay zekâ sağlayıcısıyla hazırlanır." : "Yapay zekâ bağlantısı hazır değil."}</p>}
-        <button type="submit" disabled={pending || !question.trim() || (mode !== "guide" && mode !== "command" && !aiReady) || (mode === "level" && !levelId)}>
-          {pending ? "Hazırlanıyor…" : mode === "command" ? "Gönder" : mode === "guide" ? "Rehberde ara" : "Taslak hazırla"}
+      <div className={mode === "command" ? styles.shortcutGrid : styles.suggestions} aria-label="Hızlı komutlar">
+        {mode === "command" ? shortcuts.map(item => <button key={item.label} disabled={pending} type="button" onClick={() => { setQuestion(item.text); void run(item.text); }}>{item.label}</button>) :
+          prompts.map(prompt => <button key={prompt} disabled={pending} type="button" onClick={() => setQuestion(prompt)}>{prompt}</button>)}
+      </div>
+      {mode !== "command" && <div className={styles.controls}>
+        {mode !== "guide" && <p className={styles.note}>{aiReady ? "Anonim gözlemler yazın." : "Yapay zekâ bağlantısı hazır değil."}</p>}
+        <button type="submit" disabled={pending || !question.trim() || (mode !== "guide" && !aiReady) || (mode === "level" && !levelId)}>
+          {pending ? "Hazırlanıyor…" : mode === "guide" ? "Rehberde ara" : "Taslak hazırla"}
         </button>
-      </div>
-      {mode === "command" && question.trim() && <button type="button" onClick={() => {
-        setReply(null);
-        setScreen(undefined);
-        setCommand({ value: { ...assistantCommand(question), kind: "message" }, text: question.trim(), id: ++sequence.current });
-      }}>WhatsApp taslağı olarak aç</button>}
+      </div>}
       {mode === "message" && !reply && <button type="button" disabled={pending} onClick={() => {
         setEdited(question); setReply({text: question, copy: true}); setCopyStatus("");
       }}>Mesajı elle yaz</button>}
       {mode === "level" && !levels.length && <p className={styles.note}>Değerlendirme için en az bir aktif Sprint seviyesi gerekir.</p>}
     </form>
+    <div aria-live="polite">{insight && <InsightPanel key={insight.id} kind={insight.kind} data={insight.result} />}{pending && mode === "command" && <p role="status">SprintOS kayıtları sorgulanıyor…</p>}</div>
     {screen && <article className={styles.reply}><Link href={screen.href}>{screen.name} ekranını aç →</Link></article>}
     {command && (command.value.kind === "attendance" ? <AttendancePanel key={command.id} text={command.text} /> : <CommandPanel key={command.id} command={{ ...command.value, kind: command.value.kind }} text={command.text} contextStudent={contextStudent} />)}
     <div aria-live="polite">

@@ -68,3 +68,31 @@
 .roster { display: grid; gap: 8px; max-height: 300px; overflow: auto; border: 1px solid #c5dae2; border-radius: 10px; padding: 12px; }
 .roster legend { font-weight: 700; }
 .roster label { padding: 5px 0; }
+.workspaceHeader { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.workspaceHeader h1 { display:flex; align-items:center; gap:8px; font-size:clamp(19px,4vw,27px); margin:0; color:#102b47; }
+.workspaceHeader svg { color:#087b82; flex-shrink:0; }
+.toolMenu { position:relative; }
+.toolMenu summary,.relatedScreens summary { cursor:pointer; font-weight:700; }
+.toolMenu summary { padding:8px 10px; border:1px solid #a9d8dc; border-radius:9px; color:#07575d; background:#eef9fa; }
+.toolMenu .modes { position:absolute; z-index:5; width:min(270px,75vw); top:calc(100% + 8px); right:0; display:grid; background:white; padding:9px; border:1px solid #cbdce5; border-radius:12px; box-shadow:0 12px 32px #132d4625; }
+.relatedScreens { background:#fff; border:1px solid #d7e4ec; padding:14px; border-radius:14px; }
+.relatedScreens aside { margin-top:12px; }
+.srOnly { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.composer { display:flex; align-items:center; padding:5px; gap:6px; border:1px solid #b1c7d3; border-radius:12px; }
+.composer textarea { border:0; padding:8px; min-width:0; resize:vertical; }
+.composer button[type="submit"] { min-width:44px; background:#08777d; border-color:#08777d; }
+.shortcutGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.shortcutGrid button { font-size:13px; line-height:1.2; padding:8px 4px; background:#eef8fb; }
+.insight { display:grid; gap:12px; padding:14px; margin-top:16px; border:1px solid #d6e4ea; border-radius:14px; background:#fbfdfe; }
+.insight h2,.insight header p,.insight > p { margin:0; }
+.insight header p { font-size:13px; color:#415d75; margin-top:4px; }
+.metrics { display:flex; flex-wrap:wrap; gap:8px; }
+.metrics strong { padding:10px; border-radius:10px; background:#e5f4fa; flex:1 1 100px; }
+.metrics .due { color:#924d00; background:#fff3de; }
+.metrics .received { color:#17613a; background:#e7f5ea; }
+.metrics small,.insightRows small { display:block; font-size:12px; font-weight:500; }
+.card .insightRows { list-style:none; padding:0; margin:0; max-height:440px; overflow:auto; }
+.insightRows li a { display:grid; grid-template-columns:minmax(0,1fr) auto 9px; gap:8px; align-items:center; color:#102b47; text-decoration:none; background:#fff; border:1px solid #e0e8ed; border-radius:10px; padding:9px; min-height:44px; overflow-wrap:anywhere; }
+.insightRows .dueText { color:#924d00; text-align:right; }
+.insightRows .receivedText { color:#17613a; text-align:right; }
+.card .insightAction { display:block; background:#08777d; color:white; text-decoration:none; padding:12px; border-radius:10px; text-align:center; font-size:14px; }
