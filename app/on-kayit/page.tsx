@@ -18,24 +18,89 @@ export default async function PreRegistrationPage({
     ? "Çocuk Yüzme Kursu"
     : kurs === "yetiskin" ? "Yetişkin Yüzme Kursu" : undefined;
   const { brand, registration } = await publicRegistrationSettings();
-
   return (
-    <main className="preRegPage preRegPageCompact">
+    <main className="preRegPage">
       <PreRegEnhancements />
       <section className="preRegShell">
-        <div className="preRegContent">
-          <header className="preRegTop preRegTopCompact">
+        <aside className="preRegBrand">
+          <div className="preRegBrandTop">
             <Image
               className="preRegLogo"
               unoptimized
               src={String(brand.logo_url || "/sprint-logo.png?v=6")}
               alt={String(brand.display_name)}
-              width={64}
-              height={64}
+              width={116}
+              height={116}
               priority
             />
+
+            <div className="preRegMobileBrandText">
+              <p className="preRegBrandEyebrow">
+                {String(brand.display_name)}
+              </p>
+
+              <h1>
+                Yüzmeye ilk adımınız{" "}
+                <span>burada başlıyor.</span>
+              </h1>
+            </div>
+          </div>
+
+          <div className="preRegBrandDesktopText">
+            <p className="preRegBrandEyebrow">
+              {String(brand.display_name)}
+            </p>
+
+            <h1>
+              Yüzmeye ilk adımınız{" "}
+              <span>burada başlıyor.</span>
+            </h1>
+          </div>
+
+          <p className="preRegBrandDescription">
+            Size uygun şube, grup ve kurs seçeneğini belirleyin.
+            Başvurunuz doğrudan kayıt ekibimize ulaşsın.
+          </p>
+
+          <div className="preRegBenefits">
+            <div className="preRegBenefit">
+              <i>✓</i>
+
+              <div>
+                <strong>Butik gruplar</strong>
+                <small>Kontrollü ve verimli eğitim</small>
+              </div>
+            </div>
+
+            <div className="preRegBenefit">
+              <i>⌁</i>
+
+              <div>
+                <strong>Uzman antrenörler</strong>
+                <small>Seviyeye uygun planlama</small>
+              </div>
+            </div>
+
+            <div className="preRegBenefit">
+              <i>⚡</i>
+
+              <div>
+                <strong>Hızlı dönüş</strong>
+                <small>
+                  Başvurunuz doğrudan ekibimize düşer
+                </small>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <div className="preRegContent">
+          <header className="preRegTop">
             <div>
-              <h1>{isMuratpasa ? "Muratpaşa Ön Kayıt" : "Yüzme Kursu Ön Kayıt"}</h1>
+              <p>ONLINE BAŞVURU</p>
+
+              <h2>{isMuratpasa ? "Muratpaşa Ön Kayıt" : "Ön Kayıt Formu"}</h2>
+
               <span>
                 {isMuratpasa ? "Süleyman Erol Olimpik Yüzme Havuzu" : String(registration.welcome_text)}
               </span>
