@@ -315,7 +315,7 @@ export async function POST(
         .select("id").eq("organization_id", organization.id)
         .eq("name", swimmingLevel).eq("is_active", true).maybeSingle();
       if (levelError) throw levelError;
-      if (!level) return NextResponse.json({ error: "Seviye seçenekleri güncellendi. Formu yenileyip aktif bir seviye seçin." }, { status: 400 });
+      if (!level) return NextResponse.json({ field: "swimmingLevel", error: "Seviye seçenekleri güncellendi. Formu yenileyip aktif bir seviye seçin." }, { status: 400 });
     }
 
     let preferredDays =
@@ -373,7 +373,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "firstName", error:
             "Öğrenci / katılımcı adı zorunludur.",
         },
         { status: 400 }
@@ -389,7 +389,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "lastName", error:
             "Soyadı zorunludur.",
         },
         { status: 400 }
@@ -405,7 +405,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "birthDate", error:
             "Doğum tarihi zorunludur.",
         },
         { status: 400 }
@@ -421,7 +421,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "phone", error:
             "Telefon numarası zorunludur.",
         },
         { status: 400 }
@@ -439,7 +439,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "guardianName", error:
             "Çocuk kaydında veli adı soyadı zorunludur.",
         },
         { status: 400 }
@@ -455,7 +455,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "courseType", error:
             "Kurs türünü seçin.",
         },
         { status: 400 }
@@ -471,7 +471,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "branchId", error:
             "Şube seçimini tamamlayın.",
         },
         { status: 400 }
@@ -487,7 +487,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "groupId", error:
             "Grup seçimini tamamlayın.",
         },
         { status: 400 }
@@ -503,7 +503,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "packageId", error:
             "Paket tercihini seçin.",
         },
         { status: 400 }
@@ -519,7 +519,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "contactRequest", error:
             "İletişim talebinizi seçin.",
         },
         { status: 400 }
@@ -535,7 +535,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "healthDeclaration", error:
             "Sağlık beyanını onaylamanız gerekiyor.",
         },
         { status: 400 }
@@ -551,7 +551,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "rulesAccepted", error:
             "Sprint Yüzme Okulu kurallarını okuyup kabul etmeniz gerekiyor.",
         },
         { status: 400 }
@@ -567,7 +567,7 @@ export async function POST(
     ) {
       return NextResponse.json(
         {
-          error:
+          field: "whatsappPermission", error:
             "WhatsApp bilgilendirme onayını vermeniz gerekiyor.",
         },
         { status: 400 }
@@ -685,7 +685,7 @@ export async function POST(
       ) {
         return NextResponse.json(
           {
-            error:
+            field: "branchId", error:
               "Şube kaydı bulunamadı.",
           },
           { status: 400 }
@@ -732,7 +732,7 @@ export async function POST(
       ) {
         return NextResponse.json(
           {
-            error:
+            field: "groupId", error:
               "Seçilen grup artık ön kayda açık değil.",
           },
           { status: 400 }
@@ -746,7 +746,7 @@ export async function POST(
       ) {
         return NextResponse.json(
           {
-            error:
+            field: "groupId", error:
               "Seçilen grup ile şube eşleşmiyor.",
           },
           { status: 400 }
@@ -767,7 +767,7 @@ export async function POST(
       const requested = Array.from(new Set((preferredDays || "").split(/\s*[-,]\s*/).filter(Boolean)));
       const available = new Set((schedules || []).map((s) => dayNames[s.weekday]));
       if (available.size && (requested.length < Math.min(2, available.size) || requested.some((day) => !available.has(day)))) {
-        return NextResponse.json({ error: "Lütfen grubun programından en az iki geçerli ders günü seçin." }, { status: 400 });
+        return NextResponse.json({ field: "preferredDays", error: "Lütfen grubun programından en az iki geçerli ders günü seçin." }, { status: 400 });
       }
       if (available.size) {
         const selected = (schedules || []).filter((s) => requested.includes(dayNames[s.weekday]));
@@ -814,7 +814,7 @@ export async function POST(
       ) {
         return NextResponse.json(
           {
-            error:
+            field: "packageId", error:
               "Seçilen paket artık aktif değil.",
           },
           { status: 400 }

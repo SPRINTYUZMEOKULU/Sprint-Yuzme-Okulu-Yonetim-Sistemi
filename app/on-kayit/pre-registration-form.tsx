@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+import { normalizeCourseType } from "@/lib/registrations/course-type";
 import {
   FormEvent,
   useEffect,
@@ -97,7 +99,7 @@ export default function PreRegistrationForm({
     useState(true);
 
   const [
-    registrationFor,
+    otherApplicant,
     setRegistrationFor,
   ] =
     useState<RegistrationFor>(
@@ -106,6 +108,33 @@ export default function PreRegistrationForm({
 
   const [courseType, setCourseType] =
     useState("");
+
+  const [birthDate, setBirthDate] = useState("");
+  const kind = normalizeCourseType(courseType);
+  const today = new Date();
+  const adultCutoff = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
+  const minor = birthDate && new Date(birthDate + "T00:00:00") > adultCutoff;
+  const registrationFor = kind === "child" || minor ? "child" : kind === "adult" ? "adult" : otherApplicant;
+  const [issue, setIssue] = useState<{ control: HTMLElement; host: HTMLElement; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!issue) return;
+    issue.control.setAttribute("aria-invalid", "true");
+    issue.control.setAttribute("aria-describedby", "pre-field-warning");
+    issue.host.scrollIntoView({ block: "center" });
+    issue.control.focus({ preventScroll: true });
+    return () => {
+      issue.control.removeAttribute("aria-invalid");
+      issue.control.removeAttribute("aria-describedby");
+    };
+  }, [issue]);
+
+  function warn(control: HTMLElement, text: string) {
+    const host = control.closest<HTMLElement>("label") || control;
+    setIssue({ control, host, text });
+    setStatus("idle");
+    setMessage("");
+  }
 
   const [branchId, setBranchId] =
     useState("");
@@ -285,16 +314,24 @@ export default function PreRegistrationForm({
   ) {
     event.preventDefault();
 
+    const formElement = event.currentTarget;
+    const invalid = formElement.querySelector<HTMLInputElement>("input:invalid, select:invalid, textarea:invalid");
+    if (invalid) {
+      const message = invalid.validity.valueMissing
+        ? (invalid.type === "checkbox" ? "Devam etmek için bu alanı onaylayın." : "Bu bilgiyi girmeniz veya seçmeniz gerekiyor.")
+        : (invalid.name === "phone" ? "Telefon numaranızı 05XXXXXXXXX veya +905XXXXXXXXX biçiminde girin." : invalid.validationMessage);
+      warn(invalid, message);
+      return;
+    }
+    setIssue(null);
     if (selectedSchedules.length && selectedDays.length < Math.min(2, new Set(selectedSchedules.map((s) => s.weekday)).size)) {
-      setStatus("error");
-      setMessage("Lütfen en az iki ders günü seçin.");
+      warn(formElement.querySelector<HTMLInputElement>(".scheduleChoice input")!, "Lütfen en az iki ders günü seçin.");
       return;
     }
     setStatus("sending");
     setMessage("");
 
-    const formElement =
-      event.currentTarget;
+
 
     const payload =
       Object.fromEntries(
@@ -328,6 +365,15 @@ export default function PreRegistrationForm({
       const result =
         await response.json();
 
+      if (!response.ok && typeof result.field === "string") {
+        const control = result.field === "preferredDays"
+          ? formElement.querySelector<HTMLElement>(".scheduleChoice input")
+          : Array.from(formElement.elements).find(el => el.getAttribute("name") === result.field);
+        if (control instanceof HTMLElement) {
+          warn(control, result.error);
+          return;
+        }
+      }
       if (!response.ok) {
         throw new Error(
           result.error ||
@@ -347,6 +393,7 @@ export default function PreRegistrationForm({
         "child"
       );
 
+      setBirthDate("");
       setCourseType("");
       setBranchId(preferredBranchId);
       setGroupId("");
@@ -852,6 +899,8 @@ export default function PreRegistrationForm({
   return (
     <form
       className="registrationForm"
+      noValidate
+      onChangeCapture={() => { if (issue) setIssue(null); }}
       onSubmit={handleSubmit}
     >
       <input
@@ -1201,12 +1250,13 @@ export default function PreRegistrationForm({
             </strong>
 
             <span>
-              Kim için başvuruyorsunuz?
+              Kursa katılacak kişinin bilgilerini girin.
             </span>
           </div>
         </div>
 
-        <div className="registrationType">
+        <input type="hidden" name="registrationFor" value={registrationFor} />
+        {courseType && kind !== "child" && kind !== "adult" && !minor && <div className="registrationType">
           <label
             className={
               registrationFor ===
@@ -1217,7 +1267,7 @@ export default function PreRegistrationForm({
           >
             <input
               type="radio"
-              name="registrationFor"
+              name="applicantChoice"
               value="child"
               checked={
                 registrationFor ===
@@ -1249,7 +1299,7 @@ export default function PreRegistrationForm({
           >
             <input
               type="radio"
-              name="registrationFor"
+              name="applicantChoice"
               value="adult"
               checked={
                 registrationFor ===
@@ -1270,7 +1320,7 @@ export default function PreRegistrationForm({
               Yetişkin grubunda kendi adınıza başvuru.
             </span>
           </label>
-        </div>
+        </div>}
 
         <div className="formGrid">
           <label>
@@ -1301,6 +1351,8 @@ export default function PreRegistrationForm({
             <input
               name="birthDate"
               type="date"
+              value={birthDate}
+              onChange={event => setBirthDate(event.target.value)}
             />
           </label>
 
@@ -1614,6 +1666,7 @@ export default function PreRegistrationForm({
         </button>
       </div>
 
+      {issue && createPortal(<span id="pre-field-warning" role="alert" className="preFieldWarning">* {issue.text}</span>, issue.host)}
       {status === "error" && message && (
         <p className="formMessage error" role="alert">
           {message}

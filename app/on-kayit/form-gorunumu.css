@@ -21,3 +21,9 @@
 .preRegPage .selectedSchedule { display: grid; grid-template-columns: 1fr; }
 .preRegPage .selectedSchedule .scheduleChoiceCopy { display: flex; flex: 1; flex-direction: row; align-items: center; justify-content: space-between; }
 .preRegPage .selectedSchedule .scheduleChoice.isSelected { background: #e9f5ff; border-color: #176de9; }
+.preRegPage .preFieldWarning { display: block; grid-column: 1 / -1; color: #a22826; font-weight: 700; font-size: 13px; line-height: 1.45; }
+.preRegPage [aria-invalid="true"] { outline: 2px solid #b33432; outline-offset: 2px; }
+.preRegPage .formSectionTitle { padding: 10px 12px; border-radius: 10px; background: #e8f5fc; }
+.preRegPage .preRegBrand { background: linear-gradient(145deg,#f5fbff,#dfF4ff); color: #102e56; border-top: 6px solid #103663; border-bottom: 4px solid #21bfd8; }
+.preRegPage .preRegBrand h1, .preRegPage .preRegBenefit strong { color: #102e56; }
+.preRegPage .preRegBrand h1 span { color: #b84a04; }
