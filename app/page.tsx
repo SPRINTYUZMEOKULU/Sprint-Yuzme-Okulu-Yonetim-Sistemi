@@ -721,6 +721,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         canAccessModule(item.moduleKey)
     );
 
+  const favoriteRoutes = ["/ogrenciler", "/on-kayitlar", "/odemeler", "/yoklama", "/gruplar", "/hazir-mesajlar"];
+  const favorites = favoriteRoutes.flatMap(href => visibleQuickItems.filter(item => item.href === href));
+  const canCreatePreRegistration = visibleQuickItems.some(item => item.href === "/on-kayit");
+
   const groups = [
     ...new Set(
       visibleMenu.map(
@@ -892,96 +896,53 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             ÜST BAR
         =================================================== */}
 
-        <header className="proTopbar">
-  <img className="sprintHomeTopbarLogo" src="/sprint-logo.png?v=6" width={38} height={38} alt="SPRİNT Yüzme Okulu" />
-  <SidebarToggle />
-
-  {/*
-   * BURASI ARTIK LINK DEĞİL.
-   * GERÇEK ARAMA BİLEŞENİ.
-   */}
-  <GlobalSearch />
-
-          <div className="topActions">
-            <Link
-              href="/bildirimler"
-              aria-label="Bildirimler"
-              title="Bildirimleri Aç"
-              style={{
-                position:
-                  "relative",
-              }}
-            >
+        <header className="proTopbar sprintHomeTopbar">
+          <SidebarToggle />
+          <div className="sprintHomeBrand">
+            <img className="sprintHomeTopbarLogo" src="/sprint-logo.png?v=6" width={38} height={38} alt="" />
+            <span>SPRİNT OS</span>
+          </div>
+          <div className="sprintHomeSearch"><GlobalSearch /></div>
+          <div className="sprintHomeTopActions">
+            <Link href="/bildirimler" aria-label="Bildirimler" title="Bildirimleri Aç">
               <Icons.bell />
-
-              {(openAlerts ?? 0) > 0 ||
-              (pendingApprovals ?? 0) >
-                0 ? (
-                <i />
-              ) : null}
+              {((openAlerts ?? 0) > 0 || (pendingApprovals ?? 0) > 0) && <i aria-hidden="true" />}
             </Link>
-
-            <span className="dateText">
-              {today}
-            </span>
+            <span className="dateText">{today}</span>
           </div>
         </header>
 
         <div className="dashboardContent">
-          {/* =================================================
-              KARŞILAMA
-          ================================================= */}
-
-          <section className="heroRow sprintHomeHeading">
-            <div>
-              <h1>Ana Sayfa</h1>
-            </div>
-
-            <div className="heroActions">
-              {isCoach ? (
-                canAccessModule("attendance") ? (
-                  <Link
-                    className="actionPrimary"
-                    href="/yoklama"
-                  >
-                    <Icons.check />
-
-                    Derse Geldim
-                  </Link>
-                ) : null
-              ) : (
-                <>
-                  {canAccessModule("dashboard") ? (
-                    <Link
-                      className="actionSecondary"
-                      href="/hazir-mesajlar"
-                    >
-                      <Icons.message />
-
-                      Hızlı Mesaj
-                    </Link>
-                  ) : null}
-
-                  {canAccessModule("preregistration") ? (
-                    <Link
-                      className="actionPrimary"
-                      href="/on-kayit"
-                    >
-                      <span>
-                        +
-                      </span>
-
-                      Yeni Ön Kayıt
-                    </Link>
-                  ) : null}
-                </>
-              )}
-            </div>
-          </section>
-
           <div id="sprint-home-notifications" />
           <div id="sprint-home-today" />
-          <div id="sprint-home-shortcuts" />
+          {(favorites.length > 0 || canCreatePreRegistration) && (
+            <section className="sprintHomeQuick" aria-labelledby="sprint-home-quick-heading">
+              <div className="sprintHomeQuickHead">
+                <h2 id="sprint-home-quick-heading">Hızlı İşlemler</h2>
+                {canCreatePreRegistration ? (
+                  <Link className="sprintHomeQuickPrimary" href="/on-kayit">
+                    <span aria-hidden="true">+</span> Yeni Ön Kayıt
+                  </Link>
+                ) : isCoach && canAccessModule("attendance") ? (
+                  <Link className="sprintHomeQuickPrimary" href="/yoklama">
+                    <Icons.check /> Derse Geldim
+                  </Link>
+                ) : null}
+              </div>
+              <div className="sprintHomeQuickGrid">
+                {favorites.map(({ href, label, icon }) => {
+                  const Icon = Icons[icon];
+                  return (
+                    <Link key={href} href={href} className="sprintHomeShortcut">
+                      <span className="sprintHomeShortcutIcon" aria-hidden="true"><Icon /></span>
+                      <span>{label}</span>
+                      <span className="sprintHomeShortcutChevron" aria-hidden="true">›</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* =================================================
               İSTATİSTİK KARTLARI

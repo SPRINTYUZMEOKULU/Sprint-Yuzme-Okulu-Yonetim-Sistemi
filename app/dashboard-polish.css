@@ -103,12 +103,6 @@
 .dashboardContent .liveOpsFeedback button:disabled { opacity: .6; cursor: wait; }
 .dashboardContent .liveOpsFeedback button:focus-visible, .dashboardContent .proStat:focus-visible { outline: 3px solid #176de9; outline-offset: 3px; }
 .proTopbar > div:first-of-type { min-width: 0; }
-@media (max-width: 360px) {
-  .dashboardContent .homeFavoriteHead { flex-wrap: wrap; }
-  .dashboardContent .favoriteMini { grid-template-columns: 26px minmax(0,1fr) !important; padding: 10px !important; }
-  .dashboardContent .favoriteMini i { width: 26px; height: 30px; }
-  .dashboardContent .favoriteMini > b { display: none; }
-}
 
 .proSidebar .homeMenuSignout { display: none; }
 @media (max-width: 820px) {
@@ -180,8 +174,6 @@
 @media(prefers-reduced-motion:reduce){.dashboardContent .calendarDay{transition:none}}
 
 .sprintHomeTopbarLogo { flex: none; object-fit: contain; }
-.sprintHomeHeading { margin-bottom: 14px; }
-#sprint-home-shortcuts:not(:empty) { margin: 14px 0; }
 .sprintHomeNotices, .sprintHomeDetails {
   background: #fff;
   border: 1px solid #dbe6f5;
@@ -275,4 +267,109 @@
   }
   .liveOpsShell .priorityRows .priorityRow b { grid-column: 3; margin-top: 0; }
   .liveOpsShell .priorityRows .priorityRow span { display: none; }
+}
+
+.proTopbar.sprintHomeTopbar {
+  background: #0a2346;
+  color: #fff;
+  gap: 14px;
+}
+.sprintHomeTopbar .sprintHomeBrand { display: flex; align-items: center; gap: 8px; flex: none; }
+.sprintHomeTopbar .sprintSidebarToggle {
+  border-color: #ffffff35;
+  background: #ffffff12;
+  color: #fff;
+  box-shadow: none;
+}
+.sprintHomeTopbar .sprintSidebarToggle:hover { background: #ffffff24; }
+.sprintHomeBrand span { font-size: 14px; font-weight: 800; letter-spacing: .045em; white-space: nowrap; }
+.sprintHomeTopbarLogo { background: #fff; border-radius: 8px; padding: 2px; }
+.sprintHomeSearch { min-width: 0; flex: 1; }
+.sprintHomeTopActions { display: flex; gap: 12px; align-items: center; }
+.sprintHomeTopActions > a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: inherit;
+}
+.sprintHomeTopActions svg { width: 20px; height: 20px; }
+.sprintHomeTopActions i { position: absolute; right: 8px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: #5aa8ff; }
+.sprintHomeTopActions .dateText { color: #dce9fa; white-space: nowrap; }
+.sprintHomeQuick {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #dbe6f5;
+  border-radius: 16px;
+  background: #fff;
+}
+.sprintHomeQuickHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+.sprintHomeQuickHead h2 { margin: 0; color: #122847; font-size: 17px; }
+.sprintHomeQuickPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: #145bc9;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sprintHomeQuickPrimary span { font-size: 18px; }
+.sprintHomeQuickPrimary svg { width: 16px; height: 16px; }
+.sprintHomeQuickGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.sprintHomeShortcut {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 10px;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 5px 8px;
+  border: 1px solid #e1e9f4;
+  border-radius: 10px;
+  background: #f9fbfe;
+  color: #172e50;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.sprintHomeShortcut:hover { background: #eef5ff; border-color: #bdd3ee; }
+.sprintHomeShortcutIcon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: #2360a7;
+  background: #e8f1fc;
+  border-radius: 8px;
+}
+.sprintHomeShortcutIcon svg { width: 17px; height: 17px; }
+.sprintHomeShortcutChevron { color: #40658f; font-weight: 500; font-size: 19px; }
+.sprintHomeQuick a:focus-visible, .sprintHomeTopbar a:focus-visible { outline: 2px solid #468fe5; outline-offset: 2px; }
+@media (max-width: 820px) {
+  html .proMain .proTopbar.sprintHomeTopbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    height: auto;
+    gap: 6px 9px;
+    padding: 6px 12px 8px;
+  }
+  .sprintHomeTopbar .sprintSidebarToggle { grid-column: 1; grid-row: 1; }
+  .sprintHomeBrand { grid-column: 2; grid-row: 1; }
+  .sprintHomeTopActions { grid-column: 3; grid-row: 1; }
+  .sprintHomeTopActions .dateText { display: none; }
+  .sprintHomeSearch { grid-column: 1 / -1; grid-row: 2; }
+  .sprintHomeSearch > div { max-width: none !important; }
+  .sprintHomeSearch .searchBox { min-height: 44px; background: #f7faff; }
+  .dashboardContent { padding-top: 12px; }
+  .sprintHomeQuickGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboardContent .proStats .proStat { min-height: 75px; padding: 10px; }
+  .dashboardContent .proStats .proStat::after { display: none; }
 }
