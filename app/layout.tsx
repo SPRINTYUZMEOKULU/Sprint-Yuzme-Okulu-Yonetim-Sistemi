@@ -15,7 +15,6 @@ import PWARegister from "./components/pwa-register";
 import LiveNotificationCenter from "./components/live-notification-center";
 import DashboardLiveOperations from "./components/dashboard-live-operations";
 import DashboardAttendanceLinks from "./components/dashboard-attendance-links";
-import DashboardHomeEnhancer from "./components/dashboard-home-enhancer";
 import DashboardHomeCleanup from "./components/dashboard-home-cleanup";
 import ModuleNavigationFeedback from "./components/module-navigation-feedback";
 import SidebarBranchClickFix from "./components/sidebar-branch-click-fix";
@@ -66,7 +65,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {children}
         <AssistantHelpLink />
         <PersonelNavEnhancer />
-        <DashboardHomeEnhancer />
         <DashboardHomeCleanup />
         <DashboardLiveOperations />
         <DashboardAttendanceLinks />
