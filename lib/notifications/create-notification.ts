@@ -46,6 +46,7 @@ export type CreateNotificationInput = {
   metadata?: Record<string, unknown>;
   createdBy?: string | null;
   recipientProfileIds?: string[];
+  pushPreview?: string;
   push?: boolean;
   historyOnly?: boolean;
   dedupeKey?: string;
@@ -510,9 +511,9 @@ export async function createNotification(input: CreateNotificationInput): Promis
       profileId,
       notificationId: notification.id,
       title: input.title.trim(),
-      body: ["payment_due", "payment_received", "renewal_decision_required", "student_registration_renewed", "shared_notification_task_completed"].includes(input.eventKey || "")
+      body: input.pushPreview?.trim() || (["payment_due", "payment_received", "renewal_decision_required", "student_registration_renewed", "shared_notification_task_completed"].includes(input.eventKey || "")
         ? "Ayrıntıları SprintOS’ta görüntüleyin."
-        : body || "SprintOS'ta yeni bir bildiriminiz var.",
+        : body || "SprintOS'ta yeni bir bildiriminiz var."),
       category: input.category,
       severity,
       foregroundCard: ["payment_due", "renewal_decision_required", "shared_notification_task_completed"].includes(input.eventKey || ""),
