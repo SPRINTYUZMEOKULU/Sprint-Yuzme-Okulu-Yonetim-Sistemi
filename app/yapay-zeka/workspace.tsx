@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icons } from "@/app/components/dashboard-icons";
 import { askAssistant, type AssistantReply } from "./actions";
 import { assistantReminderDraftKey } from "@/lib/assistant/message-format";
+import AttendancePanel from "./attendance-panel";
 import CommandPanel from "./command-panel";
 import { assistantCommand, assistantScreen } from "@/lib/assistant/commands";
 import MessageTools from "./message-tools";
@@ -57,6 +58,7 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
   const prompts = mode === "command" ? [
     ...(owner || finance || canManageCompensation ? ["4.000 TL ödeme alındı, mesajını gönder"] : []),
     ...(owner || canManageCompensation ? ["Yeni kayıtları göster", "Öğrencinin kaydını dondur"] : []),
+    "Bugün 19:00 seansında Ali Yılmaz, Ece Kaya geldi",
     "Bugün derse gelemeyeceğini not al", "Yarın 10:00’da beni hatırlat",
   ] : mode === "guide" ? quickPrompts : examples[mode];
 
@@ -139,7 +141,7 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
       {mode === "level" && !levels.length && <p className={styles.note}>Değerlendirme için en az bir aktif Sprint seviyesi gerekir.</p>}
     </form>
     {screen && <article className={styles.reply}><Link href={screen.href}>{screen.name} ekranını aç →</Link></article>}
-    {command && <CommandPanel key={command.id} command={command.value} text={command.text} contextStudent={contextStudent} />}
+    {command && (command.value.kind === "attendance" ? <AttendancePanel key={command.id} text={command.text} /> : <CommandPanel key={command.id} command={{ ...command.value, kind: command.value.kind }} text={command.text} contextStudent={contextStudent} />)}
     <div aria-live="polite">
       {reply && <article className={styles.reply}>
         {reply.guide ? <>

@@ -30,6 +30,7 @@ type SaveAttendanceInput = {
   coachId: string | null;
   lessonDate: string;
   records: AttendanceRecordInput[];
+  addOnly?: boolean;
 };
 
 type DailyAttendanceInput = {
@@ -148,6 +149,8 @@ async function syncEnrollmentUsedLessons(params: {
       studentIds: [] as string[],
     };
   }
+
+  if (!enrollmentIds.length) return { ok: true as const, updatedEnrollmentIds: [], studentIds: [] };
 
   const { data: enrollments, error: enrollmentError } = await supabase
     .from("student_enrollments")
@@ -463,6 +466,11 @@ export async function saveAttendance(input: SaveAttendanceInput) {
       (previousAttendance || []).map((item: any) => [String(item.student_id), String(item.status || "")])
     );
 
+    if (input.addOnly === true && input.records.some(record =>
+        previousStatus.has(record.studentId) && previousStatus.get(record.studentId) !== record.status)) {
+      return { ok: false, count: 0, message: "Seçili kursiyerlerden birinin farklı bir yoklama kaydı var. Düzeltmek için Yoklama ekranını açın." };
+    }
+
     const now = new Date().toISOString();
 
     const rows = input.records.map((record) => ({
@@ -503,8 +511,8 @@ export async function saveAttendance(input: SaveAttendanceInput) {
     const { error } = await supabase
       .from("attendance_records")
       .upsert(rows, {
-        onConflict:
-          "student_id,lesson_date,group_id,schedule_id",
+        onConflict: "student_id,lesson_date,group_id,schedule_id",
+        ignoreDuplicates: input.addOnly === true,
       });
 
     if (error) {

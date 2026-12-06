@@ -65,3 +65,6 @@
 .reply .suggestions small { display: block; font-weight: 500; }
 .reply .check { display: flex; align-items: center; gap: 8px; }
 .reply .whatsapp { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; color: white; background: #146343; text-decoration: none; }
+.roster { display: grid; gap: 8px; max-height: 300px; overflow: auto; border: 1px solid #c5dae2; border-radius: 10px; padding: 12px; }
+.roster legend { font-weight: 700; }
+.roster label { padding: 5px 0; }

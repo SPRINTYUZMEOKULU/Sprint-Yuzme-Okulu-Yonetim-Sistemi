@@ -102,7 +102,7 @@ function StudentPicker({ initial, select }: { initial: string; select: (student:
 }
 
 export default function CommandPanel({ command, text, contextStudent }: {
-  command: Command; text: string; contextStudent?: Student;
+  command: Omit<Command, "kind"> & { kind: Exclude<Command["kind"], "attendance"> }; text: string; contextStudent?: Student;
 }) {
   const needsStudent = ["payment", "freeze", "note"].includes(command.kind);
   const [student, setStudent] = useState<Student>();
@@ -136,7 +136,7 @@ export default function CommandPanel({ command, text, contextStudent }: {
         if (result.error) setStatus(result.error);
         else setRegistrations(result.registrations ?? []);
       })
-      : assistantEnrollments(id!).then(result => {
+      : assistantEnrollments(id!, kind === "freeze" ? "freeze" : "payment").then(result => {
         if (!current) return;
         if (result.error) setStatus(result.error);
         else {
@@ -208,7 +208,7 @@ export default function CommandPanel({ command, text, contextStudent }: {
           {periods.map(item => <option value={item.id} key={item.id}>{formatDate(item.start_date)}{item.planned_end_date ? ` – ${formatDate(item.planned_end_date)}` : ""} · {item.status === "active" ? "Aktif" : "Planlanan"}</option>)}
         </select></label> : !status && <p>Bu işlem için uygun kayıt dönemi bulunamadı.</p>}
       </>}
-      {kind === "freeze" && id && !loading && <EnrollmentFreezeForm key={`${id}:${period}`} studentId={id} enrollmentId={period} phone="" />}
+      {kind === "freeze" && id && !loading && !status && <EnrollmentFreezeForm key={`${id}:${period}`} studentId={id} enrollmentId={period} phone="" />}
       {!saved && ((kind === "payment" && id && period && !loading) || (kind === "note" && id) || kind === "reminder") && <form className={styles.stack} onSubmit={save}>
         {kind === "payment" ? <div className={styles.fields}>
           <label>Tutar (TL)<input type="number" value={amount} required min=".01" step=".01" disabled={busy} onChange={event => { setAmount(event.target.value); requestId.current = ""; }} /></label>
