@@ -27,6 +27,7 @@ export type StudentListItem = {
   last_name: string;
 
   status?: string | null;
+  freeze_request_pending?: boolean;
   enrollment_id?: string | null;
   enrollment_start_date?: string | null;
   renewal_start_date?: string | null;

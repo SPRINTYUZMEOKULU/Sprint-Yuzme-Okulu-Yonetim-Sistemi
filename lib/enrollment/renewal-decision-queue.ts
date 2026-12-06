@@ -14,10 +14,10 @@ export async function loadRenewalDecisionQueue(supabase: SupabaseClient, organiz
   const ids = (students || []).map((s: any) => s.id);
   if (!ids.length) return [];
 
-  const [enrollmentRes, balanceRes, requestRes] = await Promise.all([
+  const [enrollmentRes, balanceRes, requestRes, freezeRequestRes] = await Promise.all([
     supabase
       .from("student_enrollments")
-      .select("id,student_id,group_id,total_lessons,used_lessons,start_date,planned_end_date,status,created_at")
+      .select("id,student_id,group_id,total_lessons,used_lessons,start_date,planned_end_date,status,created_at,freeze_restart_pending,freeze_start_date")
       .eq("organization_id", organizationId)
       .in("student_id", ids)
       .in("status", ["active", "scheduled"])
@@ -33,9 +33,12 @@ export async function loadRenewalDecisionQueue(supabase: SupabaseClient, organiz
       .in("student_id", ids)
       .eq("request_type", "deactivate")
       .eq("status", "pending"),
+    supabase.from("approval_requests").select("entity_id")
+      .eq("organization_id", organizationId).eq("request_type", "enrollment_freeze")
+      .eq("status", "pending").in("student_id", ids),
   ]);
 
-  const dataError = enrollmentRes.error || balanceRes.error || requestRes.error;
+  const dataError = enrollmentRes.error || balanceRes.error || requestRes.error || freezeRequestRes.error;
   if (dataError) throw dataError;
   const latestEnrollment = new Map<string, any>();
   const scheduledIds = new Set((enrollmentRes.data || []).filter((row: any) => row.status === "scheduled").map((row: any) => row.student_id));
@@ -45,10 +48,13 @@ export async function loadRenewalDecisionQueue(supabase: SupabaseClient, organiz
 
   const rightsContext=await loadLessonRightsContext(supabase,organizationId,ids);
   const today = istanbulDate();
+  const pendingFreezeEnrollments = new Set((freezeRequestRes.data || []).map(row => row.entity_id));
+  const frozenIds = new Set((enrollmentRes.data || []).filter(row => row.status === "active" &&
+    row.freeze_restart_pending && row.freeze_start_date && row.freeze_start_date <= today).map(row => row.student_id));
 
   const items = (students || []).flatMap((student: any) => {
     const enrollment = latestEnrollment.get(student.id);
-    if (!enrollment || scheduledIds.has(student.id)) return [];
+    if (!enrollment || scheduledIds.has(student.id) || frozenIds.has(student.id) || pendingFreezeEnrollments.has(enrollment.id)) return [];
     const total = Number(enrollment.total_lessons || 0);
     const rights=rightsForEnrollment(rightsContext,enrollment,Number(balanceMap.get(student.id)||0));
     const used=rights.used;
