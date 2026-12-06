@@ -695,20 +695,22 @@ export default function BildirimMerkeziClient({
   href={notification.target_path}
   className="open-record-button"
   onClick={() => {
-    if (!notification.is_read) {
+    if (!notification.is_read && !["payment_due", "renewal_decision_required"].includes(notification.notification_type)) {
      handleMarkRead(notification.id);
     }
   }}
 >
   <UiIcon name="folderOpen" size={16} />
-  <span>Kaydı Görüntüle</span>
+  <span>İşlemi aç</span>
   <span className="open-record-arrow" aria-hidden="true">
     <UiIcon name="arrowRight" size={15} />
   </span>
 </Link>
                         ) : null}
 
-                        {!notification.is_read ? (
+                        {["payment_due", "renewal_decision_required"].includes(notification.notification_type) ? (
+                          <span className="status-badge">{notification.is_read ? "İşlem kapandı" : "İşlem bekliyor"}</span>
+                        ) : !notification.is_read ? (
                           <button
                             type="button"
                             className="state-button read-button"

@@ -1,3 +1,7 @@
+import { loadMessageTemplates } from "@/lib/messaging/settings-catalog";
+import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
+import { settingsAdmin } from "@/lib/settings/server";
+import NotificationMessage from "./notification-message";
 import LevelAssignment from "@/app/operasyon-plani/level-assignment";
 import RegistrationPeriodNotes from "./registration-period-notes";
 import { loadStudentObligations, loadStudentPaymentCenter } from "@/lib/payments/student-finance";
@@ -810,6 +814,28 @@ export default async function StudentFile({
     financeAction?: string;
   }>;
 
+  const messageType = query.bildirim === "odeme" && canReadFinance ? "payment"
+    : query.bildirim === "yenileme" && ["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
+      ? "renewal" : null;
+  const reminderStillPending = messageType === "payment" ? activeEnrollmentRemainingPayment > 0 : !renewal;
+  const reminderTemplate = messageType && reminderStillPending && profile.is_active
+    ? (await loadMessageTemplates(settingsAdmin(), profile.organization_id).catch(() => []))
+      .find((template) => template.key === messageType)
+    : undefined;
+  const reminderMessage = reminderTemplate && renderSprintMessage(reminderTemplate.body, {
+    ogrenci_adi: `${student.first_name || ""} ${student.last_name || ""}`.trim(),
+    veli_adi: student.guardian_name || "",
+    sube: branchInfo?.name || "",
+    grup: activeGroupName || "",
+    program: attendanceDays,
+    baslangic_tarihi: fmtDate(startDate),
+    bitis_tarihi: fmtDate(compensationEndDate || normalEndDate),
+    normal_bitis_tarihi: fmtDate(normalEndDate),
+    kalan_ders: totalRights,
+    kalan_odeme: money(activeEnrollmentRemainingPayment),
+    vade_tarihi: fmtDate(financeEnrollment?.paymentDueDate),
+  });
+
   return (
     <PassiveStudentGuard status={student.status} name={`${student.first_name} ${student.last_name}`}><main className="studentFilePage" data-active-file-tab="general">
       {/* =====================================================
@@ -868,6 +894,16 @@ export default async function StudentFile({
           ← Öğrencilere Dön
         </Link>
       </header>
+
+      {messageType && <section className="panel" aria-label="Bildirim işlemi">
+        {reminderTemplate && reminderMessage && (messageType === "payment" ? financeEnrollment?.id : enrollment?.id) ? <NotificationMessage
+          studentId={id}
+          enrollmentId={String(messageType === "payment" ? financeEnrollment?.id : enrollment?.id)}
+          event={messageType === "payment" ? "payment_due" : "renewal_decision_required"}
+          recipient={student.guardian_phone || student.phone || null}
+          title={reminderTemplate.title} message={reminderMessage}
+        /> : <p>{reminderStillPending ? "Mesaj şablonu yüklenemedi." : "Bu işlem için bekleyen hatırlatma bulunmuyor."}</p>}
+      </section>}
 
       {renewal ? <section role="status" className="panel" style={{border:"1px solid #bfdbfe", background:"#eff6ff"}}>
         <h2>{renewal.title}</h2><p><strong>{fmtDate(renewal.startDate)} – {fmtDate(renewal.endDate)} · {renewal.lessons} yeni ders</strong></p>

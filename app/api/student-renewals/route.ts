@@ -1,3 +1,4 @@
+import { publishEventNotification } from "@/lib/notifications/publish-event";
 import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
 import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
 import { registrationPaymentDue, registrationPaymentHoldMessage } from "@/lib/students/registration-payment-hold";
@@ -635,14 +636,14 @@ export async function POST(request: NextRequest) {
     const optionalWrites = await Promise.allSettled([
       supabase.from("student_notes").insert({organization_id: organizationId, student_id: studentId,
         author_id: profile.id, note_type: "general", target: renewalNoteTarget(newEnrollment.id), body: registrationNote, is_guardian_visible: false}),
-      supabase.from("system_notifications").insert({
+      publishEventNotification({
         organization_id: organizationId,
         notification_type:"registration_renewed",
-        body:`${studentName}: ${registrationNote}`,
+        body: `${profile.full_name || "Yetkili personel"} · ${studentName}: ${registrationNote}`,
         student_id:studentId,
-        category: "registration",
+        category: "preregistration",
         event_key: "student_registration_renewed",
-        title: "Yeni kayıt yapıldı",
+        title: "İşlem tamamlandı · Kayıt yenilendi",
         message: `${studentName}: ${registrationNote}`,
         severity: "success",
         entity_type: "student",
