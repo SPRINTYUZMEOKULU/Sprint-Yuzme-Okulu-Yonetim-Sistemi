@@ -1,5 +1,4 @@
 import Link from "next/link";
-import UiIcon from "@/app/components/ui-icon";
 import { headers } from "next/headers";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
@@ -28,10 +27,7 @@ export default async function PreRegistrationsPage({searchParams}:{searchParams?
  ]);
  const allPending=(students||[]) as PreStudent[]; const list=selectedGroupId?allPending.filter(s=>s.preferred_group_id===selectedGroupId):allPending; const consentList=(consents||[]) as ConsentRow[]; const activityList=(activities||[]) as ActivityRow[]; const selectedGroup=selectedGroupId?(groups||[]).find(g=>g.id===selectedGroupId)||null:null; const today=new Date().toISOString().slice(0,10); const todayCount=list.filter(i=>i.created_at?.slice(0,10)===today).length; const healthNoteCount=list.filter(student=>Boolean(consentList.find(i=>i.student_id===student.id)?.health_note?.trim())).length; const host=(await headers()).get("host")||""; const protocol=host.includes("localhost")?"http":"https"; const formUrl=`${protocol}://${host}/on-kayit`; const groupQuery=selectedGroupId?`&group=${encodeURIComponent(selectedGroupId)}`:"";
  return <main className="operationPage preRegistrationPage">
-  <header className="operationHeader">
-   <div><h1>Ön Kayıt Merkezi</h1><span>Başvuruları inceleyin ve kesin kayda aktarın.</span></div>
-   <Link href="/" className="preDesktopHome"><UiIcon name="home"/> Ana Sayfa</Link>
-  </header>
+  <header className="operationHeader"><div><p>SPRİNTOS · KAYIT OPERASYONU</p><h1>Ön Kayıt Merkezi</h1><span>Başvuruları inceleyin, sağlık notlarını görün, bilgileri güncelleyin ve son kontrolden sonra kesin kayda aktarın.</span></div><div className="operationActions preTopActions"><Link href="/">Ana Sayfa</Link><Link href="/on-kayitlar/gerceklesmeyen">Kayıt Gerçekleşmedi</Link><Link href="/gruplar">Grupları Yönet</Link><Link href="/deneme-dersleri">Deneme Dersleri</Link><Link href="/on-kayit" target="_blank" rel="noreferrer">Formu Aç ↗</Link><Link href="/ayarlar/on-kayit-formu">Form Ayarları</Link><CopyLinkButton url={formUrl}/></div></header>
   {selectedGroup?<div className="preRegistrationFlash" role="status"><strong>Seçili eğitim grubu: {selectedGroup.name}</strong><span>Bu gruba bağlı {list.length} bekleyen ön kayıt gösteriliyor. <Link href="/on-kayitlar#pre-registration-center">Tüm ön kayıtları göster</Link></span></div>:null}
   <section className="operationStats preRegistrationStats">
    <Link href={`/on-kayitlar?view=pending&filter=all${groupQuery}#pre-registration-center`} className={`preStatCard ${initialMainTab==="pending"&&initialFilter==="all"?"active":""}`}><span>{selectedGroup?"Grubun Bekleyen Başvurusu":"Bekleyen Başvuru"}</span><strong>{list.length}</strong><small>Bekleyenleri göster →</small></Link>
@@ -39,24 +35,6 @@ export default async function PreRegistrationsPage({searchParams}:{searchParams?
    <Link href="/on-kayitlar?view=archive#pre-registration-center" className={`preStatCard ${initialMainTab==="archive"?"active":""}`}><span>Form Arşivi</span><strong>{consentList.length}</strong><small>Arşivi aç →</small></Link>
    <Link href={`/on-kayitlar?view=pending&filter=health${groupQuery}#pre-registration-center`} className={`preStatCard health ${initialMainTab==="pending"&&initialFilter==="health"?"active":""}`}><span>Sağlık Notu</span><strong className={healthNoteCount?"preStatAttention":"preStatOk"}>{healthNoteCount}</strong><small>Sağlık notu olanları göster →</small></Link>
   </section>
-  <div className="preCenterActions">
-   <section aria-labelledby="preFormHeading">
-    <h2 id="preFormHeading">Ön Kayıt Formu</h2>
-    <div className="operationActions preFormLinks">
-     <CopyLinkButton url={formUrl}/>
-     <Link href="/on-kayit" target="_blank" rel="noreferrer">Formu Aç ↗</Link>
-     <Link href="/ayarlar/on-kayit-formu">Form Ayarları</Link>
-    </div>
-   </section>
-   <section aria-labelledby="preOperationsHeading">
-    <h2 id="preOperationsHeading">Kayıt İşlemleri</h2>
-    <div className="preOperationLinks">
-     <Link href="/on-kayitlar/gerceklesmeyen">Kayıt Gerçekleşmedi <UiIcon name="chevronRight"/></Link>
-     <Link href="/gruplar">Grupları Yönet <UiIcon name="chevronRight"/></Link>
-     <Link href="/deneme-dersleri">Deneme Dersleri <UiIcon name="chevronRight"/></Link>
-    </div>
-   </section>
-  </div>
   {params.error&&<div role="alert" className="preRegistrationFlash danger">{params.error}</div>}
   {params.status==="closure_pending"&&<div role="status" className="preRegistrationFlash warning"><strong>Kapatma talebi yönetici onayına gönderildi.</strong><span>Kayıt henüz kapatılmadı. Kararı Onay Merkezi’nden takip edebilirsiniz.</span><Link href="/onay-merkezi?status=pending">Onay Merkezini Aç →</Link></div>}
   {params.updated==="1"&&<div className="preRegistrationFlash" role="status"><strong>✓ Değişiklikler kaydedildi.</strong><span>Ön kayıt güncellendi ve işlem geçmişine eklendi.</span></div>}

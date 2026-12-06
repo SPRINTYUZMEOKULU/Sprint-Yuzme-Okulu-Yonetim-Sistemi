@@ -1430,31 +1430,3 @@ input[type="checkbox"] {
     font-size: 16px;
   }
 }
-
-.a4FormActions {
-  margin: 14px 0;
-  padding: 12px;
-  border: 1px solid var(--sprint-line);
-  border-radius: 14px;
-  background: #f2f7ff;
-}
-.a4FormActions > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.a4FormActions a, .a4FormActions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid #b5cee9;
-  border-radius: 9px;
-  background: #fff;
-  color: #144880;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-.a4FormActions button { border-color: #83bba3; color: #086343; }
-.a4FormActions p { margin: 8px 0 0; font-size: 13px; }
-.a4FormActions p:empty { margin: 0; }
