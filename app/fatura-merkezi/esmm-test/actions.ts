@@ -5,7 +5,7 @@ import { IsnetEsmmTestClient, IsnetEsmmError, type EsmmTestDraft } from "@/lib/i
 import { esmmReportLabel } from "./report-status";
 import { revalidatePath } from "next/cache";
 
-const TEST_COMPANIES = new Set(["4810173324"]);
+import { isEsmmTestCompany } from "./companies";
 const DOC_NUMBER=/^[A-Z]{3}20[0-9]{11}$/;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refresh=()=>revalidatePath("/fatura-merkezi/esmm-test");
@@ -36,7 +36,7 @@ function sampleTestDraft(companyCode:string,ettn:string,externalDocumentNumber:s
 }
 export async function submitEsmmSandbox(companyCode:string,requestEttn:string,confirmed:boolean){
  const p=await actor();
- if(!confirmed||!TEST_COMPANIES.has(companyCode)||!UUID.test(requestEttn))
+ if(!confirmed||!isEsmmTestCompany(companyCode)||!UUID.test(requestEttn))
    return {ok:false,message:"Test firması, ETTN veya gönderim onayı geçersiz."};
  const db=documentAdmin();
  const {data,error}=await db.rpc("reserve_isnet_esmm_sandbox_auto_test",{
@@ -88,7 +88,7 @@ export async function searchEsmmSandbox(runId:string){
  const {data:r,error}=await db.from("isnet_esmm_sandbox_runs")
   .select("id,ettn,test_company_code,requested_document_number,state,provider_document_number")
   .eq("organization_id",p.organization_id).eq("id",runId).maybeSingle();
- if(error||!r||!TEST_COMPANIES.has(r.test_company_code))return {ok:false,message:"Yetkili test kaydı bulunamadı."};
+ if(error||!r||!isEsmmTestCompany(r.test_company_code))return {ok:false,message:"Yetkili test kaydı bulunamadı."};
  if(r.state==="reserved")return {ok:false,message:"Bu testte gönderim başlatılmadı; sorgulanacak işlem yok."};
  try{
   const rows=await new IsnetEsmmTestClient(r.test_company_code).searchByEttn(r.ettn,false);
