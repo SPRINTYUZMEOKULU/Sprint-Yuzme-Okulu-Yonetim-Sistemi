@@ -178,14 +178,14 @@ export default function LiveNotificationCenter() {
   if (pathname === "/" && homeHost) {
     const [primary] = homeNotifications ?? [];
     const renderRow = (item: LiveNotification, featured = false) => (
-      <Link key={item.id} className="sprintHomeNoticeRow" href={item.targetPath || "/bildirimler"}
+      <Link key={item.id} className={`sprintHomeNoticeRow${item.eventKey === "new_pre_registration" ? " registrationNotice" : ""}`} href={item.targetPath || "/bildirimler"}
         onClick={() => {
           rememberHandled(logicalKey(item));
           if (!isSharedTask(item)) void markRead(item.id).then(() => check());
         }}>
-        <span className={`sprintHomeNoticeDot${homePriority(item) === 0 ? " urgent" : ""}${featured && item.eventKey === "new_pre_registration" ? " pulse" : ""}`} aria-hidden="true" />
+        <span className={`sprintHomeNoticeDot${homePriority(item) === 0 ? " urgent" : ""}${featured && item.eventKey === "new_pre_registration" ? " pulse" : ""}`} aria-hidden="true">{item.eventKey === "new_pre_registration" && <Icons.note />}</span>
         <span><strong>{formatDatesInText(item.title)}</strong><small>{formatDatesInText(item.body)}</small></span>
-        <Icons.arrow />
+        {item.eventKey === "new_pre_registration" ? <span className="registrationNoticeAction">Kaydı aç <Icons.arrow /></span> : <Icons.arrow />}
       </Link>
     );
     return createPortal(

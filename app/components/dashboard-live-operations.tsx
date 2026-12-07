@@ -324,7 +324,7 @@ function OperationPanel({ todayHost }: { todayHost: HTMLElement }) {
               })}
             </div>
           ) : (
-            <div className="liveEmpty"><strong>Bugün planlı ders bulunmuyor.</strong><span>Ders programındaki aktif seanslar otomatik olarak burada görünür.</span></div>
+            <div className="liveEmpty"><strong>Bugün planlı ders bulunmuyor.</strong></div>
           )}
         </article>
 
@@ -433,7 +433,7 @@ function OperationPanel({ todayHost }: { todayHost: HTMLElement }) {
               </div>
             ))}
           </div>
-        ) : <div className="liveEmpty compact"><strong>Bugün doğum günü yok.</strong><span>Doğum tarihleri öğrenci dosyalarından otomatik kontrol edilir.</span></div>}
+        ) : <div className="liveEmpty compact"><strong>Bugün doğum günü yok.</strong></div>}
       </article>
 
       <style jsx global>{`
