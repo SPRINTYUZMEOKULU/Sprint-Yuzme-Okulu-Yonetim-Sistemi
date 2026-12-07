@@ -14,7 +14,7 @@ export default async function EsmmSandboxPage(){
   <Link href="/fatura-merkezi/esmm-hazirlik">← e-SMM hazırlığına dön</Link>
   <header style={{marginTop:16,padding:24,borderRadius:18,background:"#0b3c66",color:"white"}}>
    <p style={{fontSize:12,letterSpacing:1}}>SPRINTOS · İŞNET TEST ORTAMI</p><h1>Tek Seferlik e-SMM Testi</h1>
-   <p>Yalnız İşNet'in doğruladığı iki TEST firması ve sentetik alıcı kullanılır. Gerçek firma ve kursiyer bilgilerinden bağımsızdır. Hiçbir gerçek e-SMM kesilmez.</p>
+   <p>İşNet test firması seçilir ve sentetik alıcı bilgileri kullanılır. Gerçek firma ve kursiyer bilgilerinden bağımsızdır. Hiçbir gerçek e-SMM kesilmez.</p>
   </header>
   {error?<p role="alert">Test denetim kayıtları okunamadı; hiçbir işlem başlatmayın.</p>:
   <SandboxClient runs={(data||[]).map(r=>({id:r.id,company:r.test_company_code,number:r.requested_document_number,
