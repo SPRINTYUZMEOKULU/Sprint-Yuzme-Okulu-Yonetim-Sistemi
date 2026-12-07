@@ -1,3 +1,4 @@
+import { normalizeWeekday } from "@/lib/schedules/weekday";
 import { loadMessageTemplates } from "@/lib/messaging/settings-catalog";
 import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
 import { settingsAdmin } from "@/lib/settings/server";
@@ -413,7 +414,7 @@ export default async function StudentFile({
 
     supabase
       .from("lesson_schedules")
-      .select("id,group_id,weekday,start_time,end_time")
+      .select("id,group_id,weekday,start_time,end_time,makeup_date")
       .eq("organization_id", profile.organization_id)
       .eq("is_active", true)
       .order("weekday")
@@ -727,20 +728,15 @@ export default async function StudentFile({
       : null);
 
   const activeGroupName = String(groupInfo?.name || "");
-  const groupWords = new Set(
-    (activeGroupName.match(/[A-Za-zÇĞİÖŞÜçğıöşü]+/g) || [])
-      .map((word) => word.toLocaleLowerCase("tr-TR")),
-  );
-  const groupDays = Object.entries(isoDays)
-    .filter(([, day]) => groupWords.has(day.toLocaleLowerCase("tr-TR")))
-    .map(([day]) => Number(day)).sort();
-  const planDays = Array.isArray(attendancePlan?.selected_weekdays)
-    ? attendancePlan.selected_weekdays.map(Number).sort()
-    : Array.isArray(enrollment?.lesson_weekdays)
-      ? enrollment.lesson_weekdays.map((day: number) => day === 0 ? 7 : day).sort()
-      : [];
-  const programMismatch = Boolean(groupDays.length && planDays.length &&
-    groupDays.join(",") !== planDays.join(","));
+  const groupDays = new Set(operationSchedules
+    .filter((schedule) => schedule.group_id === groupId && schedule.makeup_date == null && schedule.weekday != null)
+    .map((schedule) => normalizeWeekday(schedule.weekday)));
+  const planDays = attendancePlan?.selected_weekdays?.length
+    ? attendancePlan.selected_weekdays
+    : enrollment?.lesson_weekdays ?? [];
+  const unmatchedDays = new Set<number>(planDays.map((day: number) => normalizeWeekday(day)));
+  for (const day of groupDays) unmatchedDays.delete(day);
+  const programMismatch = groupDays.size > 0 && unmatchedDays.size > 0;
 
   /*
    * =========================================================
@@ -795,6 +791,14 @@ export default async function StudentFile({
           title: "Grup ataması eksik",
           description:
             "Öğrencinin aktif grubu ve ders programı belirlenmelidir.",
+          target: "kurs-kaydi",
+        }
+      : null,
+    programMismatch
+      ? {
+          tone: "warning",
+          title: "Katılım günü için aktif grup seansı yok",
+          description: `${Array.from(unmatchedDays, (day) => oldDays[day] ?? String(day)).join(", ")} için Grup / Şube Değiştir bölümündeki katılım günlerini kontrol edin.`,
           target: "kurs-kaydi",
         }
       : null,
@@ -943,12 +947,6 @@ export default async function StudentFile({
         groups={operationGroups}
         schedules={operationSchedules}
       />
-
-      {programMismatch ? (
-        <div className="notice errorNotice" role="status">
-          Grup adı ile aktif katılım günleri farklı. Grup / Şube Değiştir bölümünde uygun grubu kontrol edip kaydedin.
-        </div>
-      ) : null}
 
       {query.saved === "registration" ? (
         <div className="notice successNotice" role="status" aria-live="polite">
