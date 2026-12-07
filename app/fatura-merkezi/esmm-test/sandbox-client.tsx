@@ -3,6 +3,7 @@ import {useState,useTransition} from "react";
 import {useRouter} from "next/navigation";
 import {submitEsmmSandbox,searchEsmmSandbox} from "./actions";
 import {esmmReportLabel} from "./report-status";
+import {ESMM_TEST_COMPANIES} from "./companies";
 type Run={id:string;company:string;number:string|null;ettn:string;state:string;reportedNumber:string|null;report:string|null;date:string};
 const states:Record<string,string>={
  reserved:"Kimlik ayrıldı · gönderim başlamadı",send_started:"Gönderim başlatıldı · sonuç sorgulanmalı",
@@ -11,7 +12,7 @@ const states:Record<string,string>={
  provider_report_accepted:"Sağlayıcı GİB raporu kabul edildi dedi · XML/PDF doğrulaması ayrıca gerekli"
 };
 export default function SandboxClient({runs}:{runs:Run[]}){
- const [company,setCompany]=useState("4810173324");
+ const [company,setCompany]=useState<string>(ESMM_TEST_COMPANIES[0].code);
  const [requestEttn,setRequestEttn]=useState("");
  const [confirmed,setConfirmed]=useState(false);
  const [busy,startTransition]=useTransition();
@@ -24,7 +25,7 @@ export default function SandboxClient({runs}:{runs:Run[]}){
    <p style={{margin:0}}>Bu işlem <strong>gerçek makbuz kesmez</strong>. Düğmeye basınca yalnız İşNet TEST InvoiceService'e bir kez gönderilir. İkinci gönderim otomatik yapılmaz. Günlük en fazla üç test kaydı.</p>
    <label style={{display:"grid",gap:6,fontWeight:600}}>İşNet test firması
     <select value={company} onChange={e=>setCompany(e.target.value)} disabled={busy} style={{padding:12,borderRadius:9,border:"1px solid #bdd4e4"}}>
-     <option value="4810173324">İşNet test firması · 4810173324 (onaylandı)</option>
+     {ESMM_TEST_COMPANIES.map(({code,name}) => <option key={code} value={code}>{name} · {code}</option>)}
     </select></label>
    <p style={{margin:0}}>Test makbuz numarasını İşNet otomatik atar.</p>
    <label style={{display:"flex",alignItems:"flex-start",gap:10}}>
