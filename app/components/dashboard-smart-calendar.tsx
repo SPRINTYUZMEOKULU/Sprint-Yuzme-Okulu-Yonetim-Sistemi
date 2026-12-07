@@ -178,9 +178,8 @@ export default function DashboardSmartCalendar() {
     <article className="smartCalendar">
       <div className="sprintCalendarDisclosure">
         <div className="sprintCalendarDisclosureText">
-          <span>SPRİNTOS TAKVİM</span>
+          <span>Takvim</span>
           <strong>{trMonths[monthNumber - 1]} {year}</strong>
-          <small>{expanded ? "Dersler, özel günler ve hatırlatmalar" : "Takvim ve günlük programı görmek için açın"}</small>
         </div>
         <button type="button" className="sprintCalendarToggle" aria-expanded={expanded} aria-controls="sprintCalendarDetails" onClick={toggleCalendar}>
           {expanded ? "Takvimi Kapat" : "Takvimi Aç"}

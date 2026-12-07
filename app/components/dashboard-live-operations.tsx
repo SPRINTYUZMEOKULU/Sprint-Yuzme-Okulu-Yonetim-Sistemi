@@ -266,7 +266,7 @@ function OperationPanel({ todayHost }: { todayHost: HTMLElement }) {
       <div className="liveOpsGrid">
         <article className="livePanel lessonsPanel">
           <div className="livePanelHead">
-            <div><span>GÜNLÜK PROGRAM</span><h3>Bugünkü Dersler ve Yoklamalar</h3></div>
+            <div><h3>Dersler ve Yoklamalar</h3></div>
             <a href={todayAttendanceUrl}>Tüm Yoklamalar <Icons.arrow /></a>
           </div>
 
@@ -329,7 +329,7 @@ function OperationPanel({ todayHost }: { todayHost: HTMLElement }) {
         </article>
 
         <article className="livePanel prioritiesPanel" id="sprint-home-priorities">
-          <div className="livePanelHead"><div><span>ÖNCELİKLER</span><h3>Yapılacak İşlemler</h3></div><a href="/bildirimler">Bildirimler <Icons.arrow /></a></div>
+          <div className="livePanelHead"><div><h3>Yapılacak İşlemler</h3></div><a href="/bildirimler">Bildirimler <Icons.arrow /></a></div>
           <div className="priorityRows">
             {data.paymentDue?.available && data.paymentDue.count > 0 && <Link href="/odemeler" className="priorityRow warning"><i><Icons.wallet /></i><div><strong>{data.paymentDue.count} kursiyerin bugün ödeme vadesi var</strong><span>Ödenmemiş taksit ve vadeli borçları kontrol edin.</span></div><b>Ödemeler <Icons.arrow /></b></Link>}
 
@@ -382,9 +382,9 @@ function OperationPanel({ todayHost }: { todayHost: HTMLElement }) {
       {data.paymentDue?.available && <section className="sprintTodayDue" aria-label="Bugünkü ödeme hatırlatmaları">
         <div className="sprintTodayDueIcon"><Icons.wallet /></div>
         <div className="sprintTodayDueText">
-          <span>BUGÜNÜN ÖDEME TAKİBİ</span>
+          <span>Ödeme Takibi</span>
           <strong>{data.paymentDue.count ? `${data.paymentDue.count} kursiyerin bugün ödemesi var` : "Bugün vadesi gelen ödeme yok"}</strong>
-          <small>{data.paymentDue.count ? `${data.paymentDue.total.toLocaleString("tr-TR", {style:"currency",currency:"TRY",maximumFractionDigits:2})} kalan tutar · ${data.paymentDue.preview.map(p => p.name).join(", ")}${data.paymentDue.count > data.paymentDue.preview.length ? ` ve ${data.paymentDue.count - data.paymentDue.preview.length} kişi daha` : ""}` : "Bugün ödenmemiş planlı taksit veya açık vadeli borç bulunmuyor."}</small>
+          {data.paymentDue.count > 0 && <small>{ `${data.paymentDue.total.toLocaleString("tr-TR", {style:"currency",currency:"TRY",maximumFractionDigits:2})} kalan tutar · ${data.paymentDue.preview.map(p => p.name).join(", ")}${data.paymentDue.count > data.paymentDue.preview.length ? ` ve ${data.paymentDue.count - data.paymentDue.preview.length} kişi daha` : ""}` }</small>}
         </div>
         <Link href="/odemeler" className="sprintTodayDueLink">Ödemeleri Aç <Icons.arrow /></Link>
       </section>}
@@ -412,7 +412,7 @@ function OperationPanel({ todayHost }: { todayHost: HTMLElement }) {
       <DashboardSmartCalendar />
 
       <article className="livePanel birthdayPanel" id="sprint-birthdays">
-        <div className="livePanelHead"><div><span>KURSİYER İLETİŞİMİ</span><h3><Icons.cake />Bugünün Doğum Günleri</h3></div><a href="/ogrenciler">Öğrenciler <Icons.arrow /></a></div>
+        <div className="livePanelHead"><div><h3><Icons.cake />Doğum Günleri</h3></div><a href="/ogrenciler">Öğrenciler <Icons.arrow /></a></div>
         {data.birthdays.length ? (
           <div className="birthdayRows">
             {data.birthdays.map((birthday) => (
