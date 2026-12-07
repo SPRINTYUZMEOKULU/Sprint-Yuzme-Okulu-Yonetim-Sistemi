@@ -915,15 +915,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="sprintHomeTopActions">
             <Link href="/bildirimler" aria-label="Bildirimler" title="Bildirimleri Aç">
               <Icons.bell />
-              {((openAlerts ?? 0) > 0 || (pendingApprovals ?? 0) > 0) && <i aria-hidden="true" />}
+              <span id="sprint-home-notification-badge" />
             </Link>
             <span className="dateText">{today}</span>
           </div>
         </header>
 
         <div className="dashboardContent">
-          <div id="sprint-home-notifications" />
           <div id="sprint-home-today" />
+          <div id="sprint-home-notifications" />
           {(favorites.length > 0 || canCreatePreRegistration) && (
             <section className="sprintHomeQuick" aria-labelledby="sprint-home-quick-heading">
               <div className="sprintHomeQuickHead">
@@ -1014,6 +1014,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           {/* =================================================
               ANA SAYFA GRID
           ================================================= */}
+
+          <div id="sprint-live-operations-host" data-compensation={["owner", "admin", "branch_manager"].includes(profile.role)} />
 
           <section className="dashboardGrid">
             {/* BUGÜNKÜ DERSLER */}

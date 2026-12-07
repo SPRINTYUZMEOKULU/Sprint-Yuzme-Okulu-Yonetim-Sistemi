@@ -69,10 +69,8 @@ export default function LiveNotificationCenter() {
   const [current, setCurrent] = useState<LiveNotification | null>(null);
   const [homeHost, setHomeHost] = useState<HTMLElement | null>(null);
   const [homeNotifications, setHomeNotifications] = useState<LiveNotification[] | null>(null);
-  const [homeExpanded, setHomeExpanded] = useState(false);
   const [navigating, setNavigating] = useState(false);
   const titleId = useId();
-  const homeListId = useId();
   const currentRef = useRef<LiveNotification | null>(null);
   const seenRef = useRef<Set<string>>(new Set());
   const checkingRef = useRef(false);
@@ -177,34 +175,31 @@ export default function LiveNotificationCenter() {
 
   if (pathname === "/" && homeHost) {
     const [primary] = homeNotifications ?? [];
-    const renderRow = (item: LiveNotification, featured = false) => (
-      <Link key={item.id} className={`sprintHomeNoticeRow${item.eventKey === "new_pre_registration" ? " registrationNotice" : ""}`} href={item.targetPath || "/bildirimler"}
-        onClick={() => {
-          rememberHandled(logicalKey(item));
-          if (!isSharedTask(item)) void markRead(item.id).then(() => check());
-        }}>
-        <span className={`sprintHomeNoticeDot${homePriority(item) === 0 ? " urgent" : ""}${featured && item.eventKey === "new_pre_registration" ? " pulse" : ""}`} aria-hidden="true">{item.eventKey === "new_pre_registration" && <Icons.note />}</span>
-        <span><strong>{formatDatesInText(item.title)}</strong><small>{formatDatesInText(item.body)}</small></span>
-        {item.eventKey === "new_pre_registration" ? <span className="registrationNoticeAction">Kaydı aç <Icons.arrow /></span> : <Icons.arrow />}
-      </Link>
-    );
-    return createPortal(
-      <section className="sprintHomeNotices" aria-label="Bildirim Notları">
-        <div className="sprintHomeNoticeHead">
-          <h2><Icons.bell /> Bildirim Notları</h2>
-          <button type="button" aria-expanded={homeExpanded} aria-controls={homeListId} onClick={() => setHomeExpanded(value => !value)}>
-            Tüm Bildirimler{homeNotifications ? ` · ${homeNotifications.length}` : ""}
-          </button>
-        </div>
-        <div className="sprintHomePrimaryNotice" aria-live="polite">
-          {primary ? renderRow(primary, true) : <p>{homeNotifications ? "Bekleyen bildirim yok." : "Bildirimler kontrol ediliyor…"}</p>}
-        </div>
-        <div id={homeListId} hidden={!homeExpanded}>
-          {homeNotifications?.slice(1).map(item => renderRow(item))}
-          <Link className="sprintHomeAllFollowups" href="/bildirimler">Bildirim Merkezini Aç <Icons.arrow /></Link>
-        </div>
-      </section>,
-      homeHost,
+    const badgeHost = document.getElementById("sprint-home-notification-badge");
+    const count = homeNotifications?.length ?? 0;
+    const isRegistration = primary?.eventKey === "new_pre_registration";
+
+    return (
+      <>
+        {badgeHost && count > 0 && createPortal(
+          <span className="sprintHomeBellCount" aria-label={`${count} bildirim`}>{count}</span>,
+          badgeHost,
+        )}
+        {primary && createPortal(
+          <section className="sprintHomeNotices" aria-label="Öne çıkan bildirim">
+            <Link className="sprintHomeNoticeRow" href={primary.targetPath || "/bildirimler"}
+              onClick={() => {
+                rememberHandled(logicalKey(primary));
+                if (!isSharedTask(primary)) void markRead(primary.id).then(() => check());
+              }}>
+              <span className="sprintHomeNoticeIcon" aria-hidden="true">{isRegistration ? <Icons.note /> : <Icons.bell />}</span>
+              <span><strong>{formatDatesInText(primary.title)}</strong><small>{formatDatesInText(primary.body)}</small></span>
+              <span className="sprintHomeNoticeAction">{isRegistration ? "Kaydı aç" : "Aç"} <Icons.arrow /></span>
+            </Link>
+          </section>,
+          homeHost,
+        )}
+      </>
     );
   }
 

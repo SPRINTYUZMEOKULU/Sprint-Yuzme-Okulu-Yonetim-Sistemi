@@ -65,7 +65,7 @@ type PastSlot = {date:string;branchId:string;branchName:string;time:string;missi
   };
 };
 
-function OperationPanel({ todayHost }: { todayHost: HTMLElement }) {
+function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLElement; canManageCompensation: boolean }) {
   const [data, setData] = useState<LiveData | null>(null);
   const [openedSession, setOpenedSession] = useState<string | null>(null);
   const [openingSession, setOpeningSession] = useState<string | null>(null);
@@ -264,6 +264,83 @@ function OperationPanel({ todayHost }: { todayHost: HTMLElement }) {
       )}
 
       <div className="liveOpsGrid">
+        <article className="livePanel prioritiesPanel" id="sprint-home-priorities">
+          <div className="livePanelHead"><h3>Yapılacak İşlemler <small className="sprintHomeActionCount">{actionCount}</small></h3><Link href="/bildirimler">Bildirim Merkezi <Icons.arrow /></Link></div>
+          <div className="priorityRows">
+            {data.paymentDue?.available && (
+              <Link href="/odemeler" className="priorityRow">
+                <i><Icons.wallet /></i>
+                <div>
+                  <strong>Vadesi Gelen Ödemeler</strong>
+                  <span>{data.paymentDue.count > 0
+                    ? `${data.paymentDue.preview.map(item => item.name).join(", ")}${data.paymentDue.count > data.paymentDue.preview.length ? ` ve ${data.paymentDue.count - data.paymentDue.preview.length} kişi daha` : ""} · ${data.paymentDue.total.toLocaleString("tr-TR", { style: "currency", currency: "TRY" })} · Vade bugün`
+                    : "Bugün vadesi gelen ödeme yok"}</span>
+                </div>
+                <b>Aç <Icons.arrow /></b>
+              </Link>
+            )}
+            <Link href="/baslayacak-kursiyerler?filter=today#kursiyer-listesi" className="priorityRow">
+              <i><Icons.calendar /></i>
+              <div><strong>Bugün Başlayacaklar</strong><span>{data.registrationFollowups?.beginningToday.slice(0, 3).map(item => item.name).join(", ") || `${data.summary.todayStartingStudents} kursiyer`}</span></div>
+              <b>Aç <Icons.arrow /></b>
+            </Link>
+            {data.registrationFollowups && (
+              <Link href="/kayit-yenilemeleri" className="priorityRow">
+                <i><Icons.note /></i>
+                <div><strong>Kayıt Yenilemeleri</strong><span>{data.registrationFollowups.endingToday.length} kayıt bugün bitiyor</span></div>
+                <b>Aç <Icons.arrow /></b>
+              </Link>
+            )}
+            {canManageCompensation && (
+              <Link href="/telafi-yonetimi" className="priorityRow">
+                <i><Icons.clock /></i>
+                <div><strong>Telafi Takibi</strong><span>Planlanan seanslar ve telafi hakları</span></div>
+                <b>Aç <Icons.arrow /></b>
+              </Link>
+            )}
+            {data.summary.pendingAttendance > 0 && <a href={pendingAttendanceUrl} className="priorityRow urgent"><i><Icons.bell /></i><div><strong>{data.summary.pendingAttendance} yoklama bekliyor</strong><span>Bugünkü seansları tamamlayın.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
+            {(Boolean(data.pastAttendance?.length) || Boolean(data.closedPastAttendance?.length)) && <section className="pastAttendancePanel" aria-label="Geçmiş yoklama takibi">
+              <details className="pastAttendanceDetails">
+                <summary>
+                  <span className="pastHistoryIcon"><Icons.calendar /></span>
+                  <span className="pastHistoryTitle"><strong>Geçmiş Yoklama Takibi</strong><small>Son {data.historyDays || 90} gün · Eksik seanslar</small></span>
+                  <span className="pastHistoryCount">{data.pastAttendance?.length || 0}<small>bekleyen</small></span>
+                  <span className="pastHistoryChevron" aria-hidden="true">⌄</span>
+                </summary>
+                <div className="pastAttendanceList">
+                  {(data.pastAttendance || []).map(item => <article className="pastAttendanceCard" key={`${item.date}:${item.branchId}:${item.time}`}>
+                    <div className="pastSlotHead"><span className="pastSlotDate"><Icons.calendar />{formatDisplayDate(new Date(`${item.date}T12:00:00`))}</span><span className="pastSlotTime"><Icons.clock />{item.time}</span></div>
+                    <strong className="pastSlotBranch">{item.branchName}</strong>
+                    <span className="pastSlotMissing">{item.missingCount} öğrencinin yoklaması eksik</span>
+                    <div className="pastSlotActions">
+                      <a href={item.href}>Yoklamaya Git <Icons.arrow /></a>
+                      {data.canManagePastAttendance && <><button type="button" className="pastComplete" disabled={historyBusy !== null} onClick={() => updateHistory(item,"completed")}><Icons.check />Tamamlandı</button><button type="button" className="pastRemove" disabled={historyBusy !== null} onClick={() => updateHistory(item,"removed")}>Kaldır</button></>}
+                    </div>
+                    {historyBusy === JSON.stringify([item.date,item.branchId,item.time]) && <small role="status">Kaydediliyor…</small>}
+                  </article>)}
+                  {!data.pastAttendance?.length && <p className="pastAllDone"><Icons.check />Bekleyen geçmiş yoklama işlemi yok.</p>}
+                </div>
+                <p className="pastHistoryHelp">“Tamamlandı” takip işlemini kapatır; “Kaldır” uyarıyı listeden çıkarır. Yoklama girmek için “Yoklamaya Git”i kullanın.</p>
+              </details>
+              {Boolean(data.closedPastAttendance?.length) && <details className="pastClosedDetails"><summary>Kapatılan işlemler <span>{data.closedPastAttendance?.length}</span></summary><div className="pastClosedList">{data.closedPastAttendance?.map(item => <div className="pastClosedRow" key={`${item.date}:${item.branchId}:${item.time}`}><div><strong>{formatDisplayDate(new Date(`${item.date}T12:00:00`))} · {item.time}</strong><span>{item.branchName}</span><small className={item.status === "completed" ? "completed" : "removed"}>{item.status === "completed" ? "Takip tamamlandı" : "Listeden kaldırıldı"}</small></div>{data.canManagePastAttendance && <button type="button" disabled={historyBusy !== null} onClick={() => updateHistory(item,"open")}>Geri Al</button>}</div>)}</div></details>}
+            </section>}
+            {historyMessage && <p className="pastHistoryMessage" role="status">{historyMessage}</p>}
+            {data.historyAvailable === false && <p role="status">Geçmiş yoklama kontrolü yüklenemedi. Bugünkü yoklamalar günceldir.</p>}
+            {data.summary.pendingApprovals > 0 && <a href="/onay-merkezi" className="priorityRow warning"><i><Icons.approval /></i><div><strong>{data.summary.pendingApprovals} yönetici onayı bekliyor</strong><span>Bekleyen talepleri inceleyin.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
+            {data.summary.pendingCash > 0 && <a href="/kasa?durum=handoff_pending" className="priorityRow warning"><i><Icons.approval /></i><div><strong>{data.summary.pendingCash} kasa teslimi bekliyor</strong><span>Kasa onaylarını tamamlayın.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
+            {data.summary.openAlerts > 0 && <a href="/uyarilar" className="priorityRow urgent"><i><Icons.bell /></i><div><strong>{data.summary.openAlerts} açık uyarı var</strong><span>Öncelikli işlemleri kontrol edin.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
+            {data.summary.preRegistrations > 0 && <a href="/on-kayitlar" className="priorityRow info"><i><Icons.message /></i><div><strong>{data.summary.preRegistrations} ön kayıt takipte</strong><span>Geri dönüş bekleyen kayıtları görüntüleyin.</span></div><b>Aç <Icons.arrow /></b></a>}
+            {data.studentFollowups?.available ? (
+              <details className="sprintHomeDetails">
+                <summary><Icons.note /> Kursiyer Takibi</summary>
+                {data.studentFollowups.items.map(item => <DashboardAttendanceFollowup key={item.id} item={item} />)}
+                {!data.studentFollowups.items.length && <p>Açık takip notu yok.</p>}
+                <Link className="sprintHomeAllFollowups" href="/notlar">Tüm Takipler <Icons.arrow /></Link>
+              </details>
+            ) : <Link className="sprintHomeAllFollowups" href="/notlar">Kursiyer Takibi <Icons.arrow /></Link>}
+            {actionCount === 0 && <div className="priorityRow success"><i><Icons.check /></i><div><strong>Operasyon düzenli</strong><span>Şu anda kritik bekleyen işlem görünmüyor.</span></div></div>}
+          </div>
+        </article>
         <article className="livePanel lessonsPanel">
           <div className="livePanelHead">
             <div><span>GÜNLÜK PROGRAM</span><h3>Bugünkü Dersler ve Yoklamalar</h3></div>
@@ -328,66 +405,7 @@ function OperationPanel({ todayHost }: { todayHost: HTMLElement }) {
           )}
         </article>
 
-        <article className="livePanel prioritiesPanel" id="sprint-home-priorities">
-          <div className="livePanelHead"><div><span>ÖNCELİKLER</span><h3>Yapılacak İşlemler</h3></div><a href="/bildirimler">Bildirimler <Icons.arrow /></a></div>
-          <div className="priorityRows">
-            {data.paymentDue?.available && data.paymentDue.count > 0 && <Link href="/odemeler" className="priorityRow warning"><i><Icons.wallet /></i><div><strong>{data.paymentDue.count} kursiyerin bugün ödeme vadesi var</strong><span>Ödenmemiş taksit ve vadeli borçları kontrol edin.</span></div><b>Ödemeler <Icons.arrow /></b></Link>}
-
-            {data.summary.pendingAttendance > 0 && <a href={pendingAttendanceUrl} className="priorityRow urgent"><i><Icons.bell /></i><div><strong>{data.summary.pendingAttendance} yoklama bekliyor</strong><span>Bugünkü seansları tamamlayın.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
-            {(Boolean(data.pastAttendance?.length) || Boolean(data.closedPastAttendance?.length)) && <section className="pastAttendancePanel" aria-label="Geçmiş yoklama takibi">
-              <details className="pastAttendanceDetails">
-                <summary>
-                  <span className="pastHistoryIcon"><Icons.calendar /></span>
-                  <span className="pastHistoryTitle"><strong>Geçmiş Yoklama Takibi</strong><small>Son {data.historyDays || 90} gün · Eksik seanslar</small></span>
-                  <span className="pastHistoryCount">{data.pastAttendance?.length || 0}<small>bekleyen</small></span>
-                  <span className="pastHistoryChevron" aria-hidden="true">⌄</span>
-                </summary>
-                <div className="pastAttendanceList">
-                  {(data.pastAttendance || []).map(item => <article className="pastAttendanceCard" key={`${item.date}:${item.branchId}:${item.time}`}>
-                    <div className="pastSlotHead"><span className="pastSlotDate"><Icons.calendar />{formatDisplayDate(new Date(`${item.date}T12:00:00`))}</span><span className="pastSlotTime"><Icons.clock />{item.time}</span></div>
-                    <strong className="pastSlotBranch">{item.branchName}</strong>
-                    <span className="pastSlotMissing">{item.missingCount} öğrencinin yoklaması eksik</span>
-                    <div className="pastSlotActions">
-                      <a href={item.href}>Yoklamaya Git <Icons.arrow /></a>
-                      {data.canManagePastAttendance && <><button type="button" className="pastComplete" disabled={historyBusy !== null} onClick={() => updateHistory(item,"completed")}><Icons.check />Tamamlandı</button><button type="button" className="pastRemove" disabled={historyBusy !== null} onClick={() => updateHistory(item,"removed")}>Kaldır</button></>}
-                    </div>
-                    {historyBusy === JSON.stringify([item.date,item.branchId,item.time]) && <small role="status">Kaydediliyor…</small>}
-                  </article>)}
-                  {!data.pastAttendance?.length && <p className="pastAllDone"><Icons.check />Bekleyen geçmiş yoklama işlemi yok.</p>}
-                </div>
-                <p className="pastHistoryHelp">“Tamamlandı” takip işlemini kapatır; “Kaldır” uyarıyı listeden çıkarır. Yoklama girmek için “Yoklamaya Git”i kullanın.</p>
-              </details>
-              {Boolean(data.closedPastAttendance?.length) && <details className="pastClosedDetails"><summary>Kapatılan işlemler <span>{data.closedPastAttendance?.length}</span></summary><div className="pastClosedList">{data.closedPastAttendance?.map(item => <div className="pastClosedRow" key={`${item.date}:${item.branchId}:${item.time}`}><div><strong>{formatDisplayDate(new Date(`${item.date}T12:00:00`))} · {item.time}</strong><span>{item.branchName}</span><small className={item.status === "completed" ? "completed" : "removed"}>{item.status === "completed" ? "Takip tamamlandı" : "Listeden kaldırıldı"}</small></div>{data.canManagePastAttendance && <button type="button" disabled={historyBusy !== null} onClick={() => updateHistory(item,"open")}>Geri Al</button>}</div>)}</div></details>}
-            </section>}
-            {historyMessage && <p className="pastHistoryMessage" role="status">{historyMessage}</p>}
-            {data.historyAvailable === false && <p role="status">Geçmiş yoklama kontrolü yüklenemedi. Bugünkü yoklamalar günceldir.</p>}
-            {data.summary.pendingApprovals > 0 && <a href="/onay-merkezi" className="priorityRow warning"><i><Icons.approval /></i><div><strong>{data.summary.pendingApprovals} yönetici onayı bekliyor</strong><span>Bekleyen talepleri inceleyin.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
-            {data.summary.pendingCash > 0 && <a href="/kasa?durum=handoff_pending" className="priorityRow warning"><i><Icons.approval /></i><div><strong>{data.summary.pendingCash} kasa teslimi bekliyor</strong><span>Kasa onaylarını tamamlayın.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
-            {data.summary.openAlerts > 0 && <a href="/uyarilar" className="priorityRow urgent"><i><Icons.bell /></i><div><strong>{data.summary.openAlerts} açık uyarı var</strong><span>Öncelikli işlemleri kontrol edin.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
-            {data.summary.todayStartingStudents > 0 && <a href="/baslayacak-kursiyerler?filter=today#kursiyer-listesi" className="priorityRow info"><i><Icons.message /></i><div><strong>{data.summary.todayStartingStudents} kursiyer bugün başlayacak</strong><span>İlk dersine başlayacak kursiyerleri kontrol edin.</span></div><b>Aç <Icons.arrow /></b></a>}
-            {data.summary.preRegistrations > 0 && <a href="/on-kayitlar" className="priorityRow info"><i><Icons.message /></i><div><strong>{data.summary.preRegistrations} ön kayıt takipte</strong><span>Geri dönüş bekleyen kayıtları görüntüleyin.</span></div><b>Aç <Icons.arrow /></b></a>}
-            {data.studentFollowups?.available ? (
-              <details className="sprintHomeDetails">
-                <summary><Icons.note /> Kursiyer Takibi</summary>
-                {data.studentFollowups.items.map(item => <DashboardAttendanceFollowup key={item.id} item={item} />)}
-                {!data.studentFollowups.items.length && <p>Açık takip notu yok.</p>}
-                <Link className="sprintHomeAllFollowups" href="/notlar">Tüm Takipler <Icons.arrow /></Link>
-              </details>
-            ) : <Link className="sprintHomeAllFollowups" href="/notlar">Kursiyer Takibi <Icons.arrow /></Link>}
-            {actionCount === 0 && <div className="priorityRow success"><i><Icons.check /></i><div><strong>Operasyon düzenli</strong><span>Şu anda kritik bekleyen işlem görünmüyor.</span></div></div>}
-          </div>
-        </article>
       </div>
-
-      {data.paymentDue?.available && <section className="sprintTodayDue" aria-label="Bugünkü ödeme hatırlatmaları">
-        <div className="sprintTodayDueIcon"><Icons.wallet /></div>
-        <div className="sprintTodayDueText">
-          <span>BUGÜNÜN ÖDEME TAKİBİ</span>
-          <strong>{data.paymentDue.count ? `${data.paymentDue.count} kursiyerin bugün ödemesi var` : "Bugün vadesi gelen ödeme yok"}</strong>
-          <small>{data.paymentDue.count ? `${data.paymentDue.total.toLocaleString("tr-TR", {style:"currency",currency:"TRY",maximumFractionDigits:2})} kalan tutar · ${data.paymentDue.preview.map(p => p.name).join(", ")}${data.paymentDue.count > data.paymentDue.preview.length ? ` ve ${data.paymentDue.count - data.paymentDue.preview.length} kişi daha` : ""}` : "Bugün ödenmemiş planlı taksit veya açık vadeli borç bulunmuyor."}</small>
-        </div>
-        <Link href="/odemeler" className="sprintTodayDueLink">Ödemeleri Aç <Icons.arrow /></Link>
-      </section>}
 
       {data.registrationFollowups && (
         <details className="sprintHomeDetails">
@@ -539,14 +557,8 @@ export default function DashboardLiveOperations() {
 
     function attach() {
       if (cancelled) return;
-      const stats = document.querySelector(".dashboardContent .proStats");
-      if (stats instanceof HTMLElement) {
-        let target = document.getElementById("sprint-live-operations-host");
-        if (!(target instanceof HTMLElement)) {
-          target = document.createElement("div");
-          target.id = "sprint-live-operations-host";
-          stats.insertAdjacentElement("afterend", target);
-        }
+      const target = document.getElementById("sprint-live-operations-host");
+      if (target) {
         setHost(target);
         return;
       }
@@ -558,8 +570,6 @@ export default function DashboardLiveOperations() {
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(frame);
-      const target = document.getElementById("sprint-live-operations-host");
-      if (target?.parentNode) target.parentNode.removeChild(target);
       setHost(null);
     };
   }, [pathname]);
@@ -567,6 +577,6 @@ export default function DashboardLiveOperations() {
   if (pathname !== "/" || !host) return null;
   const todayHost = document.getElementById("sprint-home-today");
   if (!todayHost) return null;
-  return createPortal(<OperationPanel todayHost={todayHost} />, host);
+  return createPortal(<OperationPanel todayHost={todayHost} canManageCompensation={host.dataset.compensation === "true"} />, host);
 }
 
