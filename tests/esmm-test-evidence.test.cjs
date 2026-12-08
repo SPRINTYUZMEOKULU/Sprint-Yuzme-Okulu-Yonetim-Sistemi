@@ -2,12 +2,23 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const ts=require("typescript");
 const fs=require("fs");
-const mod={exports:{}};
-new Function("module","exports","require",ts.transpileModule(fs.readFileSync("lib/invoicing/esmm-test-evidence.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mod,mod.exports,n=>n==="server-only"?{}:require(n));
-const {verifyEsmmGibTestEvidence}=mod.exports;
+function loadSource(path) {
+ const mod={exports:{}};
+ const code = ts.transpileModule(fs.readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ new Function("module","exports","require",code)(mod,mod.exports,n=>{
+  if(n==="server-only") return {};
+  if(n==="./esmm-report-status") return loadSource("lib/invoicing/esmm-report-status.ts");
+  return require(n);
+ });
+ return mod.exports;
+}
+const {verifyEsmmGibTestEvidence}=loadSource("lib/invoicing/esmm-test-evidence.ts");
 const id="22222222-2222-4222-8222-222222222222",number="TST2026000000007";
 const draft=()=>({expectedEttn:id,searchedEttn:id,expectedDocumentNumber:number,returnedDocumentNumber:number,reportStatus:"GibRaporuKabulEtti",xml:`<?xml version="1.0"?><eArsivVeri><serbestMeslekMakbuz><makbuzNo>${number}</makbuzNo><ETTN>${id}</ETTN></serbestMeslekMakbuz></eArsivVeri>`,pdf:Buffer.from("%PDF-1.4\nSynthetic test bytes -- not an actual provider PDF -- trailer")});
 test("synthetic matching acceptance evidence can pass offline",()=>assert.equal(verifyEsmmGibTestEvidence(draft()).accepted,true));
+test("the İşNet SearchESMM acceptance code passes the same evidence gate",()=>{
+ assert.equal(verifyEsmmGibTestEvidence({...draft(),reportStatus:"GIBAcceptedReport"}).accepted,true);
+});
 test("a SendESMM success or report pending can never pass",()=>{
  const d=draft();d.reportStatus="Success";assert.equal(verifyEsmmGibTestEvidence(d).accepted,false);
  const v=draft();v.reportStatus="GibRaporuGonderildi";assert.equal(verifyEsmmGibTestEvidence(v).accepted,false);
