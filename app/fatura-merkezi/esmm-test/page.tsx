@@ -21,7 +21,7 @@ export default async function EsmmSandboxPage(){
    ettn:r.ettn,state:r.state,reportedNumber:r.provider_document_number,report:r.provider_report_status,date:r.created_at}))}/>}
   <section style={{border:"1px solid #e4d7aa",borderRadius:14,padding:18,marginTop:18,background:"#fffaf0"}}>
    <h2>Canlı geçiş için ayrı onay gerekiyor</h2>
-   <p>TEST sonucu yalnızca <strong>“GibRaporuKabulEtti”</strong> olursa başarılı sayılabilir. Sağlayıcıdan alınan PDF ve XML'nin kimliği ayrıca doğrulanmalı, ardından kabul edilen XML, gerçek mükellef kimliği ve statik çıkış IP'si İşNet ile paylaşılmalıdır. Bu ekran canlı gönderim veya otomatik tekrar yapmaz.</p>
+   <p>TEST sonucu yalnızca <strong>“GİB raporu kabul edildi”</strong> olursa başarılı sayılabilir. Sağlayıcıdan alınan PDF ve XML'nin kimliği ayrıca doğrulanmalı, ardından kabul edilen XML, gerçek mükellef kimliği ve statik çıkış IP'si İşNet ile paylaşılmalıdır. Bu ekran canlı gönderim veya otomatik tekrar yapmaz.</p>
    <p>İşNet makbuz numarasını otomatik atar. Gönderimden sonra aynı ETTN ile durumu sorgulayın.</p>
   </section>
  </main>;
