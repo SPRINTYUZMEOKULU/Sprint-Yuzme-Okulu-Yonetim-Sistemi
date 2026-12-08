@@ -1,4 +1,5 @@
 import "server-only";
+import { isEsmmReportAccepted } from "./esmm-report-status";
 import { XMLValidator } from "fast-xml-parser";
 
 /**
@@ -21,7 +22,7 @@ export function verifyEsmmGibTestEvidence(e: EsmmTestEvidence) {
  const problems:string[]=[];
  if(!uuid.test(e.expectedEttn)||e.expectedEttn!==e.searchedEttn) problems.push("Sorgulanan ETTN uyuşmuyor.");
  if(!number.test(e.expectedDocumentNumber)||e.expectedDocumentNumber!==e.returnedDocumentNumber) problems.push("Makbuz numarası uyuşmuyor.");
- if(e.reportStatus!=="GibRaporuKabulEtti") problems.push("İşNet GİB rapor kabul durumu doğrulanmadı.");
+ if(!isEsmmReportAccepted(e.reportStatus)) problems.push("İşNet GİB rapor kabul durumu doğrulanmadı.");
  if(typeof e.xml!=="string"||e.xml.length<80||e.xml.length>3*1024*1024||/<!DOCTYPE|<!ENTITY/i.test(e.xml)||XMLValidator.validate(e.xml)!==true) problems.push("Test XML doğrulanamadı.");
  // The XML must contain the same exact ETTN and document number, not just an unrelated well-formed response.
  const ettnPattern=new RegExp("<(?:[A-Za-z][\\w.-]*:)?ETTN>\\s*"+e.expectedEttn+"\\s*</(?:[A-Za-z][\\w.-]*:)?ETTN>","i");
