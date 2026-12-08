@@ -2,6 +2,7 @@
 import { requireProfile } from "@/lib/auth/profile";
 import { documentAdmin } from "@/lib/payments/document-admin";
 import { IsnetEsmmTestClient, IsnetEsmmError, type EsmmTestDraft } from "@/lib/invoicing/isnet-esmm-test";
+import { isEsmmReportAccepted } from "@/lib/invoicing/esmm-report-status";
 import { esmmReportLabel } from "./report-status";
 import { revalidatePath } from "next/cache";
 
@@ -104,7 +105,8 @@ export async function searchEsmmSandbox(runId:string){
   const report=typeof result.ReportStatus==="string"?result.ReportStatus:"";
   // This is a provider-reported status only; real PDF/XML and GIB evidence are not
   // accepted or archived by this read-only check.
-  const next=report==="GibRaporuKabulEtti"?"provider_report_accepted":"search_pending";
+  const accepted=isEsmmReportAccepted(report);
+  const next=accepted?"provider_report_accepted":"search_pending";
   if(r.state!=="provider_report_accepted"){
    const write=await db.from("isnet_esmm_sandbox_runs")
     .update({state:next,provider_document_number:returnedNumber,provider_report_status:report.slice(0,100),searched_at:new Date().toISOString()})
@@ -113,7 +115,7 @@ export async function searchEsmmSandbox(runId:string){
    if(write.error)return {ok:false,message:"Sağlayıcı yanıtı alındı ama denetim kaydına yazılamadı."};
   }
   refresh();
-  return {ok:true,message:report==="GibRaporuKabulEtti"?
+  return {ok:true,message:accepted?
    "İşNet GİB raporu kabul durumunu bildirdi. Canlı geçiş için XML ve PDF kimlikleri ayrıca doğrulanıp arşivlenmeli.":
    report==="ErrorOccuredAtGIB" ?
     "İşNet, GİB raporunda hata olduğunu bildirdi. Yeni testten önce GİB hata ayrıntısını İşNet’ten alın." :
