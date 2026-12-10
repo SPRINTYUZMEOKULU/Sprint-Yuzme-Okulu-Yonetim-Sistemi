@@ -1,4 +1,5 @@
 import "server-only";
+import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import { createClient } from "@/lib/supabase/server";
 import type { PaymentRecord, PaymentStudent } from "./payments-client";
 
@@ -247,6 +248,14 @@ export async function loadPaymentCenter(organizationId: string) {
     else paymentsByEnrollment.set(key, [payment]);
   }
 
+  const context = await loadLessonRightsContext(supabase, organizationId);
+  const renewals = new Map<string, AnyRow>();
+  for (const row of enrollments) {
+    if (row.status !== "scheduled") continue;
+    const previous = renewals.get(row.student_id);
+    if (!previous || row.start_date < previous.start_date) renewals.set(row.student_id, row);
+  }
+
   const preparedStudents: PaymentStudent[] = students.map((student) => {
     const enrollment = enrollmentMap.get(student.id);
     const completion = completionMap.get(student.id);
@@ -306,7 +315,12 @@ export async function loadPaymentCenter(organizationId: string) {
     );
 
     const usedLessons = toNumber(enrollment?.used_lessons ?? 0);
-    const remainingLessons = Math.max(totalLessons - usedLessons, 0);
+    const rights = enrollment ? rightsForEnrollment(context, { ...enrollment, total_lessons: totalLessons }) : null;
+    const remainingLessons = rights?.total ?? Math.max(totalLessons - usedLessons, 0);
+    const renewal = renewals.get(student.id);
+    const periodLessons = context.compensations.filter(row =>
+      enrollment?.id && row.enrollment_id === enrollment.id && row.student_id === student.id
+    );
 
     const courseType =
       group?.course_type ||
@@ -358,7 +372,9 @@ export async function loadPaymentCenter(organizationId: string) {
       total_paid: totalPaid,
       remaining_payment: remainingPayment,
       start_date: enrollment?.start_date || draft.start_date || null,
+      normal_end_date: enrollment?.planned_end_date ?? draft.planned_end_date ?? null,
       end_date:
+        rights?.endDate ||
         enrollment?.planned_end_date ||
         enrollment?.end_date ||
         draft.planned_end_date ||
@@ -366,6 +382,12 @@ export async function loadPaymentCenter(organizationId: string) {
       total_lessons: totalLessons,
       used_lessons: usedLessons,
       remaining_lessons: remainingLessons,
+      normal_remaining: rights?.normal ?? remainingLessons,
+      compensation_remaining: rights?.compensation ?? 0,
+      makeup_dates: periodLessons.filter(row => row.status === "planned").map(row => String(row.lesson_date)).sort(),
+      completed_makeups: periodLessons.filter(row => row.status === "completed").length,
+      renewal_planned: Boolean(renewal),
+      renewal_start: renewal?.start_date ?? null,
       due_date: dueDate,
       last_payment_at: latestPayment?.received_at || null,
       last_payment_method: latestPayment?.payment_method || null,
