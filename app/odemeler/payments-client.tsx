@@ -74,6 +74,13 @@ export type PaymentStudent = {
   total_lessons: number;
   used_lessons: number;
   remaining_lessons: number;
+  normal_remaining: number;
+  normal_end_date: string | null;
+  compensation_remaining: number;
+  makeup_dates: string[];
+  completed_makeups: number;
+  renewal_planned: boolean;
+  renewal_start: string | null;
 
   due_date: string | null;
 
@@ -281,6 +288,7 @@ function studentName(student: PaymentStudent) {
 }
 
 function renewalSoon(student: PaymentStudent) {
+  if (student.renewal_planned || !student.enrollment_id || student.status === "passive") return false;
   if (student.remaining_lessons <= 3) return true;
 
   return isBetween(
@@ -1357,11 +1365,8 @@ export default function PaymentsClient({
                     </h3>
 
                     <span>
-                      {student.branch_name ||
-                        "Şube yok"}
-                      {" · "}
-                      {student.group_name ||
-                        "Grup yok"}
+                      {[student.branch_name && !student.group_name?.startsWith(student.branch_name) ? student.branch_name : null,
+                        student.group_name || "Grup yok"].filter(Boolean).join(" · ")}
                     </span>
                   </div>
 
@@ -1395,7 +1400,7 @@ export default function PaymentsClient({
                   </div>
 
                   <div>
-                    <span>Kalan Ders</span>
+                    <span>Toplam kalan ders</span>
                     <strong>
                       {
                         student.remaining_lessons
@@ -1405,7 +1410,7 @@ export default function PaymentsClient({
 
                   <div>
                     <span>
-                      Kayıt Bitişi
+                      {student.normal_end_date !== student.end_date ? "Telafi dahil bitiş" : "Kayıt Bitişi"}
                     </span>
                     <strong>
                       {formatDate(
@@ -1464,8 +1469,17 @@ export default function PaymentsClient({
                   </div>
                 </div>
 
+                <section aria-label="Dönem dersleri" style={{display:"grid", gap:6, padding:14, background:"#eef6ff", borderRadius:14, color:"#173861", fontSize:15}}>
+                  <strong>Normal kalan {student.normal_remaining} · Telafi hakkı {student.compensation_remaining}</strong>
+                  {student.makeup_dates.length > 0 && <span>Planlanan telafi · {student.makeup_dates.map(date => formatDate(date)).join(", ")}</span>}
+                  {student.compensation_remaining > student.makeup_dates.length && <span>Tarih bekleyen telafi · {student.compensation_remaining - student.makeup_dates.length}</span>}
+                  {student.completed_makeups > 0 && <span>Tamamlanan telafi · {student.completed_makeups}</span>}
+                  {student.normal_end_date && student.normal_end_date !== student.end_date && <span>Normal bitiş · {formatDate(student.normal_end_date)}</span>}
+                  {student.renewal_planned && <strong>Yeni dönem planlandı{student.renewal_start ? " · " + formatDate(student.renewal_start) : ""}</strong>}
+                </section>
+
                 <div className="paymentSuggestion">
-                  <div>
+                  <div style={{display:"grid",gap:6}}>
                     <span className="paymentSuggestionLabel">
                       <PaymentIcon name="spark" />
                       Önerilen Mesaj
