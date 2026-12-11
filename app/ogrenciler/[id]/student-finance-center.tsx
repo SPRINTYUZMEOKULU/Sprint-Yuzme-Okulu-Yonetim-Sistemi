@@ -4,6 +4,7 @@ import RegistrationPeriodNotes, { type RegistrationPeriodNote } from "./registra
 import PaymentInfoShortcut from "../../components/payment-info-shortcut";
 import { openStudentObligations, summarizeStudentDebt } from "@/lib/payments/student-open-debt";
 import { reviewCollection } from "@/lib/payments/collection-review";
+import { formatPaymentAmount, parsePaymentAmount } from "@/lib/payments/payment-amount";
 
 import { formatDisplayDateTime } from "@/lib/dates/display";
 import { useEffect, useState } from "react";
@@ -155,7 +156,7 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
       setData(finance);
       setObligations(debtPayload.obligations || []);
       const remaining = Number(finance.enrollment?.remainingPayment || 0);
-      setAmountValue(remaining > 0 ? String(remaining) : "");
+      setAmountValue(remaining > 0 ? formatPaymentAmount(remaining) : "");
       setDueDate(finance.enrollment?.paymentDueDate || today());
       setLastPayment(finance.payments?.find((row: PaymentRow) => row.status !== "cancelled") || null);
     } catch (e) {
@@ -198,14 +199,14 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
   }, [studentId]);
 
   async function collectPackagePayment() {
-    if (busy) return;
+    if (busy || loading) return;
     if (!data?.enrollment?.id) {
       setError(true);
       setMessage("Öğrencinin aktif paket kaydı yüklenemedi. Sayfayı yenileyip tekrar deneyiniz.");
       return;
     }
-    const amount = parseAmount(amountValue);
-    if (!Number.isFinite(amount) || amount <= 0) {
+    const amount = parsePaymentAmount(amountValue);
+    if (amount === null || amount <= 0) {
       setError(true);
       setMessage("Geçerli bir ödeme tutarı giriniz.");
       return;
@@ -468,14 +469,26 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
                     <div><span>Kalan</span><b>{money(data.enrollment.remainingPayment)}</b></div>
                     <div><span>Vade</span><b>{dateText(data.enrollment.paymentDueDate)}</b></div>
                   </div>
-                  {data.enrollment ? (
-                    <div className="sfcFormGrid">
-                      <label>Ödeme Tutarı<input value={amountValue} onChange={(e) => setAmountValue(e.target.value)} inputMode="decimal" /></label>
-                      <label>Ödeme Yöntemi<select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}><option value="cash">Nakit</option><option value="card">Kart</option><option value="bank_transfer">Banka Havalesi</option><option value="eft">EFT</option><option value="other">Diğer</option></select></label>
-                      <label className="full">Ödeme Notu<input value={paymentDescription} onChange={(e) => setPaymentDescription(e.target.value)} placeholder="Boş bırakırsanız dönem bilgisi otomatik yazılır" /></label>
-                      <button className="sfcPrimary full" type="button" disabled={busy} onClick={collectPackagePayment}>{busy ? "Kaydediliyor…" : "Ödemeyi Kaydet"}</button>
-                    </div>
-                  ) : <div className="sfcPaid">Paket borcu tamamen kapandı.</div>}
+                  {packageRemaining <= 0 && (
+                    <div className="sfcPaid">Paket borcu kapandı. Yeni bir tahsilat kaydedecekseniz tutarı ve ödeme nedenini giriniz.</div>
+                  )}
+                  <div className="sfcFormGrid">
+                    <label>
+                      Ödeme Tutarı (TL)
+                      <input
+                        value={amountValue}
+                        onChange={(event) => setAmountValue(event.target.value)}
+                        onBlur={() => {
+                          const amount = parsePaymentAmount(amountValue);
+                          if (amount !== null) setAmountValue(formatPaymentAmount(amount));
+                        }}
+                        inputMode="decimal"
+                      />
+                    </label>
+                    <label>Ödeme Yöntemi<select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}><option value="cash">Nakit</option><option value="card">Kart</option><option value="bank_transfer">Banka Havalesi</option><option value="eft">EFT</option><option value="other">Diğer</option></select></label>
+                    <label className="full">Ödeme Notu<input value={paymentDescription} onChange={(e) => setPaymentDescription(e.target.value)} placeholder={packageRemaining > 0 ? "Boş bırakırsanız dönem bilgisi otomatik yazılır" : "Ödeme nedenini yazınız (ör. peşin ödeme)"} /></label>
+                    <button className="sfcPrimary full" type="button" disabled={busy || loading || !amountValue.trim()} onClick={collectPackagePayment}>{busy ? "Kaydediliyor…" : "Ödemeyi Kaydet"}</button>
+                  </div>
                 </>
               ) : <div className="sfcEmpty">Aktif kayıt/paket bulunamadı.</div>}
             </section>
