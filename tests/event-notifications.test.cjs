@@ -52,6 +52,7 @@ test('repeated pending/approved cash actions do not update payments or notify ag
       if(name==='@/lib/auth/profile')return {requireProfile:async()=>({id:'owner',organization_id:'org'})};
       if(name==='@/lib/supabase/server')return {createClient:async()=>client};
       if(name==='@/lib/notifications/publish-event')return {publishEventNotification:async()=>{pushes++;return {error:null}}};
+      if(name==='@/lib/payments/cancellation')return {paymentCancellationBlock(){throw Error('Unexpected cancellation')}};
       throw Error(name);
     });
     assert.equal((await api[action]('payment')).ok,true);assert.equal(writes,0);assert.equal(pushes,0);

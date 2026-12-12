@@ -7,7 +7,7 @@ const {renderToStaticMarkup} = require('react-dom/server');
 function load(path, mocks={}) {
  const m={exports:{}};
  const code=ts.transpileModule(fs.readFileSync(path,'utf8').replace(/<style jsx(?: global)?>/g,'<style>'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true,target:ts.ScriptTarget.ES2020}}).outputText;
- new Function('module','exports','require',code)(m,m.exports,n=>n==='@/lib/students/registration-payment-hold'?load('lib/students/registration-payment-hold.ts'):n==='@/lib/attendance/operations-db'?{}:n==='@/lib/students/revalidate'?{revalidateStudentSurfaces(){}}:n in mocks?mocks[n]:require(n));
+ new Function('module','exports','require',code)(m,m.exports,n=>n==='@/lib/students/registration-payment-hold'?load('lib/students/registration-payment-hold.ts'):n==='@/lib/attendance/operations-db'?{}:n==='@/lib/students/revalidate'?{revalidateStudentSurfaces(){}}:n in mocks?mocks[n]:n==='@/lib/enrollment/dates'?load('lib/enrollment/dates.ts'):require(n));
  return m.exports;
 }
 const queue=load('lib/enrollment/renewal-queue.ts');
