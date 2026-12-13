@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import InvoiceNavigation from "./invoice-navigation";
 import { requireProfile } from "@/lib/auth/profile";
@@ -31,6 +32,7 @@ export default async function InvoiceCenter({searchParams}:{
   const profile = await requireProfile(["owner","admin","accounting"]);
   if (!profile.organization_id) return <main>Kurum bilgisi bulunamadı.</main>;
   const params = await searchParams;
+  if (!params.tab && !params.page) redirect("/fatura-merkezi/guvenli");
   const issued = params.tab === "issued";
   const page = Math.max(0,Math.min(10000,Number.parseInt(String(params.page||"0"),10)||0));
   const db = documentAdmin();
@@ -78,7 +80,7 @@ export default async function InvoiceCenter({searchParams}:{
     </header>
 
     <nav aria-label="Fatura merkezi" className="invoice-tabs">
-      <Link className={!issued?"active":""} aria-current={!issued?"page":undefined} href="/fatura-merkezi">Genel Bakış</Link>
+      <Link className={!issued?"active":""} aria-current={!issued?"page":undefined} href="/fatura-merkezi?tab=overview">Genel Bakış</Link>
       <Link className={issued?"active":""} aria-current={issued?"page":undefined} href="/fatura-merkezi?tab=issued">Gönderilen Belgeler</Link>
       <Link href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/esmm-hazirlik">e-SMM Hesap Hazırlığı</Link>
       <Link href="/fatura-merkezi/banka">Tahsilat Eşleştirme</Link>

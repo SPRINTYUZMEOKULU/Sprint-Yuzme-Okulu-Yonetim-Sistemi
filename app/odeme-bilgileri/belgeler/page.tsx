@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/profile";
 import { documentAdmin } from "@/lib/payments/document-admin";
@@ -15,6 +16,7 @@ const labels: Record<string, string> = { waiting_customer: "Müşteri bilgileri 
 export default async function PaymentDocumentReviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const profile = await requireProfile(["owner", "admin", "accounting"]);
   const params = await searchParams;
+  if (Object.keys(params).length === 0) redirect("/fatura-merkezi/guvenli");
   const requestId = typeof params.requestId === "string" ? params.requestId : "";
   const studentId = typeof params.studentId === "string" ? params.studentId : "";
   if (!profile.organization_id) return <main>Kurum bilgisi bulunamadı.</main>;
@@ -69,8 +71,9 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
   const names = new Map((studentsResult.data || []).map(s => [s.id, `${s.first_name || ""} ${s.last_name || ""}`.trim()]));
   const error = requestsResult.error || bankResult.error || studentsResult.error || paymentsResult.error || bankEntryResult.error || shareLogsResult.error || approvalsResult.error || manualResult.error;
   const canMatch = ["owner", "admin"].includes(profile.role);
-  return <main className="document-review"><header><Link href={studentId ? `/odeme-bilgileri?studentId=${encodeURIComponent(studentId)}` : "/odeme-bilgileri"}>← Ödeme Bilgilerine Dön</Link><p>SPRİNT · YÖNETİCİ KONTROLÜ</p><h1>Havale / EFT ve Fatura Takibi</h1><span>Mevcut ödeme kaydı, müşteri bilgileri ve belge durumu birlikte kontrol edilir.</span></header>
-    <nav style={{display:"flex",gap:12,flexWrap:"wrap",marginTop:18}}><Link href="/fatura-merkezi">Fatura Merkezi</Link><Link href="/fatura-merkezi?tab=issued">Kesilen Faturalar</Link><Link href="/fatura-merkezi/banka">VakıfBank Excel Yükle</Link></nav><section className="integration-notice"><h2>NetteFatura bağlantısı hazırlanıyor</h2><p>Fatura, e-Arşiv ve adres defteri test servisleri belirlendi. Test firma bilgileri, başarılı test faturası ve canlı IP/VKN yetkilendirmesi tamamlanmadan sistem fatura göndermez.</p><p><b>Banka bağlantısı kurulmadı.</b> Aşağıdaki liste SprintOS'a kaydedilen ödemelerdir. VakıfBank IBAN hareketleri otomatik okunmuyor.</p></section>
+  return <main className="document-review"><header><Link href="/fatura-merkezi/guvenli">← Fatura Merkezi</Link><h1>{requestId ? "Talep ayrıntıları" : "Makbuzlar"}</h1></header>
+    <nav aria-label="Fatura Merkezi bölümleri" style={{display:"flex",gap:12,flexWrap:"wrap",margin:"16px 0"}}><Link href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/banka">Tahsilat Eşleştirme</Link><Link href="/fatura-merkezi?tab=issued">Gönderilen belgeler</Link></nav>
+    <details><summary>İşNet ve banka bağlantı bilgileri</summary><p>VakıfBank hareketleri Excel ile içeri aktarılır. Canlı e-SMM kesimi İşNet yetkilendirmesine bağlıdır.</p></details>
     {error ? <section role="alert" className="integration-notice">Ödeme / belge verileri tam yüklenemedi. Lütfen tekrar deneyiniz; boş liste işlem olmadığı anlamına gelmez.</section> : <>
     <section><h2>Güvenli Ödeme Talepleri</h2><p>{requestsResult.count || 0} talep · En yeni {rows.length} kayıt gösteriliyor.</p>{payments.length === 500 ? <p>Ödeme seçeneklerinde son 500 kayıt gösteriliyor. Eski kayıtlar için kursiyer filtresini kullanınız.</p> : null}
     {!rows.length ? <div className="empty">{requestId ? "Bu belge talebi bulunamadı." : "Henüz güvenli ödeme talebi bulunmuyor."}</div> : null}
