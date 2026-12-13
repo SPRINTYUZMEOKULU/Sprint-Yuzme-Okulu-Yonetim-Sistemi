@@ -1,0 +1,13 @@
+[Unit]
+Description=SprintOS database and storage backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sprintos-backup
+EnvironmentFile=/etc/sprintos/backup.env
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077
+ExecStart=/bin/bash /opt/sprintos/ops/backup/run.sh
