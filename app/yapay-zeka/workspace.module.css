@@ -118,3 +118,47 @@
 .attachButton input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
 .attachmentChip { display:flex; align-items:center; justify-content:space-between; gap:8px; overflow-wrap:anywhere; }
 .fileLabel { display:block; margin-top:5px; }
+
+.ownerLinks {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  border: 1px solid #d7e4ec;
+  border-radius: 14px;
+  background: white;
+}
+.ownerLinks a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 8px;
+  padding: 4px 12px;
+  box-sizing: border-box;
+  font-size: 14px;
+  font-weight: 650;
+  color: #143753;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.ownerLinks a::after { content: ""; width: 6px; height: 6px; flex: none; border: solid #08777d; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.ownerLinks a:hover, .ownerLinks a:focus-visible { background: #edf9fa; border-radius: 12px; }
+.ownerLinks a + a { border-left: 1px solid #e2edf2; }
+.workspaceHeader { flex-wrap: wrap; }
+.workspaceHeader .chatHeaderActions button, .toolMenu summary { min-height: 44px; box-sizing: border-box; font-size: 14px; }
+.toolMenu summary { line-height: 26px; }
+@media (max-width: 740px) {
+  .page { margin: 10px auto; width: calc(100% - 24px); }
+  .grid { gap: 10px; grid-template-columns: minmax(0,1fr); }
+  .ownerLinks { grid-template-columns: minmax(0,1fr); }
+  .ownerLinks a + a { border-left: none; border-top: 1px solid #e2edf2; }
+  .card { padding: 12px; }
+  .workspaceHeader { gap: 6px; margin-bottom: 10px; }
+  .chatHeaderActions { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .toolMenu summary { text-align: center; }
+  .toolMenu .modes { box-sizing: border-box; }
+  .chatWelcome { padding: 10px; gap: 8px; }
+  .chatComposer { margin-top: 10px; }
+}
+.ownerLinks a svg { flex: none; color: #08777d; }
+.ownerLinks a::after { margin-left: auto; }
