@@ -75,6 +75,15 @@ function AttendanceCounts({ counts, total, label }: { counts: AttendanceTotals; 
 export default function QuickAttendanceClient(p:Props){
  const router=useRouter();
  const mutationVersion=useRef(0);
+ const [offline,setOffline]=useState(false);
+ const [storageError,setStorageError]=useState(false);
+ useEffect(()=>{
+   const check=()=>setOffline(!navigator.onLine);
+   check();
+   window.addEventListener("online",check);
+   window.addEventListener("offline",check);
+   return ()=>{window.removeEventListener("online",check);window.removeEventListener("offline",check)};
+ },[]);
  const [syncMessage,setSyncMessage]=useState("");
  const initialDate = p.initialDate && /^\d{4}-\d{2}-\d{2}$/.test(p.initialDate) && !Number.isNaN(Date.parse(`${p.initialDate}T12:00:00`)) ? p.initialDate : today();
  const targetSchedule = p.schedules.find(s=>s.id===p.initialScheduleId && onDate(s,initialDate));
@@ -156,7 +165,7 @@ export default function QuickAttendanceClient(p:Props){
    return()=>{live=false}
  },[date,branchId,time,loadAttempt]);
 
- useEffect(()=>{if(!ready||!time)return;try{localStorage.setItem(draftKey,JSON.stringify({statuses,savedAt:new Date().toISOString()}))}catch{}},[statuses,draftKey,ready,time]);
+ useEffect(()=>{if(!ready||!time)return;try{localStorage.setItem(draftKey,JSON.stringify({statuses,savedAt:new Date().toISOString()}));setStorageError(false)}catch{setStorageError(true)}},[statuses,draftKey,ready,time]);
 
  useEffect(()=>{
    if(!loaded||!p.initialScheduleId)return;
@@ -285,6 +294,7 @@ export default function QuickAttendanceClient(p:Props){
    }catch{return {ok:false,count:0,message:"Sunucu yanıtı alınamadı. Kaydın durumu doğrulanamadı; taslak korundu. Yeniden yükleyip kontrol edin."}}
  }
  function saveGroup(g:(typeof groups)[number]){
+   if(!navigator.onLine||syncing){setMessage("Bağlantıyı ve güncel yoklamayı kontrol edin.");return;}
    if(!ready||pending)return;
    const missing=missingStudents(g);
    if(missing.length){setMessage(`${g.group.name||"Seans"}: ${missing.length} öğrencinin yoklaması işaretlenmedi.`);return}
@@ -296,6 +306,7 @@ export default function QuickAttendanceClient(p:Props){
    })
  }
  function saveAll(){
+   if(!navigator.onLine||syncing){setMessage("Bağlantıyı ve güncel yoklamayı kontrol edin.");return;}
    if(!ready||pending)return;
    const incompleteGroups=groups.filter(g=>missingStudents(g).length>0);
    const writableGroups=groups.filter(g=>eligibleStudents(g).length>0&&missingStudents(g).length===0);
@@ -342,6 +353,8 @@ export default function QuickAttendanceClient(p:Props){
      <AttendanceCounts counts={sessionCounts} total={total} label="Seans geneli yoklama sayıları"/>
    </section>}
 
+   {storageError&&<div className="qaMessage" role="alert">Cihazda taslak saklanamadı. Sunucu kaydını doğrulamadan sayfayı kapatmayın.</div>}
+   {offline&&<div className="qaMessage" role="status">Bağlantı yok. Seçim yapabilirsiniz. Bağlantı geldiğinde güncel listeyi kontrol edip kaydedin.</div>}
    {ready&&Object.keys(legacyDraft).length>0&&<div className="qaMessage">Bu cihazda önceki sürümden {Object.keys(legacyDraft).length} kaydedilmemiş seçim bulundu. <button onClick={()=>{setStatuses(v=>({...v,...legacyDraft}));setLegacyDraft({});setMessage("Önceki taslak getirildi. Tarihi ve seçimleri kontrol edip Kaydet'e basın.")}}>Eski Taslağı Getir</button></div>}
    {!times.length&&<div className="qaLoading">Seçilen tarih ve şubede size açık ders yok.</div>}
    {!ready&&times.length>0?<div className="qaLoading">{message||"Yoklama hazırlanıyor…"}{message&&<button onClick={()=>setLoadAttempt(v=>v+1)}>Tekrar Yükle</button>}</div>:groups.map(g=>{
@@ -368,8 +381,8 @@ export default function QuickAttendanceClient(p:Props){
              <label><AttendanceIcon name="search"/><input type="search" aria-label="Öğrenci ara" placeholder="Öğrenci ara…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
              <details><summary>ϟ Hızlı İşlemler</summary><div>
                <button type="button" disabled={controlsDisabled||!ready} onClick={()=>markAllPresent(g,students)}>Tümünü Geldi</button>
-               <button type="button" disabled={controlsDisabled||!ready||!draftKeys.length} title="Bu karttaki kaydedilmemiş seçimleri temizle" onClick={()=>clearCardDraft(g,draftKeys)}>Tümünü Temizle</button>
-               <button type="button" disabled={controlsDisabled||!ready||!eligibleStudents(g).length} onClick={()=>saveGroup(g)}>Bu Seansı Kaydet</button>
+               <button type="button" disabled={offline||syncing||controlsDisabled||!ready||!draftKeys.length} title="Bu karttaki kaydedilmemiş seçimleri temizle" onClick={()=>clearCardDraft(g,draftKeys)}>Tümünü Temizle</button>
+               <button type="button" disabled={offline||syncing||controlsDisabled||!ready||!eligibleStudents(g).length} onClick={()=>saveGroup(g)}>Bu Seansı Kaydet</button>
                <button type="button" disabled={controlsDisabled||syncing||!ready} title="Son kaydedilen yoklamayı getir, taslak seçimleri koru" onClick={()=>setRefreshRequest(v=>v+1)}>Sunucudan Güncelle</button>
              </div></details>
            </div>
@@ -404,6 +417,6 @@ export default function QuickAttendanceClient(p:Props){
    <AttendanceReminderPanel key={draftKey} students={[...new Map(groups.flatMap(g=>g.students).map(s=>[s.id,s])).values()]} context={`${formatDisplayDate(date)} · ${p.branches.find(b=>b.id===branchId)?.name||"Havuz"} · ${time||"Seans yok"}`} draftKey={`${draftKey}:note`}/>
    {ready&&<p className="qaSyncRow" role="status">{syncing?"Senkronize ediliyor…":syncMessage|| (lastSyncedAt ? `Son senkronizasyon ${lastSyncedAt}` : "")}</p>}
    {message&&ready&&<div className="qaMessage" role="status" aria-live="polite">{message}</div>}
-   <div className="qaSticky"><div className="qaStickyInner"><div><b>{marked} / {total}</b><span>Yoklama Alındı</span></div><progress value={marked} max={total||1} aria-label="Yoklama ilerlemesi"/><strong>%{percent}</strong><button disabled={controlsDisabled||!ready||!groups.length} onClick={saveAll}>✓ {pending?"Kaydediliyor…":"Yoklamayı Kaydet"}</button></div></div>
+   <div className="qaSticky"><div className="qaStickyInner"><div><b>{marked} / {total}</b><span>Yoklama Alındı</span></div><progress value={marked} max={total||1} aria-label="Yoklama ilerlemesi"/><strong>%{percent}</strong><button disabled={offline||syncing||controlsDisabled||!ready||!groups.length} onClick={saveAll}>✓ {pending?"Kaydediliyor…":"Yoklamayı Kaydet"}</button></div></div>
  </main>
 }

@@ -43,6 +43,11 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "Komut yazın, işlemi kontrol edin ve SprintOS’a kaydedin."}</p>
     </header>}
     <div className={styles.grid}>
+      {owner && <nav aria-label="Kurucu kontrolleri" style={{display:"flex",gap:12,flexWrap:"wrap",padding:12}}>
+        <Link href="/sistem-sagligi">Bugünkü tutarsızlıkları göster</Link>
+        <Link href="/sistem-sagligi#kontrol">Şube kontenjanları ve yenilemeler</Link>
+        <Link href="/fatura-merkezi/guvenli">Güvenli ödeme formları</Link>
+      </nav>}
       <AssistantWorkspace contextStudent={contextStudent} key={reminderId ?? islem ?? "rehber"} reminderId={reminderId} userId={access.userId} startMessage={islem === "mesaj"} canManageCompensation={canManageCompensation} context={context} guardian={guardian} finance={finance} owner={owner} canDraft={canDraft} aiReady={canDraft && assistantProviderConfigured()} levels={levels?.data ?? []} />
       <details className={styles.relatedScreens}><summary>İlgili ekranlar</summary><aside className={styles.stack} aria-label="İlgili SprintOS ekranları">
         {owner && student?.data && <section className={styles.card}>
