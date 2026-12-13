@@ -1,4 +1,5 @@
 import { attendanceRoster } from "@/lib/attendance/roster";
+import { loadPublishedOperationPlan } from "@/lib/attendance/published-operation-plan";
 import { formatDisplayDate } from "@/lib/dates/display";
 import { isLessonDate, loadPersonnelSessions } from "@/lib/personnel/sessions";
 import DevelopmentReportButton from "./development-report-button";
@@ -96,8 +97,8 @@ const initialAttendance = selectedScheduleIds.length ? Promise.all([
   supabase.from("attendance_records").select("schedule_id,student_id,status").eq("organization_id",organizationId)
     .eq("lesson_date",attendanceDate).in("schedule_id",selectedScheduleIds),
   Promise.all(selectedScheduleIds.map(async scheduleId => {
-    const plan = await supabase.rpc("get_published_operation_plan",{p_schedule_id:scheduleId,p_lesson_date:attendanceDate}).maybeSingle();
-    return [scheduleId,plan.error ? null : plan.data as {lane_label:string|null}|null] as const;
+    const plan = await loadPublishedOperationPlan(supabase, scheduleId, attendanceDate);
+    return [scheduleId, plan ?? null] as const;
   })),
 ]) : undefined;
 const memberships = selectedGroupIds.length ? await supabase.from("student_group_memberships")
