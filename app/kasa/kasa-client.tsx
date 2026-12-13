@@ -950,7 +950,15 @@ export default function KasaClient({
             grid-template-columns: 1fr;
           }
         }
-      `}</style>
+      
+@media screen and (max-width: 740px) {
+  .cashCard { min-width:0; border-radius:15px; }
+  .cashCardHeader { background:#eaf6f8; color:#102b47; padding:10px; border-radius:10px; gap:8px; flex-wrap:wrap; overflow-wrap:anywhere; }
+  .cashSummaryCard { min-width:0; overflow-wrap:anywhere; line-height:1.4; }
+  .approveButton { min-height:44px; box-sizing:border-box; }
+  .responsiveTable { overflow-x:auto; }
+}
+`}</style>
     </>
   );
 }
