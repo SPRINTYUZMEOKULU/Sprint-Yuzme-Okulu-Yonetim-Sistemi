@@ -61,3 +61,12 @@
   .invoice-notice h2{font-size:17px}
   .invoice-notice p{font-size:13px}
 }
+
+@media screen and (max-width: 740px) {
+  .invoice-card { min-width:0; border-radius:15px; }
+  .invoice-section-heading { background:#eaf6f8; color:#102b47; padding:10px; border-radius:10px; gap:8px; flex-wrap:wrap; overflow-wrap:anywhere; }
+  .invoice-request { min-width:0; overflow-wrap:anywhere; line-height:1.4; }
+  .invoice-actions a { min-height:44px; box-sizing:border-box; }
+  .invoice-request { flex-wrap:wrap; gap:8px; }
+  .invoice-table-wrap { overflow-x:auto; }
+}

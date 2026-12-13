@@ -43,10 +43,10 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "Komut yazın, işlemi kontrol edin ve SprintOS’a kaydedin."}</p>
     </header>}
     <div className={styles.grid}>
-      {owner && <nav aria-label="Kurucu kontrolleri" style={{display:"flex",gap:12,flexWrap:"wrap",padding:12}}>
-        <Link href="/sistem-sagligi">Bugünkü tutarsızlıkları göster</Link>
-        <Link href="/sistem-sagligi#kontrol">Şube kontenjanları ve yenilemeler</Link>
-        <Link href="/fatura-merkezi/guvenli">Güvenli ödeme formları</Link>
+      {owner && <nav aria-label="Kurucu kontrolleri" className={styles.ownerLinks}>
+        <Link href="/sistem-sagligi"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 2 21h20L12 3Zm0 6v5m0 3v1"/></svg>Bugünkü tutarsızlıkları göster</Link>
+        <Link href="/sistem-sagligi#kontrol"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M15 21v-2a6 6 0 0 0-12 0v2M9 3a4 4 0 1 0 .01 0M16 4q6 3 0 7m1 3q5 1 5 7"/></svg>Şube kontenjanları ve yenilemeler</Link>
+        <Link href="/fatura-merkezi/guvenli"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2 5h20v14H2zM2 10h20M6 15h4"/></svg>Güvenli ödeme formları</Link>
       </nav>}
       <AssistantWorkspace contextStudent={contextStudent} key={reminderId ?? islem ?? "rehber"} reminderId={reminderId} userId={access.userId} startMessage={islem === "mesaj"} canManageCompensation={canManageCompensation} context={context} guardian={guardian} finance={finance} owner={owner} canDraft={canDraft} aiReady={canDraft && assistantProviderConfigured()} levels={levels?.data ?? []} />
       <details className={styles.relatedScreens}><summary>İlgili ekranlar</summary><aside className={styles.stack} aria-label="İlgili SprintOS ekranları">

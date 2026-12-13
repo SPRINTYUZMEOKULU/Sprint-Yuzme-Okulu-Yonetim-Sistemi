@@ -225,7 +225,7 @@ export default function LiveNotificationCenter() {
 
   return (
     <div
-      className={`liveNotificationToast ${tone}`}
+      className={`liveNotificationToast ${tone} ${pathname.includes("yoklama") || pathname.startsWith("/ogrenciler") ? "" : "compactNotice"}`}
       role="region"
       aria-live="polite"
       aria-labelledby={titleId}
@@ -284,6 +284,14 @@ export default function LiveNotificationCenter() {
         .open { padding: 0 10px; background: #2563eb; color: white; font-size: 12px; font-weight: 700; white-space: nowrap; }
         .close { display: grid; place-items: center; width: 44px; padding: 0; background: transparent; color: #52647a; }
         @media (max-width: 640px) { .liveNotificationToast { left: 12px; right: 12px; width: auto; } }
+        .compactNotice .notificationCopy { min-width: 0; max-height: 24dvh; overflow: auto; }
+        .compactNotice strong, .compactNotice p { overflow: visible; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+        @media (max-width: 640px) {
+          .liveNotificationToast.compactNotice { grid-template-columns: 36px minmax(0,1fr) 44px; gap: 4px 8px; }
+          .compactNotice .open { grid-column: 1 / -1; color: #085d70; background: #edf9fa; font-size: 13px; }
+          .compactNotice .close { grid-column: 3; grid-row: 1; align-self: start; }
+          .compactNotice p { font-size: 13px; }
+        }
       `}</style>
     </div>
   );

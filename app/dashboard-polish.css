@@ -464,3 +464,11 @@
 .dashboardContent .sprintHomeDetails li a { display: inline-block; padding: 6px 0; color: #174f92; }
 .dashboardContent .branchList strong { font-size: 15px; }
 .dashboardContent .branchList small { font-size: 12px; }
+
+@media screen and (max-width: 740px) {
+  .dashboardContent .livePanel { min-width:0; border-radius:15px; }
+  .dashboardContent .livePanelHead { background:#eaf6f8; color:#102b47; padding:10px; border-radius:10px; gap:8px; flex-wrap:wrap; overflow-wrap:anywhere; }
+  .dashboardContent .lessonInfo { min-width:0; overflow-wrap:anywhere; line-height:1.4; }
+  .dashboardContent .livePanelHead > a { min-height:44px; box-sizing:border-box; }
+  
+}

@@ -606,3 +606,12 @@
     align-self: flex-start;
   }
 }
+
+.groupMetricStrip .textMetric, .coachIdentity strong, .rosterStudentRow span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.coachIdentity > * { min-width: 0; }

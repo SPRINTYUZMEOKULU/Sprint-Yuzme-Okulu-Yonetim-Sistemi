@@ -153,3 +153,14 @@
   .approvalPage .rowDate { text-align:right; }
   .approvalPage .filterCard { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+@media screen and (max-width: 740px) {
+  .approvalPage .requestCard { padding:12px; border-radius:15px; }
+  .approvalPage .requestIdentity { padding:8px; background:#eaf6f8; border-radius:10px; min-width:0; }
+  .approvalPage .requestIdentity h2 { font-size:16px; color:#102b47; overflow-wrap:anywhere; }
+  .approvalPage .requestMeta { gap:6px 12px; margin-top:10px; font-size:13px; color:#485f77; overflow-wrap:anywhere; }
+  .approvalPage .requestActions { margin-top:10px; padding-top:10px; }
+  .approvalPage .requestActions button, .approvalPage .statusTabs button { min-height:44px; font-size:13px; }
+  .approvalPage .statusTabs button.active { background:#066c70; color:white; }
+  .approvalPage .statusTabs button.active span { color:#07575d; background:#eaf6f8; }
+}

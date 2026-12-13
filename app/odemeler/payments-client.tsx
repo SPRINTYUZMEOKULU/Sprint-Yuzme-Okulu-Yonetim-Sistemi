@@ -2911,7 +2911,18 @@ export default function PaymentsClient({
             flex-basis: 28px;
           }
         }
-      `}</style>
+      
+@media screen and (max-width: 740px) {
+  .paymentStudentCard { min-width:0; border-radius:15px; }
+  .paymentCardTop { background:#eaf6f8; color:#102b47; padding:10px; border-radius:10px; gap:8px; flex-wrap:wrap; overflow-wrap:anywhere; }
+  .paymentHistoryItem { min-width:0; overflow-wrap:anywhere; line-height:1.4; }
+  .paymentActions button { min-height:44px; box-sizing:border-box; }
+  .paymentMoneyStrip { grid-template-columns:minmax(0,1fr); }
+  .paymentMoneyStrip > div { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px; border:0; }
+  .paymentMoneyStrip > div + div { border-top:1px solid #d7e4ec; }
+  .paymentMoneyStrip strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+}
+`}</style>
     </>
   );
 }
