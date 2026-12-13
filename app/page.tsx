@@ -1015,6 +1015,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               ANA SAYFA GRID
           ================================================= */}
 
+          {profile.role === "owner" && <Link href="/sistem-sagligi" style={{display:"block",padding:"12px 16px",background:"#e7f5fc",color:"#093f67",fontWeight:700,borderRadius:14}}>Sistem sağlığı ve günlük kontroller →</Link>}
           <div id="sprint-live-operations-host" data-compensation={["owner", "admin", "branch_manager"].includes(profile.role)} />
 
           <section className="dashboardGrid">
