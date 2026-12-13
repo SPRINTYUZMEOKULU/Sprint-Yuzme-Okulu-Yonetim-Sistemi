@@ -1593,3 +1593,14 @@
 @media print {
   .preQuickFilters { display: none !important; }
 }
+
+@media screen and (max-width: 740px) {
+  .preRegistrationCard { padding:12px; border-radius:15px; border-color:#cddfea; }
+  .preRegistrationCard .preCardTop { padding:8px; border-radius:10px; background:#eaf6f8; gap:8px; flex-wrap:wrap; }
+  .preRegistrationCard .preCardTop h3 { font-size:16px; color:#102b47; overflow-wrap:anywhere; }
+  .preRegistrationCard .preCardContact, .preRegistrationCard .preCardRoute { min-width:0; overflow-wrap:anywhere; }
+  .preRegistrationCard .preCardEyebrow, .preRegistrationCard .preInfo span { font-size:12px; color:#51647a; letter-spacing:.03em; }
+  .preRegistrationTabs button, .preRegistrationCard .preCardBottom button { min-height:44px; font-size:13px; }
+  .preRegistrationTabs button.active { background:#066c70; color:white; }
+  .preRegistrationTabs button.active span { background:#eaf6f8; color:#07575d; }
+}
