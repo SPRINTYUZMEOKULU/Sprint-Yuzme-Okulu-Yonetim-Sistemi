@@ -32,7 +32,9 @@ export async function POST(request: Request) {
   // Repeated clicks must not create multiple active requests for the same
   // student and amount. This is a convenience safeguard; the UI also blocks
   // overlapping clicks. Never reuse a completed or linked request.
-  const { data: activeRequests, error: activeError } = await admin
+  const period = await admin.from("secure_payment_periods").select("visible_from").eq("organization_id",profile.organization_id).maybeSingle();
+  if(period.error) return NextResponse.json({message:"Güvenli ödeme dönemi kontrol edilemedi."},{status:503});
+  let activeQuery = admin
     .from("payment_document_requests")
     .select("id,public_token,expires_at,expected_amount")
     .eq("organization_id", profile.organization_id)
@@ -40,7 +42,9 @@ export async function POST(request: Request) {
     .eq("status", "waiting_customer")
     .eq("document_status", "not_created")
     .is("payment_id", null)
-    .gt("expires_at", new Date().toISOString())
+    .gt("expires_at", new Date().toISOString());
+  if(period.data) activeQuery=activeQuery.gte("created_at",period.data.visible_from);
+  const {data:activeRequests,error:activeError}=await activeQuery
     .order("created_at", { ascending: false })
     .limit(10);
   if (activeError) return NextResponse.json({ message: "Mevcut ödeme bağlantıları kontrol edilemedi." }, { status: 500 });
