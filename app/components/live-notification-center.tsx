@@ -225,7 +225,7 @@ export default function LiveNotificationCenter() {
 
   return (
     <div
-      className={`liveNotificationToast ${tone} ${pathname.includes("yoklama") ? "" : "compactNotice"}`}
+      className={`liveNotificationToast ${tone} ${pathname.includes("yoklama") || pathname.startsWith("/ogrenciler") ? "" : "compactNotice"}`}
       role="region"
       aria-live="polite"
       aria-labelledby={titleId}
