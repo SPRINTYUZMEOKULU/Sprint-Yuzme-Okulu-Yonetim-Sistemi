@@ -4,6 +4,7 @@ import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import { resolveAttendanceWarning } from "@/lib/notifications/resolve-attendance-warning";
 import { verifyAttendanceRows } from "@/lib/attendance/integrity";
 import { attendanceRoster } from "@/lib/attendance/roster";
+import { loadPublishedOperationPlan } from "@/lib/attendance/published-operation-plan";
 import { createClient as createAuditClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -878,9 +879,7 @@ export async function getAttendanceForDate(
       .eq("group_id", input.groupId)
       .eq("schedule_id", input.scheduleId)
       .eq("lesson_date", input.lessonDate),
-      supabase.rpc("get_published_operation_plan", {
-        p_schedule_id: input.scheduleId, p_lesson_date: input.lessonDate,
-      }).maybeSingle(),
+      loadPublishedOperationPlan(supabase, input.scheduleId, input.lessonDate),
     ]);
 
     if (error) {
@@ -894,7 +893,7 @@ export async function getAttendanceForDate(
     return {
       ok: true,
       records: data || [],
-      publishedPlan: plan.error ? undefined : plan.data as { lane_label: string | null } | null,
+      publishedPlan: plan,
       message: data?.length
         ? "Kayıtlı yoklama yüklendi."
         : "Bu tarih için henüz yoklama alınmamış.",
