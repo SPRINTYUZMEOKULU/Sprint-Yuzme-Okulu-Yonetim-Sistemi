@@ -24,7 +24,7 @@ export default async function Health(){
  <h1>Sistem sağlığı</h1>
  <p>SPRİNT YÜZME OKULU · {new Date().toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})} · <a href="/sistem-sagligi">Yenile</a></p>
  {error||!report?.live?<p role="alert">Denetim verileri alınamadı. Bağlantıyı kontrol edin.</p>:<>
- <h2>Günlük kontrol</h2>
+ <h2 id="kontrol">Günlük kontrol</h2><p>Kontenjan hesabı aktif grupların kapasitesinden geçerli dönemlerdeki öğrenci sayısını düşer. Kesin kayıt öncesinde gün ve saat uygunluğunu kontrol edin. Açık alacaklar pasif öğrencilerin açık kalemlerini de içerebilir.</p>
  <p>Son tarama {report.checked?new Date(report.checked).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"}):"bekleniyor"}. Her gece 00.15’te yenilenir.</p>
  <div style={grid}>{Object.entries(report.live).map(([k,v])=>{
  const money=k.endsWith("TL"); const prior=report.previous?.[k];
