@@ -11,6 +11,7 @@ import {
   type SprintMessageKey,
   type SprintMessageTemplate,
 } from "@/lib/messaging/sprint-message-catalog";
+import { readyAudience, readyText, brokenMessage } from "@/lib/messaging/ready-recipient";
 import { currentRecipient, navigateWhatsapp } from "@/lib/messaging/current-recipient";
 import { addGiftLessons } from "./actions";
 import styles from "./page.module.css";
@@ -199,12 +200,21 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
   const missingDates = templateKey === "compensation" && selectedFields.includes("telafi_bitis_tarihi")
     ? activeStudents.filter(student => !compensationDates[student.id]?.telafi_bitis_tarihi) : [];
   function validateMessage(){
+    if (activeStudents.some(student => brokenMessage(composeFor(student)))) {
+      window.alert("Mesajda bozuk karakter var (�). İlgili simgeyi silip yeniden ekleyin.");
+      return false;
+    }
     if(!message.trim()){window.alert("Mesaj içeriği boş olamaz.");return false;}
     if (missingDates.length) { window.alert("Bazı kursiyerlerin kayıt döneminde gerekli telafi tarihi bulunamadı."); return false; }
     if(incompleteFields.length){window.alert("Gönderimden önce mesajdaki bilgi alanlarını doldurun: "+incompleteFields.map(k=>k.replaceAll("_"," ")).join(", "));return false;}
     return true;
   }
-  const preview = renderSprintMessage(message, variablesFor(activeStudents[0]));
+  function composeFor(student?: Student) {
+    return readyText(renderSprintMessage(message, variablesFor(student)), readyAudience(student));
+  }
+  const [previewId, setPreviewId] = useState("");
+  const previewStudent = activeStudents.find(s => s.id === previewId) || activeStudents[0];
+  const preview = composeFor(previewStudent);
   const sendableCount = activeStudents.filter(s=>cleanPhone(s.guardian_phone)||cleanPhone(s.phone)).length;
   const missingPhoneCount = Math.max(0,activeStudents.length-sendableCount);
 
@@ -219,7 +229,7 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
     const title = templates.find(template => template.key === templateKey)?.title || "SPRINT Yüzme Okulu";
     const messages = activeStudents.map(student => ({
       studentId: student.id,
-      message: renderSprintMessage(message, variablesFor(student)) + (mediaUrl ? `\n\n${mediaUrl}` : ""),
+      message: composeFor(student) + (mediaUrl ? `\n\n${mediaUrl}` : ""),
     }));
     const key = JSON.stringify([title, messages]);
     if (deliveryDraft.current?.key !== key) deliveryDraft.current = { key, id: crypto.randomUUID() };
@@ -271,7 +281,7 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
       studentId:s.id,
       studentName:studentName(s),
       phone:cleanPhone(s.guardian_phone)||cleanPhone(s.phone),
-      message:renderSprintMessage(message,variablesFor(s)) + (mediaUrl?`\n\n📎 Görsel / Afiş: ${mediaUrl}`:""),
+      message:composeFor(s) + (mediaUrl?`\n\n📎 Görsel / Afiş: ${mediaUrl}`:""),
       status:"waiting" as const,
     })).filter(x=>Boolean(x.phone));
     if(!prepared.length){ window.alert("Seçili kursiyerlerde WhatsApp için geçerli telefon numarası bulunamadı."); return; }
@@ -319,6 +329,7 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
       }
       if(index<0)return;
       const item={...next[index],phone:await currentRecipient(next[index].studentId,next[index].phone)};
+      if (item.phone !== cleanPhone(next[index].phone)) throw new Error("Alıcı telefonu değişti. Sayfayı yenileyip mesajı yeniden hazırlayın.");
       next=next.map((q,i)=>i===index?item:q);
       navigateWhatsapp(popup,`https://wa.me/${item.phone}?text=${encodeURIComponent(item.message)}`);
       setQueue(next.map((q,i)=>i===index?{...q,status:"opened"}:q));
@@ -339,7 +350,7 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
     const payload = activeStudents.map(s=>({
       studentId:s.id,
       recipient:cleanPhone(s.guardian_phone)||cleanPhone(s.phone),
-      message:renderSprintMessage(message,variablesFor(s)) + (mediaUrl?`\n\n${mediaUrl}`:""),
+      message:composeFor(s) + (mediaUrl?`\n\n${mediaUrl}`:""),
     })).filter(x=>Boolean(x.recipient));
     if(!payload.length){ window.alert("Gönderilebilir telefon numarası bulunamadı."); return; }
     if(!window.confirm(`${payload.length} kişiye WhatsApp Business API üzerinden gönderim başlatılsın mı?`)) return;
@@ -447,6 +458,13 @@ export default function MessageCenter({templates=SPRINT_MESSAGE_TEMPLATES,branch
 
       <aside className={styles.previewCol}>
         <div className={styles.previewTitle}><span>WhatsApp önizlemesi</span><strong>{activeIds.length} alıcı</strong></div>
+        {previewStudent && <label style={{display:"grid",gap:6,marginBottom:12}}>
+          Hitap önizlemesi
+          <select style={{width:"100%",minWidth:0,padding:8,borderRadius:8}} value={previewStudent.id} onChange={e=>setPreviewId(e.target.value)}>
+            {activeStudents.map(s=><option key={s.id} value={s.id}>{studentName(s)} · {readyAudience(s)} · {cleanPhone(s.guardian_phone)||cleanPhone(s.phone)||"Telefon yok"}</option>)}
+          </select>
+        </label>}
+        {brokenMessage(preview) && <div role="alert" className={styles.error}>Bozuk karakteri (�) gönderimden önce düzeltin.</div>}
         <div className={styles.phone}>
           <div className={styles.phoneHead}><span>←</span><div className={styles.avatar}>S</div><div><b>SPRİNT YÜZME OKULU</b><small>WhatsApp Business</small></div></div>
           <div className={styles.chat}>
