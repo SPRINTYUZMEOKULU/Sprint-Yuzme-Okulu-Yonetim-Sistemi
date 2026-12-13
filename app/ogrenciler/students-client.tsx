@@ -6688,13 +6688,6 @@ thead{display:table-header-group}tr{break-inside:avoid}
  .notePanelBody{display:block;padding:12px;min-height:0}
  .noteHistory{margin-top:12px}
 }
-@media screen and (max-width: 740px) {
-  .studentCard .cardHeader { background:#eaf6f8; padding:8px; border-radius:10px; gap:8px; flex-wrap:wrap; }
-  .studentCard .cardHeader .studentName { color:#102b47; font-size:16px; white-space:normal; overflow-wrap:anywhere; }
-  .studentCard .mainDetails, .studentCard .dateRow { min-width:0; gap:6px; }
-  .studentCard .mainDetails div, .studentCard .dateRow div { min-width:0; overflow-wrap:anywhere; border-radius:9px; }
-  .studentCard .cardFooter a { min-height:44px; box-sizing:border-box; }
-}
       `}
 </style>
     </div>
