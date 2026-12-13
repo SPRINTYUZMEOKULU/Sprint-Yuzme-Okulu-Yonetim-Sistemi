@@ -55,7 +55,7 @@ export default async function BankReview({searchParams}:{searchParams:Promise<Re
         {Number(entry.similar_count)>1&&entry.status!=="excluded"?<p className="invoice-warning">{entry.similar_count} benzer hareket bulundu. Ayrı işlem doğrulamasını gerekçesiyle kaydediniz veya mükerrer olanı kapsam dışında bırakınız.</p>:null}
         {entry.status==="review"&&["owner","admin"].includes(profile.role)?<ReviewEntry entryId={entry.id} amount={Number(entry.amount)} students={studentOptions} suggested={candidates} similar={Number(entry.similar_count)>1} existingRequests={existingRequests}/>:null}
         {entry.review_note?<p>Kontrol notu: {entry.review_note}</p>:null}
-        {request?<div className="invoice-actions"><Link href={`/odeme-bilgileri/belgeler?studentId=${entry.matched_student_id}`}>Ödeme / Belge Takibi</Link>{["waiting_customer","waiting_payment"].includes(request.status)&&Date.parse(request.expires_at)>Date.now()?<Link target="_blank" rel="noopener noreferrer" href={`/odeme-belge/${request.public_token}`}>Müşterinin Dolduracağı Bilgi Bağlantısı</Link>:null}</div>:null}
+        {request?<div className="invoice-actions"><Link href={`/odeme-bilgileri/belgeler?requestId=${entry.document_request_id}`}>Güvenli ödeme bilgilerini göster</Link>{["waiting_customer","waiting_payment"].includes(request.status)&&Date.parse(request.expires_at)>Date.now()?<Link target="_blank" rel="noopener noreferrer" href={`/odeme-belge/${request.public_token}`}>Müşterinin Dolduracağı Bilgi Bağlantısı</Link>:null}</div>:null}
       </article>;
     })}</>}</section><nav>{page>0?<Link href={nextHref(page-1)}>Önceki</Link>:null}{(entries.count||0)>(page+1)*25?<Link href={nextHref(page+1)}>Sonraki</Link>:null}</nav></main>;
 }

@@ -1,3 +1,5 @@
+import RecipientInfo from "@/app/fatura-merkezi/guvenli/recipient-info";
+import {recipientFields} from "@/app/fatura-merkezi/guvenli/recipient-fields";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/profile";
@@ -93,22 +95,7 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
         !missing && !hasDocument && !portalReference && row.document_status === "not_created";
 
       return <article key={row.id}><div className="request-title"><Link href={`/ogrenciler/${row.student_id}`}>{names.get(row.student_id) || "Kursiyer Dosyası"}</Link><strong>{money(row.expected_amount)}</strong></div><p className="status">{labels[row.status] || "Kontrol gerekli"}</p><dl><dt>Talep tarihi</dt><dd>{date(row.created_at)}</dd><dt>Belge alıcısı</dt><dd>{row.recipient_name || "Henüz girilmedi"}</dd><dt>Belge bilgileri</dt><dd>{missing ? "Eksik / müşteri onayı bekleniyor" : "Tamamlandı"}</dd><dt>WhatsApp paylaşımı</dt><dd>{shared ? `Personel gönderim onayı · ${date(shared.sent_at)} · Teslimat doğrulanmadı` : "Gönderim onayı kaydı yok (bağlantı oluşturulmuş olabilir)"}</dd><dt>VakıfBank Excel</dt><dd>{importedBank.length ? importedBank.map(entry => `${money(entry.amount)} · ${date(entry.occurred_at)} · Kursiyer bankada onaylandı, tahsilat ayrıca kontrol edilecek`).join(" | ") : "Banka hareketi belge talebine bağlanmadı"}</dd><dt>Ödeme kaydı</dt><dd>{row.payment_id ? (linked && isReceivedBankPayment(linked) ? `${money(linked.amount)} · ${date(linked.received_at)}` : "Bağlı ödeme kontrol edilmeli") : "SprintOS tahsilatı henüz eşleştirilmedi"}</dd><dt>Belge numarası</dt><dd>{row.document_number || "Henüz oluşturulmadı"}</dd><dt>Belge türü</dt><dd>{row.document_type === "e_smm" && !hasDocument ? "Eski e-SMM varsayımı · Belge türü doğrulanmalı" : row.document_type === "pending_classification" ? "Alıcı sorgusu sonrası belirlenecek" : row.document_type}</dd></dl>
-        <details className="recipient-details" open={Boolean(requestId)}>
-          <summary>Form bilgilerini göster</summary>
-          {row.customer_completed_at ? <dl>
-            <dt>Form gönderimi</dt><dd>{date(row.customer_completed_at)}</dd>
-            <dt>Alıcı türü</dt><dd>{row.recipient_type === "company" ? "Kurumsal" : row.recipient_type === "individual" ? "Bireysel" : "Belirtilmedi"}</dd>
-            <dt>Ad soyad / unvan</dt><dd>{row.recipient_name || "—"}</dd>
-            <dt>TCKN / VKN</dt><dd>{row.tax_identity_number || "—"}</dd>
-            <dt>Vergi dairesi</dt><dd>{row.tax_office || "—"}</dd>
-            <dt>Adres</dt><dd>{row.address || "—"}</dd>
-            <dt>İl / ilçe</dt><dd>{[row.city, row.district].filter(Boolean).join(" / ") || "—"}</dd>
-            <dt>Posta kodu</dt><dd>{row.postal_code || "—"}</dd>
-            <dt>E-posta</dt><dd>{row.email || "—"}</dd>
-            <dt>Telefon</dt><dd>{row.phone || "—"}</dd>
-            <dt>Form onayı</dt><dd>{row.customer_consent_at ? date(row.customer_consent_at) : "Onay kaydı yok"}</dd>
-          </dl> : <p>Müşteri formu henüz gönderilmedi.</p>}
-        </details>
+        <RecipientInfo fields={recipientFields(row)} open={Boolean(requestId)} />
         {row.payment_id && ["payment_received", "document_pending", "document_created", "document_sent"].includes(row.status) ?
           <Link href={`/odeme-bilgileri/belgeler/paylas/${row.id}`}>Veliye PDF paylaşımı</Link> : null}
         {!hasDocument && !["cancelled", "error"].includes(row.status) && Date.parse(row.expires_at) <= Date.now() ? <p className="warning">Müşteri bağlantısının süresi dolmuş. Gerekirse kursiyer dosyasından yeni bağlantı oluşturunuz.</p> : null}
