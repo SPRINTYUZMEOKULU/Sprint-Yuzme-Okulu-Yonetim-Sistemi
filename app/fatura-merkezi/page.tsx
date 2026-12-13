@@ -80,9 +80,9 @@ export default async function InvoiceCenter({searchParams}:{
     <nav aria-label="Fatura merkezi" className="invoice-tabs">
       <Link className={!issued?"active":""} aria-current={!issued?"page":undefined} href="/fatura-merkezi">Genel Bakış</Link>
       <Link className={issued?"active":""} aria-current={issued?"page":undefined} href="/fatura-merkezi?tab=issued">Gönderilen Belgeler</Link>
-      <Link href="/fatura-merkezi/esmm-hazirlik">e-SMM Hesap Hazırlığı</Link>
-      <Link href="/fatura-merkezi/banka">VakıfBank Hareketleri</Link>
-      <Link href="/odeme-bilgileri/belgeler">Belge ve Ödeme Takibi</Link>
+      <Link href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/esmm-hazirlik">e-SMM Hesap Hazırlığı</Link>
+      <Link href="/fatura-merkezi/banka">Tahsilat Eşleştirme</Link>
+      <Link href="/odeme-bilgileri/belgeler">Makbuzlar ve Ödeme Takibi</Link>
     </nav>
 
     {errors.length>0 ? <p className="invoice-error" role="alert">
@@ -101,7 +101,7 @@ export default async function InvoiceCenter({searchParams}:{
     <section className="invoice-notice" aria-labelledby="integration-status">
       <h2 id="integration-status">İşNet / NetteFatura bağlantı durumu</h2>
       <p><strong>Gerçek e-SMM kesimi henüz açık değil.</strong> 13 Kasım tarihli İşNet testinde SearchESMM ile belge bulundu ve PDF/XML çıktıları doğrulandı. İşNet 19 Kasım'da test e-SMM'nin <strong>tevkifat kodu XML şema doğrulaması nedeniyle hata aldığını</strong> bildirdi (kod <code>0</code> yerine üç rakamlı biçim gerekli). İstemci artık sıfır tevkifatta kod göndermiyor; yeni testin GİB kabulü ayrıca doğrulanmalıdır. Canlı geçiş için GİB kabulü alan test makbuzunun dosyaları ve canlı firma / sabit çıkış IP yetkisi doğrulanmalıdır. Daha önce e-SMM düzenlenmiş olması canlı web servis yetkisi yerine geçmez.</p>
-      <p>Banka Excel dosyası ve gönderildi işaretleri kesin tahsilat ya da GİB kabulü anlamına gelmez. İlk gerçek belge için mali müşavir tarafından hizmet ve vergi profili, yönetici tarafından tahsilat ve alıcı bilgileri doğrulanmalıdır. <Link href="/fatura-merkezi/esmm-hazirlik">e-SMM hazırlık ve kontrol ekranı</Link></p>
+      <p>Banka Excel dosyası ve gönderildi işaretleri kesin tahsilat ya da GİB kabulü anlamına gelmez. İlk gerçek belge için mali müşavir tarafından hizmet ve vergi profili, yönetici tarafından tahsilat ve alıcı bilgileri doğrulanmalıdır. <Link href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/esmm-hazirlik">e-SMM hazırlık ve kontrol ekranı</Link></p>
     </section>
 
     {!issued ? <section className="invoice-pending">
