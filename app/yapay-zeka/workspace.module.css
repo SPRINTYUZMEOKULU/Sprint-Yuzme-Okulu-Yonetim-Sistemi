@@ -162,3 +162,15 @@
 }
 .ownerLinks a svg { flex: none; color: #08777d; }
 .ownerLinks a::after { margin-left: auto; }
+
+.ownerLinks a:focus-visible, .toolMenu summary:focus-visible, .shortcutGrid button:focus-visible {
+  outline: 3px solid #08777d;
+  outline-offset: 2px;
+}
+.composer:focus-within { border-color:#08777d; box-shadow:0 0 0 2px #08777d33; }
+.composer textarea::placeholder { color:#52647a; opacity:1; }
+@media (max-width: 380px) {
+  .shortcutGrid button { overflow-wrap:anywhere; min-width:0; }
+  .chatWelcome { gap:6px; }
+  .workspaceHeader h1 { font-size:18px; }
+}
