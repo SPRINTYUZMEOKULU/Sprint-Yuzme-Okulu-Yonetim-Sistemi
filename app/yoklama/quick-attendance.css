@@ -180,12 +180,3 @@
   background-position: right center;
   background-size: 100% 100%, auto 100%;
 }
-
-@media (max-width: 480px) {
-  .qaStickyInner { grid-template-columns: auto minmax(0,1fr) auto; }
-  .qaStickyInner button { grid-column: 1 / -1; background: #067379; }
-  .qaSticky span { font-size: 12px; }
-}
-
-.qaRoot { padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px)); }
-body:has(.qaSticky) .liveNotificationToast { bottom: calc(144px + env(safe-area-inset-bottom, 0px)); }
