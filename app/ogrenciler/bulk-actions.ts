@@ -1,4 +1,5 @@
 "use server";
+import { readyAudience, readyText, brokenMessage } from "@/lib/messaging/ready-recipient";
 
 import { revalidatePath } from "next/cache";
 
@@ -755,10 +756,12 @@ export async function prepareBulkStudentMessage(input: BulkMessageInput) {
       };
     }
 
+    if (brokenMessage(body)) return { ok: false as const, message: "Mesajdaki bozuk karakteri (�) düzeltin.", preparedMessages };
     const now = new Date().toISOString();
     let count = 0;
 
     for (const student of students || []) {
+      const personalized = readyText(body, readyAudience(student));
       const recipient =
         cleanPhone(student.guardian_phone) || cleanPhone(student.phone) || null;
 
@@ -772,7 +775,7 @@ export async function prepareBulkStudentMessage(input: BulkMessageInput) {
         channel: "whatsapp",
         recipient,
         subject: input.subject || "Bilgilendirme",
-        message_body: body,
+        message_body: personalized,
         status: "prepared",
         prepared_by: profile.id,
         metadata: {
@@ -786,7 +789,7 @@ export async function prepareBulkStudentMessage(input: BulkMessageInput) {
         contact_type: input.templateKey,
         channel: "whatsapp",
         recipient_phone: recipient,
-        message_text: body,
+        message_text: personalized,
         status: "prepared",
         prepared_at: now,
       });
@@ -795,7 +798,7 @@ export async function prepareBulkStudentMessage(input: BulkMessageInput) {
         studentId: student.id,
         studentName,
         recipient,
-        message: body,
+        message: personalized,
       });
 
       count += 1;
