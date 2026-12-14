@@ -1,5 +1,6 @@
 "use client";
 
+import { Icons as SprintIcons } from "@/app/components/dashboard-icons";
 import { packageMatchesCourse } from "@/lib/registrations/course-type";
 import { formatDisplayDateTime, formatDisplayDate } from "@/lib/dates/display";
 import Link from "next/link";
@@ -539,7 +540,7 @@ export default function PreRegistrationCenter({
                     </div>
                   </div>
 
-                  <div className="preCardContact">
+                  <div className="preCardContact"><SprintIcons.users width={19} height={19} aria-hidden="true" />
                     <strong>
                       {student.guardian_name || "Yetişkin kayıt"}
                     </strong>
@@ -552,15 +553,15 @@ export default function PreRegistrationCenter({
 
                   <div className="preCardRoute">
                     <div>
-                      <span>Şube</span>
+                      <span><SprintIcons.branch width={19} height={19} aria-hidden="true" /> Şube</span>
                       <strong>{branch}</strong>
                     </div>
                     <div>
-                      <span>Grup</span>
+                      <span><SprintIcons.group width={19} height={19} aria-hidden="true" /> Grup</span>
                       <strong>{group}</strong>
                     </div>
                     <div>
-                      <span>Paket</span>
+                      <span><SprintIcons.package width={19} height={19} aria-hidden="true" /> Paket</span>
                       <strong>{pack}</strong>
                     </div>
                   </div>

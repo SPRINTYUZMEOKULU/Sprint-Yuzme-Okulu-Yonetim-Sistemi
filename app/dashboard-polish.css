@@ -472,3 +472,12 @@
   .dashboardContent .livePanelHead > a { min-height:44px; box-sizing:border-box; }
   
 }
+
+@media screen and (max-width: 740px) {
+.sprintHomeNotices .sprintHomeNoticeRow { grid-template-columns:36px minmax(0,1fr); padding:12px; align-items:start; gap:6px 10px; }
+  .sprintHomeNotices .sprintHomeNoticeRow small { display:block; overflow:visible; -webkit-line-clamp:unset; white-space:normal; line-height:1.45; }
+  .sprintHomeNoticeRow strong { overflow-wrap:anywhere; }
+  .sprintHomeNoticeRow .sprintHomeNoticeAction { grid-column:2; min-height:44px; justify-content:center; border-radius:10px; color:#07575d; background:#eaf6f8; }
+  .sprintHomeQuickGrid .sprintHomeShortcut { border-radius:12px; gap:8px; min-height:58px; font-size:14px; }
+  .dashboardContent .calendarItem span, .dashboardContent .branchList small { font-size:13px; white-space:normal; overflow-wrap:anywhere; }
+}

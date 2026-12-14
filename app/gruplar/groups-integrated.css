@@ -615,3 +615,12 @@
   line-height: 1.35;
 }
 .coachIdentity > * { min-width: 0; }
+
+@media screen and (max-width: 740px) {
+.integratedGroupsPage .integratedGroupHead { padding:10px; gap:10px; background:#eaf6f8; border-radius:11px; flex-wrap:wrap; }
+  .integratedGroupHead h4, .integratedGroupsPage .rosterStudentRow span { display:flex; align-items:center; gap:8px; font-size:14px; }
+  .rosterStudentRow svg, .integratedGroupHead svg { flex:none; color:#067579; }
+  .integratedGroupsPage .rosterStudentRow { min-height:44px; box-sizing:border-box; border:none; border-bottom:1px solid #dfebf3; border-radius:0; }
+  .integratedGroupsPage .rosterStudentRow small { max-width:36%; overflow-wrap:anywhere; white-space:normal; }
+  .integratedGroupsPage .coachIdentity strong { font-size:15px; }
+}

@@ -86,10 +86,10 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
     ? ["Veli şifremi nasıl yenilerim?", "Yoklama nerede?", "Gelişim raporunu nasıl görürüm?"]
     : ["Yoklamada öğrenci görünmüyor", ...(canManageCompensation ? ["Telafi bitiş tarihini nereden kontrol ederim?"] : []), ...(finance ? ["Dekontu nasıl eşleştiririm?"] : [])];
   const shortcuts = [
-    { label: "Vadesi gelenler", text: "Bu hafta ödemesi gerekenleri göster" },
-    { label: "Gelen ödemeler", text: "Bu hafta ödemesi gelenleri göster" },
-    { label: "Ders hakkı bitenler", text: "Ders hakkı bitenleri göster" },
-    { label: "Bugün başlayacaklar", text: "Bugün yeni başlayacak kursiyerler kimler?" },
+    { icon: Icons.clock, label: "Vadesi gelenler", text: "Bu hafta ödemesi gerekenleri göster" },
+    { icon: Icons.wallet, label: "Gelen ödemeler", text: "Bu hafta ödemesi gelenleri göster" },
+    { icon: Icons.levels, label: "Ders hakkı bitenler", text: "Ders hakkı bitenleri göster" },
+    { icon: Icons.calendar, label: "Bugün başlayacaklar", text: "Bugün yeni başlayacak kursiyerler kimler?" },
   ];
   const prompts = mode === "command" ? shortcuts.map(item => item.text) : mode === "guide" ? quickPrompts : examples[mode];
 
@@ -208,7 +208,7 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
     </div></details></div></header>}
     {mode === "command" && !submitted && <div className={styles.chatWelcome}><Icons.assistant width={23} height={23}/><div><strong>Bugün ne yapmak istersiniz?</strong><p>Bir liste isteyin, bir ekran açın veya antrenman planı hazırlatın.</p></div></div>}
     {mode === "command" && !submitted && <div className={styles.shortcutGrid} aria-label="Hızlı komutlar">
-        {shortcuts.map(item => <button key={item.label} disabled={pending} type="button" onClick={() => { void run(item.text); }}>{item.label}</button>)}
+        {shortcuts.map(item => <button key={item.label} disabled={pending} type="button" onClick={() => { void run(item.text); }}><item.icon width={18} height={18} aria-hidden="true"/><span>{item.label}</span></button>)}
       </div>}
     {mode === "command" && <details className={styles.shareEntry}><summary>Eğitmene liste gönder</summary>
       <div className={styles.suggestions}>{shortcuts.slice(2).map(item => <button key={item.label} type="button" disabled={pending} onClick={() => { void run(item.text, true); }}>{item.label}</button>)}</div>

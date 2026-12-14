@@ -9,3 +9,15 @@
   .cmTabs { flex-wrap:wrap; }
   .cmTabs .active { background:#066c70; color:white; }
 }
+
+@media screen and (max-width: 740px) {
+.cmShell .cmCardHead { display:grid; grid-template-columns:minmax(0,1fr); background:transparent; padding:0; }
+  .cmShell .cmCardHead h2 { padding:9px; background:#eaf6f8; border-radius:10px; margin:6px 0; }
+  .cmShell .cmCardHead p { display:flex; align-items:center; gap:8px; border-bottom:1px solid #e1ebf2; padding:10px 4px; font-size:14px; color:#173754; margin:0; }
+  .cmShell .cmCardHead p.cmMuted { overflow-wrap:anywhere; }
+  .cmShell .cmCard svg { flex:none; color:#087578; }
+  .cmShell .cmCardHead .compensationStatus { justify-self:start; }
+  .cmShell .cmCardLinks a { display:flex; align-items:center; justify-content:center; gap:8px; flex:1 1 180px; border:1px solid #c4dde7; background:#eef8fb; border-radius:10px; }
+  .cmShell .cmTabs button { min-height:44px; white-space:normal; }
+  .cmShell .compensationSource summary { padding-block:12px; }
+}

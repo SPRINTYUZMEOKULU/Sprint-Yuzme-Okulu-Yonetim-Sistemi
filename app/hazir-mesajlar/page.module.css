@@ -19,3 +19,14 @@
   .bubble { white-space:pre-wrap; }
   .tabs { flex-wrap:wrap; }
 }
+
+@media screen and (max-width: 740px) {
+.workspace .quickTemplates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); gap:7px; max-height:none; }
+  .workspace .quickTemplates button { text-align:left; padding:9px; border-radius:10px; line-height:1.35; font-size:14px; white-space:normal; overflow-wrap:anywhere; }
+  .workspace .quickTemplates button[aria-pressed=true] { color:white; background:#076e70; }
+  .workspace .person { gap:9px; padding:10px 6px; border-bottom:1px solid #dce9f2; flex-wrap:wrap; }
+  .workspace .person > div { min-width:0; flex:1 1 155px; overflow-wrap:anywhere; }
+  .workspace .person small { font-size:13px; white-space:normal; }
+  .workspace .textarea { font-size:16px; }
+  .workspace .queueActions button, .workspace .sendBox button { min-height:44px; white-space:normal; }
+}

@@ -1604,3 +1604,14 @@
   .preRegistrationTabs button.active { background:#066c70; color:white; }
   .preRegistrationTabs button.active span { background:#eaf6f8; color:#07575d; }
 }
+
+@media screen and (max-width: 740px) {
+.preRegistrationPage .preRegistrationCard .preCardRoute { display:grid; grid-template-columns:1fr; gap:0; }
+  .preRegistrationCard .preCardRoute > div { display:grid; grid-template-columns:95px minmax(0,1fr); align-items:center; padding:9px 4px; background:transparent; border:0; border-radius:0; border-bottom:1px solid #e2edf4; }
+  .preRegistrationCard .preCardRoute span { display:flex; gap:7px; align-items:center; color:#31516b; font-size:13px; margin:0; }
+  .preRegistrationCard .preCardRoute strong { font-size:14px; white-space:normal; overflow-wrap:anywhere; }
+  .preRegistrationCard .preCardContact { display:grid; grid-template-columns:22px minmax(0,1fr); gap:3px 8px; }
+  .preRegistrationCard .preCardContact span { grid-column:2; font-size:14px; }
+  .preRegistrationCard .preCardBottom strong { background:#eaf6f8; padding:12px; border-radius:9px; color:#07575d; }
+  .preRegistrationCard svg { color:#067578; }
+}
