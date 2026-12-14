@@ -1,5 +1,6 @@
 "use client";
 
+import { Icons as SprintIcons } from "@/app/components/dashboard-icons";
 import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
 
 import { reviewCollection } from "@/lib/payments/collection-review";
@@ -1353,7 +1354,7 @@ export default function PaymentsClient({
               >
                 <div className="paymentCardTop">
                   <div>
-                    <p>
+                    <p><SprintIcons.users width={19} height={19} aria-hidden="true" />
                       {student.student_number ||
                         "ÖĞRENCİ"}
                     </p>
@@ -1433,8 +1434,7 @@ export default function PaymentsClient({
 
                 <div className="paymentMoneyStrip">
                   <div>
-                    <span>
-                      Paket Ücreti
+                    <span><SprintIcons.package width={19} height={19} aria-hidden="true" /> Paket Ücreti
                     </span>
                     <strong>
                       {money(
@@ -1444,7 +1444,7 @@ export default function PaymentsClient({
                   </div>
 
                   <div className="received">
-                    <span>Alınan</span>
+                    <span><SprintIcons.wallet width={19} height={19} aria-hidden="true" /> Alınan</span>
                     <strong>
                       {money(
                         student.total_paid
@@ -1460,7 +1460,7 @@ export default function PaymentsClient({
                         : "remaining"
                     }
                   >
-                    <span>Kalan</span>
+                    <span><SprintIcons.clock width={19} height={19} aria-hidden="true" /> Kalan</span>
                     <strong>
                       {money(
                         student.remaining_payment
@@ -2921,6 +2921,19 @@ export default function PaymentsClient({
   .paymentMoneyStrip > div { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px; border:0; }
   .paymentMoneyStrip > div + div { border-top:1px solid #d7e4ec; }
   .paymentMoneyStrip strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+}
+
+@media screen and (max-width: 740px) {
+.paymentCardTop { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; }
+  .paymentCardTop .paymentStatusStack { grid-column:1; display:flex; flex-direction:row; flex-wrap:wrap; justify-content:flex-start; }
+  .paymentCardTop p {display:flex; align-items:center; gap:7px; color:#086668; font-size:13px;}
+  .paymentCardTop h3 { font-size:18px; line-height:1.25; overflow-wrap:anywhere; }
+  .paymentStudentCard .paymentMoneyStrip { border:1px solid #cfdeeb; border-radius:12px; background:#f6fafd; }
+  .paymentStudentCard .paymentMoneyStrip span { display:flex; gap:8px; align-items:center; font-size:14px; text-transform:none; color:#163657; }
+  .paymentStudentCard .paymentMoneyStrip strong { font-size:17px; text-align:right; }
+  .paymentActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .paymentActions button { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+  .paymentActions .primaryPaymentButton { grid-column:1/-1; background:#076e70; color:white; }
 }
 `}</style>
     </>

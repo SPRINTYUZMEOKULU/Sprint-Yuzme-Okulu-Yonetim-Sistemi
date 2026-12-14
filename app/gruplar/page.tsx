@@ -1,3 +1,4 @@
+import { Icons as SprintIcons } from "@/app/components/dashboard-icons";
 import { readSettings } from "@/lib/settings/server";
 import Link from "next/link";
 
@@ -656,7 +657,7 @@ export default async function GroupsPage({
                       {courseTypeLabel(group.course_type)}
                     </span>
 
-                    <h4>{groupLevel}</h4>
+                    <h4><SprintIcons.group width={19} height={19} aria-hidden="true" /> {groupLevel}</h4>
 
                     <p>
                       Bu seans içindeki eğitim grubu · eğitmen ve öğrenci
@@ -749,7 +750,7 @@ export default async function GroupsPage({
                                   href={`/ogrenciler/${student.id}`}
                                   className="rosterStudentRow"
                                 >
-                                  <span>{student.name}</span>
+                                  <span><SprintIcons.child width={19} height={19} aria-hidden="true" /> {student.name}</span>
                                   <small>{student.level}</small>
                                 </Link>
                               ))

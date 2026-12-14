@@ -164,3 +164,19 @@
   .approvalPage .statusTabs button.active { background:#066c70; color:white; }
   .approvalPage .statusTabs button.active span { color:#07575d; background:#eaf6f8; }
 }
+
+@media screen and (max-width: 740px) {
+.approvalPage .approvalRows { display:grid; gap:12px; }
+  .approvalPage .approvalRows .approvalRow { border:1px solid #cddfea; border-radius:14px; grid-template-columns:minmax(0,1fr) auto; background:white; }
+  .approvalPage .approvalRows .approvalRow.critical { border-left:4px solid #ce721c; }
+  .approvalPage .approvalRow[aria-pressed=true] { box-shadow:inset 0 0 0 2px #08777d; }
+  .approvalPage .approvalRow .rowIdentity { grid-column:1 / -1; background:#eaf6f8; border-radius:9px; padding:9px; }
+  .approvalPage .approvalRow .statusBadge { grid-row:2; }
+  .approvalPage .approvalRow .rowDate { grid-column:1/-1; text-align:left; font-size:13px; }
+  .approvalPage .approvalRow .requestPreview { display:grid; grid-column:1/-1; gap:9px; font-size:14px; line-height:1.45; overflow-wrap:anywhere; }
+  .requestPreview b { color:#39566e; margin-right:6px; }
+  .requestPreview strong { text-align:center; padding:11px; background:#edf8fa; border-radius:9px; color:#086263; }
+  .approvalPage .approvalDetail { scroll-margin-top:100px; }
+}
+
+@media (min-width:741px), print { .approvalPage .requestPreview { display:none; } }

@@ -585,13 +585,13 @@ export default function KasaClient({
               {filteredRows.map(
                 (row) => (
                   <tr key={row.id}>
-                    <td>
+                    <td data-label="Saat">
                       {dateTime(
                         row.received_at
                       )}
                     </td>
 
-                    <td>
+                    <td data-label="Öğrenci">
                       <strong>
                         {row.student_name}
                       </strong>
@@ -603,24 +603,24 @@ export default function KasaClient({
                       </small>
                     </td>
 
-                    <td>
+                    <td data-label="Tutar">
                       <strong>
                         {money(row.amount)}
                       </strong>
                     </td>
 
-                    <td>
+                    <td data-label="Yöntem">
                       {paymentMethodLabel(
                         row.payment_method
                       )}
                     </td>
 
-                    <td>
+                    <td data-label="Alan Personel">
                       {row.received_by_name ||
                         "—"}
                     </td>
 
-                    <td>
+                    <td data-label="Kasa Durumu">
                       <span
                         className={`cashBadge ${
                           row.cash_handover_status ||
@@ -633,7 +633,7 @@ export default function KasaClient({
                       </span>
                     </td>
 
-                    <td>
+                    <td data-label="Açıklama">
                       {row.cancelled_at ? (
                         <span className="cancelledText">
                           İptal:{" "}
@@ -646,7 +646,7 @@ export default function KasaClient({
                       )}
                     </td>
 
-                    <td>
+                    <td data-label="İşlem">
                       {row.cancelled_at ? (
                         <span>İptal Edildi</span>
                       ) : row.payment_method !==
@@ -957,6 +957,21 @@ export default function KasaClient({
   .cashSummaryCard { min-width:0; overflow-wrap:anywhere; line-height:1.4; }
   .approveButton { min-height:44px; box-sizing:border-box; }
   .responsiveTable { overflow-x:auto; }
+}
+
+@media screen and (max-width: 740px) {
+.cashCard .responsiveTable { overflow:visible; }
+  .responsiveTable table, .responsiveTable tbody { display:block; min-width:0; width:100%; }
+  .responsiveTable thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .responsiveTable tbody tr { display:grid; grid-template-columns:minmax(0,1fr); margin:12px 8px; border:1px solid #cddfea; border-radius:14px; padding:8px; background:white; }
+  .responsiveTable td[data-label] { display:grid; grid-template-columns: minmax(85px,34%) minmax(0,1fr); gap:6px; padding:9px 6px; align-items:center; font-size:14px; overflow-wrap:anywhere; white-space:normal; }
+  .responsiveTable td[data-label]::before { content:attr(data-label); color:#465f76; font-size:13px; font-weight:600; }
+  .responsiveTable td:nth-child(2) { order:-1; background:#eaf6f8; border-radius:9px; }
+  .responsiveTable td small { grid-column:2; color:#52647a; }
+  .responsiveTable td:nth-child(3) strong { font-size:17px; font-variant-numeric:tabular-nums; }
+  .responsiveTable td:last-child { border:0; }
+  .responsiveTable .cashBadge { white-space:normal; justify-self:start; }
+  .responsiveTable td button { min-height:44px; white-space:normal; }
 }
 `}</style>
     </>

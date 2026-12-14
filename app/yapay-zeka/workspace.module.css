@@ -174,3 +174,12 @@
   .chatWelcome { gap:6px; }
   .workspaceHeader h1 { font-size:18px; }
 }
+
+@media screen and (max-width: 740px) {
+.card .shortcutGrid button { display:flex; gap:6px; align-items:center; justify-content:flex-start; padding:8px; text-align:left; min-height:50px; background:#f5fafc; }
+  .shortcutGrid button svg { color:#067478; flex:none; }
+  .shortcutGrid button span { overflow-wrap:anywhere; min-width:0; }
+  .card .shareEntry summary { line-height:1.35; min-height:44px; box-sizing:border-box; padding:12px; }
+  .toolMenu[open] .modes { max-height:48dvh; overflow-y:auto; }
+  .chatHeaderActions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

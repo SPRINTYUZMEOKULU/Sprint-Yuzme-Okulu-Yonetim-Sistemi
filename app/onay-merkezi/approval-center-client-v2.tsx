@@ -520,6 +520,11 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
                           <span className="moduleBadge"><CategoryIcon category={request.category}/>{getRequestLabel(request)}</span>
                           <span className="rowDate">{formatDate(request.requested_at || request.created_at)}</span>
                           <span className={statusClass(request.status)}>{statusLabel(request.status)}</span>
+                          <span className="requestPreview">
+                            {request.requested_by_name && <span><b>Talep eden</b> {request.requested_by_name}</span>}
+                            {(request.reason || request.description) && <span><b>Gerekçe</b> {request.reason || request.description}</span>}
+                            <strong>{selectedRequest === request ? "Ayrıntılara git" : "İncele"} →</strong>
+                          </span>
                         </button>
                       </li>
                     );
