@@ -1,3 +1,5 @@
+import { paymentPresentation } from "@/lib/guardian/payment-summary";
+import { paymentMethodLabel } from "@/lib/guardian/payment-display";
 import { normalizeWeekday } from "@/lib/schedules/weekday";
 import { loadMessageTemplates } from "@/lib/messaging/settings-catalog";
 import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
@@ -1357,13 +1359,13 @@ export default async function StudentFile({
                 <strong>{money(payment.amount)}</strong>
 
                 <p>
-                  {payment.payment_method || "Ödeme"}
+                  {paymentMethodLabel(payment.payment_method)}
                   {payment.description ? ` • ${payment.description}` : ""}
                 </p>
               </div>
 
               <span>
-                {payment.payment_status} • {fmt(payment.received_at)}
+                {paymentPresentation(payment.cancelled_at ? "cancelled" : payment.payment_status).label} • {fmt(payment.received_at)}
               </span>
             </article>
           ))}
