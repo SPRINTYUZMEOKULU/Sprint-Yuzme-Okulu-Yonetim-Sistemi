@@ -15,3 +15,11 @@
  .sprint-forms article>a{padding:9px 4px;font-weight:650}
  .sprint-forms .recipient-info summary{padding:4px 0}
 }
+
+.form-select-row{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;gap:6px}
+.form-select-row>input{width:19px;height:19px;margin-top:18px;accent-color:#087570}
+.form-selected{padding:12px;border-radius:12px;border:1px solid #a5ccca;background:#eef8f7}
+.form-selected>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.form-selected button{min-height:44px;border:1px solid #abc7cf;background:white;color:#18445a;border-radius:8px;padding:8px 12px;cursor:pointer}
+.form-selected button:first-of-type{background:#086f69;color:white}
+.form-selected li{padding:6px 0}
