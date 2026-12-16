@@ -988,7 +988,7 @@ export default async function StudentFile({
                 data-open-file-tab={
                   alert.target.startsWith("/") ? undefined : alert.target === "genel-bilgiler"
                     ? "general"
-                    : alert.target === "kurs-kaydi"
+                    : alert.target === "odeme" ? "finance" : alert.target === "kurs-kaydi"
                       ? "registration"
                       : "lessons"
                 }

@@ -335,7 +335,7 @@ export async function GET() {
   }
   const dueStudentCount = new Set(dueItems.map(item => item.studentId)).size;
   const dueTotal = dueItems.reduce((sum, item) => sum + item.amount, 0);
-  const duePreview = Array.from(new Map(dueItems.map(item => [item.studentId, {studentId:item.studentId,name:item.name}])).values()).slice(0, 3);
+  const duePreview = Array.from(new Map(dueItems.map(item => [item.studentId, {studentId:item.studentId,name:item.name}])).values());
 
   return NextResponse.json({
     ok: true,

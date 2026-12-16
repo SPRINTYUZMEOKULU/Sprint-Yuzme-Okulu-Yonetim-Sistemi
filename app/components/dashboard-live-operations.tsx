@@ -268,16 +268,15 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
           <div className="livePanelHead"><h3>Yapılacak İşlemler <small className="sprintHomeActionCount">{actionCount}</small></h3><Link href="/bildirimler">Bildirim Merkezi <Icons.arrow /></Link></div>
           <div className="priorityRows">
             {data.paymentDue?.available && (
-              <Link href="/odemeler" className="priorityRow">
-                <i><Icons.wallet /></i>
-                <div>
-                  <strong>Vadesi Gelen Ödemeler</strong>
-                  <span>{data.paymentDue.count > 0
-                    ? `${data.paymentDue.preview.map(item => item.name).join(", ")}${data.paymentDue.count > data.paymentDue.preview.length ? ` ve ${data.paymentDue.count - data.paymentDue.preview.length} kişi daha` : ""} · ${data.paymentDue.total.toLocaleString("tr-TR", { style: "currency", currency: "TRY" })} · Vade bugün`
-                    : "Bugün vadesi gelen ödeme yok"}</span>
-                </div>
-                <b>Aç <Icons.arrow /></b>
-              </Link>
+              <details className="sprintHomeDetails">
+                <summary><Icons.wallet /> Vadesi Gelen Ödemeler · {data.paymentDue.count} kişi · {data.paymentDue.total.toLocaleString("tr-TR", {style:"currency", currency:"TRY"})}</summary>
+                {data.paymentDue.preview.map(person => (
+                  <Link className="priorityRow" key={person.studentId} href={`/ogrenciler/${person.studentId}?payment=history#odeme`}>
+                    <strong>{person.name}</strong><b>Ödemeyi aç <Icons.arrow /></b>
+                  </Link>
+                ))}
+                {!data.paymentDue.count && <p>Bugün vadesi gelen ödeme yok.</p>}
+              </details>
             )}
             <Link href="/baslayacak-kursiyerler?filter=today#kursiyer-listesi" className="priorityRow">
               <i><Icons.calendar /></i>
@@ -285,11 +284,15 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
               <b>Aç <Icons.arrow /></b>
             </Link>
             {data.registrationFollowups && (
-              <Link href="/kayit-yenilemeleri" className="priorityRow">
-                <i><Icons.note /></i>
-                <div><strong>Kayıt Yenilemeleri</strong><span>{data.registrationFollowups.endingToday.length} kayıt bugün bitiyor</span></div>
-                <b>Aç <Icons.arrow /></b>
-              </Link>
+              <details className="sprintHomeDetails">
+                <summary><Icons.note /> Kayıt Yenilemeleri · {data.registrationFollowups.endingToday.length} kayıt bugün bitiyor</summary>
+                {data.registrationFollowups.endingToday.map(person => (
+                  <Link className="priorityRow" key={person.studentId} href={`/ogrenciler/${person.studentId}?bulkRenewal=1`}>
+                    <strong>{person.name}</strong><b>Yenilemeyi aç <Icons.arrow /></b>
+                  </Link>
+                ))}
+                <Link href="/kayit-yenilemeleri">Tüm yenilemeler</Link>
+              </details>
             )}
             {canManageCompensation && (
               <Link href="/telafi-yonetimi" className="priorityRow">
