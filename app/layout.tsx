@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import "./globals.css";
 import "./components/navigation-brand.css";
+import "./components/sprint-mobile.css";
 import "./components/permission-ui-guard.css";
 
 import PortalOpeningRecovery from "./components/portal-opening-recovery";
@@ -47,7 +48,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  width: "device-width", initialScale: 1, maximumScale: 1, viewportFit: "cover", themeColor: "#03132f",
+  width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#03132f",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

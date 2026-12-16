@@ -9,7 +9,8 @@ import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import { filterEffectivelyActiveSchedules } from "@/lib/schedules/effective";
-import { isScheduleOnDate, scheduleWeekdaysForDate, weekdayForDate } from "@/lib/schedules/weekday";
+import { awaitingEnrollmentStart, nextRegisteredLesson } from "@/lib/enrollment/starting";
+import { scheduleWeekdaysForDate, weekdayForDate } from "@/lib/schedules/weekday";
 
 export const dynamic = "force-dynamic";
 
@@ -53,13 +54,14 @@ export async function GET() {
 
   let studentFollowupQuery=supabase.from("alerts").select("id,title,description,action_url,created_at").eq("organization_id",profile.organization_id).eq("alert_type","attendance_reminder").eq("source_table","student_notes").in("status",["open","in_progress"]).order("created_at",{ascending:false}).limit(20);
   if(profile.role==="coach"&&!profile.is_super_user)studentFollowupQuery=studentFollowupQuery.eq("assigned_to",profile.id);
-  const [branchesResult, groupsResult, schedulesResult, enrollmentsResult, attendanceResult, attendanceEverResult, transferStartedResult, studentsResult, approvalsResult, cashResult, alertsResult, preregResult, celebrationsResult, membershipsResult, compensationResult, reminderNotesResult, studentFollowupsResult, lessonApprovalsResult] = await Promise.all([
+  const [branchesResult, groupsResult, schedulesResult, enrollmentsResult, attendanceResult, attendanceEverResult, transferStartedResult, studentsResult, approvalsResult, cashResult, alertsResult, preregResult, celebrationsResult, membershipsResult, compensationResult, reminderNotesResult, studentFollowupsResult, lessonApprovalsResult, startPeriodsResult] = await Promise.all([
     supabase.from("branches").select("id,name,is_active").eq("organization_id", profile.organization_id).eq("is_active", true),
     supabase.from("training_groups").select("id,branch_id,name,is_active").eq("organization_id", profile.organization_id).eq("is_active", true),
     supabase.from("lesson_schedules").select("id,branch_id,group_id,coach_id,weekday,start_time,end_time,is_active").eq("organization_id", profile.organization_id).in("weekday", scheduleWeekdaysForDate(today.iso)).eq("is_active", true).order("start_time"),
     supabase.from("student_enrollments").select("id,student_id,branch_id,group_id,start_date,planned_end_date,payment_due_date,created_at,updated_at,lesson_weekdays,total_lessons,used_lessons,status,start_confirmation_required,actual_started_at,freeze_start_date,freeze_resume_date,freeze_restart_pending").eq("organization_id", profile.organization_id).eq("status", "active").order("created_at", { ascending: false }),
     supabase.from("attendance_records").select("id,student_id,group_id,schedule_id,status,lesson_date,coach_note").eq("organization_id", profile.organization_id).eq("lesson_date", today.iso),
-    supabase.from("attendance_records").select("student_id").eq("organization_id", profile.organization_id),
+    supabase.from("attendance_records").select("student_id,enrollment_id,lesson_date,status")
+      .eq("organization_id", profile.organization_id).in("status", ["present", "absent", "excused"]),
     supabase.from("student_activity_logs").select("student_id").eq("organization_id", profile.organization_id).eq("activity_type", "legacy_transfer_manager_confirmed"),
     supabase.from("students").select("id,first_name,last_name,birth_date,phone,guardian_phone,guardian_name,branch_id,status").eq("organization_id", profile.organization_id).eq("is_deleted", false),
     supabase.from("approval_requests").select("id", { count: "exact", head: true }).eq("organization_id", profile.organization_id).eq("status", "pending"),
@@ -74,6 +76,11 @@ export async function GET() {
       .like("description", `${today.iso} · %`).order("created_at", { ascending: false }),
     studentFollowupQuery,
     supabase.from("lesson_adjustment_requests").select("id",{count:"exact",head:true}).eq("organization_id",profile.organization_id).eq("status","pending"),
+    // Scheduled renewals belong to the starting list, never to the active attendance roster.
+    supabase.from("student_enrollments")
+      .select("id,status,lesson_weekdays,student_id,group_id,start_date,created_at,start_confirmation_required,actual_started_at")
+      .eq("organization_id", profile.organization_id).in("status", ["active", "scheduled"])
+      .order("created_at", { ascending: false }),
   ]);
 
   const pastStart = historyStart(today.iso);
@@ -138,7 +145,13 @@ export async function GET() {
 
   const branchMap = new Map(branches.map((row) => [row.id, row.name]));
   const groupMap = new Map(groups.map((row) => [row.id, row.name]));
-  const attendedEver = new Set((attendanceEverResult.data || []).map((row: any) => String(row.student_id)).filter(Boolean));
+  const attendanceByStudent = new Map<string, NonNullable<typeof attendanceEverResult.data>>();
+  for (const row of attendanceEverResult.data || []) {
+    const key = String(row.student_id);
+    const records = attendanceByStudent.get(key) ?? [];
+    records.push(row);
+    attendanceByStudent.set(key, records);
+  }
   const transferStarted = new Set((transferStartedResult.data || []).map((row: any) => String(row.student_id)).filter(Boolean));
   const latestEnrollmentByStudent = new Map<string, any>();
 
@@ -255,17 +268,26 @@ export async function GET() {
     scheduleByGroup.set(groupId, rows);
   }
 
-  const todayStartingStudents = students.filter((student) => {
+  const startsAvailable = !startPeriodsResult.error && !attendanceEverResult.error && !transferStartedResult.error;
+  const startPeriods = new Map<string, NonNullable<typeof startPeriodsResult.data>[number]>();
+  for (const period of startPeriodsResult.data ?? []) {
+    const key = String(period.student_id);
+    if (!startPeriods.has(key)) startPeriods.set(key, period);
+  }
+  const beginningToday: Array<{studentId:string;name:string}> = [];
+  for (const student of startsAvailable ? students : []) {
     const studentId = String(student.id);
-    const enrollment = latestEnrollmentByStudent.get(studentId);
-    if (!enrollment?.group_id || enrollment.actual_started_at) return false;
-    if (!enrollment.start_confirmation_required && (attendedEver.has(studentId) || transferStarted.has(studentId))) return false;
-    if (enrollment.start_date && String(enrollment.start_date) > today.iso) return false;
-
-    return (scheduleByGroup.get(String(enrollment.group_id)) || []).some(
-      (schedule) => isScheduleOnDate(Number(schedule.weekday), today.iso),
-    );
-  }).length;
+    const period = startPeriods.get(studentId);
+    if (!period?.group_id || (period.start_date && period.start_date > today.iso)) continue;
+    if (!awaitingEnrollmentStart(period, today.iso, attendanceByStudent.get(studentId) ?? [], transferStarted.has(studentId))) continue;
+    const slots = scheduleByGroup.get(String(period.group_id));
+    if (!slots?.length) continue;
+    const next = nextRegisteredLesson(slots, period.start_date, today.iso, period.lesson_weekdays);
+    if (next?.date === today.iso) {
+      beginningToday.push({studentId, name: [student.first_name, student.last_name].filter(Boolean).join(" ")});
+    }
+  }
+  const todayStartingStudents = beginningToday.length;
 
   const history = partitionAttendance(historyAvailable ? pastAttendance({today:today.iso,
       schedules:filterEffectivelyActiveSchedules(historySchedules.data||[],branches,groups),
@@ -306,12 +328,10 @@ export async function GET() {
     .filter(student => student.status === "active")
     .map(student => [String(student.id), [student.first_name, student.last_name].filter(Boolean).join(" ")]));
   const endingToday: Array<{studentId:string;name:string}> = [];
-  const beginningToday: Array<{studentId:string;name:string}> = [];
   for (const [studentId, enrollment] of latestEnrollmentByStudent) {
     const name = activeStudentNames.get(studentId);
     if (!name) continue;
     if (enrollment.planned_end_date === today.iso) endingToday.push({studentId,name});
-    if (enrollment.start_date === today.iso && !enrollment.actual_started_at) beginningToday.push({studentId,name});
   }
   const manualDueReview: Array<{studentId:string;name:string}> = [];
   const dueStudentCount = new Set(dueItems.map(item => item.studentId)).size;
@@ -320,12 +340,15 @@ export async function GET() {
 
   return NextResponse.json({
     ok: true,
+    startsAvailable,
+    incompleteTasks: Boolean(approvalsResult.error || lessonApprovalsResult.error || cashResult.error ||
+      alertsResult.error || preregResult.error || studentFollowupsResult.error),
     date: today.iso,
     sessions,
     studentFollowups: {available:!studentFollowupsResult.error,items:studentFollowupsResult.data||[]},
     cancellationMessagesAvailable: !cancellationMessagesResult.error,
     birthdays,
-    paymentDue: {available:paymentDueAvailable,count:dueStudentCount,total:dueTotal,preview:duePreview},
+    paymentDue: {failed:canViewFinance && !paymentDueAvailable,available:paymentDueAvailable,count:dueStudentCount,total:dueTotal,preview:duePreview},
     registrationFollowups: canViewFinance ? {endingToday,beginningToday,manualDueReview} : null,
     pastAttendance: history.pending,
     closedPastAttendance: history.closed,
