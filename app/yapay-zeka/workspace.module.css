@@ -183,3 +183,10 @@
   .toolMenu[open] .modes { max-height:48dvh; overflow-y:auto; }
   .chatHeaderActions { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+@media(max-width:740px){
+  .page .grid{align-content:start;gap:8px}
+  .ownerLinks a{justify-content:flex-start;padding:6px 10px}
+  .card .workspaceHeader h1{font-size:clamp(16px,4.5vw,20px);line-height:1.15}
+  .card .shortcutGrid button{min-height:44px}
+}
