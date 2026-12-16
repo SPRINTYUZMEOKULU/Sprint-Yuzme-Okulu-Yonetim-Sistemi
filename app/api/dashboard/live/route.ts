@@ -283,7 +283,7 @@ export async function GET() {
         .eq("organization_id", profile.organization_id).eq("due_date", today.iso)
         .in("status", ["pending","partial","overdue"]).limit(500),
       supabase.from("student_financial_obligations")
-        .select("id,student_id,enrollment_id,obligation_type,amount,paid_amount,status")
+        .select("id,student_id,enrollment_id,obligation_type,title,amount,paid_amount,status")
         .eq("organization_id", profile.organization_id).eq("due_date", today.iso)
         .not("status","in","(paid,cancelled)").limit(500),
     ]);
