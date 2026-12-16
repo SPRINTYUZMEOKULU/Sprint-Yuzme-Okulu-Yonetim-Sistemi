@@ -40,6 +40,7 @@ type ScheduleOption = {
 };
 
 type Props = {
+  initialTab?: FileTab;
   noteCount?: number;
   student: {
     id: string;
@@ -173,6 +174,7 @@ function FileIcon({ name }: { name: FileIconName }) {
 }
 
 export default function StudentFileOperations({
+  initialTab = "general",
   student,
   guardianCenterHref,
   noteCount,
@@ -274,7 +276,12 @@ export default function StudentFileOperations({
 
   const [deleteReason, setDeleteReason] = useState("");
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
-  const [activeTab, setActiveTab] = useState<FileTab>("general");
+  const [activeTab, setActiveTab] = useState<FileTab>(initialTab);
+
+  useEffect(() => {
+    const id = initialTab === "finance" ? "odeme" : initialTab === "registration" ? "kurs-kaydi" : null;
+    if (id) document.getElementById(id)?.scrollIntoView({block:"start"});
+  }, [initialTab]);
 
   useEffect(() => {
     document.querySelector<HTMLElement>(".studentFilePage")?.setAttribute(
