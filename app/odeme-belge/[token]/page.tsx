@@ -6,6 +6,13 @@ import { DocumentDetailsToggle } from "./document-details-toggle";
 import "./style.css";
 import { publicDocumentState } from "@/lib/payments/document-state";
 
+export const metadata = {
+  title: "Güvenli Ödeme ve Belge Formu",
+  description: "Sprint Yüzme Okulu ödeme ve belge bilgileri formu.",
+  openGraph: { title: "Sprint Yüzme Okulu · Güvenli Ödeme", description: "Belge bilgilerinizi tamamlayın ve banka ödeme bilgilerine ulaşın." },
+  robots: { index: false, follow: false },
+};
+
 export const dynamic = "force-dynamic";
 
 const IBAN = "TR14 0001 5001 5800 7357 4815 06";
