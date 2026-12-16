@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 
+const publicPaymentOrigin = "https://panel.larayuzmekursu.com";
+
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -54,9 +56,9 @@ export async function POST(request: Request) {
       Math.round(Number(row.expected_amount) * 100) === Math.round(expectedAmount * 100))
   );
   if (matching) {
-    const origin = new URL(request.url).origin;
+
     return NextResponse.json({
-      url: `${origin}/odeme-belge/${matching.public_token}`,
+      url: `${publicPaymentOrigin}/odeme-belge/${matching.public_token}`,
       requestId: matching.id,
       expiresAt: matching.expires_at,
       reused: true,
@@ -76,6 +78,5 @@ export async function POST(request: Request) {
   }).select("id,public_token,expires_at").single();
   if (error || !row) return NextResponse.json({ message: "Güvenli ödeme bağlantısı oluşturulamadı." }, { status: 500 });
 
-  const origin = new URL(request.url).origin;
-  return NextResponse.json({ url: `${origin}/odeme-belge/${row.public_token}`, requestId: row.id, expiresAt: row.expires_at });
+  return NextResponse.json({ url: `${publicPaymentOrigin}/odeme-belge/${row.public_token}`, requestId: row.id, expiresAt: row.expires_at });
 }
