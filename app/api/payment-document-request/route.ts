@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 
-const publicPaymentOrigin = "https://panel.larayuzmekursu.com";
+const publicPaymentOrigin = "https://kayit.sprintyuzmekursu.com";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
