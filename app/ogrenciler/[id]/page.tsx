@@ -1357,13 +1357,13 @@ export default async function StudentFile({
                 <strong>{money(payment.amount)}</strong>
 
                 <p>
-                  {payment.payment_method || "Ödeme"}
+                  {({ bank_transfer: "Havale / EFT", cash: "Nakit", credit_card: "Kredi kartı", card: "Kart" } as Record<string, string>)[String(payment.payment_method)] || payment.payment_method || "Ödeme"}
                   {payment.description ? ` • ${payment.description}` : ""}
                 </p>
               </div>
 
               <span>
-                {payment.payment_status} • {fmt(payment.received_at)}
+                {({ received: "Tahsil edildi", pending: "Bekliyor", cancelled: "İptal edildi", refunded: "İade edildi" } as Record<string, string>)[String(payment.payment_status)] || payment.payment_status} • {fmt(payment.received_at)}
               </span>
             </article>
           ))}
