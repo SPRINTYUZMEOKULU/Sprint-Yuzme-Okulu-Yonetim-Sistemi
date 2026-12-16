@@ -83,6 +83,8 @@ export type PaymentStudent = {
   makeup_dates: string[];
   completed_makeups: number;
   renewal_planned: boolean;
+  extra_debt: number;
+  renewal_balance: {price:number; paid:number; remaining:number} | null;
   renewal_start: string | null;
 
   due_date: string | null;
@@ -125,6 +127,7 @@ type MessageType =
   | "payment_overdue"
   | "renewal"
   | "renewal_payment"
+  | "period_summary"
   | "payment_received";
 
 type PaymentMethod =
@@ -314,6 +317,7 @@ function paymentDueThisWeek(student: PaymentStudent) {
 function suggestedMessage(
   student: PaymentStudent
 ): MessageType {
+  if (student.renewal_planned || student.extra_debt > 0 || !student.enrollment_id) return "period_summary";
   const renewal = renewalSoon(student);
   const hasDebt = student.remaining_payment > 0;
 
@@ -334,7 +338,7 @@ function suggestedMessage(
   if (renewal) return "renewal";
   if (hasDebt) return "payment_reminder";
 
-  return "payment_received";
+  return student.total_paid > 0 && student.package_price > 0 ? "payment_received" : "period_summary";
 }
 
 function messageLabel(type: MessageType) {
@@ -351,6 +355,7 @@ function messageLabel(type: MessageType) {
       return "Kayıt Yenileme";
     case "renewal_payment":
       return "Kayıt Yenileme + Ödeme";
+    case "period_summary": return "Dönem ve ödeme özeti";
     case "payment_received":
       return "Ödeme Alındı";
     default:
@@ -369,6 +374,19 @@ function buildMessage(
       : requestedType;
 
   const name = studentName(student);
+  const next = student.renewal_balance;
+  if (type === "period_summary" || (student.renewal_planned && ["renewal", "renewal_payment"].includes(type)) ||
+      (type === "payment_received" && (!student.total_paid || !student.package_price || student.remaining_payment > 0)) ||
+      (["payment_reminder","payment_due","payment_overdue","renewal_payment"].includes(type) && !student.remaining_payment)) {
+    return [
+      "*SPRİNT YÜZME KURSU*",
+      `Sayın ${student.is_adult ? name : (student.guardian_name || "Velimiz")},`,
+      `${name} için dönem ve ödeme özeti`,
+      student.enrollment_id ? `Mevcut dönem · Kalan ders ${student.normal_remaining} · Telafi hakkı ${student.compensation_remaining} · Paket bakiyesi ${money(student.remaining_payment)}` : "Aktif dönem bulunmuyor.",
+      next ? `Planlanan dönem · Başlangıç ${formatDate(student.renewal_start)} · Tahsil edilen ${money(next.paid)} · ${next.price > 0 ? "Kalan " + money(next.remaining) : "Ücret tanımlanmamış"}` : null,
+      student.extra_debt > 0 ? `Ek borç · ${money(student.extra_debt)}` : null,
+    ].filter(Boolean).join("\n\n");
+  }
   const saved = type === "renewal" ? messageBodies.renewal
     : ["payment_reminder", "payment_due", "payment_overdue"].includes(type) ? messageBodies.payment : undefined;
   if (saved) return renderSprintMessage(saved, {
@@ -407,10 +425,6 @@ function buildMessage(
       `💰 *Mevcut Dönem Kalan Ödeme:* ${money(
         student.remaining_payment
       )}\n` +
-      `🔄 *Yeni Dönem:* ${packageName}\n` +
-      `💳 *Yeni Dönem Kayıt Ücreti:* ${money(
-        student.package_price
-      )}\n\n` +
       `Ders planlamasının kesintiye uğramaması için kayıt yenileme ve mevcut dönem ödeme işlemlerinin tamamlanmasını rica ederiz.` +
       footer
     );
@@ -425,10 +439,6 @@ function buildMessage(
       `🏊 *Mevcut Paket:* ${packageName}\n` +
       `⏳ *Kalan Ders:* ${student.remaining_lessons}\n` +
       `📅 *Planlanan Kayıt Bitişi:* ${formatDate(student.end_date)}\n\n` +
-      `🔄 *Yeni Dönem:* ${packageName}\n` +
-      `💳 *Yeni Dönem Kayıt Ücreti:* ${money(
-        student.package_price
-      )}\n\n` +
       `Ders programının kesintiye uğramaması için kayıt yenileme işleminizi zamanında tamamlamanızı rica ederiz.` +
       footer
     );
@@ -1331,14 +1341,14 @@ export default function PaymentsClient({
               );
 
             const paymentStatus =
-              student.package_price <= 0
+              !student.enrollment_id ? "Aktif dönem yok" : student.package_price <= 0
                 ? "Paket Ücreti Tanımsız"
                 : student.total_paid <= 0
                 ? "Ödeme Yapılmadı"
                 : student.remaining_payment >
                     0
                 ? "Kısmi Ödeme"
-                : "Ödeme Tamamlandı";
+                : "Mevcut paket ödendi";
 
             return (
               <article
@@ -1545,7 +1555,11 @@ export default function PaymentsClient({
                   {student.compensation_remaining > student.makeup_dates.length && <span>Tarih bekleyen telafi · {student.compensation_remaining - student.makeup_dates.length}</span>}
                   {student.completed_makeups > 0 && <span>Tamamlanan telafi · {student.completed_makeups}</span>}
                   {student.normal_end_date && student.normal_end_date !== student.end_date && <span>Normal bitiş · {formatDate(student.normal_end_date)}</span>}
-                  {student.renewal_planned && <strong>Yeni dönem planlandı{student.renewal_start ? " · " + formatDate(student.renewal_start) : ""}</strong>}
+                  {student.renewal_balance && <>
+                    <strong>Planlanan dönem · {formatDate(student.renewal_start)}</strong>
+                    <span>{student.renewal_balance.price > 0 ? `Ücret ${money(student.renewal_balance.price)} · Alınan ${money(student.renewal_balance.paid)} · Kalan ${money(student.renewal_balance.remaining)}` : "Ücret belirlenmedi"}</span>
+                  </>}
+                  {student.extra_debt > 0 && <strong>Ek borç · {money(student.extra_debt)}</strong>}
                 </section>
 
                 <div className="paymentSuggestion">
@@ -2082,6 +2096,7 @@ export default function PaymentsClient({
                   Kayıt Yenileme + Ödeme
                 </option>
 
+                <option value="period_summary">Dönem ve ödeme özeti</option>
                 <option value="payment_received">
                   Ödeme Alındı
                 </option>
@@ -2124,7 +2139,7 @@ export default function PaymentsClient({
 
               <div>
                 <span>
-                  Yeni Dönem Ücreti
+                  Mevcut Dönem Ücreti
                 </span>
 
                 <strong>
