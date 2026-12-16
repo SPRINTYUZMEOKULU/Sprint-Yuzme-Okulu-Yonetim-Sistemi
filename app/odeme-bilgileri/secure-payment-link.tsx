@@ -78,7 +78,7 @@ export default function SecurePaymentLink({ studentId, studentName, phoneCandida
       const greeting = name ? `Sayın ${name},` : contact?.role === "guardian" ? "Değerli velimiz," : "Merhaba,";
       const subject = student && contact?.role !== "student" ? `*${student}* için hazırlanan ödeme formuna aşağıdaki bağlantıdan ulaşabilirsiniz.` : "Size özel ödeme formuna aşağıdaki bağlantıdan ulaşabilirsiniz.";
       const message = [
-        "*SPRİNT YÜZME OKULU*",
+        "*SPRİNT YÜZME KURSU*",
         greeting,
         subject,
         "Belge bilgilerinizi tamamladığınızda VakıfBank IBAN ve QR ödeme bilgileri açılacaktır.",
