@@ -751,7 +751,7 @@ export default async function StudentFile({
 
   const registrationPending = ["pre_registration", "waiting_payment", "waiting_approval"].includes(student.status || "") && !enrollment;
   const smartAlerts = [
-    renewal ? {tone: "info", title: "Yeni kayıt yapıldı", description: `${fmtDate(renewal.startDate)} – ${fmtDate(renewal.endDate)} · ${renewal.lessons} ders. Mevcut dönem tamamlandıktan sonra yeni kayıttan devam edilecek.`, target: "kurs-kaydi"} : null,
+    renewal ? {tone: "info", title: "Yeni kayıt yapıldı", description: `${fmtDate(renewal.startDate)} – ${fmtDate(renewal.endDate)} · ${renewal.lessons} ders. Yeni dönemin planlanan başlangıcı ${fmtDate(renewal.startDate)}.`, target: "kurs-kaydi"} : null,
     registrationPending
       ? {
           tone: "warning",
@@ -768,7 +768,7 @@ export default async function StudentFile({
             `Açık borç ${money(debt.totalDebt)}`,
             debt.packageDebt > 0 && debt.extraDebt > 0
               ? `Paket ${money(debt.packageDebt)} · Ek borç ${money(debt.extraDebt)}`
-              : debt.extraDebt > 0 ? "Ek borç" : "Paket borcu",
+              : debt.extraDebt > 0 ? "Ek borç" : financeEnrollment?.source === "scheduled" ? "Planlanan dönemin paket borcu" : "Mevcut dönemin paket borcu",
             debt.dueDate ? `Vade ${fmtDate(debt.dueDate)}` : "Vade belirlenmedi",
           ].join(" · "),
           target: "odeme",
