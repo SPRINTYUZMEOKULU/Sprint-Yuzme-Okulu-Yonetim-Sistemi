@@ -768,7 +768,7 @@ export default function PaymentsClient({
       case "finished":
         result = result.filter(
           (student) =>
-            student.remaining_lessons <= 0
+            Boolean(student.enrollment_id) && !student.renewal_planned && student.remaining_lessons <= 0
         );
         break;
 
@@ -1389,49 +1389,6 @@ export default function PaymentsClient({
                   </div>
                 </div>
 
-                <div className="paymentPackageBox">
-                  <div>
-                    <span>
-                      Aktif Paket
-                    </span>
-                    <strong>
-                      {student.package_name ||
-                        "—"}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>Toplam kalan ders</span>
-                    <strong>
-                      {
-                        student.remaining_lessons
-                      }
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>
-                      {student.normal_end_date !== student.end_date ? "Telafi dahil bitiş" : "Kayıt Bitişi"}
-                    </span>
-                    <strong>
-                      {formatDate(
-                        student.end_date
-                      )}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>
-                      Ödeme Vadesi
-                    </span>
-                    <strong>
-                      {formatDate(
-                        student.due_date
-                      )}
-                    </strong>
-                  </div>
-                </div>
-
                 <div className="paymentMoneyStrip">
                   <div>
                     <span><SprintIcons.package width={19} height={19} aria-hidden="true" /> Paket Ücreti
@@ -1469,50 +1426,15 @@ export default function PaymentsClient({
                   </div>
                 </div>
 
-                <section aria-label="Dönem dersleri" style={{display:"grid", gap:6, padding:14, background:"#eef6ff", borderRadius:14, color:"#173861", fontSize:15}}>
-                  <strong>Normal kalan {student.normal_remaining} · Telafi hakkı {student.compensation_remaining}</strong>
-                  {student.makeup_dates.length > 0 && <span>Planlanan telafi · {student.makeup_dates.map(date => formatDate(date)).join(", ")}</span>}
-                  {student.compensation_remaining > student.makeup_dates.length && <span>Tarih bekleyen telafi · {student.compensation_remaining - student.makeup_dates.length}</span>}
-                  {student.completed_makeups > 0 && <span>Tamamlanan telafi · {student.completed_makeups}</span>}
-                  {student.normal_end_date && student.normal_end_date !== student.end_date && <span>Normal bitiş · {formatDate(student.normal_end_date)}</span>}
-                  {student.renewal_planned && <strong>Yeni dönem planlandı{student.renewal_start ? " · " + formatDate(student.renewal_start) : ""}</strong>}
+                <section className="cardReceiptHistory" aria-label="Son iki ödeme">
+                  <strong>Ödeme geçmişi</strong>
+                  {student.payments.slice(0, 2).map(payment => (
+                    <button type="button" key={payment.id} onClick={() => setHistoryStudent(student)}>
+                      <span>{formatDate(payment.received_at)}</span><b>{money(payment.amount)} ›</b>
+                    </button>
+                  ))}
+                  {!student.payments.length && <small>Bu dönem için tahsilat bulunmuyor.</small>}
                 </section>
-
-                <div className="paymentSuggestion">
-                  <div style={{display:"grid",gap:6}}>
-                    <span className="paymentSuggestionLabel">
-                      <PaymentIcon name="spark" />
-                      Önerilen Mesaj
-                    </span>
-
-                    <strong>
-                      {messageLabel(
-                        suggested
-                      )}
-                    </strong>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openMessage(
-                        student,
-                        "smart"
-                      )
-                    }
-                  >
-                    Mesajı Aç
-                  </button>
-                </div>
-
-                <div className="paymentContact">
-                  <span>İletişim</span>
-
-                  <strong>
-                    {student.contact_phone ||
-                      "Telefon bilgisi yok"}
-                  </strong>
-                </div>
 
                 <div className="paymentActions">
                   <button
@@ -1575,6 +1497,94 @@ export default function PaymentsClient({
                     <PaymentIcon name="file" />
                     <span>Öğrenci Dosyası</span>
                   </Link>
+                </div>
+
+                <div className="paymentPackageBox">
+                  <div>
+                    <span>
+                      Aktif Paket
+                    </span>
+                    <strong>
+                      {student.package_name ||
+                        "—"}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Bu dönemde kalan ders</span>
+                    <strong>
+                      {
+                        student.remaining_lessons
+                      }
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>
+                      {student.normal_end_date !== student.end_date ? "Telafi dahil bitiş" : "Kayıt Bitişi"}
+                    </span>
+                    <strong>
+                      {formatDate(
+                        student.end_date
+                      )}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>
+                      Ödeme Vadesi
+                    </span>
+                    <strong>
+                      {formatDate(
+                        student.due_date
+                      )}
+                    </strong>
+                  </div>
+                </div>
+
+                <section aria-label="Dönem dersleri" style={{display:"grid", gap:6, padding:14, background:"#eef6ff", borderRadius:14, color:"#173861", fontSize:15}}>
+                  <strong>Normal kalan {student.normal_remaining} · Telafi hakkı {student.compensation_remaining}</strong>
+                  {student.makeup_dates.length > 0 && <span>Planlanan telafi · {student.makeup_dates.map(date => formatDate(date)).join(", ")}</span>}
+                  {student.compensation_remaining > student.makeup_dates.length && <span>Tarih bekleyen telafi · {student.compensation_remaining - student.makeup_dates.length}</span>}
+                  {student.completed_makeups > 0 && <span>Tamamlanan telafi · {student.completed_makeups}</span>}
+                  {student.normal_end_date && student.normal_end_date !== student.end_date && <span>Normal bitiş · {formatDate(student.normal_end_date)}</span>}
+                  {student.renewal_planned && <strong>Yeni dönem planlandı{student.renewal_start ? " · " + formatDate(student.renewal_start) : ""}</strong>}
+                </section>
+
+                <div className="paymentSuggestion">
+                  <div style={{display:"grid",gap:6}}>
+                    <span className="paymentSuggestionLabel">
+                      <PaymentIcon name="spark" />
+                      Önerilen Mesaj
+                    </span>
+
+                    <strong>
+                      {messageLabel(
+                        suggested
+                      )}
+                    </strong>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openMessage(
+                        student,
+                        "smart"
+                      )
+                    }
+                  >
+                    Mesajı Aç
+                  </button>
+                </div>
+
+                <div className="paymentContact">
+                  <span>İletişim</span>
+
+                  <strong>
+                    {student.contact_phone ||
+                      "Telefon bilgisi yok"}
+                  </strong>
                 </div>
 
                 {student.last_payment_at ? (
@@ -2934,6 +2944,13 @@ export default function PaymentsClient({
   .paymentActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
   .paymentActions button { min-width:0; white-space:normal; overflow-wrap:anywhere; }
   .paymentActions .primaryPaymentButton { grid-column:1/-1; background:#076e70; color:white; }
+}
+
+.cardReceiptHistory { display:grid; gap:4px; padding:10px 14px; }
+.cardReceiptHistory button { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border:0; border-bottom:1px solid #dde6ed; background:white; color:#183956; cursor:pointer; }
+@media (max-width:740px) {
+  .paymentStudentCard .paymentPackageBox { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .paymentStudentCard .paymentPackageBox > div { padding:8px; min-width:0; }
 }
 `}</style>
     </>
