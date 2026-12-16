@@ -1,4 +1,5 @@
 import "server-only";
+import { isCollectedPayment, packageCollections } from "@/lib/guardian/payment-summary";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import { createClient } from "@/lib/supabase/server";
 import type { PaymentRecord, PaymentStudent } from "./payments-client";
@@ -90,6 +91,8 @@ export async function loadPaymentCenter(organizationId: string) {
     groupsResult,
     branchesResult,
     packagesResult,
+    planResult,
+    extraReceiptsResult,
     completionResult,
   ] = await Promise.all([
     readAll((start, end) => supabase.from("students").select("*")
@@ -118,6 +121,11 @@ export async function loadPaymentCenter(organizationId: string) {
       .eq("organization_id", organizationId)
       .eq("is_active", true),
 
+    readAll((start, end) => supabase.from("student_payment_plans").select("id,enrollment_id,total_amount,status")
+      .eq("organization_id", organizationId).order("id").range(start, end)),
+    readAll((start, end) => supabase.from("student_activity_logs").select("id,new_value")
+      .eq("organization_id", organizationId).eq("activity_type", "financial_obligation_payment")
+      .order("id").range(start, end)),
     supabase
       .from("registration_completion_checklists")
       .select("student_id,draft_data,payment_due_date,payment_due_date_manual,payment_note,updated_at")
@@ -131,7 +139,7 @@ export async function loadPaymentCenter(organizationId: string) {
     groupsResult.error ||
     branchesResult.error ||
     packagesResult.error ||
-    completionResult.error;
+    planResult.error || extraReceiptsResult.error || completionResult.error;
 
   if (loadError) throw new Error(loadError.message);
 
@@ -233,11 +241,10 @@ export async function loadPaymentCenter(organizationId: string) {
       due_date: payment.due_date || null,
     }));
 
-  const validPayments = paymentRecords.filter(
-    (payment) =>
-      !payment.cancelled_at &&
-      normalizeText(payment.payment_status) !== "cancelled"
-  );
+  const validPayments = paymentRecords.filter(isCollectedPayment);
+  const extraReceiptIds = new Set<string>((extraReceiptsResult.data ?? []).map(row => row.new_value?.payment_id));
+  const planPrices = new Map((planResult.data ?? []).filter(row => row.status !== "cancelled")
+    .map(row => [row.enrollment_id, row.total_amount] as const));
 
   const paymentsByEnrollment = new Map<string, PaymentRecord[]>();
   for (const payment of validPayments) {
@@ -293,16 +300,13 @@ export async function loadPaymentCenter(organizationId: string) {
       ? packageMap.get(packageId)
       : undefined;
 
-    const packagePrice = getPackagePrice(coursePackage);
+    const packagePrice = toNumber(planPrices.get(enrollment?.id) ?? enrollment?.package_price ?? getPackagePrice(coursePackage));
 
     const enrollmentPayments = enrollment?.id
       ? paymentsByEnrollment.get(`${student.id}:${enrollment.id}`) ?? []
       : [];
 
-    const totalPaid = enrollmentPayments.reduce(
-      (sum, payment) => sum + toNumber(payment.amount),
-      0
-    );
+    const totalPaid = packageCollections(enrollmentPayments, extraReceiptIds);
 
     const remainingPayment = Math.max(packagePrice - totalPaid, 0);
 

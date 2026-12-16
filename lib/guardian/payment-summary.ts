@@ -2,6 +2,17 @@ export function isReceivedPayment(status: unknown) {
   return ["received", "recorded", "paid", "completed"].includes(String(status));
 }
 
+export function isCollectedPayment(payment: { payment_status: unknown; cancelled_at?: unknown }) {
+  return !payment.cancelled_at && isReceivedPayment(payment.payment_status);
+}
+
+export function packageCollections(
+  payments: { id: string; amount: number }[],
+  extraPaymentIds: ReadonlySet<string>,
+) {
+  return payments.reduce((sum, payment) => extraPaymentIds.has(payment.id) ? sum : sum + payment.amount, 0);
+}
+
 export function guardianPaymentSummary(enrollment: any, coursePackage: any, payments: any[], plan?: any) {
   const paid = !enrollment?.id ? 0 : payments.filter(payment => payment.enrollment_id === enrollment?.id && !payment.is_obligation_payment && !payment.cancelled_at && isReceivedPayment(payment.payment_status)).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
   const price = Number((plan?.status !== "cancelled" ? plan?.total_amount : undefined) ?? enrollment?.package_price ?? coursePackage?.price ?? 0);

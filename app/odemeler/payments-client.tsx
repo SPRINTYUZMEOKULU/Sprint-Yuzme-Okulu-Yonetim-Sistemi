@@ -1,5 +1,7 @@
 "use client";
 
+import { isCollectedPayment } from "@/lib/guardian/payment-summary";
+import { cashStatusLabel, paymentMethodLabel } from "@/lib/guardian/payment-display";
 import { Icons as SprintIcons } from "@/app/components/dashboard-icons";
 import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
 
@@ -564,12 +566,7 @@ export default function PaymentsClient({
   );
 
   const validPayments = useMemo(
-    () =>
-      payments.filter(
-        (payment) =>
-          !payment.cancelled_at &&
-          payment.payment_status !== "cancelled"
-      ),
+    () => payments.filter(isCollectedPayment),
     [payments]
   );
 
@@ -1597,7 +1594,7 @@ export default function PaymentsClient({
                     </strong>
 
                     {student.last_payment_method
-                      ? ` · ${student.last_payment_method}`
+                      ? ` · ${paymentMethodLabel(student.last_payment_method)}`
                       : ""}
                   </div>
                 ) : null}
@@ -1939,7 +1936,7 @@ export default function PaymentsClient({
 
       {historyStudent ? (
         <div className="paymentModalBackdrop">
-          <div className="paymentModal historyModal">
+          <div className="paymentModal historyModal" role="dialog" aria-modal="true" aria-label="Ödeme geçmişi">
             <div className="paymentModalHeader">
               <div>
                 <p>
@@ -1955,6 +1952,7 @@ export default function PaymentsClient({
 
               <button
                 type="button"
+                aria-label="Ödeme geçmişini kapat"
                 onClick={() =>
                   setHistoryStudent(
                     null
@@ -1980,8 +1978,7 @@ export default function PaymentsClient({
                       </strong>
 
                       <span>
-                        {payment.payment_method ||
-                          "Yöntem belirtilmedi"}
+                        {paymentMethodLabel(payment.payment_method)}
                       </span>
                     </div>
 
@@ -2004,8 +2001,7 @@ export default function PaymentsClient({
                       </span>
 
                       <strong>
-                        {payment.cash_handover_status ||
-                          "—"}
+                        {cashStatusLabel(payment.cash_handover_status)}
                       </strong>
                     </div>
                   </div>
@@ -2951,6 +2947,10 @@ export default function PaymentsClient({
 @media (max-width:740px) {
   .paymentStudentCard .paymentPackageBox { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .paymentStudentCard .paymentPackageBox > div { padding:8px; min-width:0; }
+  .historyModal .paymentHistoryItem { gap:6px; padding:10px 12px; }
+  .historyModal .paymentHistoryItem > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 10px; }
+  .historyModal .paymentHistoryItem strong { font-variant-numeric:tabular-nums; }
+  .historyModal .paymentModalHeader button { min-width:44px; min-height:44px; }
 }
 `}</style>
     </>
