@@ -304,9 +304,6 @@ export async function GET() {
       const scheduledEnrollmentIds = new Set((installmentResult.data || []).map(row => row.enrollment_id).filter(Boolean));
       for (const row of obligationResult.data || []) {
         if (row.obligation_type === "installment" && row.enrollment_id && scheduledEnrollmentIds.has(row.enrollment_id)) continue;
-        // Package-level installment obligations are already represented by package debt.
-        // Match the student debt summary exclusion to avoid duplicate warnings.
-        if (row.obligation_type === "installment" && String(row.title || "").toLocaleLowerCase("tr-TR").startsWith("paket ücreti")) continue;
         const remaining = Math.max(0, Number(row.amount || 0) - Number(row.paid_amount || 0));
         if (!validStudents.has(row.student_id) || remaining <= 0) continue;
         dueItems.push({id:row.id,studentId:row.student_id,name:validStudents.get(row.student_id) || "Kursiyer",amount:remaining,kind:"obligation"});
