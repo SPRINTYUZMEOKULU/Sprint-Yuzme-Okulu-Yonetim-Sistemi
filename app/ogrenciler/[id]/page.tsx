@@ -1341,7 +1341,7 @@ export default async function StudentFile({
               <div><span>Paket Ücreti</span><strong>{money(packagePrice)}</strong></div>
               <div><span>Kalan Paket Borcu</span><strong>{money(debt.packageDebt)}</strong></div>
               <div><span>Ek Borç</span><strong>{money(debt.extraDebt)}</strong></div>
-              <div><span>Toplam Açık Borç</span><strong>{money(debt.totalDebt)}</strong></div>
+              <div data-open-balance={debt.totalDebt}><span>Toplam Açık Borç</span><strong>{money(debt.totalDebt)}</strong></div>
               {debt.dueDate && <div><span>İlk Açık Vade</span><strong>{fmtDate(debt.dueDate)}</strong></div>}
             </div>
             <div className="studentFileFinanceActions">
