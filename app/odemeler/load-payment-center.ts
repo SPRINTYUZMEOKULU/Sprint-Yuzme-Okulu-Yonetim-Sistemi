@@ -1,5 +1,5 @@
 import "server-only";
-import { isCollectedPayment, packageCollections } from "@/lib/guardian/payment-summary";
+import { periodPackageBalance, guardianObligationSummary, guardianPaymentReminder, isCollectedPayment } from "@/lib/guardian/payment-summary";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import { createClient } from "@/lib/supabase/server";
 import type { PaymentRecord, PaymentStudent } from "./payments-client";
@@ -91,6 +91,8 @@ export async function loadPaymentCenter(organizationId: string) {
     groupsResult,
     branchesResult,
     packagesResult,
+    installmentResult,
+    obligationsResult,
     planResult,
     extraReceiptsResult,
     completionResult,
@@ -118,9 +120,12 @@ export async function loadPaymentCenter(organizationId: string) {
     supabase
       .from("course_packages")
       .select("*")
-      .eq("organization_id", organizationId)
-      .eq("is_active", true),
+      .eq("organization_id", organizationId),
 
+    readAll((start, end) => supabase.from("student_payment_installments").select("id,plan_id,due_date,amount,paid_amount,status")
+      .eq("organization_id", organizationId).order("id").range(start, end)),
+    readAll((start, end) => supabase.from("student_financial_obligations").select("id,student_id,obligation_type,title,amount,paid_amount,status")
+      .eq("organization_id", organizationId).order("id").range(start, end)),
     readAll((start, end) => supabase.from("student_payment_plans").select("id,enrollment_id,total_amount,status")
       .eq("organization_id", organizationId).order("id").range(start, end)),
     readAll((start, end) => supabase.from("student_activity_logs").select("id,new_value")
@@ -139,7 +144,7 @@ export async function loadPaymentCenter(organizationId: string) {
     groupsResult.error ||
     branchesResult.error ||
     packagesResult.error ||
-    planResult.error || extraReceiptsResult.error || completionResult.error;
+    installmentResult.error || obligationsResult.error || planResult.error || extraReceiptsResult.error || completionResult.error;
 
   if (loadError) throw new Error(loadError.message);
 
@@ -202,19 +207,8 @@ export async function loadPaymentCenter(organizationId: string) {
   >();
 
   for (const enrollment of enrollments) {
-    if (!enrollment.student_id) continue;
-
-    const existing = enrollmentMap.get(enrollment.student_id);
-
-    if (
-      !existing ||
-      (normalizeText(enrollment.status) === "active" &&
-        normalizeText(existing.status) !== "active")
-    ) {
-      enrollmentMap.set(
-        enrollment.student_id,
-        enrollment
-      );
+    if (enrollment.status === "active" && !enrollmentMap.has(enrollment.student_id)) {
+      enrollmentMap.set(enrollment.student_id, enrollment);
     }
   }
 
@@ -243,8 +237,8 @@ export async function loadPaymentCenter(organizationId: string) {
 
   const validPayments = paymentRecords.filter(isCollectedPayment);
   const extraReceiptIds = new Set<string>((extraReceiptsResult.data ?? []).map(row => row.new_value?.payment_id));
-  const planPrices = new Map((planResult.data ?? []).filter(row => row.status !== "cancelled")
-    .map(row => [row.enrollment_id, row.total_amount] as const));
+  const plans = new Map((planResult.data ?? []).filter(row => row.status !== "cancelled")
+    .map(row => [row.enrollment_id, row] as const));
 
   const paymentsByEnrollment = new Map<string, PaymentRecord[]>();
   for (const payment of validPayments) {
@@ -255,6 +249,24 @@ export async function loadPaymentCenter(organizationId: string) {
     else paymentsByEnrollment.set(key, [payment]);
   }
 
+  function groupRows(rows: AnyRow[], key: string) {
+    const result = new Map<string, AnyRow[]>();
+    for (const row of rows) {
+      const group = result.get(row[key]);
+      if (group) group.push(row);
+      else result.set(row[key], [row]);
+    }
+    return result;
+  }
+  const installmentsByPlan = groupRows(installmentResult.data, "plan_id");
+  const obligationsByStudent = groupRows(obligationsResult.data, "student_id");
+  function periodBalance(period: AnyRow | undefined) {
+    const plan = plans.get(period?.id);
+    const catalog = packageMap.get(period?.package_id ?? period?.course_package_id);
+    const price = toNumber(plan?.total_amount ?? period?.package_price ?? getPackagePrice(catalog));
+    const payments = period ? paymentsByEnrollment.get(`${period.student_id}:${period.id}`) ?? [] : [];
+    return {...periodPackageBalance(price, payments, extraReceiptIds), payments};
+  }
   const context = await loadLessonRightsContext(supabase, organizationId);
   const renewals = new Map<string, AnyRow>();
   for (const row of enrollments) {
@@ -300,15 +312,7 @@ export async function loadPaymentCenter(organizationId: string) {
       ? packageMap.get(packageId)
       : undefined;
 
-    const packagePrice = toNumber(planPrices.get(enrollment?.id) ?? enrollment?.package_price ?? getPackagePrice(coursePackage));
-
-    const enrollmentPayments = enrollment?.id
-      ? paymentsByEnrollment.get(`${student.id}:${enrollment.id}`) ?? []
-      : [];
-
-    const totalPaid = packageCollections(enrollmentPayments, extraReceiptIds);
-
-    const remainingPayment = Math.max(packagePrice - totalPaid, 0);
+    const {price: packagePrice, paid: totalPaid, remaining: remainingPayment, payments: enrollmentPayments} = periodBalance(enrollment);
 
     const totalLessons = toNumber(
       enrollment?.total_lessons ??
@@ -340,15 +344,10 @@ export async function loadPaymentCenter(organizationId: string) {
 
     const latestPayment = enrollmentPayments[0] || null;
 
-    const dueDate =
-      enrollment?.payment_due_date ||
-      enrollment?.due_date ||
-      completion?.payment_due_date ||
-      draft.payment_due_date ||
-      latestPayment?.due_date ||
-      draft.start_date ||
-      enrollment?.start_date ||
-      null;
+    const plan = plans.get(enrollment?.id);
+    const dueDate = guardianPaymentReminder(enrollment, remainingPayment, (plan ? installmentsByPlan.get(plan.id) : undefined) ?? [], plan)?.dueDate ?? null;
+    const next = renewal ? periodBalance(renewal) : null;
+    const extraDebt = guardianObligationSummary(obligationsByStudent.get(student.id) ?? []).debt;
 
     return {
       id: String(student.id),
@@ -390,6 +389,8 @@ export async function loadPaymentCenter(organizationId: string) {
       compensation_remaining: rights?.compensation ?? 0,
       makeup_dates: periodLessons.filter(row => row.status === "planned").map(row => String(row.lesson_date)).sort(),
       completed_makeups: periodLessons.filter(row => row.status === "completed").length,
+      extra_debt: extraDebt,
+      renewal_balance: next ? {price:next.price, paid:next.paid, remaining:next.remaining} : null,
       renewal_planned: Boolean(renewal),
       renewal_start: renewal?.start_date ?? null,
       due_date: dueDate,

@@ -63,3 +63,13 @@ export function guardianCombinedReminder(enrollment:any,packageDebt:number,insta
  const next=candidates[0],dueDate=next.dueDate;
  return {dueDate,amount:next.amount,debt:packageDebt+extra.debt,state:!dueDate?'unscheduled':dueDate<day?'overdue':dueDate===day?'today':'upcoming',day};
 }
+
+export function periodPackageBalance(
+  price: number,
+  collectedForPeriod: { id: string; amount: number }[],
+  extraReceiptIds: ReadonlySet<string>,
+) {
+  const paid = packageCollections(collectedForPeriod, extraReceiptIds);
+  const remaining = Math.max(0, Math.round((price - paid) * 100) / 100);
+  return { price, paid, remaining };
+}
