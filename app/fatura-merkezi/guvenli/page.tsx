@@ -1,6 +1,7 @@
 import RecipientInfo from "@/app/fatura-merkezi/guvenli/recipient-info";
 import {recipientFields} from "@/app/fatura-merkezi/guvenli/recipient-fields";
 import Link from "next/link";
+import RequestSelection from "./request-selection";
 import ClearPeriod from "./clear";
 import { requireProfile } from "@/lib/auth/profile";
 import { paymentForms, matchesForm, matchesContact } from "./data";
@@ -27,9 +28,9 @@ export default async function Forms({searchParams}:{searchParams:Promise<{durum?
       <select name="sube" aria-label="Şube" defaultValue={sube}><option value="">Tüm şubeler</option>{Array.from(branches).sort((a,b)=>a[1].localeCompare(b[1],"tr")).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
       <button type="submit">Ara</button>{(q || sube) && <Link href={"?durum="+encodeURIComponent(filter)}>Aramayı sıfırla</Link>}
     </form>
-    <div className="form-tools"><Link className="form-send" href="/odeme-bilgileri">Güvenli ödeme bağlantısı gönder</Link><details><summary>Excel’e aktar</summary><a href={"/fatura-merkezi/guvenli/excel?"+params(filter)}>Filtrelenen kayıtlar</a><a href="/fatura-merkezi/guvenli/excel">Tüm kayıtlar</a></details>{["owner","admin"].includes(profile.role) && <ClearPeriod/>}</div>
+    <div className="form-tools"><Link className="form-send" href="/ogrenciler">Bağlantı için kursiyer seç</Link><details><summary>Excel’e aktar</summary><a href={"/fatura-merkezi/guvenli/excel?"+params(filter)}>Filtrelenen kayıtlar</a><a href="/fatura-merkezi/guvenli/excel">Tüm kayıtlar</a></details>{["owner","admin"].includes(profile.role) && <ClearPeriod/>}</div>
     <section><h2>Güvenli ödeme talepleri</h2>{!visible.length && <p>{q || sube || filter ? "Bu filtrelere uygun talep bulunamadı." : "Bu listede güncel talep bulunmuyor."}</p>}
-    {visible.map(row=><article key={row.id}><div><strong>{row.name}</strong>{row.guardian && <small>Veli · {row.guardian}</small>}{row.branch && <small>{row.branch}</small>}</div><span className={row.complete ? "form-state complete" : "form-state missing"}>{row.complete?"Tamamlandı":"Bilgisi eksik"}</span><Link href={"/odeme-bilgileri/belgeler?requestId="+row.id}>Talebi incele</Link><Link href={"/odeme-bilgileri?studentId="+row.student_id}>Bağlantı gönder</Link><RecipientInfo fields={recipientFields(row)}/></article>)}</section>
+    <RequestSelection key={params(filter)} rows={visible.map(row=>({id:row.id, studentId:row.student_id, name:row.name}))}>{visible.map(row=><article key={row.id}><div><strong>{row.name}</strong>{row.guardian && <small>Veli · {row.guardian}</small>}{row.branch && <small>{row.branch}</small>}</div><span className={row.complete ? "form-state complete" : "form-state missing"}>{row.complete?"Tamamlandı":"Bilgisi eksik"}</span><Link href={"/odeme-bilgileri/belgeler?requestId="+row.id}>Talebi incele</Link><Link href={"/odeme-bilgileri?studentId="+row.student_id}>Bağlantı gönder</Link><RecipientInfo fields={recipientFields(row)}/></article>)}</RequestSelection></section>
     <footer><Link href="/fatura-merkezi?tab=overview">Genel bakış</Link> · <Link href="/fatura-merkezi?tab=issued">Gönderilen belgeler</Link></footer>
   </main>;
 }
