@@ -9,9 +9,12 @@ export async function paymentForms() {
   const db = documentAdmin();
   const period = await db.from("secure_payment_periods").select("visible_from").eq("organization_id",profile.organization_id).maybeSingle();
   if(period.error) throw new Error("Dönem bilgisi yüklenemedi.");
+  const branches = await db.from("branches").select("id,name").eq("organization_id",profile.organization_id);
+  if (branches.error) throw new Error("Şubeler yüklenemedi.");
+  const branchNames = new Map(branches.data.map(branch => [branch.id, String(branch.name)] as const));
   async function batch(offset: number) {
     let query = db.from("payment_document_requests")
-      .select("id,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name)")
+      .select("id,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
       .eq("organization_id", profile.organization_id!).neq("status","cancelled");
     if(period.data) query=query.gte("created_at",period.data.visible_from);
     const result=await query
@@ -19,7 +22,7 @@ export async function paymentForms() {
     if (result.error) throw new Error("Formlar yüklenemedi");
     return result.data.map(row => {
       const person = Array.isArray(row.students) ? row.students[0] : row.students;
-      return {...row, name: [person?.first_name,person?.last_name].filter(Boolean).join(" "), complete: hasDocumentDetails(row)};
+      return {...row, guardian: String(person?.guardian_name || ""), branchId: String(person?.branch_id || ""), branch: branchNames.get(person?.branch_id) || "", name: [person?.first_name,person?.last_name].filter(Boolean).join(" "), complete: hasDocumentDetails(row)};
     });
   }
   const rows = await batch(0);
@@ -28,4 +31,9 @@ export async function paymentForms() {
 }
 export function matchesForm(complete:boolean, filter:string) {
   return filter==="eksik" ? !complete : filter==="tam" ? complete : true;
+}
+
+export function matchesContact(row: {name: string; guardian: string; branchId: string}, query: string, branch: string) {
+  const search = query.trim().toLocaleLowerCase("tr-TR");
+  return (!branch || row.branchId === branch) && [row.name, row.guardian].some(name => name.toLocaleLowerCase("tr-TR").includes(search));
 }

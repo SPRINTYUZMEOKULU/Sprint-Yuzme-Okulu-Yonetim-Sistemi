@@ -481,3 +481,9 @@
   .sprintHomeQuickGrid .sprintHomeShortcut { border-radius:12px; gap:8px; min-height:58px; font-size:14px; }
   .dashboardContent .calendarItem span, .dashboardContent .branchList small { font-size:13px; white-space:normal; overflow-wrap:anywhere; }
 }
+
+@media(max-width:740px){
+  .sprintHomeTopbar{box-shadow:0 2px 8px #183a5510}
+  .sprintHomeTopbar + .dashboardContent{padding-top:8px}
+  .sprintHomeQuickHead{align-items:center;gap:8px}
+}
