@@ -1,3 +1,5 @@
+import { currentPaymentDues } from "@/lib/notifications/current-payment-dues";
+import { openStudentObligations, remainingObligation } from "@/lib/payments/student-open-debt";
 import { cancellationSummary, reconcileCancellationMessages } from "@/lib/dashboard/cancellation-summary";
 import { partitionAttendance } from "@/lib/dashboard/attendance-followup";
 import { pastAttendance, historyStart, ATTENDANCE_HISTORY_DAYS } from "@/lib/dashboard/past-attendance";
@@ -277,37 +279,25 @@ export async function GET() {
   const dueItems: Array<{id:string;studentId:string;name:string;amount:number;kind:"installment"|"obligation"}> = [];
   let paymentDueAvailable = canViewFinance;
   if (canViewFinance) {
-    const [installmentResult, obligationResult] = await Promise.all([
-      supabase.from("student_payment_installments")
-        .select("id,student_id,enrollment_id,plan_id,amount,paid_amount,status")
-        .eq("organization_id", profile.organization_id).eq("due_date", today.iso)
-        .in("status", ["pending","partial","overdue"]).limit(500),
-      supabase.from("student_financial_obligations")
-        .select("id,student_id,enrollment_id,obligation_type,amount,paid_amount,status")
-        .eq("organization_id", profile.organization_id).eq("due_date", today.iso)
-        .not("status","in","(paid,cancelled)").limit(500),
-    ]);
-    if (installmentResult.error || obligationResult.error) {
-      console.error("Dashboard payment due read:", installmentResult.error || obligationResult.error);
+    try {
+      const [dues, obligations] = await Promise.all([
+        currentPaymentDues(supabase,profile.organization_id,today.iso),
+        supabase.from("student_financial_obligations").select("id,student_id,title,obligation_type,amount,paid_amount,status")
+          .eq("organization_id",profile.organization_id).eq("due_date",today.iso).not("status","in","(paid,cancelled,canceled)"),
+      ]);
+      if (obligations.error) throw obligations.error;
+      for (const [id, due] of dues) {
+        if (due.dueDate === today.iso) dueItems.push({id,studentId:due.studentId,name:due.name,amount:due.amount,kind:"installment"});
+      }
+      const names = new Map((studentsResult.data || []).filter(row => row.status === "active")
+        .map(row => [row.id,[row.first_name,row.last_name].filter(Boolean).join(" ")]));
+      for (const row of openStudentObligations(obligations.data || [])) {
+        const name = names.get(row.student_id);
+        if (name) dueItems.push({id:row.id,studentId:row.student_id,name,amount:remainingObligation(row),kind:"obligation"});
+      }
+    } catch (error) {
+      console.error("Dashboard payment due read:",error);
       paymentDueAvailable = false;
-    } else {
-      const validStudents = new Map((studentsResult.data || [])
-        .filter(student => student.status === "active")
-        .map(student => [student.id, [student.first_name, student.last_name].filter(Boolean).join(" ")]));
-      for (const row of installmentResult.data || []) {
-        const remaining = Math.max(0, Number(row.amount || 0) - Number(row.paid_amount || 0));
-        if (!validStudents.has(row.student_id) || remaining <= 0) continue;
-        dueItems.push({id:row.id,studentId:row.student_id,name:validStudents.get(row.student_id) || "Kursiyer",amount:remaining,kind:"installment"});
-      }
-      // When a period has a separate installment schedule, do not count its
-      // package-level installment obligation a second time.
-      const scheduledEnrollmentIds = new Set((installmentResult.data || []).map(row => row.enrollment_id).filter(Boolean));
-      for (const row of obligationResult.data || []) {
-        if (row.obligation_type === "installment" && row.enrollment_id && scheduledEnrollmentIds.has(row.enrollment_id)) continue;
-        const remaining = Math.max(0, Number(row.amount || 0) - Number(row.paid_amount || 0));
-        if (!validStudents.has(row.student_id) || remaining <= 0) continue;
-        dueItems.push({id:row.id,studentId:row.student_id,name:validStudents.get(row.student_id) || "Kursiyer",amount:remaining,kind:"obligation"});
-      }
     }
   }
   // Enrollment dates are operational follow-ups, NOT proof of an unpaid invoice.
@@ -323,16 +313,7 @@ export async function GET() {
     if (enrollment.planned_end_date === today.iso) endingToday.push({studentId,name});
     if (enrollment.start_date === today.iso && !enrollment.actual_started_at) beginningToday.push({studentId,name});
   }
-  // Payment deadline on the enrollment may be tracked without a separate installment.
-  // Keep it in a review queue rather than assigning a fabricated amount or debt.
-  const dueIds = new Set(dueItems.map(item => item.studentId));
   const manualDueReview: Array<{studentId:string;name:string}> = [];
-  for (const [studentId, enrollment] of latestEnrollmentByStudent) {
-    const name = activeStudentNames.get(studentId);
-    if (name && enrollment.payment_due_date === today.iso && !dueIds.has(studentId)) {
-      manualDueReview.push({studentId,name});
-    }
-  }
   const dueStudentCount = new Set(dueItems.map(item => item.studentId)).size;
   const dueTotal = dueItems.reduce((sum, item) => sum + item.amount, 0);
   const duePreview = Array.from(new Map(dueItems.map(item => [item.studentId, {studentId:item.studentId,name:item.name}])).values());
@@ -363,4 +344,3 @@ export async function GET() {
     },
   });
 }
-

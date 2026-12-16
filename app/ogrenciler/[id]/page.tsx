@@ -823,6 +823,8 @@ export default async function StudentFile({
   const messageType = query.bildirim === "odeme" && canReadFinance ? "payment"
     : query.bildirim === "yenileme" && ["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
       ? "renewal" : null;
+  const initialTab = (messageType === "payment" || (query.payment === "history" && canReadFinance)) ? "finance"
+    : messageType === "renewal" || query.renewalApproval === "approved" ? "registration" : "general";
   const reminderStillPending = messageType === "payment" ? activeEnrollmentRemainingPayment > 0 : !renewal;
   const reminderTemplate = messageType && reminderStillPending && profile.is_active
     ? (await loadMessageTemplates(settingsAdmin(), profile.organization_id).catch(() => []))
@@ -843,7 +845,7 @@ export default async function StudentFile({
   });
 
   return (
-    <PassiveStudentGuard status={student.status} name={`${student.first_name} ${student.last_name}`}><main className="studentFilePage" data-active-file-tab="general">
+    <PassiveStudentGuard status={student.status} name={`${student.first_name} ${student.last_name}`}><main className="studentFilePage" data-active-file-tab={initialTab}>
       {/* =====================================================
           ÜST KART
           ===================================================== */}
@@ -917,7 +919,7 @@ export default async function StudentFile({
         <Link href={`/ogrenciler/${student.id}/duzeltme`}>Yeni Dönemi Gör →</Link>
       </section> : null}
 
-      <StudentFileOperations
+      <StudentFileOperations key={student.id + initialTab} initialTab={initialTab}
         guardianCenterHref={profile.is_super_user || ["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
           ? `/veliler/ogrenci/${student.id}`
           : undefined}
