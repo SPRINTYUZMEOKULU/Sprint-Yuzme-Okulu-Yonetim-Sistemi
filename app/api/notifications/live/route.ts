@@ -1,3 +1,4 @@
+import { currentPaymentDues, paymentDueBody } from "@/lib/notifications/current-payment-dues";
 import { assistantReminderType, dueAssistantReminders } from "@/lib/assistant/reminder";
 import { completedApprovalEvents } from "@/lib/notifications/completed-approvals";
 import { resolveStartedRenewalNotifications } from "@/lib/enrollment/renewal-lifecycle";
@@ -165,6 +166,19 @@ export async function GET(){
   }
   let rows=await decorateNoteReminders(supabase,profile.organization_id,data||[]);
   rows=rows.filter((row:any)=>!row.reminderCompleted);
+  const paymentRows = rows.filter(row => row.notification_type === "payment_due");
+  if (paymentRows.length) {
+    const today = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Istanbul"}).format(new Date());
+    const ids = [...new Set<string>(paymentRows.map(row => String(row.student_id || "")).filter(Boolean))];
+    const dues = ids.length ? await currentPaymentDues(supabase,profile.organization_id,today,ids) : new Map();
+    rows = rows.filter(row => {
+      if (row.notification_type !== "payment_due") return true;
+      const due = dues.get(String(row.entity_id));
+      if (!due || due.studentId !== row.student_id || due.dueDate !== row.metadata?.payment_due_date) return false;
+      row.body = paymentDueBody(due.name,due.amount);
+      return true;
+    });
+  }
   const attendanceWarnings=rows.filter(row=>row.event_key==="attendance_missing");
   if(attendanceWarnings.length){
     const {values:attendanceSettings}=await readSettings(supabase,profile.organization_id,"ders");
