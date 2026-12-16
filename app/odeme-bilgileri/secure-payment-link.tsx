@@ -45,6 +45,7 @@ export default function SecurePaymentLink({ studentId, studentName, phoneCandida
   }, [phoneCandidates]);
   const [phone, setPhone] = useState(() => normalizePhone(phones[0]?.phone));
   const [amount, setAmount] = useState("");
+  const [manualCopy, setManualCopy] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [prepared, setPrepared] = useState<PreparedLink | null>(null);
@@ -56,6 +57,7 @@ export default function SecurePaymentLink({ studentId, studentName, phoneCandida
     if (!studentId) return setStatus("Önce kursiyer seçiniz.");
     const parsedAmount = parseAmount(amount);
     if (Number.isNaN(parsedAmount)) return setStatus("Tutarı 1.500 veya 1.500,50 biçiminde giriniz.");
+    setManualCopy("");
     setBusy(true);
     setStatus("Güvenli bağlantı oluşturuluyor…");
     setPrepared(null);
@@ -79,11 +81,29 @@ export default function SecurePaymentLink({ studentId, studentName, phoneCandida
     }
   }
   async function copy(value: string, label: string) {
+    setManualCopy("");
     try {
       await navigator.clipboard.writeText(value);
       setStatus(`${label} kopyalandı. İstediğiniz kişiye yapıştırabilirsiniz.`);
     } catch {
-      setStatus("Otomatik kopyalama başarısız. Bağlantıya uzun basarak kopyalayabilirsiniz.");
+      const field = document.createElement("textarea");
+      field.value = value;
+      field.readOnly = true;
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      try {
+        field.focus();
+        field.select();
+        field.setSelectionRange(0, value.length);
+        if (!document.execCommand("copy")) throw new Error();
+        setStatus(`${label} kopyalandı.`);
+      } catch {
+        setManualCopy(value);
+        setStatus(`${label} için aşağıdaki metni seçip Kopyala’ya dokunun.`);
+      } finally {
+        field.remove();
+      }
     }
   }
   async function confirmSent() {
@@ -134,6 +154,8 @@ export default function SecurePaymentLink({ studentId, studentName, phoneCandida
     {prepared ? <div style={{ marginTop: 12, display: "grid", gap: 10, padding: 14, borderRadius: 12, background: "#fff", border: "1px solid #c8e1d4" }}>
       <b style={{ color: "#22613a" }}>{confirmed ? "Gönderim onayı kaydedildi" : "Bağlantı hazır"}</b>
       <input readOnly aria-label="Güvenli ödeme bağlantısı" value={prepared.url} onFocus={e => e.currentTarget.select()} style={{ minWidth: 0, padding: 10, border: "1px solid #d9e5ed", borderRadius: 8 }} />
+      <a href={prepared.url} target="_blank" rel="noopener noreferrer">Ödeme formunu aç</a>
+      {manualCopy && <textarea readOnly aria-label="Kopyalanacak metin" value={manualCopy} onFocus={event => event.currentTarget.select()} rows={4} />}
       {prepared.expiresAt ? <small style={{ color: "#61788d" }}>Son geçerlilik: {new Date(prepared.expiresAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</small> : null}
       {whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" style={{ padding: 14, borderRadius: 10, background: "#16743d", color: "white", fontWeight: 900, textAlign: "center", textDecoration: "none" }}>WhatsApp'ta Aç ve Gönder</a> : null}
       {whatsappUrl ? <button type="button" onClick={confirmSent} disabled={confirming || confirmed} style={{ padding: 12, borderRadius: 10, border: "1px solid #a0c3ab", color: "#216a3f", background: confirmed ? "#eaf7ed" : "#fff", fontWeight: 800 }}>{confirming ? "Kaydediliyor…" : confirmed ? "✓ Gönderim kayda alındı" : "WhatsApp'ta Gönderdim · Kayda Al"}</button> : null}
