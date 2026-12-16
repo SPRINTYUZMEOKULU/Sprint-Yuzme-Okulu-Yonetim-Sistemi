@@ -1,5 +1,7 @@
 "use client";
 
+import { paymentMethodLabel, cashStatusLabel } from "@/lib/guardian/payment-display";
+import { isCollectedPayment, paymentPresentation } from "@/lib/guardian/payment-summary";
 import { formatDisplayDateTime } from "@/lib/dates/display";
 import {
   useMemo,
@@ -90,48 +92,6 @@ function normalize(value?: string | null) {
     .toLocaleLowerCase("tr-TR");
 }
 
-function paymentMethodLabel(
-  method?: string | null
-) {
-  switch (method) {
-    case "cash":
-      return "Nakit";
-
-    case "card":
-      return "Kart";
-
-    case "bank_transfer":
-      return "Havale";
-
-    case "eft":
-      return "EFT";
-
-    case "other":
-      return "Diğer";
-
-    default:
-      return method || "—";
-  }
-}
-
-function cashStatusLabel(
-  status?: string | null
-) {
-  switch (status) {
-    case "with_staff":
-      return "Personelde";
-
-    case "handoff_pending":
-      return "Teslim Onayı Bekliyor";
-
-    case "main_cash_confirmed":
-      return "Ana Kasaya Teslim";
-
-    default:
-      return status || "—";
-  }
-}
-
 export default function KasaClient({
   rows,
   dayLabel,
@@ -157,13 +117,7 @@ export default function KasaClient({
   ] = useState("");
 
   const validRows = useMemo(
-    () =>
-      rows.filter(
-        (row) =>
-          !row.cancelled_at &&
-          normalize(row.payment_status) !==
-            "cancelled"
-      ),
+    () => rows.filter(isCollectedPayment),
     [rows]
   );
 
@@ -272,7 +226,7 @@ export default function KasaClient({
         result = result.filter(
           (row) =>
             row.payment_method === "cash" &&
-            !row.cancelled_at
+            isCollectedPayment(row)
         );
         break;
 
@@ -280,7 +234,7 @@ export default function KasaClient({
         result = result.filter(
           (row) =>
             row.payment_method === "card" &&
-            !row.cancelled_at
+            isCollectedPayment(row)
         );
         break;
 
@@ -292,7 +246,7 @@ export default function KasaClient({
               "eft",
             ].includes(
               row.payment_method || ""
-            ) && !row.cancelled_at
+            ) && isCollectedPayment(row)
         );
         break;
 
@@ -301,7 +255,7 @@ export default function KasaClient({
           (row) =>
             row.cash_handover_status ===
               "with_staff" &&
-            !row.cancelled_at
+            isCollectedPayment(row)
         );
         break;
 
@@ -310,7 +264,7 @@ export default function KasaClient({
           (row) =>
             row.cash_handover_status ===
               "handoff_pending" &&
-            !row.cancelled_at
+            isCollectedPayment(row)
         );
         break;
 
@@ -319,7 +273,7 @@ export default function KasaClient({
           (row) =>
             row.cash_handover_status ===
               "main_cash_confirmed" &&
-            !row.cancelled_at
+            isCollectedPayment(row)
         );
         break;
 
@@ -647,8 +601,8 @@ export default function KasaClient({
                     </td>
 
                     <td data-label="İşlem">
-                      {row.cancelled_at ? (
-                        <span>İptal Edildi</span>
+                      {!isCollectedPayment(row) ? (
+                        <span>{paymentPresentation(row.cancelled_at ? "cancelled" : row.payment_status).label}</span>
                       ) : row.payment_method !==
                         "cash" ? (
                         <span>
