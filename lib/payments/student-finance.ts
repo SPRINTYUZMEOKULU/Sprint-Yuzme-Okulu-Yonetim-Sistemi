@@ -231,11 +231,7 @@ export async function loadStudentPaymentCenter(organizationId: string, studentId
           startDate: enrollment?.start_date || draftStartDate,
           plannedEndDate: enrollment?.planned_end_date || draftPlannedEndDate,
           paymentDueDate:
-            nextDueDate ||
-            enrollment?.payment_due_date ||
-            checklistResult.data?.payment_due_date ||
-            draftStartDate ||
-            null,
+            enrollment ? nextDueDate ?? enrollment.payment_due_date ?? null : checklistResult.data?.payment_due_date ?? null,
           packageName: packageInfo?.name || null,
           lessonCount: Number(
             enrollment?.total_lessons || draftTotalLessons || packageInfo?.lesson_count || 0,
