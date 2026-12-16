@@ -15,7 +15,7 @@ export async function currentPaymentDues(db: SupabaseClient, org: string, today:
   const scope = (q: any, key = "student_id") => studentIds ? q.in(key, studentIds) : q;
   const [students, periods, packages, plans, receipts, installments, extras] = await Promise.all([
     read("students","id,first_name,last_name", q => scope(q.eq("status","active").eq("is_deleted",false),"id")),
-    read("student_enrollments","id,student_id,package_id,package_price,payment_due_date,created_at", q => scope(q.eq("status","active"))),
+    read("student_enrollments","*", q => scope(q.eq("status","active"))),
     read("course_packages","id,price", q => q),
     read("student_payment_plans","id,enrollment_id,total_amount,status", q => scope(q)),
     read("student_payments","id,enrollment_id,student_id,amount,payment_status,cancelled_at", q => scope(q)),

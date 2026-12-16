@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 
 const tabs = [
@@ -161,23 +162,8 @@ function articleCount(root: HTMLElement, selector: string) {
 }
 
 function paymentStatusCount(root: HTMLElement) {
-  const alertsText = (root.querySelector<HTMLElement>(".smartAlertPanel")?.textContent || "")
-    .replace(/\s+/g, " ")
-    .toLocaleLowerCase("tr-TR");
-  const financeText = (root.querySelector<HTMLElement>("#odeme")?.textContent || "")
-    .replace(/\s+/g, " ")
-    .toLocaleLowerCase("tr-TR");
-
-  const hasOpenDebt =
-    alertsText.includes("açık borç") ||
-    alertsText.includes("ödeme bekliyor") ||
-    alertsText.includes("vadesi geçti") ||
-    financeText.includes("açık borç") ||
-    financeText.includes("ödeme bekliyor") ||
-    financeText.includes("vadesi geçti");
-
-  if (hasOpenDebt) return 1;
-  return articleCount(root, "#odeme");
+  const balance = root.querySelector<HTMLElement>("#odeme [data-open-balance]");
+  return balance && Number(balance.dataset.openBalance) > 0 ? 1 : 0;
 }
 
 function readTabMeta(root: HTMLElement): TabMeta {
@@ -209,6 +195,10 @@ function readTabMeta(root: HTMLElement): TabMeta {
 }
 
 export default function StudentFileTabs() {
+  const pathname = usePathname();
+  const query = useSearchParams();
+  const entryTab = query.get("bildirim") === "odeme" || query.get("payment") === "history" ? "odeme"
+    : query.get("bildirim") === "yenileme" || query.get("renewalApproval") === "approved" ? "kurs-kaydi" : "";
   const [activeTab, setActiveTab] = useState<TabId>("genel-bilgiler");
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [meta, setMeta] = useState<TabMeta>({});
@@ -301,8 +291,8 @@ export default function StudentFileTabs() {
     };
 
     const syncFromHash = () => {
-      const target = window.location.hash.replace(/^#/, "");
-      applyTab(tabForHash(window.location.hash), target === "tum-bilgiler" ? "genel-bilgiler" : target || undefined);
+      const target = window.location.hash.replace(/^#/, "") || entryTab;
+      applyTab(tabForHash(target), target === "tum-bilgiler" ? "genel-bilgiler" : target || undefined);
     };
 
     syncFromHash();
@@ -323,7 +313,7 @@ export default function StudentFileTabs() {
       portalHost.remove();
       setHost(null);
     };
-  }, []);
+  }, [pathname, entryTab]);
 
   return host ? createPortal(nav, host) : null;
 }
