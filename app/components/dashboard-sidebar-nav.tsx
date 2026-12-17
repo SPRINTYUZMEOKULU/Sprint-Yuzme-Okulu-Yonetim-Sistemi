@@ -28,7 +28,7 @@ const branches: Record<string, ChildItem[]> = {
   "/ogrenciler": [
     { label: "Öğrenci Merkezi", href: "/ogrenciler" },
     { label: "Aktif Öğrenciler", href: "/ogrenciler?durum=active" },
-    { label: "Pasif / Arşiv", href: "/ogrenciler?durum=passive" },
+    { label: "Pasif / Arşiv", href: "/ogrenciler/pasif-merkezi" },
   ],
   "/veliler": [
     { label: "Veli Merkezi", href: "/veliler" },
@@ -122,7 +122,7 @@ export default function DashboardSidebarNav({
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
-    const current = items.find((item) => {
+    const current = items.find(item => item.href === pathname) ?? items.find((item) => {
       const children = branches[item.href] || [];
       return children.some((child) => basePath(child.href) === pathname);
     });
