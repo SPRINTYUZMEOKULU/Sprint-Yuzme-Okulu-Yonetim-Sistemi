@@ -117,7 +117,7 @@ async function renewalPlan(db: Awaited<ReturnType<typeof createClient>>, org:str
   if (plan.error) throw new Error("Mevcut ders planı okunamadı.");
   const rights = rightsForEnrollment(context,enrollment);
   if (rights.compensation > rights.plannedCompensation) throw new Error("Mevcut dönemde tarihi belirlenmemiş telafi var. Önce telafiyi planlayın.");
-  const normalEnd = plan.data?.normal_planned_end_date || enrollment.planned_end_date;
+  const normalEnd = [plan.data?.normal_planned_end_date,enrollment.planned_end_date].filter(Boolean).sort().at(-1);
   if (!normalEnd) throw new Error("Önce mevcut dönemin bitiş tarihini belirleyin.");
   const end = rights.lastMakeupDate && rights.lastMakeupDate > normalEnd ? rights.lastMakeupDate : normalEnd;
   const days = renewalWeekdays(plan.data?.selected_weekdays?.length ? plan.data.selected_weekdays : enrollment.lesson_weekdays,available);
