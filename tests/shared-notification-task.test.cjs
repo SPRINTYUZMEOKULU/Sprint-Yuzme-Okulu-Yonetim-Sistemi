@@ -43,6 +43,8 @@ function actions() {
     "@/lib/notifications/create-notification": {
       createNotification: async (input) => {
         assert.deepEqual(input.recipientProfileIds, ["kezban"]);
+        assert.equal(input.historyOnly, true);
+        assert.equal(input.push, false);
         notifications++;
         return { ok: true, push: { failed: 0 } };
       },
@@ -61,7 +63,7 @@ function actions() {
   };
 }
 
-test("two staff cannot open the same reminder and the completing staff notifies the other once", async () => {
+test("two staff cannot open the same reminder and completion leaves one silent history entry", async () => {
   const task = actions();
   const [first, second] = await Promise.all([task.act("sprint", "claim"), task.act("kezban", "claim")]);
   assert.equal(first.ok, true);

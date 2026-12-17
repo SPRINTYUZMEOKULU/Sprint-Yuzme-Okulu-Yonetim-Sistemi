@@ -2,7 +2,9 @@
 
 import { formatDisplayDateTime, formatDatesInText } from "@/lib/dates/display";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  useEffect,
   useMemo,
   useState,
   useTransition,
@@ -17,6 +19,7 @@ import {
 export type NotificationItem = {
   authorName?:string;
   reminderCompleted?:boolean;
+  taskFinished?:boolean;
   id: string;
   title: string;
   body: string | null;
@@ -277,6 +280,25 @@ export default function BildirimMerkeziClient({
 
   const [isPending, startTransition] =
     useTransition();
+
+  const router = useRouter();
+  useEffect(() => {
+    setLocalNotifications(notifications);
+  }, [notifications]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible" && !isPending) router.refresh();
+    };
+    const timer = window.setInterval(refresh, 20000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [router, isPending]);
 
   const filteredNotifications = useMemo(() => {
     return localNotifications.filter(
@@ -680,7 +702,7 @@ export default function BildirimMerkeziClient({
                       </div>
 
                       {notification.authorName&&<p style={{fontSize:12,color:"#52647a"}}>Yazan: <strong>{notification.authorName}</strong></p>}
-                      {notification.reminderCompleted&&<span className="status-badge">✓ İşlem tamamlandı</span>}
+                      {notification.taskFinished&&<span className="status-badge">✓ İşlem tamamlandı</span>}
                       <h3>
                         {formatDatesInText(notification.title)}
                       </h3>
@@ -690,7 +712,7 @@ export default function BildirimMerkeziClient({
                       </p>
 
                       <div className="notification-actions">
-                        {notification.target_path ? (
+                        {notification.target_path && !notification.taskFinished ? (
                           <Link
   href={notification.target_path}
   className="open-record-button"
@@ -708,7 +730,7 @@ export default function BildirimMerkeziClient({
 </Link>
                         ) : null}
 
-                        {["payment_due", "renewal_decision_required"].includes(notification.notification_type) ? (
+                        {notification.taskFinished ? null : ["payment_due", "renewal_decision_required"].includes(notification.notification_type) ? (
                           <span className="status-badge">{notification.is_read ? "İşlem kapandı" : "İşlem bekliyor"}</span>
                         ) : !notification.is_read ? (
                           <button

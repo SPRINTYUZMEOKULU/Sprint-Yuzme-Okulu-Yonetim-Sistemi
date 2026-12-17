@@ -194,7 +194,7 @@ export async function markNotificationUnread(
       await admin
         .from("system_notifications")
         .select(
-          "id, organization_id, recipient_profile_id, recipient_user_id, notification_type"
+          "id, organization_id, recipient_profile_id, recipient_user_id, notification_type, event_key, metadata"
         )
         .eq("id", notificationId)
         .eq("organization_id", context.organizationId)
@@ -216,6 +216,11 @@ export async function markNotificationUnread(
         ok: false,
         message: "Bu bildirim için yetkiniz bulunmuyor.",
       };
+    }
+
+    if (notification.event_key === "shared_notification_task_completed" ||
+        notification.metadata?.resolved_reason === "source_completed") {
+      return { ok: false, message: "Tamamlanan görev yeniden açılamaz." };
     }
 
     const { error: updateError } = await admin

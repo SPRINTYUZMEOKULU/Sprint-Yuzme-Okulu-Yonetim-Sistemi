@@ -92,7 +92,9 @@ export async function updateNotificationTask(
         createdBy: profile.id,
         targetPath: "/bildirimler",
         dedupeKey: `shared_notification_task_completed:${taskKey}`,
-        push: true,
+        // Keep an audit entry for other recipients without creating a second task.
+        historyOnly: true,
+        push: false,
       });
       notificationFailed = !result.ok || result.push.failed > 0;
     } catch {
