@@ -1,6 +1,7 @@
 import { formatDatesInText } from "@/lib/dates/display";
 import { createHash, randomUUID } from "node:crypto";
 import "server-only";
+import { after } from "next/server";
 
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import webpush from "web-push";
@@ -47,6 +48,7 @@ export type CreateNotificationInput = {
   createdBy?: string | null;
   recipientProfileIds?: string[];
   pushPreview?: string;
+  deferDevicePush?: boolean;
   push?: boolean;
   historyOnly?: boolean;
   dedupeKey?: string;
@@ -333,7 +335,7 @@ async function sendPushToProfile(params: NotificationPushTarget) {
       await webpush.sendNotification(
         { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth_key } },
         payload,
-        params.urgency ? { urgency: params.urgency, timeout: 5000 } : undefined
+        params.urgency ? { urgency: params.urgency, timeout: 5000 } : { timeout: 6000 }
       );
       sent += 1;
     } catch (error: unknown) {
@@ -501,6 +503,8 @@ export async function createNotification(input: CreateNotificationInput): Promis
     };
   }
 
+  // The inbox write above stays synchronous. Only device delivery can be deferred.
+  const deliverDevices=async ():Promise<CreateNotificationResult>=>{
   let totalPushSent = 0;
   let totalPushFailed = 0;
   for (const notification of pushTargets) {
@@ -534,4 +538,11 @@ export async function createNotification(input: CreateNotificationInput): Promis
         ? `Bildirim kurallara göre oluşturuldu ve ${totalPushSent} push bildirimi gönderildi.`
         : "Bildirim oluşturuldu ancak aktif push cihazına gönderim yapılamadı.",
   };
+  };
+  if(input.deferDevicePush){
+    after(async()=>{try{await deliverDevices()}catch{console.error("Veli görüşmesi cihaz bildirimi tamamlanamadı.")}});
+    return {ok:true,notificationIds:notifications.map(item=>item.id),recipientCount:routes.length,
+      push:{requested:true,sent:0,failed:0},message:"Bildirim kaydedildi. Cihazlara gönderim sıraya alındı."};
+  }
+  return deliverDevices();
 }
