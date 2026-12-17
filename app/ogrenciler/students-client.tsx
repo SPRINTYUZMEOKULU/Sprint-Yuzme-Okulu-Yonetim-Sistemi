@@ -2,6 +2,7 @@
 
 import { lessonRightsEnded } from "@/lib/students/ended-lessons";
 
+import UiIcon from "@/app/components/ui-icon";
 import AttendanceSummary from "@/app/components/attendance-summary";
 
 import { formatDisplayDateTime, formatDisplayDate } from "@/lib/dates/display";
@@ -3221,9 +3222,9 @@ thead{display:table-header-group}tr{break-inside:avoid}
 
               {student.renewal_start_date ? <p role="status" style={{color:"#1d4ed8",fontWeight:700}}>Kayıt yenilendi · {formatDate(student.renewal_start_date)} – {formatDate(student.renewal_end_date)} · {student.renewal_lessons} yeni ders</p> : null}
               <div className="studentProgramLine">
-                <span>📍 {student.branch_name || "Şube yok"}</span>
+                <span><UiIcon name="location" size={16}/> {student.branch_name || "Şube yok"}</span>
                 <span>
-                  👥 {student.group_name || "Grup yok"}
+                  <UiIcon name="group" size={16}/> {student.group_name || "Grup yok"}
                   {student.course_type &&
                   !normalizeText(student.group_name).includes(
                     normalizeText(student.course_type)
