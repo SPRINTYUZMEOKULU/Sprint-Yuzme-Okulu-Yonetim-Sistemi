@@ -11,7 +11,9 @@ export const metadata = { title: "Yapay Zekâ Asistanı" };
 const contextRoots = ["/ogrenciler", "/yoklama", "/telafi-yonetimi", "/gelisim", "/fatura-merkezi", "/hazir-mesajlar", "/veli-paneli", "/veli-devam", "/veli-gelisim"];
 const date = (value: string | null) => value ? new Date(value + "T12:00:00Z").toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "—";
 
-export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ ekran?: string; islem?: string; hatirlatma?: string }> }) {
+import UiIcon from "@/app/components/ui-icon";
+
+export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ ekran?: string; islem?: string; hatirlatma?: string; child?:string; previewGuardian?:string }> }) {
   const access = await assistantAccess();
   if (!access) redirect("/yetkisiz");
   const { db, profile } = access;
@@ -23,7 +25,11 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   const levels = canDraft ? await db.from("swimming_levels").select("id,name")
     .eq("organization_id", profile.organization_id).eq("is_active", true).order("sort_order").order("name") : null;
 
-  const { ekran, islem, hatirlatma } = await searchParams;
+  const { ekran, islem, hatirlatma, child, previewGuardian } = await searchParams;
+  const portalParams=new URLSearchParams();
+  if(typeof child==="string") portalParams.set("child",child);
+  if(!guardian && typeof previewGuardian==="string") portalParams.set("previewGuardian",previewGuardian);
+  const portalUrl=(route:string)=>route+(portalParams.size?"?"+portalParams:"");
   const reminderId = owner && islem === "mesaj" && typeof hatirlatma === "string" && /^[a-f0-9-]{36}$/i.test(hatirlatma) ? hatirlatma : undefined;
   const path = typeof ekran === "string" && /^\/[a-z0-9/-]{1,175}$/.test(ekran) ? ekran : "";
   const context = contextRoots.find(root => path === root || path.startsWith(root + "/")) ?? "";
@@ -37,8 +43,9 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
 
   const contextStudent = student?.data ? { id: student.data.id, name: [student.data.first_name, student.data.last_name].filter(Boolean).join(" ") } : undefined;
   return <main className={styles.page}>
+    {!guardian && portalParams.has("previewGuardian") && <Link className={styles.back} href={portalUrl("/veli-paneli")}><UiIcon name="arrowLeft"/> Veli önizlemesine dön</Link>}
     {guardian && <header className={styles.hero}>
-      <Link href={guardian ? "/veli-paneli" : "/"} className={styles.back}>← {guardian ? "Veli Paneli" : "Ana Sayfa"}</Link>
+      <Link href={portalUrl("/veli-paneli")} className={styles.back}><UiIcon name="arrowLeft"/> Veli Paneli</Link>
       <h1><Icons.assistant width={32} height={32}/> Sprint Yüzme Okulu Asistanı</h1>
       <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "Komut yazın, işlemi kontrol edin ve SprintOS’a kaydedin."}</p>
     </header>}
@@ -61,9 +68,9 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
         <section className={styles.card}>
           <h2>İlgili ekranlar</h2>
           <div className={styles.links}>{guardian ? <>
-            <Link href="/portal-rehberi">Veli giriş rehberi →</Link>
-            <Link href="/veli-devam">Dersler ve yoklama →</Link>
-            <Link href="/veli-gelisim">Gelişim raporları →</Link>
+            <Link href={portalUrl("/portal-rehberi")+(portalParams.size?"&":"?")+"from=portal"}>Veli giriş rehberi →</Link>
+            <Link href={portalUrl("/veli-devam")}>Dersler ve yoklama →</Link>
+            <Link href={portalUrl("/veli-gelisim")}>Gelişim raporları →</Link>
           </> : <>
             <Link href="/yoklama">Yoklama ve öğrenci gelişim raporu →</Link>
             <Link href="/hazir-mesajlar#ready-message-body">Hazır Mesajlar →</Link>
@@ -76,3 +83,4 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
     </div>
   </main>;
 }
+
