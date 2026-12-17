@@ -78,3 +78,21 @@ test('automatic numbering serializes an empty DocumentNumber',()=>{
  d.documentNumber='';
  assert.match(buildEsmmTestSend('0000000000',d),/<b:DocumentNumber><\/b:DocumentNumber>/);
 });
+
+test('live transport isolates test identities and reserves before sending once', async () => {
+  const calls = [];
+  const live = new m.exports.IsnetEsmmLiveClient('0000000000', async (url) => {
+    calls.push(url);
+    throw Error('simulated lost reply');
+  });
+  const document = draft();
+  await assert.rejects(live.send(document, async () => {}), error => error.outcome === 'not_sent');
+  document.externalDocumentNumber = 'SPRINT-LIVE-' + id.toUpperCase();
+  await assert.rejects(live.send(document), error => error.outcome === 'not_sent');
+  await assert.rejects(live.send(document, async () => { throw Error('already reserved'); }), /already reserved/);
+  assert.deepEqual(calls, []);
+  await assert.rejects(live.send(document, async () => { calls.push('reserved'); }), error => error.outcome === 'uncertain');
+  assert.deepEqual(calls, ['reserved', 'https://einvoiceservice.isnet.net.tr/InvoiceService/ServiceContract/InvoiceService.svc']);
+  await assert.rejects(live.search(code), error => error.outcome === 'not_sent');
+  assert.throws(() => buildEsmmTestSend('0000000000', document), error => error.outcome === 'not_sent');
+});
