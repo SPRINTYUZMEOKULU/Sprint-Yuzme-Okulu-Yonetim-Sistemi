@@ -1,10 +1,11 @@
 "use client";
+import PanelBackButton from "./panel-back-button";
 import UiIcon from "@/app/components/ui-icon";
 
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 type MenuItem = { label: string; href: string; moduleKey: string };
 type AccessResponse = {
@@ -37,7 +38,6 @@ const menuItems: MenuItem[] = [
 
 export default function UstGezinme() {
   const pathname = usePathname();
-  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -94,7 +94,7 @@ export default function UstGezinme() {
     <>
       <header className="proTopNav">
         <div className="proTopNavInner">
-          <button type="button" className="navIcon back" onClick={() => router.back()} aria-label="Geri dön">‹</button>
+          <PanelBackButton className="navIcon back"/>
 
           <Link href="/" className="navBrand">
             <span className="navLogo">
