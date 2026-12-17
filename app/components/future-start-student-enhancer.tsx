@@ -32,7 +32,7 @@ export default function FutureStartStudentEnhancer() {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (pathname !== "/ogrenciler" && pathname !== "/baslayacak-kursiyerler") return;
+    if (pathname !== "/baslayacak-kursiyerler") return;
 
     let scheduled = false;
 
