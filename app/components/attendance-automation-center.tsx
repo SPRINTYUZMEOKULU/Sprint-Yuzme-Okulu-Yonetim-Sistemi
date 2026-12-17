@@ -22,10 +22,16 @@ export default function AttendanceAutomationCenter(){
 
   useEffect(()=>{
     let active=true;
-    const sync=async()=>{try{await fetch("/api/attendance-alerts",{cache:"no-store",credentials:"same-origin"});}catch{}};
+    let inFlight=false;
+    const sync=async()=>{
+      if(!active||inFlight||document.hidden)return;
+      inFlight=true;
+      try{await fetch("/api/attendance-alerts",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(25000)});}catch{}finally{inFlight=false}
+    };
     void sync();
     const timer=window.setInterval(()=>void sync(),60000);
-    return()=>{active=false;window.clearInterval(timer);};
+    document.addEventListener("visibilitychange",sync);
+    return()=>{active=false;document.removeEventListener("visibilitychange",sync);window.clearInterval(timer);};
   },[]);
 
   useEffect(()=>{
