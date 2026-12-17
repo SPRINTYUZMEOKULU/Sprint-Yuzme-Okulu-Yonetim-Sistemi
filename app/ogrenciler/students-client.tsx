@@ -2960,7 +2960,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           ))}
         </select>
 
-        <select aria-label="Yaş grubu" className="extraFilter"
+        <select className="extraFilter"
           value={ageGroup}
           onChange={(event) => setAgeGroup(event.target.value)}
           aria-label="Yaş grubu filtresi"
