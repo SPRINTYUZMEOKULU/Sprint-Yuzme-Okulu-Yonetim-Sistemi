@@ -20,11 +20,25 @@ export type DocumentDetails = {
   customer_completed_at: string | null;
 };
 
+export function missingDocumentDetails(row: DocumentDetails): string[] {
+  const missing: string[] = [];
+  if (!row.recipient_name?.trim()) missing.push("Alıcı adı");
+  if (!row.address?.trim()) missing.push("Adres");
+  if (row.recipient_type === "individual") {
+    if (!/^\d{11}$/.test(row.tax_identity_number || "")) missing.push("TCKN");
+  } else if (row.recipient_type === "company") {
+    if (!/^\d{10}$/.test(row.tax_identity_number || "")) missing.push("VKN");
+    if (!row.tax_office?.trim()) missing.push("Vergi dairesi");
+  } else {
+    missing.push("Alıcı türü");
+  }
+  if (!row.customer_consent_at) missing.push("Müşteri onayı");
+  if (!row.customer_completed_at) missing.push("Formun tamamlanması");
+  return missing;
+}
+
 export function hasDocumentDetails(row: DocumentDetails) {
-  return Boolean(row.recipient_name?.trim() && row.address?.trim() && row.customer_consent_at && row.customer_completed_at && (
-    (row.recipient_type === "individual" && /^\d{11}$/.test(row.tax_identity_number || "")) ||
-    (row.recipient_type === "company" && /^\d{10}$/.test(row.tax_identity_number || "") && row.tax_office?.trim())
-  ));
+  return missingDocumentDetails(row).length === 0;
 }
 
 export function isReceivedBankPayment(payment: { payment_method: string; payment_status: string; cancelled_at: string | null; amount: number | string; currency: string }) {
