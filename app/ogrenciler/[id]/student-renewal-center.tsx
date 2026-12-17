@@ -56,6 +56,7 @@ export default function StudentRenewalCenter({studentId:providedId}:{studentId?:
     [packageId, setPackageId] = useState(""),
     [customEnabled, setCustomEnabled] = useState(false),
     [customLessonCount, setCustomLessonCount] = useState("");
+  const [datePlan,setDatePlan] = useState<{first:string;end:string|null;days:number[]}|null>(null);
   const [startDate, setStartDate] = useState(today()),
     [paymentDueDate, setPaymentDueDate] = useState(today()),
     [note, setNote] = useState("");
@@ -95,6 +96,7 @@ export default function StudentRenewalCenter({studentId:providedId}:{studentId?:
     if(completed){setOpen(true);return;}
     opening.current = true;
     setOpen(true);
+    setDatePlan(null);
     setLoading(true);
     setMessage("");
     setMessageKind("");
@@ -124,7 +126,8 @@ export default function StudentRenewalCenter({studentId:providedId}:{studentId?:
       setPackageId(d.selectedPackageId || d.packages?.[0]?.id || "");
       setCustomEnabled(false);
       setCustomLessonCount("");
-      setStartDate(today());
+      setDatePlan(d.datePlan || null);
+      setStartDate(d.datePlan?.first || "");
       setPaymentDueDate(today());
       setNote("");
       setPaymentState("unpaid");
@@ -432,9 +435,12 @@ export default function StudentRenewalCenter({studentId:providedId}:{studentId?:
                   <span>Yeni Dönem Başlangıcı</span>
                   <input
                     type="date"
+                    min={datePlan?.first}
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                   />
+                  {datePlan && <small>{datePlan.end ? `Telafi dahil dönem sonu: ${datePlan.end.split("-").reverse().join(".")}. ` : ""}İlk uygun ders: {datePlan.first.split("-").reverse().join(".")}. Daha sonraki bir program günü seçebilirsiniz.</small>}
+                  {datePlan && startDate && (startDate < datePlan.first || !datePlan.days.includes(new Date(startDate+"T12:00:00Z").getUTCDay())) && <small role="alert">Seçilen tarih uygun değil. İlk uygun ders veya sonraki bir program gününü seçin.</small>}
                 </label>
                 <label>
                   <span>Ödeme Vade Tarihi</span>
@@ -577,7 +583,8 @@ export default function StudentRenewalCenter({studentId:providedId}:{studentId?:
               disabled={
                 submitting ||
                 loading ||
-                !packageId ||
+                !packageId || !datePlan || !startDate || startDate < datePlan.first ||
+                !datePlan.days.includes(new Date(startDate+"T12:00:00Z").getUTCDay()) ||
                 activeRequest?.status === "pending" ||
                 completed
               }

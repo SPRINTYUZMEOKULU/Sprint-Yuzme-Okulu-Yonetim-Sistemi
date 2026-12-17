@@ -1,3 +1,4 @@
+import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import { publishEventNotification } from "@/lib/notifications/publish-event";
 import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
 import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
@@ -10,6 +11,7 @@ import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import {
   calculatePackageEndDate,
+  firstRenewalLesson,
   isISODate,
   istanbulDate,
   normalizeWeekdays,
@@ -102,6 +104,26 @@ async function insertEnrollmentCompat(
   };
 }
 
+async function renewalPlan(db: Awaited<ReturnType<typeof createClient>>, org:string, studentId:string, enrollment:any, available:number[]) {
+  if (!enrollment) {
+    const days = renewalWeekdays(null, available);
+    return { days, end:null, first:firstRenewalLesson(null,days) };
+  }
+  const [context,plan] = await Promise.all([
+    loadLessonRightsContext(db,org,[studentId]),
+    db.from("student_attendance_plans").select("normal_planned_end_date,selected_weekdays").eq("student_id",studentId)
+      .eq("enrollment_id",enrollment.id).eq("is_active",true).order("created_at",{ascending:false}).limit(1).maybeSingle(),
+  ]);
+  if (plan.error) throw new Error("Mevcut ders planı okunamadı.");
+  const rights = rightsForEnrollment(context,enrollment);
+  if (rights.compensation > rights.plannedCompensation) throw new Error("Mevcut dönemde tarihi belirlenmemiş telafi var. Önce telafiyi planlayın.");
+  const normalEnd = [plan.data?.normal_planned_end_date,enrollment.planned_end_date].filter(Boolean).sort().at(-1);
+  if (!normalEnd) throw new Error("Önce mevcut dönemin bitiş tarihini belirleyin.");
+  const end = rights.lastMakeupDate && rights.lastMakeupDate > normalEnd ? rights.lastMakeupDate : normalEnd;
+  const days = renewalWeekdays(plan.data?.selected_weekdays?.length ? plan.data.selected_weekdays : enrollment.lesson_weekdays,available);
+  return { days, end, first:firstRenewalLesson(end,days) };
+}
+
 export async function GET(request: NextRequest) {
   try {
     const profile = await requireProfile([...ROLES]);
@@ -129,13 +151,13 @@ export async function GET(request: NextRequest) {
           .order("name", { ascending: true }),
         supabase
           .from("students")
-          .select("id,preferred_package_id")
+          .select("id,preferred_package_id,preferred_group_id")
           .eq("organization_id", organizationId)
           .eq("id", studentId)
           .maybeSingle(),
         supabase
           .from("student_enrollments")
-          .select("id,package_id")
+          .select("*")
           .eq("organization_id", organizationId)
           .eq("student_id", studentId)
           .eq("status", "active")
@@ -159,8 +181,16 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    let datePlan = null;
+    if (!scheduledResult.data) {
+      const groupId = enrollmentResult.data?.group_id || studentResult.data.preferred_group_id;
+      const schedules = await supabase.from("lesson_schedules").select("weekday").eq("organization_id",organizationId).eq("group_id",groupId).eq("is_active",true);
+      if (schedules.error) return fail("schedule",schedules.error);
+      try { datePlan = await renewalPlan(supabase,organizationId,studentId,enrollmentResult.data,(schedules.data||[]).map(s=>Number(s.weekday))); }
+      catch (error) { return fail("renewal-dates",error,409); }
+    }
     return NextResponse.json({
-      ok: true,
+      ok: true, datePlan,
       packages: packagesResult.data || [],
       scheduledEnrollment:scheduledResult.data||null,
       selectedPackageId:
@@ -383,10 +413,10 @@ export async function POST(request: NextRequest) {
     }
     let weekdays: number[];
     try {
-      weekdays = renewalWeekdays(
-        activeEnrollment ? activeEnrollment.lesson_weekdays || [] : null,
-        availableDays,
-      );
+      const plan = await renewalPlan(supabase,organizationId,studentId,activeEnrollment,availableDays);
+      weekdays = plan.days;
+      if (startDate < plan.first || !weekdays.includes(new Date(startDate+"T12:00:00Z").getUTCDay()))
+        return fail("start-date","Program değişmiş olabilir. İlk uygun ders "+formatDateTR(plan.first)+" veya sonraki bir program gününü seçin.",409);
     } catch (error) {
       return fail("selected-weekdays", error, 400);
     }

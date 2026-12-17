@@ -45,3 +45,13 @@ export function calculatePackageEndDate(start: string, lessons: number, days: nu
 export function enrollmentDateEnded(end: string | null | undefined, today: string): boolean {
   return Boolean(end && end < today);
 }
+
+export function firstRenewalLesson(end: string | null, weekdays: number[], today = istanbulDate()): string {
+  if (end && !isISODate(end)) throw new Error("Mevcut dönem bitiş tarihi doğrulanamadı.");
+  const cursor = new Date(`${today}T12:00:00Z`);
+  if (end && end >= today) {
+    cursor.setTime(Date.parse(`${end}T12:00:00Z`));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return calculatePackageEndDate(cursor.toISOString().slice(0,10),1,weekdays);
+}
