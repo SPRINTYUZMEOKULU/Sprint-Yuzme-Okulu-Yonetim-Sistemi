@@ -5,6 +5,7 @@ import Link from "next/link";
 import { requireProfile } from "@/lib/auth/profile";
 import { documentAdmin } from "@/lib/payments/document-admin";
 import { hasDocumentDetails, isReceivedBankPayment } from "@/lib/payments/document-state";
+import LiveReceipt from "./live-esmm";
 import MatchPayment from "./match-payment";
 import EsmmApproval from "./esmm-approval";
 import ManualEsmmForm from "./manual-esmm-form";
@@ -101,6 +102,7 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
         {!hasDocument && !["cancelled", "error"].includes(row.status) && Date.parse(row.expires_at) <= Date.now() ? <p className="warning">Müşteri bağlantısının süresi dolmuş. Gerekirse kursiyer dosyasından yeni bağlantı oluşturunuz.</p> : null}
         {canMatch && !hasDocument && !portalReference ? <p><Link href={`/odeme-bilgileri/belgeler/hazirla/${row.id}`}>NetteFatura için hazırla · eksikleri gör / bilgileri kopyala</Link></p> : null}
         {portalReference ? <p className="status"><strong>Portaldan kesilmiş e-SMM referansı: {portalReference.document_number}</strong> · {portalReference.issue_date} · PDF/XML ve sağlayıcı doğrulaması bekleniyor. Yeni e-SMM kesilmemeli.</p> : null}
+        {canMatch && approval && !portalReference && !hasDocument && profile.organization_id === process.env.ISNET_LIVE_ORGANIZATION_ID && process.env.ISNET_LIVE_ISSUER_TAX_CODE && ["not_sent","sending","uncertain"].includes(approval.issue_state) ? <LiveReceipt id={row.id} sent={approval.issue_state !== "not_sent"} /> : null}
         {!portalReference && !approval && canPreapprove ? <ManualEsmmForm requestId={row.id} /> : null}
                 {approval ? <p className="status"><strong>e-SMM yönetici ön onayı kayıtlı · {date(approval.approved_at)}</strong> · Durum: {approval.issue_state === "not_sent" ? "İşNet'e gönderilmedi" : "Sağlayıcı durumunu ayrıca kontrol edin"}</p>
           : canPreapprove ? <EsmmApproval requestId={row.id} /> : null}
