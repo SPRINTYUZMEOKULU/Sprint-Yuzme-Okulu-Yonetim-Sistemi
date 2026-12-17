@@ -105,6 +105,7 @@ export default function LiveNotificationCenter() {
     checkingRef.current = true;
     try {
       const response = await fetch("/api/notifications/live", {
+        signal: AbortSignal.timeout(10000),
         cache: "no-store",
         credentials: "same-origin",
       });
