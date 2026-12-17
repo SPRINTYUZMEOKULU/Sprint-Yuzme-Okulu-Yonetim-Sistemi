@@ -11,10 +11,12 @@ export const dynamic = "force-dynamic";
 export default async function PreRegistrationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sube?: string | string[]; kurs?: string | string[] }>;
+  searchParams: Promise<{ sube?: string | string[]; utm_source?: string | string[]; kurs?: string | string[] }>;
 }) {
-  const { sube, kurs } = await searchParams;
-  const isMuratpasa = sube === "muratpasa";
+  const { sube, kurs, utm_source } = await searchParams;
+  const source = typeof utm_source === "string" ? utm_source.toLowerCase().trim().replace(/^www\./,"") : "";
+  const isMeltem = sube === "meltem" || (!sube && source === "meltemyuzmekursu.com");
+  const isMuratpasa = sube === "muratpasa" || (!sube && source === "muratpasayuzmekursu.com");
   const preferredCourseType = kurs === "cocuk"
     ? "Çocuk Yüzme Kursu"
     : kurs === "yetiskin" ? "Yetişkin Yüzme Kursu" : undefined;
@@ -100,15 +102,15 @@ export default async function PreRegistrationPage({
             <div>
               <p>ONLINE BAŞVURU</p>
 
-              <h2>{isMuratpasa ? "Muratpaşa Ön Kayıt" : "Ön Kayıt Formu"}</h2>
+              <h2>{isMuratpasa ? "Muratpaşa Ön Kayıt" : isMeltem ? "Meltem Ön Kayıt" : "Ön Kayıt Formu"}</h2>
 
               <span>
-                {isMuratpasa ? "Süleyman Erol Olimpik Yüzme Havuzu" : String(registration.welcome_text)}
+                {isMuratpasa ? "Süleyman Erol Olimpik Yüzme Havuzu" : isMeltem ? "Meltem Hasan Subaşı" : String(registration.welcome_text)}
               </span>
             </div>
           </header>
 
-          {registration.public_enabled ? <PreRegistrationForm preferredBranchName={isMuratpasa ? "Süleyman Erol Olimpik" : undefined} preferredCourseType={preferredCourseType} /> : <div role="status" style={{padding:24,borderRadius:16,background:"#eef5ff",lineHeight:1.7}}>{String(registration.closed_text)}</div>}
+          {registration.public_enabled ? <PreRegistrationForm preferredBranchName={isMuratpasa ? "Süleyman Erol Olimpik" : isMeltem ? "Meltem Hasan Subaşı" : undefined} preferredCourseType={preferredCourseType} /> : <div role="status" style={{padding:24,borderRadius:16,background:"#eef5ff",lineHeight:1.7}}>{String(registration.closed_text)}</div>}
           <footer style={{marginTop:24,fontSize:12,lineHeight:1.8,color:"#5e7189"}}>
             <strong>{String(brand.legal_name || brand.display_name)}</strong>
             {brand.phone ? <div>{String(brand.phone)}</div> : null}

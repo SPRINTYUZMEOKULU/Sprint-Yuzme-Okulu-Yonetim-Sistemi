@@ -125,3 +125,69 @@
     background: var(--sprint-ice);
   }
 }
+
+/* Compact mode retains payment status, action buttons, warnings and balances. */
+body .studentCard.sprintBrief :is(.mainDetails,.attendanceMetric),
+body .studentCard.sprintBrief .dateRow > div:not(:last-child) { display:none!important }
+body .studentCard.sprintBrief .dateRow {grid-template-columns:1fr!important}
+body .studentCard.sprintBrief .lessonStrip {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+body :is(.selectionToolbar,.studentCard,.noteHistoryTitle) :is(.sprintDetails,.sprintViewToggle){
+  font:inherit;font-weight:700;cursor:pointer;padding:9px 12px;color:#11569c;background:#edf6ff;
+  border:1px solid #c8def5;border-radius:12px;min-height:44px;white-space:normal
+}
+body .selectionToolbar .sprintViewToggle[aria-pressed=true]{background:#11569c;color:white}
+body .studentCard .sprintDetails{width:100%;margin-block:5px}
+body .noteHistoryTitle:has(.sprintDetails){display:flex;gap:8px;flex-wrap:wrap}
+@media screen and (max-width:820px){
+  .globalMobileDrawer .sprintMenuTools {padding:0 4px 10px;border-bottom:1px solid #385072}
+  .sprintMenuTools input {width:100%;box-sizing:border-box;font-size:16px;padding:12px;background:white;color:#0f2560;border:0;border-radius:12px}
+  .sprintMenuTools button,.sprintMenuRow {display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .sprintMenuTools button{width:100%;min-height:44px;font:inherit;font-weight:650;background:transparent;color:white;border:none;text-align:left;padding:9px}
+  .sprintMenuTools button[aria-pressed=true]{color:#ffb772}
+  .sprintMenuTools button:disabled{opacity:.55}
+  .sprintMenuRow button{width:auto;color:#b6dcff}
+  .sprintFavoriteLinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .globalMobileDrawer .sprintFavoriteLinks a {box-sizing:border-box;background:#163865;color:#fff;justify-content:center;text-align:center;overflow-wrap:anywhere;padding:9px;font-size:14px}
+  body :is(.studentCard,.registrationCard,.registrationStudentCard,.compensationCard,.invoice-card,.reportPanel,.ppPanel,.opAssignmentCard,.centralPanel,.notification-panel,.guardianShell .guardianCard,.operationCard,.qaCoachCard,.dashCard,.startingStudentCard,.lessonOpsCard,.sfcFormGrid,.bulkPreview) {
+    min-width:0;border-radius:17px;border-color:var(--sprint-hairline);box-shadow:0 3px 13px #0f256009;overflow-wrap:anywhere
+  }
+  body :is(.registrationShell,.studentFilePage,.bulkPanel,.sfcFormGrid,.operationPage,.approvalPage,.preRegistrationCenter,.cmShell,.ppShell,.reportsShell,.invoice-center,.opAssignmentPage,.qaPage,.centralPanel,.guardianShell,.registrationPage) :is(input:not([type=checkbox],[type=radio]),select,textarea) {font-size:16px;max-width:100%;box-sizing:border-box}
+  body :is(.preRegistrationTabs,.preQuickFilters,.statusTabs,.studentStatusTabs,.invoice-tabs,.ppTabs,.cmTabs,.commandTabs,.guardianNavWrap,.notification-panel .filter-list) {
+    max-width:100%;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#bcd5f3 transparent
+  }
+  body :is(.preRegistrationTabs,.preQuickFilters,.studentStatusTabs,.ppTabs,.cmTabs,.commandTabs,.notification-panel .filter-list) button{min-height:44px}
+  body :is(.preRegistrationTabs,.preQuickFilters,.studentStatusTabs,.ppTabs,.cmTabs,.commandTabs,.notification-panel .filter-list) button.active{
+    background:#11569c;color:#fff;border-color:#11569c;box-shadow:inset 0 -3px #fa8b34
+  }
+  body :is(.studentCard .cardHeader,.bulkPanelHeader,.notification-panel .notification-header,.reportPanel .panelHead,.ppPanelHead,.cmCardHead,.opAssignmentCard .opDayTitle,.registrationStudentTop,.registrationCard .registrationHero,.centralPanelHead,.saGroupHead,.lessonOpsCard .messageHead,.guardianSectionTitle,.livePanelHead,.groupPrimaryActions){
+    border-inline-start:3px solid #f8791a;padding-inline-start:12px;overflow-wrap:anywhere
+  }
+  body .notification-panel .notification-card.unread {border-inline-start:4px solid #f8791a;background:#f6faff}
+  body .notification-panel .notification-card.read {background:white;border-color:#dae5f4}
+  body .notification-panel .notification-content{min-width:0;overflow-wrap:anywhere}
+  body .studentCard .cardHeader h3{font-size:clamp(16px,4.4vw,20px);line-height:1.25;white-space:normal}
+  body .studentCard .studentSelect {display:grid;place-items:center;min-height:44px;min-width:34px}
+  body .studentCard .studentSelect input{width:21px;height:21px;accent-color:#11569c}
+  body .studentCard .lessonStrip > div{min-width:0;overflow-wrap:anywhere}
+  body .studentCard .lessonStrip .attendanceMetric{grid-column:1/-1}
+  body .studentCard .lessonStrip .remaining{background:#eaf4ff;color:#0f2560}
+  body .studentCard.sprintBrief .lessonStrip {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  body .studentCard .studentActions {flex-wrap:wrap;gap:7px}
+  body .studentCard .studentActionButton {min-height:44px}
+  body .studentCard.selectedStudentCard{outline:2px solid #11569c;outline-offset:1px}
+  body .bulkPanel .transferLessonGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body .selectionToolbar .selectionActions{display:flex;flex-wrap:wrap;gap:8px}
+  body .selectionToolbar .selectionActions button{flex:1 1 120px;min-height:44px;white-space:normal}
+  body .sfcFormGrid input[inputmode=decimal]{font-variant-numeric:tabular-nums;color:#0f2560;font-weight:750}
+  body :is(.registrationActions,.invoice-actions,.cmPlanActions,.ppHeaderActions,.reportsHeaderActions,.opQuickActions,.centralHeaderActions){flex-wrap:wrap;gap:8px}
+  body :is(.guardianTop,.registrationShell,.bulkPanel,.preRegistrationCenter,.operationPage,.notification-panel,.studentCard,.sprintMenuTools) :is(a,button,input,select):focus-visible{outline:3px solid #ea852b;outline-offset:2px}
+}
+@media screen and (max-width:820px){
+  body .operationPage .cashDateNavigator{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  body .operationPage :is(.cashDateArrow,.cashTodayShortcut){min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+  body :is(.preRegistrationCenter .preCardTop,.approvalPage .approvalHeader,.opAssignmentRoster .opAssignmentStudent,.page:has(.approvalPanel) .approvalHead,.studentFilePage .fileCommandBar,.guardianShell .guardianActions){
+    border-color:#d4e3f5;border-radius:14px;overflow-wrap:anywhere
+  }
+  body :is(.studentFilePage .fileCommandActions,.opAssignmentPage .opAssignmentFields,.preRegistrationCenter .prePrimaryActions,.guardianShell .childSwitch,.page:has(.approvalPanel) .heroBtns){flex-wrap:wrap;gap:8px}
+  body :is(.studentFilePage .fileCommandActions,.opAssignmentPage .opAssignmentFields,.preRegistrationCenter .prePrimaryActions,.guardianShell .childSwitch,.page:has(.approvalPanel) .heroBtns,.approvalPage .statusTabs) :is(button,a){min-height:44px;white-space:normal}
+}

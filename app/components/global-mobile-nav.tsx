@@ -213,6 +213,10 @@ const groups: NavGroup[] = [
   },
 ];
 
+const menuEntries = Array.from(new Map(groups.flatMap(group=>group.items.flatMap(item=>[...(item.children || []),item])).map(item=>[item.href,item] as const)).values());
+const menuKey = "sprintos:menu-favorites:v1";
+const normalizeMenu = (s:string)=>s.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").trim();
+
 function shouldHide(pathname: string) {
   if (pathname === "/" || pathname.startsWith("/veli-")) return true;
   return ["/yetkisiz", "/portal-rehberi", "/portal-sifre", "/s", "/login", "/giris", "/odeme-belge", "/on-kayit", "/veli-paneli", "/veli-giris", "/reset-password", "/sifremi-unuttum"].some(
@@ -253,6 +257,25 @@ export default function GlobalMobileNav() {
     setExpanded(initialBranch);
   }, [pathname, initialBranch]);
 
+  const [query,setQuery]=useState("");
+  const [editing,setEditing]=useState(false);
+  const [favorites,setFavorites]=useState<string[]>(["/ogrenciler","/yoklama","/kasa"]);
+  useEffect(()=>{
+    if(!open){ setQuery(""); setEditing(false); return; }
+    try {
+      const saved=JSON.parse(localStorage.getItem(menuKey) || "null");
+      if(Array.isArray(saved)) setFavorites(saved.filter(h=>menuEntries.some(e=>e.href===h)).slice(0,6));
+    } catch {}
+    const escape=(event:KeyboardEvent)=>{if(event.key==="Escape")setOpen(false)};
+    document.addEventListener("keydown",escape);
+    return ()=>document.removeEventListener("keydown",escape);
+  },[open]);
+  function toggleFavorite(href:string) {
+    const next=favorites.includes(href)?favorites.filter(h=>h!==href):[...favorites,href].slice(0,6);
+    setFavorites(next);
+    try { localStorage.setItem(menuKey,JSON.stringify(next)); } catch {}
+  }
+  const matches=menuEntries.filter(item=>normalizeMenu(item.label).includes(normalizeMenu(query)));
   if (shouldHide(pathname)) return null;
 
   return (
@@ -280,8 +303,23 @@ export default function GlobalMobileNav() {
               </Link>
               <button type="button" onClick={() => setOpen(false)} aria-label="Menüyü kapat"><UiIcon name="close" size={20}/></button>
             </div>
-            <nav>
-              {groups.map((group) => (
+            <nav onClick={event=>{if((event.target as Element).closest("a"))setOpen(false)}}>
+              <div className="sprintMenuTools">
+                <input type="search" placeholder="İşlem ara" aria-label="Menüde işlem ara" value={query} onChange={event=>setQuery(event.target.value)} />
+                <div className="sprintMenuRow"><strong>Favoriler · {favorites.length}/6</strong>
+                  <button type="button" aria-pressed={editing} onClick={()=>{setEditing(!editing);setQuery("")}}>{editing?"Bitti":"Düzenle"}</button>
+                </div>
+                {!editing && !query && <div className="sprintFavoriteLinks">{favorites.map(href=>{
+                  const item=menuEntries.find(e=>e.href===href);
+                  return item?<Link prefetch={false} key={href} href={href}>{item.label}</Link>:null;
+                })}</div>}
+                {(editing || query) && matches.length===0 && <p role="status">Eşleşen işlem yok.</p>}
+                {(editing || query) && matches.map(item=>editing?
+                  <button type="button" key={item.href} aria-pressed={favorites.includes(item.href)} disabled={!favorites.includes(item.href)&&favorites.length>=6} onClick={()=>toggleFavorite(item.href)}>
+                    <span>{item.label}</span><span>{favorites.includes(item.href)?"★":"☆"}</span>
+                  </button>:<Link prefetch={false} key={item.href} href={item.href}>{item.label}<UiIcon name="chevronRight" size={16}/></Link>)}
+              </div>
+              {!editing && !query && groups.map((group) => (
                 <section key={group.title}>
                   <p>{group.title}</p>
                   {group.items.map((item) => {

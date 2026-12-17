@@ -1074,10 +1074,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <article className="dashCard alertCard">
               <div className="dashCardHeader">
                 <div>
-                  <p>
-                    ÖNCELİKLER
-                  </p>
-
                   <h2>
                     Akıllı Uyarılar
                   </h2>
@@ -1102,12 +1098,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                         açık uyarı
                         bulunuyor
                       </strong>
-
-                      <small>
-                        Öncelikli
-                        işlemleri
-                        kontrol edin.
-                      </small>
                     </div>
 
                     <Link href="/uyarilar">
@@ -1149,11 +1139,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                         işlem onay
                         bekliyor
                       </strong>
-
-                      <small>
-                        Onay Merkezi'ni
-                        kontrol edin.
-                      </small>
                     </div>
 
                     <Link href="/onay-merkezi">
@@ -1308,10 +1293,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <article className="dashCard branchCard">
               <div className="dashCardHeader">
                 <div>
-                  <p>
-                    ŞUBE DURUMU
-                  </p>
-
                   <h2>
                     Aktif Lokasyonlar
                   </h2>
