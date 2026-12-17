@@ -38,16 +38,22 @@ export default async function GuardianRequestsPage({searchParams}:{searchParams:
  if(query.student)requestQuery.eq("student_id",query.student);
  if(guardian&&context?.selected)requestQuery.eq("student_id",context.selected.id);
  if(query.request)requestQuery.eq("id",query.request);
- const [requestsRes,linksRes,studentsRes,guardiansRes,staffRes]=await Promise.all([
+ const [requestsRes,staffRes]=await Promise.all([
   requestQuery,
-  guardian?Promise.resolve({data:context!.students.map(student=>({student_id:student.id}))}):Promise.resolve({data:[]}),
-  guardian?Promise.resolve({data:context!.students}):db.from("students").select("id,first_name,last_name,student_number,branch_id").eq("organization_id",org).limit(5000),
-  guardian?Promise.resolve({data:[]}):db.from("profiles").select("id,full_name,phone").eq("organization_id",org).eq("role","guardian"),
   guardian?Promise.resolve({data:[]}):db.from("profiles").select("id,full_name,role").eq("organization_id",org).eq("is_active",true).in("role",["owner","admin","branch_manager","registration_staff","accounting","coach"]),
  ]);
  const hasNext=(requestsRes.data?.length||0)>pageSize;
- const requests=(requestsRes.data||[]).slice(0,pageSize),students=studentsRes.data||[];const studentMap=new Map(students.map((s:any)=>[s.id,s]));const guardianMap=new Map((guardiansRes.data||[]).map((g:any)=>[g.id,g]));const linked=new Set((linksRes.data||[]).map((l:any)=>l.student_id));const visibleStudents=guardian?students.filter((s:any)=>linked.has(s.id)):students;
- const threads=await loadRequestThreads(requests,org);
+ const requests=(requestsRes.data||[]).slice(0,pageSize);
+ const studentIds=[...new Set(requests.map(r=>r.student_id).filter(Boolean))];
+ const guardianIds=[...new Set(requests.map(r=>r.guardian_id).filter(Boolean))];
+ const [studentsRes,guardiansRes,threads]=await Promise.all([
+  guardian?Promise.resolve({data:context!.students}):studentIds.length?db.from("students").select("id,first_name,last_name,student_number,branch_id").eq("organization_id",org).in("id",studentIds):Promise.resolve({data:[]}),
+  !guardian&&guardianIds.length?db.from("profiles").select("id,full_name,phone").eq("organization_id",org).eq("role","guardian").in("id",guardianIds):Promise.resolve({data:[]}),
+  loadRequestThreads(requests,org),
+ ]);
+ const visibleStudents=studentsRes.data||[];
+ const studentMap=new Map(visibleStudents.map((s:any)=>[s.id,s]));
+ const guardianMap=new Map((guardiansRes.data||[]).map((g:any)=>[g.id,g]));
  const pager=!query.request&&(hasNext||currentPage>1)?<nav className="requestPager" aria-label="Talep sayfaları">
   {currentPage>1&&<Link prefetch={false} href={pageUrl(currentPage-1)}>← Önceki</Link>}
   <strong>Sayfa {currentPage}</strong>

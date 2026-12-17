@@ -209,6 +209,7 @@ export async function manageGuardianRequest(formData: FormData) {
   if(formData.get("expected_updated_at") && text(formData,"expected_updated_at",100)!==previous.updated_at)back("/veli-talepleri","error","Görüşmeye yeni yanıt geldi. Güncel kaydı açıp tekrar deneyin.");
   const state=responseState(requestedStatus,guardianResponse,previous.guardian_response);
   const status=state.status;
+  const savedAt = new Date().toISOString();
   const { data: requestRow, error } = await supabase.from("guardian_requests").update({
     status,
     priority: text(formData, "priority", 20) || "normal",
@@ -218,11 +219,21 @@ export async function manageGuardianRequest(formData: FormData) {
     responded_by: state.changed ? profile.id : previous.responded_by,
     responded_at: state.changed ? new Date().toISOString() : previous.responded_at,
     resolved_at: status === "resolved" ? new Date().toISOString() : null,
-    updated_at: new Date().toISOString(),
+    updated_at: savedAt,
   }).eq("organization_id", organizationId).eq("id", requestId).eq("updated_at",previous.updated_at)
     .select("guardian_id,student_id,request_number").single();
   if (error) back("/veli-talepleri", "error", error.message);
 
+  const finished = ["answered","resolved","rejected","archived"].includes(status);
+  let cleanupFailed = false;
+  if (finished) {
+    const {error:cleanupError}=await supabase.from("system_notifications")
+      .update({is_read:true,read_at:savedAt}).eq("organization_id",organizationId)
+      .eq("is_read",false).lte("created_at",savedAt)
+      .in("event_key",["guardian_request_created","guardian_request_reply"])
+      .in("target_path",[`/veli-talepleri?request=${requestId}`,`/veli-talepleri?request=${requestId}#talep-${requestId}`]);
+    cleanupFailed=Boolean(cleanupError);
+  }
   let notificationOk=true;
   if (state.changed && guardianResponse && requestRow?.guardian_id) {
     const delivery=await deliverRequestNotification({
@@ -246,7 +257,7 @@ export async function manageGuardianRequest(formData: FormData) {
 
   if(requestRow?.student_id)revalidateGuardianConnection(requestRow.guardian_id,requestRow.student_id);
   revalidatePath("/veli-talepleri");
-  back(`/veli-talepleri?request=${encodeURIComponent(requestId)}`, "saved", notificationOk?"Talep ve görüşme geçmişi güncellendi.":"Yanıt kaydedildi; veli bildirimi oluşturulamadı.");
+  back(`/veli-talepleri?request=${encodeURIComponent(requestId)}`, "saved", notificationOk?(cleanupFailed?"Talep kaydedildi. Önceki personel uyarıları güncellenemedi.":"Talep ve görüşme geçmişi güncellendi."):"Yanıt kaydedildi; veli bildirimi oluşturulamadı.");
 }
 
 export async function replyGuardianRequest(formData:FormData){
