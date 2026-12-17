@@ -1,7 +1,8 @@
 import "server-only";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 
-// Only the test URL supplied by İşNet is supported here. No production fallback.
+const liveEndpoint = "https://einvoiceservice.isnet.net.tr/InvoiceService/ServiceContract/InvoiceService.svc";
+type Environment = "test" | "live";
 export const ISNET_ESMM_TEST_URL =
   "https://einvoiceservicetest.isnet.net.tr/InvoiceService/ServiceContract/InvoiceService.svc";
 const model = "http://schemas.datacontract.org/2004/07/EInvoice.Service.Model";
@@ -104,10 +105,15 @@ function cents(value: string) {
   const [whole, fraction = ""] = value.split(".");
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
-function validateDraft(d: EsmmTestDraft) {
+function validExternalCode(value: string, environment: Environment) {
+  const prefix = environment === "live" ? "SPRINT-LIVE-" : "SPRINT-TEST-";
+  return typeof value === "string" && value.startsWith(prefix) && uuid.test(value.slice(prefix.length));
+}
+
+function validateDraft(d: EsmmTestDraft, environment: Environment) {
   if (
     !uuid.test(d.ettn) ||
-    !/^SPRINT-TEST-[0-9a-f-]{36}$/i.test(d.externalDocumentNumber)
+    !validExternalCode(d.externalDocumentNumber, environment)
   )
     throw new IsnetEsmmError(
       "not_sent",
@@ -215,8 +221,12 @@ function validateDraft(d: EsmmTestDraft) {
   text(d.note, "Not", 2000);
 }
 export function buildEsmmTestSend(companyTaxCode: string, d: EsmmTestDraft) {
+  return buildSend(companyTaxCode, d, "test");
+}
+
+function buildSend(companyTaxCode: string, d: EsmmTestDraft, environment: Environment) {
   identity(companyTaxCode);
-  validateDraft(d);
+  validateDraft(d, environment);
   const lineXml = d.lines
     .map(
       (l) =>
@@ -259,8 +269,12 @@ export function buildEsmmTestSearch(
   externalDocumentNumber: string,
   includeFiles = false,
 ) {
+  return buildSearch(companyTaxCode, externalDocumentNumber, includeFiles, "test");
+}
+
+function buildSearch(companyTaxCode: string, externalDocumentNumber: string, includeFiles: boolean, environment: Environment) {
   identity(companyTaxCode);
-  if (!/^SPRINT-TEST-[0-9a-f-]{36}$/i.test(externalDocumentNumber))
+  if (!validExternalCode(externalDocumentNumber, environment))
     throw new IsnetEsmmError(
       "not_sent",
       "Test sorgusu kalıcı harici belge koduyla sınırlandırılmalıdır.",
@@ -322,8 +336,9 @@ export function parseIsnetEsmmReply(
     );
   return value;
 }
-export class IsnetEsmmTestClient {
+class IsnetEsmmClient {
   constructor(
+    private readonly environment: Environment,
     private readonly companyTaxCode: string,
     private readonly transport: typeof fetch = fetch,
   ) {
@@ -343,7 +358,7 @@ export class IsnetEsmmTestClient {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20000);
     try {
-      const response = await this.transport(ISNET_ESMM_TEST_URL, {
+      const response = await this.transport(this.environment === "live" ? liveEndpoint : ISNET_ESMM_TEST_URL, {
         method: "POST",
         headers: {
           "Content-Type": "text/xml; charset=utf-8",
@@ -380,9 +395,12 @@ export class IsnetEsmmTestClient {
     return this.call("HealthCheck", "");
   }
   async send(draft: EsmmTestDraft, beforeSend?: (body: string) => Promise<void>) {
+    if (this.environment === "live" && !beforeSend) {
+      throw new IsnetEsmmError("not_sent", "Canlı gönderim için kalıcı işlem kaydı gerekli.");
+    }
     const result = await this.call(
       "SendESMM",
-      buildEsmmTestSend(this.companyTaxCode, draft),
+      buildSend(this.companyTaxCode, draft, this.environment),
       beforeSend,
     );
     if (
@@ -422,7 +440,7 @@ export class IsnetEsmmTestClient {
   async search(externalCode: string, includeFiles = false) {
     const result = await this.call(
       "SearchESMM",
-      buildEsmmTestSearch(this.companyTaxCode, externalCode, includeFiles),
+      buildSearch(this.companyTaxCode, externalCode, includeFiles, this.environment),
     );
     const raw = result.ESMM?.ESMM;
     const rows = Array.isArray(raw) ? raw : raw ? [raw] : [];
@@ -432,5 +450,20 @@ export class IsnetEsmmTestClient {
         "İşNet sorgusu farklı bir harici belge kodu döndürdü.",
       );
     return rows as Record<string, any>[];
+  }
+}
+
+export class IsnetEsmmTestClient extends IsnetEsmmClient {
+  constructor(companyTaxCode: string, transport: typeof fetch = fetch) {
+    super("test", companyTaxCode, transport);
+  }
+}
+
+export class IsnetEsmmLiveClient extends IsnetEsmmClient {
+  constructor(companyTaxCode: string, transport: typeof fetch = fetch) {
+    super("live", companyTaxCode, transport);
+  }
+  override send(draft: EsmmTestDraft, reserve: (body: string) => Promise<void>) {
+    return super.send(draft, reserve);
   }
 }
