@@ -16,7 +16,7 @@ const managementRoles = ["owner", "admin", "branch_manager", "registration_staff
 const staffRoles = ["owner", "admin", "branch_manager", "registration_staff", "accounting", "coach"] as const;
 
 async function deliverRequestNotification(input:Parameters<typeof createNotification>[0]){
- try{return await createNotification(input);}catch(error){console.error("Veli görüşme bildirimi kaydedilemedi",error);return {ok:false};}
+ try{return await createNotification({...input,deferDevicePush:true,pushPreview:"Yeni bir veli görüşmesi güncellemesi var. Ayrıntıları SprintOS’ta açın."});}catch(error){console.error("Veli görüşme bildirimi kaydedilemedi",error);return {ok:false};}
 }
 function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -199,6 +199,7 @@ export async function manageGuardianRequest(formData: FormData) {
   const assignedTo=text(formData,"assigned_to",100)||null;
   if(assignedTo){const {data:assignee}=await supabase.from("profiles").select("id").eq("organization_id",organizationId).eq("id",assignedTo).eq("is_active",true).in("role",[...staffRoles]).maybeSingle();if(!assignee)back("/veli-talepleri","error","Atanacak personel bulunamadı.");}
   const responseBody = text(formData, "guardian_response", 3980);
+  if(responseBody && formData.get("response_reviewed")!=="yes")back("/veli-talepleri?request="+encodeURIComponent(requestId),"error","Yanıt gönderilmedi. Önce metni önizleyin.");
   const correcting = formData.get("correct_response") === "yes";
   if (correcting && (!previous.guardian_response || !responseBody ||
       !formData.get("expected_updated_at") || responseBody === previous.guardian_response.replace(/^Düzeltme\s*\n+/, ""))) {
