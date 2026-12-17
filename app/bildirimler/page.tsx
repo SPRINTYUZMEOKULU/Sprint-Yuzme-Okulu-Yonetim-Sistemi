@@ -491,22 +491,22 @@ export default async function BildirimlerPage() {
                 <h2>Bildirim Kaynakları</h2>
 
                 <p>
-                  Merkezi sisteme bağlanacak modüller
+                  Son 100 bildirimde okunmamış kayıtlar
                 </p>
               </div>
 
               <div className="source-list">
                 {[
-                  { label: "Ön Kayıtlar", icon: "plus" },
-                  { label: "Öğrenciler", icon: "user" },
-                  { label: "Yoklama", icon: "check" },
-                  { label: "Ödemeler", icon: "wallet" },
-                  { label: "Günlük Kasa", icon: "cash" },
-                  { label: "Onay Merkezi", icon: "approve" },
-                  { label: "Kullanıcı ve Yetkiler", icon: "shield" },
-                  { label: "Ders Programı", icon: "calendar" },
-                  { label: "Operasyon Planı", icon: "operations" },
-                  { label: "Sistem", icon: "settings" },
+                  {label:"Ön kayıt", icon:"plus", keys:["preregistration"]},
+                  {label:"Öğrenciler",icon:"user",keys:["students"]},
+                  {label:"Yoklama",icon:"check",keys:["attendance"]},
+                  {label:"Ödeme ve finans",icon:"wallet",keys:["finance","payment"]},
+                  {label:"Kasa",icon:"cash",keys:["cash"]},
+                  {label:"Onaylar",icon:"approve",keys:["approvals"]},
+                  {label:"Personel ve yetkiler",icon:"shield",keys:["staff","accounts","permissions"]},
+                  {label:"Ders ve operasyon",icon:"calendar",keys:["schedule","operations"]},
+                  {label:"Raporlar",icon:"operations",keys:["reports"]},
+                  {label:"Sistem",icon:"settings",keys:["system"]},
                 ].map((source) => (
                   <div
                     key={source.label}
@@ -523,7 +523,7 @@ export default async function BildirimlerPage() {
                     </div>
 
                     <span className="source-status">
-                      Hazırlanıyor
+                      {notificationsResult.error ? "—" : notifications.filter(n=>!n.is_read && source.keys.includes(n.category || "system")).length}
                     </span>
                   </div>
                 ))}
@@ -539,10 +539,7 @@ export default async function BildirimlerPage() {
                 </strong>
 
                 <p>
-                  Bildirimler kullanıcı, yetki ve
-                  modül bazında yönlendirilecek.
-                  Telefon push bildirimleri de aynı
-                  kayıt üzerinden yönetilecek.
+                  Ortak işlemler tamamlandığında uyarılar otomatik kapanır. Önceki kayıtları Tümü sekmesinde inceleyebilirsiniz.
                 </p>
               </div>
             </section>

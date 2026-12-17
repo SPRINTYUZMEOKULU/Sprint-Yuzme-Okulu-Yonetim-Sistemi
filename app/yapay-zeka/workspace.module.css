@@ -190,3 +190,10 @@
   .card .workspaceHeader h1{font-size:clamp(16px,4.5vw,20px);line-height:1.15}
   .card .shortcutGrid button{min-height:44px}
 }
+
+@media screen and (max-width:820px){
+  .page .card{border-radius:17px;border-color:#d4e3f5;min-width:0;overflow-wrap:anywhere}
+  .page .hero{border-inline-start:4px solid #f8791a;padding-inline-start:12px}
+  .page :is(input,textarea,select){font-size:16px;max-width:100%;box-sizing:border-box}
+  .page .modes button{min-height:44px}
+}

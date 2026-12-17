@@ -42,3 +42,10 @@
   }
   .shell .cardHead h2 { color: var(--sprint-ink); }
 }
+
+@media screen and (max-width:820px){
+  .shell .queueProgress{accent-color:#11569c}
+  .shell .queueActions .primary{background:#11569c;border-color:#11569c}
+  .shell .hero{border-inline-start:4px solid #f8791a;padding-inline-start:12px}
+  .shell :is(input,select,textarea){font-size:16px;box-sizing:border-box;max-width:100%}
+}

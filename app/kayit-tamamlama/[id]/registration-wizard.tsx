@@ -1144,6 +1144,16 @@ export default function RegistrationWizard({
     finally {setMessageSaving(false);}
   }
 
+  useEffect(() => {
+    const resume = () => { if (document.visibilityState === "visible") setWhatsappOpening(false); };
+    window.addEventListener("pageshow",resume);
+    document.addEventListener("visibilitychange",resume);
+    return () => {
+      window.removeEventListener("pageshow",resume);
+      document.removeEventListener("visibilitychange",resume);
+    };
+  }, []);
+
   const initialWhatsappOpened =
     Boolean(confirmedMessageAt) || (draftUsesCurrentRegistrationTemplate &&
     draftData.whatsapp_opened === true);
@@ -3396,7 +3406,8 @@ _Antalya'nın En Köklü Yüzme Okulu_`
             }
             target="_blank"
             rel="noreferrer"
-            onClick={() => {
+            onClick={(event) => {
+              if (whatsappOpening || messageSaving) { event.preventDefault(); return; }
               if (!message) {
                 setMessage(generatedMessage);
               }

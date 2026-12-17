@@ -1060,6 +1060,9 @@ const [messageStudent, setMessageStudent] = useState<StudentListItem | null>(nul
 const [messageType, setMessageType] = useState<MessageType>("smart");
 const [messageText, setMessageText] = useState("");
 
+const [expandedCard, setExpandedCard] = useState<string | null>(null);
+const [compactCards, setCompactCards] = useState(false);
+const [includeFinished, setIncludeFinished] = useState(true);
 const [noteStudent, setNoteStudent] = useState<StudentListItem | null>(null);
 const [noteItems, setNoteItems] = useState<StudentNoteItem[]>([]);
 const [completedCardNoteIds,setCompletedCardNoteIds] = useState<string[]>([]);
@@ -1110,6 +1113,8 @@ function openStudentNotes(student: StudentListItem) {
     ? student.active_note_reminder_note_id : student.latest_note_id || null;
   setNoteItems([]);
   setNoteStudent(student);
+  setIncludeFinished(true);
+  setNoteSuccess("");
   setEditingNoteId(null);
   setCompletingNoteId(null);
   setNoteCompletionReply("");
@@ -1121,6 +1126,7 @@ function openStudentNotes(student: StudentListItem) {
 }
 
 function closeStudentNotes() {
+  if (noteSaving) return;
   ++noteRequestRef.current;
   openNoteStudentRef.current = null;
   selectedNoteRef.current = null;
@@ -3035,6 +3041,9 @@ thead{display:table-header-group}tr{break-inside:avoid}
       {importResult && <div className="resultInfo" role="status">{importResult}</div>}
 
       <section className="selectionToolbar">
+        <button type="button" className="sprintViewToggle" aria-pressed={compactCards} onClick={()=>{setCompactCards(!compactCards);setExpandedCard(null)}}>
+          {compactCards ? "Ayrıntılı liste" : "Kısa liste"}
+        </button>
         <label className="selectAllLabel">
           <input
             type="checkbox"
@@ -3050,7 +3059,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
         </label>
 
         <div>
-          <strong>{selectedStudentIds.length}</strong> öğrenci seçili
+          <span role="status"><strong>{selectedStudentIds.length}</strong> öğrenci seçili</span>
           {filteredStudents.length > 0 && (
             <span className="selectionScope">
               {" "}· {filteredStudents.length} görünür
@@ -3120,7 +3129,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           return (
             <article
               key={student.id}
-              className={`studentCard ${
+              className={`studentCard ${compactCards && expandedCard!==student.id ? "sprintBrief" : ""} ${
                 selectedStudentIds.includes(student.id)
                   ? "selectedStudentCard"
                   : ""
@@ -3139,7 +3148,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
               }}
               title="Aç · Masaüstünde sağ tık veya orta tık ile yeni sekme"
               onKeyDown={(event) => {
-                if (event.key === "Enter") {
+                if (event.key === "Enter" && event.target === event.currentTarget) {
                   router.push(`/ogrenciler/${student.id}`);
                 }
               }}
@@ -3291,6 +3300,9 @@ thead{display:table-header-group}tr{break-inside:avoid}
                 </button>
               )}
 
+              {compactCards && <button type="button" className="sprintDetails" aria-expanded={expandedCard===student.id} onClick={event=>{event.stopPropagation();setExpandedCard(expandedCard===student.id?null:student.id)}}>
+                {expandedCard===student.id ? "Daralt" : "Program, yoklama ve tarihler"}
+              </button>}
               <div className="mainDetails">
                 <div>
                   <span>Şube</span>
@@ -3603,6 +3615,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
                 <div className="noteHistory">
                   <div className="noteHistoryTitle">
                     <strong>Kayıtlı Notlar</strong>
+                    {noteItems.some(n=>n.completion) && <button type="button" className="sprintDetails" aria-pressed={includeFinished} onClick={()=>setIncludeFinished(!includeFinished)}>{includeFinished?"Tamamlananları gizle":"Tamamlananları göster"}</button>}
                     <span>{noteItems.length}</span>
                   </div>
 
@@ -3613,7 +3626,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
                   ) : noteItems.length === 0 ? (
                     <div className="noteEmpty">Henüz not eklenmemiş.</div>
                   ) : (
-                    noteItems.map((note) => (
+                    !includeFinished && noteItems.every(n=>n.completion) ? <p role="status">Açık not yok.</p> : noteItems.filter(n=>includeFinished || !n.completion).map((note) => (
                       <article
                         key={note.id}
                         className={`noteHistoryItem ${

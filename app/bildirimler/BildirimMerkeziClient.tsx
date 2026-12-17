@@ -40,6 +40,8 @@ export type NotificationItem = {
 type FilterKey =
   | "all"
   | "unread"
+  | "finished"
+  | "staff"
   | "preregistration"
   | "attendance"
   | "finance"
@@ -112,6 +114,10 @@ const FILTERS: Array<{
     label: "Okunmamış",
     icon: "dot",
   },
+  {
+    key:"finished",label:"Tamamlanan",icon:"check",
+  },
+  { key:"staff",label:"Personel",icon:"user" },
   {
     key: "preregistration",
     label: "Ön Kayıt",
@@ -248,6 +254,7 @@ function filterNotification(
     return true;
   }
 
+  if (filter === "finished") return Boolean(notification.taskFinished);
   if (filter === "unread") {
     return !notification.is_read;
   }
@@ -265,7 +272,7 @@ export default function BildirimMerkeziClient({
   notifications,
 }: Props) {
   const [activeFilter, setActiveFilter] =
-    useState<FilterKey>("all");
+    useState<FilterKey>(notifications.some(n=>!n.is_read)?"unread":"all");
 
   const [localNotifications, setLocalNotifications] =
     useState<NotificationItem[]>(notifications);
@@ -452,10 +459,10 @@ export default function BildirimMerkeziClient({
         <div className="notification-header">
           <div>
             <div className="notification-title-row">
-              <h2>Tüm Bildirimler</h2>
+              <h2>{FILTERS.find(item=>item.key===activeFilter)?.label} · Bildirimler</h2>
 
               {unreadCount > 0 ? (
-                <span className="unread-counter">
+                <span className="unread-counter" aria-live="polite">
                   {unreadCount} okunmamış
                 </span>
               ) : (
