@@ -908,8 +908,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <header className="proTopbar sprintHomeTopbar">
           <SidebarToggle />
           <div className="sprintHomeBrand">
-            <img className="sprintHomeTopbarLogo" src="/sprint-logo.png?v=6" width={42} height={42} alt="" />
-            <span>SPRİNT YÜZME OKULU</span>
+            <img className="sprintHomeTopbarLogo" src="/sprint-logo.png?v=6" width={64} height={64} alt="Sprint Yüzme Okulu" />
+            <span aria-hidden="true">SPRİNT YÜZME OKULU</span>
           </div>
           <div className="sprintHomeSearch"><GlobalSearch /></div>
           <div className="sprintHomeTopActions">

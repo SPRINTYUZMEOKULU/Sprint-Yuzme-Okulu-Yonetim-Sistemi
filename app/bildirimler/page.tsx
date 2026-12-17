@@ -218,7 +218,7 @@ export default async function BildirimlerPage() {
           body,
           message,
           category,
-          notification_type,
+          notification_type,event_key,
           student_id,source_type,source_id,entity_id,
           severity,
           priority,
@@ -254,7 +254,11 @@ export default async function BildirimlerPage() {
   const decorated=await decorateNoteReminders(admin,profile.organization_id,notificationsResult.data||[]);
   const notifications =
     ((decorated as (NotificationItem & { metadata?: { reminder_at?: string } | null })[] | null) ?? [])
-      .map((item:any)=>item.reminderCompleted?{...item,is_read:true}:item)
+      .map((item:any) => {
+        const finished = item.reminderCompleted || item.metadata?.resolved_reason === "source_completed"
+          || item.event_key === "shared_notification_task_completed";
+        return finished ? {...item, is_read:true, taskFinished:true} : item;
+      })
       .filter((item) => {
         if (!["registration_note_reminder", "student_note_reminder"].includes(item.notification_type || "")) return true;
         const reminderAt = item.metadata?.reminder_at;

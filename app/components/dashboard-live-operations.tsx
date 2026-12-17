@@ -41,7 +41,9 @@ type PastSlot = {date:string;branchId:string;branchName:string;time:string;missi
   canManagePastAttendance?: boolean;
   historyAvailable?: boolean;
   historyDays?: number;
-  paymentDue?: {available:boolean;count:number;total:number;preview:Array<{studentId:string;name:string}>};
+  startsAvailable?: boolean;
+  incompleteTasks?: boolean;
+  paymentDue?: {failed?:boolean;available:boolean;count:number;total:number;preview:Array<{studentId:string;name:string}>};
   registrationFollowups?: {endingToday:Array<{studentId:string;name:string}>;beginningToday:Array<{studentId:string;name:string}>;manualDueReview:Array<{studentId:string;name:string}>} | null;
   birthdays: Array<{
     id: string;
@@ -232,10 +234,19 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
   const pendingAttendanceUrl = `/yoklama?${attendanceParams.toString()}`;
   const todayAttendanceUrl = `/yoklama?date=${encodeURIComponent(data.date)}`;
 
+  const missing = [
+    data.paymentDue?.failed && "ödeme vadeleri",
+    data.startsAvailable === false && "başlayacak kursiyerler",
+    data.incompleteTasks && "bekleyen işlemler",
+    data.historyAvailable === false && "geçmiş yoklamalar",
+  ].filter(Boolean);
+  const partial = loadError || missing.length > 0;
+  const actionLabel = partial ? "Eksik veri" : "Yapılacak işlem";
+  const actionTotal = partial ? "—" : actionCount;
   const summaryCards = [
     { label: "Ders", value: data.sessions.filter(session => !session.cancelled).length, href: "/ders-programi", icon: Icons.calendar },
     { label: "Yoklama bekleyen", value: data.summary.pendingAttendance, href: pendingAttendanceUrl, icon: Icons.check },
-    { label: "Yapılacak işlem", value: actionCount, href: "#sprint-home-priorities", icon: Icons.bell },
+    { label: actionLabel, value: actionTotal, href: "#sprint-home-priorities", icon: Icons.bell },
   ];
 
   return (
@@ -265,8 +276,17 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
 
       <div className="liveOpsGrid">
         <article className="livePanel prioritiesPanel" id="sprint-home-priorities">
-          <div className="livePanelHead"><h3>Yapılacak İşlemler <small className="sprintHomeActionCount">{actionCount}</small></h3><Link href="/bildirimler">Bildirim Merkezi <Icons.arrow /></Link></div>
+          <div className="livePanelHead"><h3>Yapılacak İşlemler <small className="sprintHomeActionCount">{actionTotal}</small></h3><Link href="/bildirimler">Bildirim Merkezi <Icons.arrow /></Link></div>
           <div className="priorityRows">
+            {missing.length > 0 && !loadError && (
+              <div role="status" className="sprintDataWarning">
+                <strong>Bazı bilgiler alınamadı</strong>
+                <p>Kontrol edilemeyenler: {missing.join(", ")}.</p>
+                <button type="button" onClick={retryLoad} disabled={loading}>
+                  {loading ? "Güncelleniyor…" : "Tekrar dene"}
+                </button>
+              </div>
+            )}
             {data.paymentDue?.available && (
               <details className="sprintHomeDetails">
                 <summary><Icons.wallet /> Vadesi Gelen Ödemeler · {data.paymentDue.count} kişi · {data.paymentDue.total.toLocaleString("tr-TR", {style:"currency", currency:"TRY"})}</summary>
@@ -280,12 +300,12 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
             )}
             <Link href="/baslayacak-kursiyerler?filter=today#kursiyer-listesi" className="priorityRow">
               <i><Icons.calendar /></i>
-              <div><strong>Bugün Başlayacaklar</strong><span>{data.registrationFollowups?.beginningToday.slice(0, 3).map(item => item.name).join(", ") || `${data.summary.todayStartingStudents} kursiyer`}</span></div>
+              <div><strong>Bugün Başlayacaklar</strong><span>{data.startsAvailable === false ? "Liste alınamadı" : data.registrationFollowups?.beginningToday.slice(0, 3).map(item => item.name).join(", ") || `${data.summary.todayStartingStudents} kursiyer`}</span></div>
               <b>Aç <Icons.arrow /></b>
             </Link>
             {data.registrationFollowups && (
               <details className="sprintHomeDetails">
-                <summary><Icons.note /> Kayıt Yenilemeleri · {data.registrationFollowups.endingToday.length} kayıt bugün bitiyor</summary>
+                <summary><Icons.note /> Kayıt Yenilemeleri · {data.registrationFollowups.endingToday.length} kaydın planlanan bitişi bugün</summary>
                 {data.registrationFollowups.endingToday.map(person => (
                   <Link className="priorityRow" key={person.studentId} href={`/ogrenciler/${person.studentId}?bulkRenewal=1`}>
                     <strong>{person.name}</strong><b>Yenilemeyi aç <Icons.arrow /></b>
@@ -328,7 +348,6 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
               {Boolean(data.closedPastAttendance?.length) && <details className="pastClosedDetails"><summary>Kapatılan işlemler <span>{data.closedPastAttendance?.length}</span></summary><div className="pastClosedList">{data.closedPastAttendance?.map(item => <div className="pastClosedRow" key={`${item.date}:${item.branchId}:${item.time}`}><div><strong>{formatDisplayDate(new Date(`${item.date}T12:00:00`))} · {item.time}</strong><span>{item.branchName}</span><small className={item.status === "completed" ? "completed" : "removed"}>{item.status === "completed" ? "Takip tamamlandı" : "Listeden kaldırıldı"}</small></div>{data.canManagePastAttendance && <button type="button" disabled={historyBusy !== null} onClick={() => updateHistory(item,"open")}>Geri Al</button>}</div>)}</div></details>}
             </section>}
             {historyMessage && <p className="pastHistoryMessage" role="status">{historyMessage}</p>}
-            {data.historyAvailable === false && <p role="status">Geçmiş yoklama kontrolü yüklenemedi. Bugünkü yoklamalar günceldir.</p>}
             {data.summary.pendingApprovals > 0 && <a href="/onay-merkezi" className="priorityRow warning"><i><Icons.approval /></i><div><strong>{data.summary.pendingApprovals} yönetici onayı bekliyor</strong><span>Bekleyen talepleri inceleyin.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
             {data.summary.pendingCash > 0 && <a href="/kasa?durum=handoff_pending" className="priorityRow warning"><i><Icons.approval /></i><div><strong>{data.summary.pendingCash} kasa teslimi bekliyor</strong><span>Kasa onaylarını tamamlayın.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
             {data.summary.openAlerts > 0 && <a href="/uyarilar" className="priorityRow urgent"><i><Icons.bell /></i><div><strong>{data.summary.openAlerts} açık uyarı var</strong><span>Öncelikli işlemleri kontrol edin.</span></div><b>İşleme Git <Icons.arrow /></b></a>}
@@ -341,7 +360,7 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
                 <Link className="sprintHomeAllFollowups" href="/notlar">Tüm Takipler <Icons.arrow /></Link>
               </details>
             ) : <Link className="sprintHomeAllFollowups" href="/notlar">Kursiyer Takibi <Icons.arrow /></Link>}
-            {actionCount === 0 && <div className="priorityRow success"><i><Icons.check /></i><div><strong>Operasyon düzenli</strong><span>Şu anda kritik bekleyen işlem görünmüyor.</span></div></div>}
+            {!partial && !data.studentFollowups?.items.length && actionCount === 0 && <div className="priorityRow success"><i><Icons.check /></i><div><strong>Operasyon düzenli</strong><span>Şu anda kritik bekleyen işlem görünmüyor.</span></div></div>}
           </div>
         </article>
         <article className="livePanel lessonsPanel">
@@ -414,8 +433,8 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
         <details className="sprintHomeDetails">
           <summary><Icons.note /> Kayıt Hareketleri</summary>
           {[
-            { label: "Bugün başlayacaklar", items: data.registrationFollowups.beginningToday },
-            { label: "Bugün kaydı bitenler", items: data.registrationFollowups.endingToday },
+            ...(data.startsAvailable === false ? [] : [{ label: "Bugün başlayacaklar", items: data.registrationFollowups.beginningToday }]),
+            { label: "Bugün planlanan bitişler", items: data.registrationFollowups.endingToday },
             { label: "Ödeme vadesi kontrolü", items: data.registrationFollowups.manualDueReview },
           ].map(group => (
             <details key={group.label}>

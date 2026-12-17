@@ -1,0 +1,127 @@
+/* Shared Sprint identity. Keep status and destructive-action colours independent. */
+@media screen and (max-width: 820px) {
+  :root {
+    --sprint-ink: #0f2560;
+    --sprint-ocean: #11569c;
+    --sprint-ice: #eaf4ff;
+    --sprint-sun: #f8791a;
+    --sprint-hairline: #d4e3f5;
+    --sprint-nav-height: calc(132px + env(safe-area-inset-top, 0px));
+  }
+
+  body .globalMobileNavSpacer.sprintNavSpace { height: var(--sprint-nav-height); }
+  body .globalMobileNavBar.sprintNav {
+    grid-template-rows: 64px 48px;
+    row-gap: 4px;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 12px 11px;
+    background: white;
+    border-color: var(--sprint-hairline);
+    box-sizing: border-box;
+    height: var(--sprint-nav-height);
+  }
+  .sprintNav .sprintNavLogo { display: block; justify-self: center; object-fit: contain; }
+  .sprintNav .globalMobileSearch { grid-column: 1 / -1; }
+  .sprintNav .globalMobileSearch > div { margin-inline: auto; max-width: none !important; }
+  .sprintNav .globalMobileSearch .searchBox input,
+  .sprintHomeTopbar .sprintHomeSearch .searchBox input { min-width: 0; font-size: 16px !important; }
+  .sprintNav :is(.globalMobileMenuButton,.globalMobileHomeButton) {
+    color: var(--sprint-ink);
+    border-color: var(--sprint-hairline);
+    box-shadow: none;
+  }
+  html:has(.sprintNav) { scroll-padding-top: var(--sprint-nav-height); }
+  html .proMain .proTopbar.sprintHomeTopbar {
+    background: white;
+    padding-top: calc(4px + env(safe-area-inset-top, 0px));
+  }
+  .proMain .sprintHomeTopbar .sprintHomeBrand { justify-content: center; }
+  .proMain .sprintHomeTopbar .sprintHomeBrand span { display: none; }
+  .proMain .sprintHomeTopbar .sprintHomeTopbarLogo { width: 64px; height: 64px; padding: 0; }
+  .guardianShell .guardianTop .guardianPortalMark { background: white; box-shadow: none; overflow: hidden; }
+  .guardianTop .guardianPortalMark img { width: 100%; height: 100%; object-fit: contain; }
+
+  .dashboardContent .liveOpsShell .livePanelHead,
+  .dashboardContent .sprintHomeQuickHead,
+  .studentCard .cardHeader,
+  .compensationCard .cmCardHead,
+  .operationCard .paymentCardTop,
+  .preRegistrationPage .preCenterActions h2,
+  .invoice-center .invoice-section-heading,
+  .reportPanel .panelHead,
+  .centralPanel .centralPanelHead,
+  .opAssignmentPage .opDayTitle {
+    background: var(--sprint-ice);
+    color: var(--sprint-ink);
+    border-inline-start: 3px solid var(--sprint-sun);
+    border-radius: 10px;
+    padding: 10px;
+    overflow-wrap: anywhere;
+  }
+  .dashboardContent .sprintHomeQuickGrid .sprintHomeShortcut,
+  .dashboardContent .sprintHomeNoticeRow .sprintHomeNoticeAction,
+  .dashboardContent .liveOpsShell .sprintHomeDetails > summary,
+  .studentCard .lessonStrip > .remaining,
+  .preRegistrationPage .preStatCard.active {
+    background: var(--sprint-ice);
+    color: var(--sprint-ocean);
+    border-color: var(--sprint-hairline);
+  }
+  .studentCard .cardHeader h3,
+  .studentCard .lessonStrip .remaining strong,
+  .qaPage .qaMasthead h1,
+  .invoice-center .invoice-section-heading h2 { color: var(--sprint-ink); }
+
+  .qaPage .qaSticky button,
+  .paymentActions button.primaryPaymentButton,
+  .reportsHeaderActions .reportPrimary,
+  .invoice-center .invoice-tabs a[aria-current="page"] {
+    background: var(--sprint-ocean);
+    border-color: var(--sprint-ocean);
+    color: white;
+    min-height: 44px;
+  }
+  .qaPage .qaSticky progress { accent-color: var(--sprint-ocean); }
+  .dashboardContent .liveOpsShell .sprintDataWarning {
+    padding: 12px;
+    border-left: 3px solid var(--sprint-sun);
+    border-radius: 10px;
+    color: #783800;
+    background: #fff3de;
+  }
+  .sprintDataWarning button {
+    background: white;
+    color: var(--sprint-ocean);
+    min-height: 44px;
+    margin: 6px;
+    border: 1px solid var(--sprint-hairline);
+    border-radius: 10px;
+  }
+  :is(.sprintNav,.dashboardContent,.operationPage,.guardianShell) :is(button,a,input):focus-visible {
+    outline: 3px solid var(--sprint-ocean);
+    outline-offset: 2px;
+  }
+}
+
+@media screen and (max-width: 820px) {
+  .approvalPage .statusTabs button[aria-pressed="true"],
+  .cmTabs button[aria-current="page"],
+  .studentFilePage .panel .primaryButton,
+  .page:has(.approvalPanel) .heroBtns .primary {
+    background: var(--sprint-ocean);
+    color: white;
+    border-color: var(--sprint-ocean);
+    min-height: 44px;
+  }
+  .studentFilePage .panel .panelHead,
+  .registrationPage .registrationStudentTop,
+  .page:has(.approvalPanel) .listHead,
+  .page-shell .side-panel-heading,
+  .guardianShell .guardianSectionTitle {
+    border-inline-start: 3px solid var(--sprint-sun);
+    padding-inline-start: 10px;
+  }
+  .approvalPage .approvalRow[aria-pressed="true"]:not(.critical) {
+    border-color: var(--sprint-ocean);
+    background: var(--sprint-ice);
+  }
+}

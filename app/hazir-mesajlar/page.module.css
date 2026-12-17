@@ -30,3 +30,15 @@
   .workspace .textarea { font-size:16px; }
   .workspace .queueActions button, .workspace .sendBox button { min-height:44px; white-space:normal; }
 }
+
+@media screen and (max-width: 820px) {
+  .workspace .quickTemplates button[aria-pressed=true],
+  .shell .queueActions .primary,
+  .shell .tabs .activeTab,
+  .shell .primary {
+    background: var(--sprint-ocean);
+    border-color: var(--sprint-ocean);
+    color: #fff;
+  }
+  .shell .cardHead h2 { color: var(--sprint-ink); }
+}

@@ -14,9 +14,9 @@
 .modes, .controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .modes { margin-bottom: 22px; }
 .card button { min-height: 44px; border-radius: 10px; padding: 8px 13px; border: 1px solid #c8dae8; background: #f8fbfe; color: #174461; font: inherit; font-weight: 700; cursor: pointer; }
-.card button[aria-pressed="true"], .card button[type="submit"] { background: #07547b; border-color: #07547b; color: #fff; }
+.card button[aria-pressed="true"], .card button[type="submit"] { background: #11569c; border-color: #11569c; color: #fff; }
 .card button:disabled { opacity: .55; cursor: default; }
-.card :focus-visible { outline: 2px solid #007598; outline-offset: 3px; }
+.card :focus-visible { outline: 2px solid #11569c; outline-offset: 3px; }
 .card label { font-weight: 700; }
 .card textarea { box-sizing: border-box; width: 100%; resize: vertical; padding: 12px; border: 1px solid #9bb6c6; border-radius: 12px; background: #fff; color: #142b48; font: inherit; font-size: 16px; }
 .note { margin: 0; color: #415d75; font-size: 14px; }
@@ -80,7 +80,7 @@
 .srOnly { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .composer { display:flex; align-items:center; padding:5px; gap:6px; border:1px solid #b1c7d3; border-radius:12px; }
 .composer textarea { border:0; padding:8px; min-width:0; resize:vertical; }
-.composer button[type="submit"] { min-width:44px; background:#08777d; border-color:#08777d; }
+.composer button[type="submit"] { min-width:44px; background:#11569c; border-color:#11569c; }
 .shortcutGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
 .shortcutGrid button { font-size:13px; line-height:1.2; padding:8px 4px; background:#eef8fb; }
 .insight { display:grid; gap:12px; padding:14px; margin-top:16px; border:1px solid #d6e4ea; border-radius:14px; background:#fbfdfe; }
@@ -95,9 +95,9 @@
 .insightRows li a { display:grid; grid-template-columns:minmax(0,1fr) auto 9px; gap:8px; align-items:center; color:#102b47; text-decoration:none; background:#fff; border:1px solid #e0e8ed; border-radius:10px; padding:9px; min-height:44px; overflow-wrap:anywhere; }
 .insightRows .dueText { color:#924d00; text-align:right; }
 .insightRows .receivedText { color:#17613a; text-align:right; }
-.card .insightAction { display:block; background:#08777d; color:white; text-decoration:none; padding:12px; border-radius:10px; text-align:center; font-size:14px; }
-.chatWelcome { display:flex; gap:12px; align-items:flex-start; border-radius:15px; padding:14px; margin-bottom:12px; background:#eaf6f8; color:#102b47; }
-.chatWelcome svg { color:#08777d; flex-shrink:0; }
+.card .insightAction { display:block; background:#11569c; color:white; text-decoration:none; padding:12px; border-radius:10px; text-align:center; font-size:14px; }
+.chatWelcome { display:flex; gap:12px; align-items:flex-start; border-radius:15px; padding:14px; margin-bottom:12px; background:#eaf4ff; color:#102b47; }
+.chatWelcome svg { color:#11569c; flex-shrink:0; }
 .chatWelcome p { margin:4px 0 0; font-size:14px; }
 .shortcutGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .chatQuestion { width:fit-content; max-width:88%; margin:16px 0 0 auto; padding:10px 13px; border-radius:14px 14px 4px 14px; background:#e6f4fa; overflow-wrap:anywhere; }
@@ -113,8 +113,8 @@
 .workspaceHeader .chatHeaderActions button { min-height:38px; padding:5px 9px; font-size:13px; }
 .latestResponse { scroll-margin-top:110px; }
 .chatComposer { position:sticky; bottom:0; z-index:3; margin-top:16px; padding:8px 0 max(8px,env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #e2edf2; }
-.attachButton { position:relative; display:grid; place-items:center; flex:0 0 40px; min-height:44px; border-radius:10px; background:#eaf6f8; color:#08777d; cursor:pointer; }
-.attachButton:focus-within { outline:2px solid #08777d; }
+.attachButton { position:relative; display:grid; place-items:center; flex:0 0 40px; min-height:44px; border-radius:10px; background:#eaf4ff; color:#11569c; cursor:pointer; }
+.attachButton:focus-within { outline:2px solid #11569c; }
 .attachButton input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
 .attachmentChip { display:flex; align-items:center; justify-content:space-between; gap:8px; overflow-wrap:anywhere; }
 .fileLabel { display:block; margin-top:5px; }
@@ -141,7 +141,7 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.ownerLinks a::after { content: ""; width: 6px; height: 6px; flex: none; border: solid #08777d; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.ownerLinks a::after { content: ""; width: 6px; height: 6px; flex: none; border: solid #11569c; border-width: 2px 2px 0 0; transform: rotate(45deg); }
 .ownerLinks a:hover, .ownerLinks a:focus-visible { background: #edf9fa; border-radius: 12px; }
 .ownerLinks a + a { border-left: 1px solid #e2edf2; }
 .workspaceHeader { flex-wrap: wrap; }
@@ -160,14 +160,14 @@
   .chatWelcome { padding: 10px; gap: 8px; }
   .chatComposer { margin-top: 10px; }
 }
-.ownerLinks a svg { flex: none; color: #08777d; }
+.ownerLinks a svg { flex: none; color: #11569c; }
 .ownerLinks a::after { margin-left: auto; }
 
 .ownerLinks a:focus-visible, .toolMenu summary:focus-visible, .shortcutGrid button:focus-visible {
-  outline: 3px solid #08777d;
+  outline: 3px solid #11569c;
   outline-offset: 2px;
 }
-.composer:focus-within { border-color:#08777d; box-shadow:0 0 0 2px #08777d33; }
+.composer:focus-within { border-color:#11569c; box-shadow:0 0 0 2px #11569c33; }
 .composer textarea::placeholder { color:#52647a; opacity:1; }
 @media (max-width: 380px) {
   .shortcutGrid button { overflow-wrap:anywhere; min-width:0; }
