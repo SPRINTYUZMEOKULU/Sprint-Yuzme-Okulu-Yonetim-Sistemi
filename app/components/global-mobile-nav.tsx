@@ -5,6 +5,7 @@ import UiIcon from "@/app/components/ui-icon";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import PanelBackButton from "./panel-back-button";
 import GlobalSearch from "@/app/components/global-search";
 
 type Child = { label: string; href: string };
@@ -285,10 +286,10 @@ export default function GlobalMobileNav() {
         <button type="button" className="globalMobileMenuButton" onClick={() => setOpen(true)} aria-label="Ana menüyü aç" aria-expanded={open}>
           <UiIcon name="menu" size={22}/>
         </button>
-        <img className="sprintNavLogo" src="/sprint-logo.png?v=6" width={64} height={64} alt="Sprint Yüzme Okulu" />
-        <Link href="/" className="globalMobileHomeButton" aria-label="Ana sayfa" title="Ana Sayfa">
-          <UiIcon name="home" size={22}/>
+        <Link href="/" aria-label="SprintOS ana sayfa" style={{justifySelf:"center",display:"inline-flex"}}>
+          <img className="sprintNavLogo" src="/sprint-logo.png?v=6" width={64} height={64} alt="Sprint Yüzme Okulu"/>
         </Link>
+        <PanelBackButton className="globalMobileHomeButton"/>
         <div className="globalMobileSearch"><GlobalSearch /></div>
       </header>
 
@@ -384,4 +385,5 @@ export default function GlobalMobileNav() {
     </>
   );
 }
+
 
