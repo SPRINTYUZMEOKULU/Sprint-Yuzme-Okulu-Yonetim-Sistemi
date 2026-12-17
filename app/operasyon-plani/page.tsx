@@ -1,3 +1,4 @@
+import SessionPicker from "./session-picker";
 import { assignStudentLevel } from "@/lib/students/assign-level";
 import "./session-assignment.css";
 import DailyWorkspace, { type DailySlot } from "./daily-workspace";
@@ -489,8 +490,14 @@ async function FocusedAssignment({ params, organizationId, date }: {
   const selectedAssignable = selected && regularSessions.some((session) => session.id === selected.id);
   const roster = selected && selectedAssignable ? await loadAssignmentRoster(db, organizationId, selected, date) : null;
   const coachOptions = coaches.map((coach) => ({ value: coach.id, label: nameById.get(coach.id) || "Eğitmen" }));
-  const sessionLabel = (session: (typeof sessions)[number]) =>
-    `${session.start_time.slice(0, 5)}–${session.end_time.slice(0, 5)} · ${session.branch.short_name || session.branch.name} · ${session.group.name}`;
+  const sessionLabel = (session: (typeof sessions)[number]) => {
+    const branch = session.branch.short_name || session.branch.name;
+    const start = session.start_time.slice(0, 5);
+    const range = start + "–" + session.end_time.slice(0, 5);
+    const parts = session.group.name.split(" · ").map(part => part.trim())
+      .filter(part => part && ![branch, session.branch.name, start, range].includes(part));
+    return [range, branch, ...parts].join(" · ");
+  };
   const roleNames = (role: string) => selected
     ? [...selected.coaches].filter(([, assignedRole]) => assignedRole === role)
         .map(([id]) => nameById.get(id) || "Eğitmen kaydı eşleşmedi").join(", ") || "Atanmamış"
@@ -506,7 +513,7 @@ async function FocusedAssignment({ params, organizationId, date }: {
         </nav>
         <section className="opAssignmentCard">
           <h1>Eğitmen Atamaları</h1>
-          <p>{[formatDisplayDate(date), personName].filter(Boolean).join(" · ")}</p>
+          {personName && <p>{personName}</p>}
           {loadFailed ? <p role="alert">Seans veya personel listesi yüklenemedi. <Link href={assignmentUrl}>Tekrar deneyin</Link>.</p> : (
             <>
               <form className="opAssignmentFields opAssignmentDate" action="/operasyon-plani">
@@ -521,12 +528,9 @@ async function FocusedAssignment({ params, organizationId, date }: {
                 {params.sube && <input type="hidden" name="sube" value={params.sube} />}
                 <input type="hidden" name="tarih" value={date} />
                 {params.personel ? <input type="hidden" name="personel" value={params.personel} /> : null}
-                <label>Seans ve grup
-                  <select name="seans" required defaultValue={selectedAssignable ? selected.id : ""} disabled={!regularSessions.length}>
-                    <option value="">Seçilen günün seansları</option>
-                    {regularSessions.map((session) => <option key={session.id} value={session.id}>{sessionLabel(session)}</option>)}
-                  </select>
-                </label>
+                <SessionPicker key={date + ":" + (params.seans || "")}
+                  initial={selectedAssignable ? selected.id : ""}
+                  items={regularSessions.map(session => ({ id: session.id, label: sessionLabel(session) }))} />
                 <button type="submit" disabled={!regularSessions.length}>Seansı aç</button>
               </form>
               {!regularSessions.length ? <p>Bu tarihte eğitmen atanabilecek normal seans bulunmuyor.</p>

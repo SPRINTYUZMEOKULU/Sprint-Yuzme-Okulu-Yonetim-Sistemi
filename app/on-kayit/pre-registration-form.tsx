@@ -6,6 +6,7 @@ import {
   FormEvent,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -115,6 +116,18 @@ export default function PreRegistrationForm({
   const adultCutoff = new Date(today.getFullYear() - 18, today.getMonth(), today.getDate());
   const minor = birthDate && new Date(birthDate + "T00:00:00") > adultCutoff;
   const registrationFor = kind === "child" || minor ? "child" : kind === "adult" ? "adult" : otherApplicant;
+  const steps = ["Program", "Katılımcı", "İletişim", "Onay"];
+  const [step, setStep] = useState(0);
+  const progress = useRef<HTMLDivElement>(null);
+  function moveTo(next: number) {
+    setIssue(null);
+    setMessage("");
+    setStep(next);
+    requestAnimationFrame(() => {
+      progress.current?.focus({ preventScroll: true });
+      progress.current?.scrollIntoView({ block: "start" });
+    });
+  }
   const [issue, setIssue] = useState<{ control: HTMLElement; host: HTMLElement; text: string } | null>(null);
 
   useEffect(() => {
@@ -130,6 +143,8 @@ export default function PreRegistrationForm({
   }, [issue]);
 
   function warn(control: HTMLElement, text: string) {
+    const section = control.closest<HTMLElement>("[data-step]");
+    if (section) setStep(Number(section.dataset.step));
     const host = control.closest<HTMLElement>("label") || control;
     setIssue({ control, host, text });
     setStatus("idle");
@@ -315,7 +330,10 @@ export default function PreRegistrationForm({
     event.preventDefault();
 
     const formElement = event.currentTarget;
-    const invalid = formElement.querySelector<HTMLInputElement>("input:invalid, select:invalid, textarea:invalid");
+    if (loading || !options.groups.length || status === "sending") return;
+    const invalid = formElement.querySelector<HTMLInputElement>(step === steps.length - 1
+      ? "input:invalid, select:invalid, textarea:invalid"
+      : '[data-step="' + step + '"] :is(input,select,textarea):invalid');
     if (invalid) {
       const message = invalid.validity.valueMissing
         ? (invalid.type === "checkbox" ? "Devam etmek için bu alanı onaylayın." : "Bu bilgiyi girmeniz veya seçmeniz gerekiyor.")
@@ -326,6 +344,10 @@ export default function PreRegistrationForm({
     setIssue(null);
     if (selectedSchedules.length && selectedDays.length < Math.min(2, new Set(selectedSchedules.map((s) => s.weekday)).size)) {
       warn(formElement.querySelector<HTMLInputElement>(".scheduleChoice input")!, "Lütfen en az iki ders günü seçin.");
+      return;
+    }
+    if (step < steps.length - 1) {
+      moveTo(step + 1);
       return;
     }
     setStatus("sending");
@@ -757,6 +779,7 @@ export default function PreRegistrationForm({
                 type="button"
                 autoFocus
                 onClick={() => {
+                  setStep(0);
                   setStatus("idle");
                   setMessage("");
                   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -911,19 +934,22 @@ export default function PreRegistrationForm({
         autoComplete="off"
       />
 
-      <section className="formSection">
+      <div className="regProgress" ref={progress} tabIndex={-1} role="group"
+        aria-label={`Adım ${step + 1} / ${steps.length} · ${steps[step]}`}>
+        {steps.map((name, index) => <span key={name} aria-current={index === step ? "step" : undefined}
+          className={index < step ? "done" : undefined}>{name}</span>)}
+      </div>
+      <section className="formSection" data-step="0" hidden={step !== 0}>
         <div className="formSectionTitle">
           <b>1</b>
 
           <div>
             <strong>
-              Kurs, grup ve paket
-              tercihi
+              Programınızı seçin
             </strong>
 
             <span>
-              Aktif gruplar sistemden
-              otomatik gelir
+              Şubenize uygun gün ve saatleri inceleyin.
             </span>
           </div>
         </div>
@@ -1021,6 +1047,7 @@ export default function PreRegistrationForm({
             <label className="wideGroupSelect">
               Aktif grup, gün ve saat
 
+              <span className="regGroup">
               <select
                 name="groupId"
                 required
@@ -1055,6 +1082,8 @@ export default function PreRegistrationForm({
                   )
                 )}
               </select>
+                <span aria-hidden="true">{selectedGroup ? groupLabel(selectedGroup) : "Grup seçin"}</span>
+              </span>
             </label>
 
             <label>
@@ -1240,7 +1269,7 @@ export default function PreRegistrationForm({
         ) : null}
       </section>
 
-      <section className="formSection">
+      <section className="formSection" data-step="1" hidden={step !== 1}>
         <div className="formSectionTitle">
           <b>2</b>
 
@@ -1388,7 +1417,7 @@ export default function PreRegistrationForm({
         </div>
       </section>
 
-      <section className="formSection">
+      <section className="formSection" data-step="2" hidden={step !== 2}>
         <div className="formSectionTitle">
           <b>3</b>
 
@@ -1449,7 +1478,7 @@ export default function PreRegistrationForm({
 
       </section>
 
-      <section className="formSection">
+      <section className="formSection" data-step="2" hidden={step !== 2}>
         <div className="formSectionTitle">
           <b>4</b>
 
@@ -1478,7 +1507,7 @@ export default function PreRegistrationForm({
         </label>
       </section>
 
-      <section className="formSection">
+      <section className="formSection" data-step="3" hidden={step !== 3}>
         <div className="formSectionTitle">
           <b>5</b>
 
@@ -1525,7 +1554,7 @@ export default function PreRegistrationForm({
         </label>
       </section>
 
-      <section className="formSection">
+      <section className="formSection" data-step="3" hidden={step !== 3}>
         <div className="formSectionTitle">
           <b>6</b>
 
@@ -1599,6 +1628,7 @@ export default function PreRegistrationForm({
               gelmez. Kesin kayıt, kayıt ekibinin
               teyidiyle tamamlanır.
             </p>
+            <p className="criticalCourseRule" data-refund-rule="true"><strong>7. İptal ve ücret iadesi:</strong> Kesin kaydı tamamlanarak kursa başlayan öğrenci / katılımcı için kurs iptali ve ücret iadesi yapılmaz. Başlanan kurs paketi başka bir döneme devredilemez ve kullanılmayan dersler için ücret iadesi talep edilemez.</p>
           </div>
         </details>
 
@@ -1634,25 +1664,15 @@ export default function PreRegistrationForm({
         </label>
       </section>
 
-      <div
-        style={{
-          marginTop: 16,
-          padding: "14px 16px",
-          borderRadius: 12,
-          background: "#eff6ff",
-          border: "1px solid #bfdbfe",
-          color: "#1e3a8a",
-          fontSize: 13,
-          lineHeight: 1.55,
-        }}
-      >
+      <div className="regNotice" hidden={step !== 3}>
         <strong>Başvurunuz gönderildikten sonra:</strong>{" "}
         Kayıt ekibimiz başvurunuzu inceleyip sizinle iletişime geçer.
       </div>
 
-      <div className="submitRow">
+      <div className="regControls">
+        {step > 0 && <button type="button" disabled={status === "sending"} onClick={() => moveTo(step - 1)}>Geri</button>}
         <button
-          className="submitButton"
+          className="regNext"
           disabled={
             status === "sending" ||
             loading ||
@@ -1662,7 +1682,7 @@ export default function PreRegistrationForm({
         >
           {status === "sending"
             ? "Başvurunuz gönderiliyor..."
-            : "Başvuruyu gönder"}
+            : step === 3 ? "Başvuruyu gönder" : "Devam et →"}
         </button>
       </div>
 

@@ -12,15 +12,6 @@ const heartHandIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.
 export default function PreRegEnhancements() {
   useEffect(() => {
     const enhance = () => {
-      const rulesContent = document.querySelector(".rulesContent");
-      if (rulesContent && !rulesContent.querySelector("[data-refund-rule]")) {
-        const rule = document.createElement("p");
-        rule.setAttribute("data-refund-rule", "true");
-        rule.className = "criticalCourseRule";
-        rule.innerHTML = "<strong>7. İptal ve ücret iadesi:</strong> Kesin kaydı tamamlanarak kursa başlayan öğrenci / katılımcı için kurs iptali ve ücret iadesi yapılmaz. Başlanan kurs paketi başka bir döneme devredilemez ve kullanılmayan dersler için ücret iadesi talep edilemez.";
-        rulesContent.appendChild(rule);
-      }
-
       const successRoot = Array.from(document.querySelectorAll("div")).find((el) =>
         el.textContent?.includes("Ön Kaydınız Başarıyla Alındı!") && el.querySelector("aside")
       );
