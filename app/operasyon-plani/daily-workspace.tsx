@@ -115,7 +115,7 @@ export default function DailyWorkspace(p: Props) {
             {p.branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
           </select></label>
           {p.onlyPresent && <input type="hidden" name="yoklama" value="gelen" />}
-          <button>Göster</button>
+          <button>Planı göster</button>
         </form>
       </header>
       {p.hasError && <p role="alert" className="planWarning">Planın bazı bilgileri yüklenemedi.</p>}

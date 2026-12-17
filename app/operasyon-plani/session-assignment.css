@@ -54,3 +54,29 @@
 @media (max-width: 600px) {
   .opAssignmentRoster li { grid-template-columns: minmax(0, 1fr); }
 }
+
+.opAssignmentPage .opAssignmentCard{overflow-wrap:anywhere;min-width:0;padding:0 clamp(14px,4vw,28px) 22px;--inset:clamp(14px,4vw,28px)}
+.opAssignmentPage .opAssignmentCard>h1{margin:0 calc(-1 * var(--inset)) 16px;background:linear-gradient(115deg,#081e41,#104d83);color:white;padding:22px var(--inset);border-radius:15px 15px 0 0;font-size:24px;letter-spacing:-.6px}
+.opAssignmentPage .opAssignmentFields{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.opAssignmentPage .opAssignmentFields label{grid-template-columns:minmax(0,1fr);font-size:14px;color:#304967}
+.opAssignmentPage .opAssignmentFields :is(input,select,button){min-width:0;width:100%;max-width:100%;box-sizing:border-box;font-size:16px;min-height:46px;border-radius:11px}
+.opAssignmentPage .opAssignmentFields input[type=date]{appearance:none}
+.opAssignmentPage .opAssignmentFields button{background:#115fc9;border-color:#115fc9}
+.opAssignmentPage .opAssignmentEditor fieldset{grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+.opAssignmentPage .opAssignmentEditor>p:first-of-type{border-left:3px solid #f89938;background:#fff6e9;border-radius:8px;padding:12px;color:#643f15;line-height:1.5;font-size:14px}
+.opAssignmentPage .opAssignmentDetails h2{line-height:1.5;color:#133965}
+.opAssignmentPage .opAssignmentDetails dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opAssignmentPage .opAssignmentDetails dl>div{padding:12px}
+.opAssignmentPage .opAssignmentFields :focus-visible{outline:3px solid #ff9536;outline-offset:2px}
+@media(max-width:700px){
+ .opAssignmentPage .opAssignmentCard .opAssignmentFields{grid-template-columns:minmax(0,1fr)}
+ .opAssignmentPage .opAssignmentCard>form.opAssignmentFields button{background:#eaf3ff;color:#104e98;border-color:#b4d2fa}
+ .opAssignmentPage .opAssignmentDetails dd{font-size:15px}
+}
+
+.opAssignmentPage .assignmentPicker{position:relative;display:grid;min-width:0}
+.opAssignmentPage .assignmentPicker>span{padding:12px 32px 12px 12px;line-height:1.45;border-radius:11px;background:#fff;border:1px solid #a6b6ca;font-size:16px}
+.opAssignmentPage .assignmentPicker>span:after{content:"⌄";position:absolute;right:12px;top:calc(50% - 12px)}
+.opAssignmentPage .assignmentPicker>select{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+.opAssignmentPage .assignmentPicker:focus-within{outline:3px solid #1671cb;border-radius:11px}
+.opAssignmentPage .assignmentPicker>select:disabled+span{background:#edf2f7}
