@@ -97,11 +97,12 @@ function normalize(value: string) {
   return value.replace(/\s+/g, " ").trim().toLocaleLowerCase("tr-TR");
 }
 
+const normalizedRules=RULES.map(rule=>({...rule,labels:rule.labels.map(normalize)}));
 function matchingPermission(text: string) {
   const value = normalize(text);
   if (!value) return null;
-  for (const rule of RULES) {
-    if (rule.labels.some((label) => value === normalize(label) || value.startsWith(`${normalize(label)} `))) return rule.key;
+  for (const rule of normalizedRules) {
+    if (rule.labels.some((label) => value === label || value.startsWith(`${label} `))) return rule.key;
   }
   return null;
 }
@@ -128,8 +129,9 @@ export default function PermissionUiGuard() {
 
       const allowed = (key: string) => data.permissions[key] === true;
 
-      const apply = () => {
-        document.querySelectorAll<HTMLElement>("button,a,[role='button']").forEach((element) => {
+      const selector="button,a,[role='button']";
+      const apply = (elements:Iterable<HTMLElement>) => {
+        Array.from(elements).forEach((element) => {
           if (element.closest("[data-permission-admin-panel]")) return;
           let key = matchingPermission(element.innerText || element.textContent || "");
           if (!key && element instanceof HTMLAnchorElement) key = routePermission(element.getAttribute("href") || "");
@@ -158,8 +160,20 @@ export default function PermissionUiGuard() {
         });
       };
 
-      apply();
-      observer = new MutationObserver(apply);
+      apply(Array.from(document.querySelectorAll<HTMLElement>(selector)));
+      observer = new MutationObserver(records=>{
+        const changed=new Set<HTMLElement>();
+        for(const record of records){
+          let parent=(record.target instanceof Element?record.target:record.target.parentElement)?.closest<HTMLElement>(selector);
+          while(parent){changed.add(parent);parent=parent.parentElement?.closest<HTMLElement>(selector)}
+          record.addedNodes.forEach(node=>{
+            if(!(node instanceof HTMLElement))return;
+            if(node.matches(selector))changed.add(node);
+            node.querySelectorAll<HTMLElement>(selector).forEach(item=>changed.add(item));
+          });
+        }
+        apply(changed);
+      });
       observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     }
 
