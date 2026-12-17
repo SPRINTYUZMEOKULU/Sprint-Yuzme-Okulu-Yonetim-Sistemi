@@ -39,7 +39,7 @@ const groups: NavGroup[] = [
           { label: "Başlayacak Kursiyerler", href: "/baslayacak-kursiyerler" },
           { label: "Kayıt Yenileme Merkezi", href: "/kayit-yenilemeleri" },
           { label: "Aktif Öğrenciler", href: "/ogrenciler?durum=active" },
-          { label: "Pasif / Arşiv", href: "/ogrenciler?durum=passive" },
+          { label: "Pasif / Arşiv", href: "/ogrenciler/pasif-merkezi" },
           { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
           { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
         ],
@@ -152,6 +152,10 @@ const groups: NavGroup[] = [
     ],
   },
   {
+    title: "PERSONEL",
+    items: [{ label: "Personel & Puantaj", href: "/personel-puantaj" }],
+  },
+  {
     title: "İLETİŞİM / YÖNETİM",
     items: [
       {
@@ -235,19 +239,14 @@ function isActive(pathname: string, href: string) {
   return pathname === clean || pathname.startsWith(`${clean}/`);
 }
 
-function branchContainsPath(item: NavItem, pathname: string) {
-  if (isActive(pathname, item.href)) return true;
-  return Boolean(item.children?.some((child) => isActive(pathname, child.href)));
-}
 
 export default function GlobalMobileNav() {
   const pathname = usePathname() || "/";
   const initialBranch = useMemo(() => {
-    for (const group of groups) {
-      const match = group.items.find((item) => item.children?.length && branchContainsPath(item, pathname));
-      if (match) return match.href;
-    }
-    return null;
+    const items = groups.flatMap(group => group.items);
+    const owner = items.filter(item => isActive(pathname, item.href))
+      .sort((a,b) => b.href.length - a.href.length)[0];
+    return owner?.href ?? items.find(item => item.children?.some(child => isActive(pathname, child.href)))?.href ?? null;
   }, [pathname]);
 
   const [open, setOpen] = useState(false);
@@ -258,14 +257,16 @@ export default function GlobalMobileNav() {
     setExpanded(initialBranch);
   }, [pathname, initialBranch]);
 
+  const [locationSearch,setLocationSearch]=useState("");
   const [query,setQuery]=useState("");
   const [editing,setEditing]=useState(false);
   const [favorites,setFavorites]=useState<string[]>(["/ogrenciler","/yoklama","/kasa"]);
   useEffect(()=>{
     if(!open){ setQuery(""); setEditing(false); return; }
+    setLocationSearch(window.location.search);
     try {
       const saved=JSON.parse(localStorage.getItem(menuKey) || "null");
-      if(Array.isArray(saved)) setFavorites(saved.filter(h=>menuEntries.some(e=>e.href===h)).slice(0,6));
+      if(Array.isArray(saved)) setFavorites(saved.map(h=>h==="/ogrenciler?durum=passive"?"/ogrenciler/pasif-merkezi":h).filter(h=>menuEntries.some(e=>e.href===h)).slice(0,6));
     } catch {}
     const escape=(event:KeyboardEvent)=>{if(event.key==="Escape")setOpen(false)};
     document.addEventListener("keydown",escape);
@@ -325,11 +326,15 @@ export default function GlobalMobileNav() {
                   <p>{group.title}</p>
                   {group.items.map((item) => {
                     const hasChildren = Boolean(item.children?.length);
-                    const active = branchContainsPath(item, pathname);
+                    const active = item.href === initialBranch;
+                    const selectedChild = active ? item.children?.filter(child => {
+                      const [path, queryString] = child.href.split("?");
+                      return pathname === path && Array.from(new URLSearchParams(queryString)).every(([key,value]) => new URLSearchParams(locationSearch).get(key) === value);
+                    }).sort((a,b) => b.href.length-a.href.length)[0] : undefined;
                     const isExpanded = expanded === item.href;
 
                     if (!hasChildren) {
-                      return <Link key={item.href} href={item.href} className={isActive(pathname, item.href) ? "active" : ""}>
+                      return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={active ? "active" : ""}>
                         {item.href === "/yapay-zeka" ? <span className="globalMobileAssistantLabel"><Icons.assistant width={18} height={18}/>{item.label}</span> : item.label}
                         <UiIcon name="chevronRight" size={16}/>
                       </Link>;
@@ -348,7 +353,7 @@ export default function GlobalMobileNav() {
                         {isExpanded ? (
                           <div className="globalMobileNavChildren">
                             {item.children!.map((child) => (
-                              <Link key={`${item.href}-${child.href}-${child.label}`} href={child.href} className={isActive(pathname, child.href) ? "active" : ""}>
+                              <Link key={`${item.href}-${child.href}-${child.label}`} href={child.href} aria-current={child === selectedChild ? "page" : undefined} className={child === selectedChild ? "active" : ""}>
                                 <i /><span>{child.label}</span><UiIcon name="chevronRight" size={16}/>
                               </Link>
                             ))}
@@ -380,6 +385,15 @@ export default function GlobalMobileNav() {
           .globalMobileDrawer a,.globalMobileNavBranchButton{width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:0;border-radius:11px;background:transparent;color:#cbd9ed;text-decoration:none;font:inherit;font-size:13px;font-weight:760;text-align:left}.globalMobileDrawer a b,.globalMobileNavBranchButton b{color:#6f91bd}.globalMobileDrawer a:hover,.globalMobileDrawer a.active,.globalMobileNavBranchButton:hover,.globalMobileNavBranchButton.active{background:rgba(38,115,221,.18);color:#fff}.globalMobileDrawer a.active,.globalMobileNavBranchButton.active{box-shadow:inset 3px 0 0 #2f80ed}
           .globalMobileAssistantLabel{display:inline-flex;align-items:center;gap:9px}.globalMobileAssistantLabel svg{flex:none}
           .globalMobileNavChildren{margin:2px 0 7px 14px;padding:4px 0 4px 10px;border-left:1px solid rgba(127,180,255,.22)}.globalMobileNavChildren a{min-height:39px;padding:8px 10px;display:grid;grid-template-columns:7px minmax(0,1fr) 15px;gap:8px;font-size:11.5px;color:#9fb3cf}.globalMobileNavChildren a i{width:5px;height:5px;border-radius:999px;background:#4e82c5;box-shadow:0 0 0 3px rgba(78,130,197,.12)}.globalMobileNavChildren a.active{background:rgba(38,115,221,.14);color:#fff;box-shadow:none}.globalMobileNavBranch.open>.globalMobileNavBranchButton{background:rgba(255,255,255,.045);color:#fff}
+          .globalMobileDrawerRoot .globalMobileDrawer > nav{display:flex!important;flex-direction:column;align-items:stretch;gap:12px}
+          .globalMobileDrawerRoot .globalMobileDrawer{box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
+          .globalMobileDrawerRoot .globalMobileDrawer > nav{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+          .globalMobileDrawerRoot .globalMobileDrawerHead,.globalMobileDrawerRoot .globalMobileSignout{flex:none}
+          .globalMobileDrawerRoot .sprintDrawerBrand{justify-content:flex-start;width:auto;flex:1}
+          .globalMobileDrawerRoot .sprintFavoriteLinks{display:flex;flex-wrap:wrap;gap:6px}
+          .globalMobileDrawerRoot .sprintFavoriteLinks a{width:auto;max-width:100%;padding:8px 12px;word-break:normal;overflow-wrap:break-word}
+          .globalMobileDrawerRoot .sprintMenuRow{min-height:44px;flex-wrap:wrap}
+          .globalMobileDrawerRoot .globalMobileNavChildren a{min-height:44px}
         }
       `}</style>
     </>
