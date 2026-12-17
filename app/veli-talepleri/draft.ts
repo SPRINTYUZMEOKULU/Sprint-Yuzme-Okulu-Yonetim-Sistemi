@@ -22,5 +22,14 @@ export async function suggestReply(id:string, version:string, brief:boolean){
     if(body.length<=650&&!/https?:|\d|\[|onaylandı|kabul edildi|garanti/i.test(body))return {body,model:true};
    }catch{}
  }
- return {body:brief && topic==="thanks" ? "Güzel sözleriniz için tüm ekibimiz adına teşekkür ederiz." : brief&&topic==="support"?"Nazik sözleriniz ve yardım teklifiniz için çok teşekkür ederiz.":base,model:false};
+ const short={
+   support:"Nazik sözleriniz ve yardım teklifiniz için tüm ekibimiz adına çok teşekkür ederiz.",
+   thanks:"Güzel sözleriniz için tüm ekibimiz adına teşekkür ederiz.",
+   schedule:"Ders programını kontrol edip uygun seçenekleri sizinle paylaşacağız.",
+   absence:"Bilgi verdiğiniz için teşekkür ederiz, ders planını kontrol edip size dönüş yapacağız.",
+   payment:"Ödeme kayıtlarını inceleyip size bilgi vereceğiz.",
+   complaint:"Geri bildiriminizi ekibimizle değerlendirip size dönüş yapacağız.",
+   general:"Mesajınızı aldık, konuyu inceleyip size bilgi vereceğiz."
+ };
+ return {body:brief?short[topic]:base,model:false};
 }
