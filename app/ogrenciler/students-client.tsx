@@ -1061,6 +1061,13 @@ const [messageType, setMessageType] = useState<MessageType>("smart");
 const [messageText, setMessageText] = useState("");
 
 const [expandedCard, setExpandedCard] = useState<string | null>(null);
+const [shelf, setShelf] = useState<"summary" | "actions" | "filters" | null>(null);
+const extraFilters = [level, ageGroup, dayFilter, timeFilter].filter(v => v !== "all").length + Number(sort !== "name_asc");
+const viewNames: Record<StatusFilter, string> = {
+  all:"Tümü", active:"Aktif", starting:"Başlayacak", passive:"Pasif", registration_declined:"Reddedilen",
+  pre_registration:"Ön kayıt", ending_soon:"Bitişi yaklaşan", information_pending:"Bilgilendirme bekleyen",
+  lesson_ended:"Ders hakkı biten", payment_waiting:"Ödeme bekleyen", compensation_waiting:"Telafi bekleyen"
+};
 const [compactCards, setCompactCards] = useState(false);
 const [includeFinished, setIncludeFinished] = useState(true);
 const [noteStudent, setNoteStudent] = useState<StudentListItem | null>(null);
@@ -2731,7 +2738,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
   }
 
   return (
-    <div className="studentCenter"> 
+    <div className="studentCenter" id="studentDesk" data-shelf={shelf || "closed"}>
       <div
   style={{
     display: "flex",
@@ -2771,7 +2778,16 @@ thead{display:table-header-group}tr{break-inside:avoid}
     ⌂ Ana Sayfa
   </button>
 </div>
-      <section className="studentCommandHeader mobileProfessionalHeader">
+      <header className="deskTitle">
+        <div><h1>Öğrenci Merkezi</h1><span aria-live="polite">{viewNames[status]} · {filteredStudents.length} öğrenci</span></div>
+        <button type="button" onClick={() => router.push("/on-kayit")}>+ Yeni kayıt</button>
+      </header>
+      <div className="deskTools">
+        <button type="button" aria-expanded={shelf==="summary"} aria-controls="deskCounts" onClick={()=>setShelf(shelf==="summary"?null:"summary")}>Özet</button>
+        <button type="button" aria-expanded={shelf==="actions"} aria-controls="deskCommands" onClick={()=>setShelf(shelf==="actions"?null:"actions")}>İşlemler</button>
+        <button type="button" aria-expanded={shelf==="filters"} aria-controls="deskFilters" onClick={()=>setShelf(shelf==="filters"?null:"filters")}>Filtre / Excel{extraFilters ? " · "+extraFilters : ""}</button>
+      </div>
+      <section id="deskCommands" className="studentCommandHeader mobileProfessionalHeader">
         <div>
           <span className="commandEyebrow">SPRİNTOS · ÖĞRENCİ YÖNETİMİ</span>
           <h2>Öğrenci Merkezi</h2>
@@ -2794,7 +2810,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
         </div>
       </section>
 
-      <section className="summaryGrid">
+      <section id="deskCounts" className="summaryGrid" onClick={event=>{if ((event.target as Element).closest("button")) setShelf(null)}}>
         <button
           className={`summaryCard ${status === "all" ? "selected" : ""}`}
           onClick={() => setStatus("all")}
@@ -2893,7 +2909,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
         <button className={status === "pre_registration" ? "active" : ""} onClick={() => setStatus("pre_registration")}>Ön Kayıt <b>{status === "pre_registration" ? filteredStudents.length : counts.preRegistration}</b></button>
       </nav>
 
-      <section className="toolbar">
+      <section className="toolbar" id="deskFilters">
         <div className="searchBox">
           <input
             value={search}
@@ -2902,7 +2918,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           />
         </div>
 
-        <select
+        <select aria-label="Şube" className="baseFilter"
           value={branch}
           onChange={(event) => {
             setBranch(event.target.value);
@@ -2918,7 +2934,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           ))}
         </select>
 
-        <select
+        <select aria-label="Grup" className="baseFilter"
           value={group}
           onChange={(event) => setGroup(event.target.value)}
         >
@@ -2931,7 +2947,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           ))}
         </select>
 
-        <select
+        <select aria-label="Seviye" className="extraFilter"
           value={level}
           onChange={(event) => setLevel(event.target.value)}
         >
@@ -2944,7 +2960,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           ))}
         </select>
 
-        <select
+        <select aria-label="Yaş grubu" className="extraFilter"
           value={ageGroup}
           onChange={(event) => setAgeGroup(event.target.value)}
           aria-label="Yaş grubu filtresi"
@@ -2957,7 +2973,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           <option value="14_plus">14+ · Yetişkin</option>
         </select>
 
-        <select
+        <select aria-label="Gün" className="extraFilter"
           value={dayFilter}
           onChange={(event) => {
             setDayFilter(event.target.value);
@@ -2972,7 +2988,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           ))}
         </select>
 
-        <select
+        <select aria-label="Saat" className="extraFilter"
           value={timeFilter}
           onChange={(event) => setTimeFilter(event.target.value)}
         >
@@ -2984,7 +3000,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           ))}
         </select>
 
-        <select
+        <select aria-label="Sıralama" className="extraFilter"
           value={sort}
           onChange={(event) => setSort(event.target.value as SortType)}
         >
@@ -3040,7 +3056,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
 
       {importResult && <div className="resultInfo" role="status">{importResult}</div>}
 
-      <section className="selectionToolbar">
+      <section className="selectionToolbar" data-selected={selectedStudentIds.length}>
         <button type="button" className="sprintViewToggle" aria-pressed={compactCards} onClick={()=>{setCompactCards(!compactCards);setExpandedCard(null)}}>
           {compactCards ? "Ayrıntılı liste" : "Kısa liste"}
         </button>
@@ -3055,7 +3071,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
             }
             onChange={selectAllFiltered}
           />
-          <span>Görünenlerin tümünü seç</span>
+          <span>Tümünü seç ({filteredStudents.length})</span>
         </label>
 
         <div>
@@ -4793,6 +4809,49 @@ thead{display:table-header-group}tr{break-inside:avoid}
 
       </section>
 
+      <style>{`
+.operationPage:has(#studentDesk) > .operationHeader{display:none!important}
+#studentDesk{padding:0!important;min-width:0}
+#studentDesk .deskTitle{background:linear-gradient(115deg,#0a2453,#105395);color:white;display:flex;justify-content:space-between;align-items:center;padding:16px;gap:8px;border-radius:18px;border-left:5px solid #ff892d;margin-bottom:10px}
+#studentDesk .deskTitle h1{font:800 clamp(17px,4.9vw,24px)/1.22 system-ui;color:white;margin:0 0 3px;letter-spacing:-.5px}
+#studentDesk .deskTitle span{font-size:13px;color:#e2efff}
+#studentDesk .deskTitle button,#studentDesk .deskTools button{min-height:44px;border-radius:12px;cursor:pointer;font-size:14px;font-weight:750;padding:5px 10px}
+#studentDesk .deskTitle button{background:#ff983c;color:#0a214b;border:0;flex:none}
+#studentDesk .deskTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:9px}
+#studentDesk .deskTools button{background:#fff;border:1px solid #c8daee;color:#103b6d}
+#studentDesk .deskTools button:after{content:"⌄";margin-left:5px}
+#studentDesk .deskTools button[aria-expanded=true]{background:#124f94;color:white}
+#studentDesk .deskTools button[aria-expanded=true]:after{content:"−"}
+#studentDesk:not([data-shelf=summary]) #deskCounts,#studentDesk:not([data-shelf=actions]) #deskCommands,
+#studentDesk:not([data-shelf=filters]) #deskFilters > :is(.extraFilter,.dataPanelShell),
+#studentDesk .selectionToolbar[data-selected="0"] > div,#studentDesk > .resultInfo:last-of-type:empty{display:none!important}
+#studentDesk #deskCounts{margin:0 0 10px!important;gap:6px!important}
+#studentDesk #deskCounts .summaryCard{min-height:72px!important;padding:10px!important;border-radius:13px!important}
+#studentDesk #deskCounts strong{font-size:21px!important;margin-top:5px!important}
+#studentDesk #deskCommands .commandActions > button{min-height:48px!important;padding:7px!important;flex-direction:row!important;gap:6px!important}
+#studentDesk #deskCommands .commandActions svg{width:18px!important;height:18px!important}
+#studentDesk .studentStatusTabs{position:static!important;display:flex!important;flex-wrap:nowrap!important;width:100%;overflow-x:auto!important;gap:5px!important;padding:4px!important;margin:0 0 8px!important}
+#studentDesk .studentStatusTabs button{flex:1 0 auto!important;min-width:max-content!important;flex-direction:row!important;gap:5px!important;font-size:13px!important;padding:6px 10px!important;min-height:44px!important}
+#studentDesk .studentStatusTabs button b{font-size:13px!important}
+#studentDesk #deskFilters{display:grid!important;grid-template-columns:2fr 1fr 1fr!important;gap:7px!important;padding:0!important;margin:0!important;background:transparent!important;border:none!important;box-shadow:none!important}
+#studentDesk #deskFilters > :is(select,.searchBox){grid-column:auto!important;width:100%!important;min-width:0!important;margin:0!important}
+#studentDesk #deskFilters .dataPanelShell{grid-column:1/-1!important}
+#studentDesk .selectionToolbar{display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap!important;gap:6px!important;padding:6px!important;margin:8px 0!important}
+#studentDesk .selectionToolbar .selectAllLabel{width:auto!important;font-size:13px!important;min-height:44px}
+#studentDesk .selectionToolbar .sprintViewToggle{width:auto!important;min-height:44px!important}
+#studentDesk .studentCard .cardHeader{background:linear-gradient(100deg,#e6f3ff,#f5f9ff)!important;padding:12px!important;border-radius:14px!important;border-left:4px solid #ff892d!important}
+#studentDesk .studentCard .cardHeader h3{color:#0a2859!important;font-size:20px!important}
+@media(max-width:820px){
+  body main.operationPage:has(#studentDesk){padding-inline:10px!important}
+  #studentDesk #deskFilters{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #studentDesk #deskFilters > .searchBox{grid-column:1/-1!important}
+  #studentDesk #deskFilters :is(input,select){font-size:16px!important;min-height:44px!important;height:46px!important;padding-inline:9px!important}
+  #studentDesk .deskTitle{padding:12px 10px}
+  #studentDesk .deskTools button{padding:4px;font-size:12px}
+  #studentDesk .studentGrid{margin-top:6px!important}
+  #studentDesk .studentCard{padding:10px!important}
+}
+      `}</style>
       <style jsx>{`
       .studentCommandHeader {
         display: flex;
