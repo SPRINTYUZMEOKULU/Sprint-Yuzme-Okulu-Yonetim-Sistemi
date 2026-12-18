@@ -73,13 +73,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   }
 
   const supabase = await createClient();
-  const [{error:lessonSyncError},brandSettings,reportSettings]=await Promise.all([
-    supabase.rpc("sync_scheduled_used_lessons",{p_organization_id:organizationId}),
-    readSettings(supabase, organizationId, "kurum"),
-    readSettings(supabase, organizationId, "sistem"),
-  ]);
-  if(lessonSyncError)return <main className="reportsShell"><div className="reportsError">Ders bakiyesi doğrulanamadı.</div></main>;
-
+  const synced = Promise.resolve(supabase.rpc("sync_scheduled_used_lessons",{p_organization_id:organizationId}));
   // Read every page rather than silently accepting the Data API row limit.
   async function readAll(query: any) {
     const data: any[] = [];
@@ -91,11 +85,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     }
   }
 
-  const [branchesResult, groupsResult, studentsResult, enrollmentsResult, attendanceResult, paymentsResult, profilesResult, schedulesResult, staffResult, assignmentsResult, packagesResult, plansResult, installmentsResult, extraReceiptsResult, rightsContext] = await Promise.all([
+  const [branchesResult, groupsResult, studentsResult, enrollmentsResult, attendanceResult, paymentsResult, profilesResult, schedulesResult, staffResult, assignmentsResult, packagesResult, plansResult, installmentsResult, extraReceiptsResult, rightsContext,brandSettings,reportSettings,{error:lessonSyncError}] = await Promise.all([
     readAll(supabase.from("branches").select("id,name,is_active").eq("organization_id", organizationId).order("name")),
     readAll(supabase.from("training_groups").select("id,branch_id,name,is_active,primary_coach_id").eq("organization_id", organizationId).order("name")),
     readAll(supabase.from("students").select("id,first_name,last_name,status,branch_id,created_at").eq("organization_id", organizationId).eq("is_deleted", false)),
-    readAll(supabase.from("student_enrollments").select("id,student_id,branch_id,group_id,start_date,planned_end_date,total_lessons,used_lessons,status,created_at,lesson_weekdays,package_id,payment_due_date,start_confirmation_required,actual_started_at").eq("organization_id", organizationId)),
+    synced.then(() => readAll(supabase.from("student_enrollments").select("id,student_id,branch_id,group_id,start_date,planned_end_date,total_lessons,used_lessons,status,created_at,lesson_weekdays,package_id,payment_due_date,start_confirmation_required,actual_started_at").eq("organization_id", organizationId))),
     readAll(supabase.from("attendance_records").select("id,enrollment_id,student_id,group_id,schedule_id,coach_id,lesson_date,status,branch_id,coach_note").eq("organization_id", organizationId).gte("lesson_date", from).lte("lesson_date", to)),
     readAll(supabase.from("student_payments").select("id,student_id,enrollment_id,amount,payment_status,payment_method,received_at,cancelled_at,cash_handover_status").eq("organization_id", organizationId)),
     readAll(supabase.from("profiles").select("id,full_name,role").eq("organization_id", organizationId)),
@@ -106,8 +100,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     readAll(supabase.from("student_payment_plans").select("id,enrollment_id,total_amount,status").eq("organization_id", organizationId)),
     readAll(supabase.from("student_payment_installments").select("id,plan_id,enrollment_id,due_date,amount,paid_amount,status").eq("organization_id", organizationId)),
     readAll(supabase.from("student_activity_logs").select("id,new_value").eq("organization_id", organizationId).eq("activity_type","financial_obligation_payment")),
-    loadLessonRightsContext(supabase, organizationId).catch(() => null),
+    synced.then(() => loadLessonRightsContext(supabase, organizationId)).catch(() => null),
+    readSettings(supabase, organizationId, "kurum"),
+    readSettings(supabase, organizationId, "sistem"),
+    synced,
   ]);
+  if(lessonSyncError)return <main className="reportsShell"><div className="reportsError">Ders bakiyesi doğrulanamadı.</div></main>;
 
   const loadError = branchesResult.error || groupsResult.error || studentsResult.error || enrollmentsResult.error || attendanceResult.error || paymentsResult.error || profilesResult.error || schedulesResult.error || staffResult.error || assignmentsResult.error || packagesResult.error || plansResult.error || installmentsResult.error || extraReceiptsResult.error;
   if (loadError || !rightsContext) {
