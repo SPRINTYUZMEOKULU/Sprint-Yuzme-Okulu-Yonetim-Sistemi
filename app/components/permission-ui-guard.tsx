@@ -122,10 +122,12 @@ export default function PermissionUiGuard() {
     let observer: MutationObserver | null = null;
 
     async function boot() {
+      if (pathname === "/on-kayit" || pathname === "/login") return;
       const response = await fetch("/api/me/permissions", { cache: "no-store", credentials: "same-origin" }).catch(() => null);
-      if (!response?.ok || cancelled) return;
-      const data = (await response.json()) as PermissionResponse;
-      if (!data.ok || data.isSuperUser || cancelled) return;
+      if (!response?.ok || response.redirected || cancelled) return;
+      if (!response.headers.get("content-type")?.toLowerCase().includes("application/json")) return;
+      const data = (await response.json().catch(() => null)) as PermissionResponse | null;
+      if (!data?.ok || !data.permissions || data.isSuperUser || cancelled) return;
 
       const allowed = (key: string) => data.permissions[key] === true;
 
