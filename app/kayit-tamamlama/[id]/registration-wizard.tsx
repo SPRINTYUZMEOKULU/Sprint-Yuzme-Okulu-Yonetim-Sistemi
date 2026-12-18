@@ -1916,6 +1916,17 @@ _Antalya'nın En Köklü Yüzme Okulu_`
    * ==========================================================
    */
 
+  const plannedSessions = useMemo(() => {
+    if (!startDate || !weekdays.length || !Number.isInteger(lessonCount) || lessonCount < 1 || lessonCount > 100) return [];
+    const day = new Date(startDate + "T12:00:00");
+    const result: string[] = [];
+    for (let step = 0; step < 730 && result.length < lessonCount; step++) {
+      if (weekdays.includes(day.getDay())) result.push(day.toISOString().slice(0,10));
+      day.setDate(day.getDate()+1);
+    }
+    return result;
+  }, [startDate, weekdays, lessonCount]);
+
   const registrationPlanKey=JSON.stringify([branchId,groupId,packageId,startDate,lessonCount,[...weekdays].sort(),paymentDueDate,coachId]);
   const previousRegistrationPlan=useRef(registrationPlanKey);
   useEffect(()=>{
@@ -1925,6 +1936,26 @@ _Antalya'nın En Köklü Yüzme Okulu_`
   },[registrationPlanKey]);
 
   const messageSent = rawMessageSent && ((confirmedInSession || confirmedMessageBody) ? (message || generatedMessage) === (confirmedInSession || confirmedMessageBody) : true);
+
+  const periodOverview = (
+    <div style={{gridColumn:"1 / -1",minWidth:0,background:"linear-gradient(115deg,#092550,#104b97)",color:"white",borderRadius:18,padding:18,marginBlock:14,overflowWrap:"anywhere"}} aria-live="polite">
+      <div style={{fontWeight:700,fontSize:12,letterSpacing:1.1,color:"#bde4ff"}}>DERS DÖNEMİ</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,112px),1fr))",gap:14,marginTop:12}}>
+        {[
+          ["Başlangıç tarihi",formatNumericDate(startDate)],
+          ["Planlanan bitiş",formatNumericDate(endDate)],
+          ["İlk ders",formatNumericDate(plannedSessions[0])],
+          ["Ödeme vadesi",formatNumericDate(paymentDueDate)],
+        ].map(([label,value]) => <div key={label}>
+          <div style={{fontSize:13,color:"#deedff"}}>{label}</div>
+          <div style={{fontSize:18,fontWeight:800,color:"white"}}>{value}</div>
+        </div>)}
+      </div>
+      <div style={{height:3,borderRadius:4,background:"linear-gradient(90deg,#ff9739,#ffd084,#69dfdf)",marginBlock:14}}/>
+      <div>{lessonCount} ders · Haftada {weekdays.length} gün</div>
+      {selectedPackage && <div style={{fontWeight:700}}>Kalan tutar · {remainingPayment.toLocaleString("tr-TR",{style:"currency",currency:"TRY"})}</div>}
+    </div>
+  );
 
   return (
     <form
@@ -2064,6 +2095,19 @@ _Antalya'nın En Köklü Yüzme Okulu_`
         <SaveDraftButton />
 
       </div>
+      {periodOverview}
+      {plannedSessions.length > 0 && (
+        <details style={{gridColumn:"1 / -1",minWidth:0,marginBlock:12,padding:14,border:"1px solid #cedff2",borderRadius:14,background:"white",color:"#102951"}}>
+          <summary style={{cursor:"pointer",fontWeight:700}}>Ders takvimi · {plannedSessions.length} seans</summary>
+          <p>Tesis iptalleri ve telafiler bu tahmini takvime dahil değildir.</p>
+          <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,138px),1fr))",gap:8,padding:0,listStyle:"none"}}>
+            {plannedSessions.map((date,i) => <li key={date} style={{borderRadius:10,padding:10,background:i===0 || i===plannedSessions.length-1?"#def7f2":"#eff5fc"}}>
+              {i+1}. ders · {new Date(date+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"})}
+              <div style={{fontWeight:700}}>{formatNumericDate(date)}</div>
+            </li>)}
+          </ol>
+        </details>
+      )}
 
       {/*
        * =====================================================
@@ -3481,6 +3525,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
        * =====================================================
        */}
 
+      {periodOverview}
       <section className="finalPanel">
 
         <div>

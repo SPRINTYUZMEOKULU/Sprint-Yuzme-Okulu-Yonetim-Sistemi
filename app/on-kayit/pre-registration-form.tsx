@@ -251,9 +251,11 @@ export default function PreRegistrationForm({
         group.id === groupId
     );
 
+  const [reviewPackageId, setReviewPackageId] = useState("");
   const packageCourse = selectedGroup?.course_type || courseType;
   const availablePackages = options.packages.filter(item => publicPackageMatches(item, packageCourse));
 
+  const reviewPackage = availablePackages.find(item => item.id === reviewPackageId);
   const selectedSchedules =
     options.schedules.filter(
       (schedule) =>
@@ -392,6 +394,7 @@ export default function PreRegistrationForm({
       );
 
       formElement.reset();
+      setReviewPackageId("");
 
       setRegistrationFor(
         "child"
@@ -400,7 +403,7 @@ export default function PreRegistrationForm({
       setBirthDate("");
       setCourseType("");
       setBranchId(preferredBranchId);
-      setGroupId("");
+      setGroupId(""); setReviewPackageId("");
     } catch (error) {
       setStatus("error");
 
@@ -960,7 +963,7 @@ export default function PreRegistrationForm({
                   )) {
                     setBranchId("");
                   }
-                  setGroupId("");
+                  setGroupId(""); setReviewPackageId("");
                 }}
               >
                 <option
@@ -995,7 +998,7 @@ export default function PreRegistrationForm({
                     event.target.value
                   );
 
-                  setGroupId("");
+                  setGroupId(""); setReviewPackageId("");
                 }}
               >
                 <option
@@ -1096,7 +1099,8 @@ export default function PreRegistrationForm({
               <select
                 name="packageId"
                 key={packageCourse}
-                defaultValue=""
+                value={reviewPackage?.id || ""}
+                onChange={event => setReviewPackageId(event.target.value)}
                 required
               >
                 <option value="">
@@ -1654,6 +1658,22 @@ export default function PreRegistrationForm({
         <strong>Başvurunuz gönderildikten sonra:</strong>{" "}
         Kayıt ekibimiz başvurunuzu inceleyip sizinle iletişime geçer.
       </div>
+
+      {selectedGroup && (
+        <section aria-label="Başvuru özeti" aria-live="polite"
+          style={{padding:18,marginBlock:16,background:"linear-gradient(115deg,#092550,#104b97)",color:"white",borderRadius:18,overflowWrap:"anywhere",lineHeight:1.6}}>
+          <div style={{fontSize:12,letterSpacing:1.1,color:"#bde4ff",fontWeight:700}}>BAŞVURU ÖZETİ</div>
+          <div style={{fontSize:19,fontWeight:800,marginBlock:6}}>{selectedGroup.name}</div>
+          <div>{options.branches.find(b => b.id === selectedGroup.branch_id)?.name}</div>
+          {chosenSchedules.map((slot,i) => <div key={i}>{days[slot.weekday]} · {slot.start_time.slice(0,5)}–{slot.end_time.slice(0,5)}</div>)}
+          {!chosenSchedules.length && <div>Gün ve saat seçimini kontrol edin.</div>}
+          <div style={{borderTop:"1px solid #ffffff55",marginTop:12,paddingTop:10,fontWeight:700}}>
+            {reviewPackage ? <>{reviewPackage.name} · {reviewPackage.lesson_count} ders
+              {reviewPackage.price ? " · " + Number(reviewPackage.price).toLocaleString("tr-TR",{style:"currency",currency:"TRY"}) : ""}</> : "Paket seçin"}
+          </div>
+          <div style={{fontSize:13,color:"#deedff",marginTop:6}}>Başlangıç ve bitiş tarihleri kesin kayıt sırasında belirlenir.</div>
+        </section>
+      )}
 
       <div className="submitRow">
         <button
