@@ -9,8 +9,8 @@ export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   // The production reverse proxy may expose an internal URL to Next.js.
   // Only trust the exact public HTTPS origin, never arbitrary forwarded hosts.
-  const productionOrigin = "https://kayit.sprintyuzmekursu.com";
-  if (origin && origin !== new URL(request.url).origin && origin !== productionOrigin) {
+  const productionOrigins = ["https://kayit.sprintyuzmekursu.com", "https://panel.larayuzmekursu.com"];
+  if (origin && origin !== new URL(request.url).origin && !productionOrigins.includes(origin)) {
     return new Response("Geçersiz rapor isteği.", { status: 403 });
   }
   const form = await request.formData();
