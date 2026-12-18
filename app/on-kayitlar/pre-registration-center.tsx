@@ -95,7 +95,7 @@ function fmtDate(value: string | null | undefined) {
 function fmtBirthDate(value: string | null | undefined) {
   if (!value) return "Belirtilmedi";
   try {
-    return formatDisplayDate(new Date(`${value}T12:00:00`));
+    return formatDisplayDate(value);
   } catch {
     return value;
   }
@@ -112,16 +112,17 @@ function ageFromBirthDate(
     return null;
   }
 
-  const reference = referenceDate ? new Date(referenceDate) : new Date();
-  if (Number.isNaN(reference.getTime())) return null;
+  if (!referenceDate) return null;
+  const [day, month, year] = formatDisplayDate(referenceDate).split(".").map(Number);
+  if (!year || !month || !day) return null;
 
   const [birthYear, birthMonth, birthDay] = birthParts;
-  let age = reference.getFullYear() - birthYear;
-  const monthDelta = reference.getMonth() + 1 - birthMonth;
+  let age = year - birthYear;
+  const monthDelta = month - birthMonth;
 
   if (
     monthDelta < 0 ||
-    (monthDelta === 0 && reference.getDate() < birthDay)
+    (monthDelta === 0 && day < birthDay)
   ) {
     age -= 1;
   }
@@ -248,6 +249,8 @@ export default function PreRegistrationCenter({
   activities,
   initialSelectedId,
   initialMainTab,
+  todayIds,
+  renderedAt,
   initialFilter,
 }: {
   students: Student[];
@@ -258,6 +261,8 @@ export default function PreRegistrationCenter({
   activities: Activity[];
   initialSelectedId: string | null;
   initialMainTab: MainTab;
+  todayIds: string[];
+  renderedAt: string;
   initialFilter: ListFilter;
 }) {
   const [mainTab, setMainTab] = useState<MainTab>(initialMainTab);
@@ -309,14 +314,14 @@ export default function PreRegistrationCenter({
 
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLocaleLowerCase("tr-TR");
-    const todayKey = new Date().toISOString().slice(0, 10);
+    const receivedToday = new Set(todayIds);
 
     return students.filter((student) => {
       const consent = consentByStudent.get(student.id);
 
       if (
         listFilter === "today" &&
-        student.created_at?.slice(0, 10) !== todayKey
+        !receivedToday.has(student.id)
       ) {
         return false;
       }
@@ -350,6 +355,7 @@ export default function PreRegistrationCenter({
       return haystack.includes(q);
     });
   }, [
+    todayIds,
     students,
     search,
     listFilter,
@@ -1142,7 +1148,7 @@ export default function PreRegistrationCenter({
 
                 <div className="prePrintFooter">
                   <span>Bu çıktı SprintOS Ön Kayıt Merkezi üzerinden oluşturulmuştur.</span>
-                  <span>Yazdırma tarihi: {fmtDate(new Date().toISOString())}</span>
+                  <span>Liste tarihi: {fmtDate(renderedAt)}</span>
                 </div>
               </section>
             </article>

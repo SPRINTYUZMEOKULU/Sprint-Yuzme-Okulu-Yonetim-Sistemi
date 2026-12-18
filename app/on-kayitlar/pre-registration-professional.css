@@ -37,3 +37,12 @@
 .preCenterActions > section { padding: 16px; background: white; border: 1px solid #d8e3ef; border-radius: 16px; }
 .preFormLinks { padding: 0; border: 0; border-radius: 0; }
 .preOperationLinks a span { flex: 1; }
+
+@media screen and (max-width: 540px) {
+  .preRegistrationPage .preStatCard { grid-template-columns: minmax(0,1fr); gap: 5px; padding: 12px; align-content: start; }
+  .preRegistrationPage .preMetricIcon { grid-row: auto; width: 32px; height: 32px; }
+  .preRegistrationPage .preStatCard > *, .preCenterActions > section, .preFormLinks > * { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+  .preRegistrationPage .preCenterActions { grid-template-columns: minmax(0,1fr); }
+  .preRegistrationPage .preFormLinks { display: grid; grid-template-columns: minmax(0,1fr); }
+  .preRegistrationPage .preFormLinks > * { grid-column: 1; width: 100%; min-height: 44px; }
+}

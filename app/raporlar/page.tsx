@@ -337,7 +337,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     return {id:a.id,name,scope:scopeLabel(enrollmentMap.get(a.enrollment_id || "")),date:dateLabel(a.lesson_date),group:groupMap.get(a.group_id || sc?.group_id || "")?.name || "—",time:sc?.start_time?.slice(0,5) || "—",planned:coachMap.get(sc?.coach_id || "") || "Belirtilmedi",actual:coachMap.get(a.coach_id || "") || "Kaydedilmedi",status:statusIsPresent(a.status) ? "Katıldı" : statusIsAbsent(a.status) ? "Gelmedi" : a.status || "Belirtilmedi",note:a.coach_note || "—"};
   });
   const paymentRows = filteredPayments.map(p => ({id:p.id,name:studentMap.has(p.student_id || "") ? `${studentMap.get(p.student_id!)!.first_name || ""} ${studentMap.get(p.student_id!)!.last_name || ""}`.trim() : "Öğrenci bulunamadı",scope:scopeLabel(enrollmentMap.get(p.enrollment_id || "")),date:dateLabel(p.received_at),amount:Number(p.amount || 0),status:received(p) ? "Tahsil edildi" : p.cancelled_at ? "İptal" : p.payment_status || "Belirtilmedi",method:p.payment_method || "—",handover:p.cash_handover_status || "—"}));
-  if (inconsistentActiveEnrollmentCount) addNote("Kayıt tutarlılığı",`${inconsistentStudents} pasif veya bulunamayan öğrenciye ait ${inconsistentActiveEnrollmentCount} açık dönem var. Aktif toplamlarına dahil edilmedi.`,"/ogrenciler?status=passive");
+  if (inconsistentActiveEnrollmentCount) addNote("Kayıt tutarlılığı",`${inconsistentStudents} pasif veya bulunamayan öğrenciye ait ${inconsistentActiveEnrollmentCount} açık dönem var. Aktif toplamlarına dahil edilmedi.`,"/ogrenciler/pasif-merkezi");
   const duplicateIds = activeEnrollments.filter((e,i,arr) => arr.findIndex(other => other.student_id === e.student_id) !== i);
   duplicateIds.forEach(e => addNote(studentMap.get(e.student_id)?.first_name || "Öğrenci","Birden fazla aktif kayıt dönemi var; toplam ders hakkı kontrol edilmeli.",`/ogrenciler/${e.student_id}`));
   financeRows.forEach(r => {
@@ -432,7 +432,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         {inconsistentActiveEnrollmentCount > 0 ? (
           <div className="dataNotice">
             <details><summary><strong>{inconsistentActiveEnrollmentCount} açık dönem · {inconsistentStudents} öğrenci</strong></summary><span>Pasif veya bulunamayan öğrencilerin açık dönemleri aktif öğrenci ve kalan ders hesaplarına dahil edilmedi.</span></details>
-            <Link href="/ogrenciler?status=passive">Pasif kursiyerleri kontrol et →</Link>
+            <Link href="/ogrenciler/pasif-merkezi">Pasif kursiyerleri kontrol et →</Link>
           </div>
         ) : null}
 

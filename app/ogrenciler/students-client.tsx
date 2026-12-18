@@ -141,6 +141,7 @@ type StudentNoteItem = {
 };
 
 type Props = {
+  initialGroup?: string;
   initialStatus?: "active" | "lesson_ended";
   students: StudentListItem[];
   passiveCount?: number;
@@ -940,6 +941,7 @@ function noteDateTimeLocal(value?: string | null) {
 }
 
 export default function StudentsClient({
+  initialGroup = "all",
   initialStatus = "active",
   students,
   passiveCount = 0,
@@ -964,7 +966,7 @@ export default function StudentsClient({
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>(initialStatus);
   const [branch, setBranch] = useState("all");
-  const [group, setGroup] = useState("all");
+  const [group, setGroup] = useState(initialGroup);
   const [level, setLevel] = useState("all");
   const [ageGroup, setAgeGroup] = useState("all");
   const [sort, setSort] = useState<SortType>("name_asc");
@@ -1555,7 +1557,7 @@ function closeLessonAction() {
     return groupOptions
       .filter(
         (item) =>
-          visibleStudentGroupIds.has(item.id) &&
+          (visibleStudentGroupIds.has(item.id) || item.id === initialGroup) &&
           (!selectedBranchId || item.branch_id === selectedBranchId)
       )
       .map((item) => {
@@ -1619,7 +1621,7 @@ function closeLessonAction() {
         };
       })
       .sort((a, b) => a.label.localeCompare(b.label, "tr"));
-  }, [students, branch, branchOptions, groupOptions, scheduleOptions]);
+  }, [students, branch, branchOptions, groupOptions, scheduleOptions, initialGroup]);
 
   const levels = useMemo(() => {
     return Array.from(

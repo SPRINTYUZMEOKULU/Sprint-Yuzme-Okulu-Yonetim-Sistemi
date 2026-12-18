@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth/profile";
 import StudentsClient from "./students-client";
 import { loadStudentCenter } from "./load-student-center";
@@ -6,7 +7,7 @@ import "../dashboard.css";
 
 export const dynamic = "force-dynamic";
 
-export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ gorunum?: string }> }) {
+export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ gorunum?: string; grup?: string; durum?: string; status?: string }> }) {
   const profile = await requireProfile([
     "owner",
     "admin",
@@ -30,8 +31,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const data = await loadStudentCenter(organizationId).catch(() => null);
   const query = await searchParams;
+  if (query.status === "passive" || query.durum === "passive") redirect("/ogrenciler/pasif-merkezi");
+  const data = await loadStudentCenter(organizationId).catch(() => null);
+  const group = typeof query.grup === "string" ? query.grup : "";
 
   return (
     <main className="operationPage">
@@ -51,11 +54,15 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       {!data ? (
         <section className="operationCard">
           <div className="tableEmpty">
-            Öğrenci listesi şu anda yüklenemedi.
+            Öğrenci listesi şu anda yüklenemedi. <a href="">Tekrar dene</a>
           </div>
         </section>
+      ) : group && !data.groups.some(item => item.id === group) ? (
+        <section className="operationCard" role="status">Seçilen grup etkin değil veya erişilemiyor. <a href="/gruplar">Gruplara dön</a></section>
       ) : (
         <StudentsClient
+          key={JSON.stringify([group, query.gorunum, query.durum])}
+          initialGroup={group || "all"}
           students={data.preparedStudents}
           initialStatus={query.gorunum === "ders-hakki-bitenler" ? "lesson_ended" : "active"}
           passiveCount={data.passiveCount}

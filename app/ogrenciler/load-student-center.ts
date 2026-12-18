@@ -325,24 +325,31 @@ export async function loadStudentCenter(organizationId: string) {
   const currentEnrollments = (enrollmentsResult.data || []).filter((row: any) => row.status === "active");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
   const frozenIds = new Set(currentEnrollments.filter(row => row.freeze_restart_pending && row.freeze_start_date <= today).map(row => row.student_id));
-  const listedEnrollments = currentEnrollments.filter(row => !frozenIds.has(row.student_id));
-  for (let offset = 0; offset < listedEnrollments.length; offset += 8) {
-    await Promise.all(listedEnrollments.slice(offset, offset + 8).map(async (enrollment: any) => {
-      const result = await supabase.rpc("scheduled_used_lessons", { p_enrollment_id: enrollment.id });
-      if (result.error) throw new Error("Ders sayacı doğrulanamadı: " + result.error.message);
-      enrollment.used_lessons = result.data;
-    }));
-  }
   if (passiveCountResult.error) throw new Error("Pasif öğrenci sayısı alınamadı.");
-
-  const enrollmentMap = latestByStudent(
-    (enrollmentsResult.data || []).filter((row:any) => row.status === "active") as any[]
-  );
-  const freezeRequests = studentIds.length
-    ? await supabase.from("approval_requests").select("entity_id,student_id")
-      .eq("organization_id", organizationId).eq("request_type", "enrollment_freeze")
-      .eq("status", "pending").in("student_id", studentIds)
-    : { data: [], error: null };
+  const enrollmentMap = latestByStudent(currentEnrollments as any[]);
+  // Only the newest active enrollment appears on a student's card.
+  const listedEnrollments = [...enrollmentMap.values()].filter(row => !frozenIds.has(row.student_id));
+  async function verifyCounters() {
+    let next = 0;
+    async function worker() {
+      while (next < listedEnrollments.length) {
+        const enrollment = listedEnrollments[next++];
+        const result = await supabase.rpc("scheduled_used_lessons", { p_enrollment_id: enrollment.id });
+        if (result.error) throw new Error("Ders sayacı doğrulanamadı: " + result.error.message);
+        enrollment.used_lessons = result.data;
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(6, listedEnrollments.length) }, worker));
+  }
+  const [rightsContext, freezeRequests] = await Promise.all([
+    loadLessonRightsContext(supabase, organizationId, studentIds),
+    studentIds.length
+      ? supabase.from("approval_requests").select("entity_id,student_id")
+        .eq("organization_id", organizationId).eq("request_type", "enrollment_freeze")
+        .eq("status", "pending").in("student_id", studentIds)
+      : { data: [], error: null },
+    verifyCounters(),
+  ]);
   const pendingFreezeEnrollments = new Set((freezeRequests.data || [])
     .filter(row => enrollmentMap.get(row.student_id)?.id === row.entity_id)
     .map(row => row.entity_id));
@@ -386,7 +393,7 @@ export async function loadStudentCenter(organizationId: string) {
     );
   }
 
-  const rightsContext=await loadLessonRightsContext(supabase,organizationId,studentIds);
+
   const plannedCompensationCount = new Map<string, number>();
   const nextCompensationMap = new Map<string, any>();
 

@@ -27,7 +27,11 @@ export default async function PreRegistrationsPage({searchParams}:{searchParams?
   supabase.from("registration_consents").select("student_id,registration_for,health_declaration,health_note,rules_accepted,whatsapp_permission,contact_request,rules_version,form_version,accepted_at,ip_address,user_agent,form_snapshot").eq("organization_id",profile.organization_id).order("accepted_at",{ascending:false}).limit(500),
   supabase.from("student_activity_logs").select("student_id,activity_type,title,description,new_value,source_type,performed_at").eq("organization_id",profile.organization_id).order("performed_at",{ascending:false}).limit(1000)
  ]);
- const allPending=(students||[]) as PreStudent[]; const list=selectedGroupId?allPending.filter(s=>s.preferred_group_id===selectedGroupId):allPending; const consentList=(consents||[]) as ConsentRow[]; const activityList=(activities||[]) as ActivityRow[]; const selectedGroup=selectedGroupId?(groups||[]).find(g=>g.id===selectedGroupId)||null:null; const today=new Date().toISOString().slice(0,10); const todayCount=list.filter(i=>i.created_at?.slice(0,10)===today).length; const healthNoteCount=list.filter(student=>Boolean(consentList.find(i=>i.student_id===student.id)?.health_note?.trim())).length; const host=(await headers()).get("host")||""; const protocol=host.includes("localhost")?"http":"https"; const formUrl=`${protocol}://${host}/on-kayit`; const groupQuery=selectedGroupId?`&group=${encodeURIComponent(selectedGroupId)}`:"";
+ const allPending=(students||[]) as PreStudent[]; const list=selectedGroupId?allPending.filter(s=>s.preferred_group_id===selectedGroupId):allPending; const consentList=(consents||[]) as ConsentRow[]; const activityList=(activities||[]) as ActivityRow[]; const selectedGroup=selectedGroupId?(groups||[]).find(g=>g.id===selectedGroupId)||null:null; const renderedAt = new Date().toISOString();
+ const day = new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Istanbul", year:"numeric", month:"2-digit", day:"2-digit" });
+ const today = day.format(new Date(renderedAt));
+ const todayIds = list.filter(i => i.created_at && Number.isFinite(Date.parse(i.created_at)) && day.format(new Date(i.created_at)) === today).map(i => i.id);
+ const todayCount = todayIds.length; const healthNoteCount=list.filter(student=>Boolean(consentList.find(i=>i.student_id===student.id)?.health_note?.trim())).length; const host=(await headers()).get("host")||""; const protocol=host.includes("localhost")?"http":"https"; const formUrl=`${protocol}://${host}/on-kayit`; const groupQuery=selectedGroupId?`&group=${encodeURIComponent(selectedGroupId)}`:"";
  return <main className="operationPage preRegistrationPage">
   <header className="operationHeader">
    <div><p>SprintOS</p><h1>Ön Kayıt Merkezi</h1></div>
@@ -63,6 +67,6 @@ export default async function PreRegistrationsPage({searchParams}:{searchParams?
   {params.updated==="1"&&<div className="preRegistrationFlash" role="status"><strong>✓ Değişiklikler kaydedildi.</strong><span>Ön kayıt güncellendi ve işlem geçmişine eklendi.</span></div>}
   {params.status==="passive"&&<div className="preRegistrationFlash warning" role="status"><strong>Ön kayıt pasife alındı.</strong><span>Kayıt ve elektronik form geçmişi korunuyor.</span></div>}
   {params.status==="archived"&&<div className="preRegistrationFlash danger" role="status"><strong>Ön kayıt listeden silindi.</strong><span>Denetim ve form kayıtları güvenlik amacıyla korunuyor.</span></div>}
-  <PreRegistrationCenter students={list} branches={branches||[]} groups={groups||[]} packages={packages||[]} consents={consentList} activities={activityList} initialSelectedId={initialSelectedId} initialMainTab={initialMainTab} initialFilter={initialFilter}/>
+  <PreRegistrationCenter key={JSON.stringify([initialSelectedId, initialMainTab, initialFilter, selectedGroupId])} todayIds={todayIds} renderedAt={renderedAt} students={list} branches={branches||[]} groups={groups||[]} packages={packages||[]} consents={consentList} activities={activityList} initialSelectedId={initialSelectedId} initialMainTab={initialMainTab} initialFilter={initialFilter}/>
  </main>;
 }
