@@ -158,7 +158,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const isWaiting = (e: Enrollment) => hasActiveStudent(e) && (e.status === "scheduled" || (e.status === "active" && startsAfterToday(e, today)));
   const activeEnrollments = filteredEnrollments.filter((e) => e.status === "active" && hasActiveStudent(e) && !isWaiting(e));
   const activeEnrollmentIds = new Set(activeEnrollments.map(e => e.id));
-  const inconsistentActiveEnrollmentCount = filteredEnrollments.filter((e) => e.status === "active" && studentMap.get(e.student_id)?.status !== "active").length;
+  const inconsistentPeriods = filteredEnrollments.filter((e) => e.status === "active" && studentMap.get(e.student_id)?.status !== "active");
+  const inconsistentActiveEnrollmentCount = inconsistentPeriods.length;
+  const inconsistentStudents = new Set(inconsistentPeriods.map(e => e.student_id)).size;
   const activeStudentIds = new Set(activeEnrollments.map((e) => e.student_id));
   const reportStatus = ["all","passive","pending"].includes(params.status || "") ? params.status! : "active";
   const reportEnrollments = filteredEnrollments.filter(e => studentMap.has(e.student_id) && (reportStatus === "all" || (reportStatus === "active" ? activeEnrollmentIds.has(e.id) : reportStatus === "pending" ? isWaiting(e) : !hasActiveStudent(e) || !["active", "scheduled"].includes(e.status || ""))));
@@ -335,7 +337,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     return {id:a.id,name,scope:scopeLabel(enrollmentMap.get(a.enrollment_id || "")),date:dateLabel(a.lesson_date),group:groupMap.get(a.group_id || sc?.group_id || "")?.name || "—",time:sc?.start_time?.slice(0,5) || "—",planned:coachMap.get(sc?.coach_id || "") || "Belirtilmedi",actual:coachMap.get(a.coach_id || "") || "Kaydedilmedi",status:statusIsPresent(a.status) ? "Katıldı" : statusIsAbsent(a.status) ? "Gelmedi" : a.status || "Belirtilmedi",note:a.coach_note || "—"};
   });
   const paymentRows = filteredPayments.map(p => ({id:p.id,name:studentMap.has(p.student_id || "") ? `${studentMap.get(p.student_id!)!.first_name || ""} ${studentMap.get(p.student_id!)!.last_name || ""}`.trim() : "Öğrenci bulunamadı",scope:scopeLabel(enrollmentMap.get(p.enrollment_id || "")),date:dateLabel(p.received_at),amount:Number(p.amount || 0),status:received(p) ? "Tahsil edildi" : p.cancelled_at ? "İptal" : p.payment_status || "Belirtilmedi",method:p.payment_method || "—",handover:p.cash_handover_status || "—"}));
-  if (inconsistentActiveEnrollmentCount) addNote("Kayıt tutarlılığı",`${inconsistentActiveEnrollmentCount} pasif/silinmiş öğrencinin aktif kayıt dönemi var. Aktif toplamlarına dahil edilmedi.`,"/ogrenciler?status=passive");
+  if (inconsistentActiveEnrollmentCount) addNote("Kayıt tutarlılığı",`${inconsistentStudents} pasif veya bulunamayan öğrenciye ait ${inconsistentActiveEnrollmentCount} açık dönem var. Aktif toplamlarına dahil edilmedi.`,"/ogrenciler?status=passive");
   const duplicateIds = activeEnrollments.filter((e,i,arr) => arr.findIndex(other => other.student_id === e.student_id) !== i);
   duplicateIds.forEach(e => addNote(studentMap.get(e.student_id)?.first_name || "Öğrenci","Birden fazla aktif kayıt dönemi var; toplam ders hakkı kontrol edilmeli.",`/ogrenciler/${e.student_id}`));
   financeRows.forEach(r => {
@@ -429,12 +431,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
         {inconsistentActiveEnrollmentCount > 0 ? (
           <div className="dataNotice">
-            <div><strong>Veri tutarlılığı kontrolü</strong><span>{inconsistentActiveEnrollmentCount} pasif kursiyerde eski “aktif kayıt dönemi” bulundu. Aktif öğrenci ve kalan ders hesaplarına dahil edilmedi.</span></div>
+            <details><summary><strong>{inconsistentActiveEnrollmentCount} açık dönem · {inconsistentStudents} öğrenci</strong></summary><span>Pasif veya bulunamayan öğrencilerin açık dönemleri aktif öğrenci ve kalan ders hesaplarına dahil edilmedi.</span></details>
             <Link href="/ogrenciler?status=passive">Pasif kursiyerleri kontrol et →</Link>
           </div>
         ) : null}
 
-        <div className="dataNotice"><div><strong>Kayıt durumları · seçilen şube</strong><span>{scopeRows.map(r=>`${r.label}: ${r.students} kursiyer / ${r.records} dönem`).join(" · ")}</span><small>Bir kursiyerin aktif ve kapanmış dönemleri olabilir; durum satırlarındaki kursiyer sayıları toplanmaz. Kayıt ve borç listeleri seçilen kapsamı kullanır. Tahsilat ve yoklama geçmişi tüm durumları korur.</small></div></div>
+        <div className="dataNotice"><details><summary><strong>Kayıt durumları · seçilen şube</strong></summary><span>{scopeRows.map(r=>`${r.label}: ${r.students} kursiyer / ${r.records} dönem`).join(" · ")}</span><small>Bir kursiyerin aktif ve kapanmış dönemleri olabilir; durum satırlarındaki kursiyer sayıları toplanmaz. Kayıt ve borç listeleri seçilen kapsamı kullanır. Tahsilat ve yoklama geçmişi tüm durumları korur.</small></details></div>
         <section className="kpiGrid">
           <article className="kpiCard kpiBlue"><div className="kpiTop"><span>Aktif öğrenci</span><b>01</b></div><strong>{activeStudentIds.size}</strong><small>{activeEnrollments.length} aktif kayıt dönemi</small></article>
           <article className="kpiCard kpiGreen"><div className="kpiTop"><span>Dönem tahsilatı</span><b>₺</b></div><strong>{money(collectionTotal)}</strong><small>{validPayments.length} geçerli ödeme kaydı</small></article>

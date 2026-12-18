@@ -1,5 +1,5 @@
 import PdfPrinter from "pdfmake";
-import fonts from "pdfmake/build/vfs_fonts";
+import fonts from "pdfmake/build/vfs_fonts.js";
 import { formatDisplayDateTime } from "@/lib/dates/display";
 import type { ReportSheet } from "./print-report";
 
