@@ -1,3 +1,4 @@
+import { sprintAgeLabel } from "@/lib/sprint-age";
 import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
 import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
 import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
@@ -108,9 +109,9 @@ export async function GET(){
     const ids=[...new Set(all.map((r:any)=>String(r.student_id)))];
     const names=new Map<string,any>();
     for(let offset=0;offset<ids.length;offset+=100){
-      const students=await ctx.admin.from("students").select("id,first_name,last_name,student_number").eq("organization_id",org).in("id",ids.slice(offset,offset+100));
+      const students=await ctx.admin.from("students").select("id,first_name,last_name,student_number,birth_date").eq("organization_id",org).in("id",ids.slice(offset,offset+100));
       if(students.error) return NextResponse.json({ok:false,error:"Kursiyer bilgileri alınamadı."},{status:500});
-      for(const student of students.data||[])names.set(String(student.id),student);
+      for(const student of students.data||[])names.set(String(student.id),{id:student.id,first_name:student.first_name,last_name:student.last_name,student_number:student.student_number,ageText:sprintAgeLabel(student.birth_date)});
     }
     const activeBranches=new Set((branches.data||[]).map((row:any)=>row.id));
     const activeGroups=(groups.data||[]).filter((row:any)=>activeBranches.has(row.branch_id));
