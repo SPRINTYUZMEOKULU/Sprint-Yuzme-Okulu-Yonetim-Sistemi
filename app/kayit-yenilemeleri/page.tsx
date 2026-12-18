@@ -1,3 +1,4 @@
+import Link from "next/link";
 import "@/app/components/secondary-pages.css";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import { redirect } from "next/navigation";
