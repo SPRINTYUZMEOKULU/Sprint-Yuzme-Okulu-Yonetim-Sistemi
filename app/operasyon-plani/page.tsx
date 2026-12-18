@@ -492,7 +492,7 @@ async function FocusedAssignment({ params, organizationId, date }: {
   const sessionLabel = (session: (typeof sessions)[number]) => {
     const start = session.start_time.slice(0, 5);
     const branch = session.branch.short_name || session.branch.name;
-    const parts = session.group.name.split(/\s*·\s*/).map(s => s.trim())
+    const parts = String(session.group.name ?? "").split(/\s*·\s*/).map(s => s.trim())
       .filter(s => s && s !== branch && s !== session.branch.name && s !== start);
     return [`${start}–${session.end_time.slice(0, 5)}`, branch, ...parts].filter(Boolean).join(" · ");
   };
@@ -530,7 +530,7 @@ async function FocusedAssignment({ params, organizationId, date }: {
                   <legend>Seans ve grup</legend>
                   {regularSessions.map(session => (
                     <label key={session.id}>
-                      <input type="radio" name="seans" value={session.id} required defaultChecked={selectedAssignable && selected.id === session.id} />
+                      <input type="radio" name="seans" value={session.id} required defaultChecked={selected?.id === session.id} />
                       <span>{sessionLabel(session)}</span>
                     </label>
                   ))}
