@@ -526,12 +526,22 @@ async function FocusedAssignment({ params, organizationId, date }: {
                 {params.sube && <input type="hidden" name="sube" value={params.sube} />}
                 <input type="hidden" name="tarih" value={date} />
                 {params.personel ? <input type="hidden" name="personel" value={params.personel} /> : null}
-                <label>Seans ve grup
-                  <select key={date + (selected?.id || "")} name="seans" required defaultValue={selectedAssignable ? selected.id : ""} disabled={!regularSessions.length}>
-                    <option value="">Seçilen günün seansları</option>
-                    {regularSessions.map((session) => <option key={session.id} value={session.id}>{sessionLabel(session)}</option>)}
-                  </select>
-                </label>
+                <fieldset key={date + (selected?.id || "")} className="opSessionChoices" disabled={!regularSessions.length}>
+                  <legend>Seans ve grup</legend>
+                  {regularSessions.map(session => (
+                    <label key={session.id}>
+                      <input type="radio" name="seans" value={session.id} required defaultChecked={selectedAssignable && selected.id === session.id} />
+                      <span>{sessionLabel(session)}</span>
+                    </label>
+                  ))}
+                </fieldset>
+                <style>{`
+                  .opAssignmentPage .opAssignmentFields .opSessionChoices {display:grid;grid-template-columns:minmax(0,1fr);flex:1 1 100%;width:100%;border:0;margin:0;padding:0;gap:8px}
+                  .opSessionChoices legend {color:#314d70;font-weight:700;font-size:14px;padding:0 0 8px}
+                  body .opAssignmentPage .opAssignmentFields .opSessionChoices label {display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:10px;background:white;border:1px solid #c4d5eb;border-radius:12px;padding:12px;cursor:pointer;line-height:1.5;overflow-wrap:anywhere}
+                  body .opAssignmentPage .opAssignmentFields .opSessionChoices label:has(:checked) {background:#ecf5ff;border-color:#2873d9;color:#103f82}
+                  body .opAssignmentPage .opAssignmentFields .opSessionChoices input[type=radio] {appearance:auto;accent-color:#125fc0;width:19px;height:19px;min-height:0;margin:0;padding:0}
+                `}</style>
                 <button type="submit" disabled={!regularSessions.length}>Seansı aç</button>
               </form>
               {!regularSessions.length ? <p>Bu tarihte eğitmen atanabilecek normal seans bulunmuyor.</p>
