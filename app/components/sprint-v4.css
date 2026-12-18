@@ -105,3 +105,6 @@ body .sprintAge,body .studentAgeBadge{
  body .ahRoot .ahRowMain{min-width:0;overflow-wrap:anywhere}
  }
 }
+
+@media screen{body .ahRoot .ahPager{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center;margin:14px 0;color:#143860;font-size:14px;font-weight:700}
+body .ahRoot .ahPager a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:12px;background:#0d4e91;color:white;text-decoration:none}}

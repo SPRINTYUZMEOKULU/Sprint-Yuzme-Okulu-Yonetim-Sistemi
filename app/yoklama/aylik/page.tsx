@@ -31,8 +31,21 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
  const d=new Date(`${start}T12:00:00`);d.setMonth(d.getMonth()+1);
  const end=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-01`;
 
- const [{data:rows},{data:students},{data:groups},{data:branches},{data:schedules},{data:renewals}]=await Promise.all([
-  s.from("attendance_records").select("student_id,group_id,branch_id,schedule_id,lesson_date,status,coach_note").eq("organization_id",profile.organization_id).gte("lesson_date",start).lt("lesson_date",end).order("lesson_date",{ascending:false}),
+ async function readAttendance(){
+  const data: any[]=[];
+  let total=0;
+  do{
+   let query=s.from("attendance_records").select("id,student_id,group_id,branch_id,schedule_id,lesson_date,status,coach_note",{count:"exact"}).eq("organization_id",profile.organization_id);
+   query=query.gte("lesson_date",start).lt("lesson_date",end);
+   const batch=await query.order("lesson_date",{ascending:false}).order("id",{ascending:true}).range(data.length,data.length+499);
+   if(batch.error||batch.count===null||(!batch.data?.length&&data.length<batch.count))return {data:[],failed:true};
+   total=batch.count;
+   data.push(...(batch.data||[]));
+  }while(data.length<total);
+  return {data,failed:false};
+ }
+ const [{data:rows,failed},{data:students},{data:groups},{data:branches},{data:schedules},{data:renewals}]=await Promise.all([
+  readAttendance(),
   s.from("students").select("id,first_name,last_name,birth_date,student_number").eq("organization_id",profile.organization_id),
   s.from("training_groups").select("id,name").eq("organization_id",profile.organization_id),
   s.from("branches").select("id,name,short_name").eq("organization_id",profile.organization_id).order("name"),
@@ -40,6 +53,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
   s.from("student_renewal_events").select("student_id,renewal_status,note,created_at").eq("organization_id",profile.organization_id).gte("created_at",`${start}T00:00:00+03:00`).lt("created_at",`${end}T00:00:00+03:00`).order("created_at",{ascending:false})
  ]);
 
+ if(failed)return <main className="ahRoot"><p role="alert">Aylık yoklama verileri yüklenemedi. Lütfen tekrar deneyin.</p><Link href="/yoklama/aylik">Bu aya dön</Link></main>;
  const sm=new Map((students||[]).map(x=>[x.id,{name:`${x.first_name||""} ${x.last_name||""}`.trim(),birthDate:x.birth_date,number:x.student_number||""}]));
  const gm=new Map((groups||[]).map(x=>[x.id,x.name]));
  const bm=new Map((branches||[]).map(x=>[x.id,x.short_name||x.name]));
