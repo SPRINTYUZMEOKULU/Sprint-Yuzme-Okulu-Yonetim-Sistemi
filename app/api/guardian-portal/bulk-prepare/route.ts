@@ -4,8 +4,13 @@ export const maxDuration = 30;
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
-    return Response.json({ error: "Geçersiz istek." }, { status: 403 });
+  // TLS terminates upstream. Never derive allowed origins from forwarded headers.
+  const panelOrigin = origin === "https://kayit.sprintyuzmekursu.com" ||
+    origin === "https://panel.larayuzmekursu.com";
+  const samePanel = panelOrigin && (request.headers.get("sec-fetch-site") === "same-origin" ||
+    (!request.headers.has("sec-fetch-site") && origin === "https://" + request.headers.get("host")));
+  if (origin && origin !== new URL(request.url).origin && !samePanel) {
+    return Response.json({ error: "İstek adresi doğrulanamadı. SprintOS panelini kendi adresinden açıp tekrar deneyin." }, { status: 403 });
   }
 
   const body = await request.json().catch(() => null);

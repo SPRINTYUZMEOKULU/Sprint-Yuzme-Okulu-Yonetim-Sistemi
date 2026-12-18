@@ -5,7 +5,13 @@ import {revalidatePath} from 'next/cache';
 export const dynamic='force-dynamic';
 export async function POST(request:NextRequest){
  const reply=(ok:boolean,message:string,status=200)=>NextResponse.json({ok,message},{status,headers:{'Cache-Control':'private, no-store'}});
- if(request.headers.get('origin')!==request.nextUrl.origin||!request.headers.get('content-type')?.includes('application/json'))return reply(false,'İstek doğrulanamadı. Sayfayı yenileyip tekrar deneyin.',403);
+  const origin = request.headers.get("origin");
+  // TLS terminates upstream. Never derive allowed origins from forwarded headers.
+  const panelOrigin = origin === "https://kayit.sprintyuzmekursu.com" ||
+    origin === "https://panel.larayuzmekursu.com";
+  const samePanel = panelOrigin && (request.headers.get("sec-fetch-site") === "same-origin" ||
+    (!request.headers.has("sec-fetch-site") && origin === "https://" + request.headers.get("host")));
+  if((origin !== request.nextUrl.origin && !samePanel)||!request.headers.get('content-type')?.includes('application/json'))return reply(false,'İstek doğrulanamadı. Sayfayı yenileyip tekrar deneyin.',403);
  try{
   const db=await createClient();
   const {data:{user},error:authError}=await db.auth.getUser();

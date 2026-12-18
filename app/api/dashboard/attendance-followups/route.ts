@@ -7,8 +7,13 @@ import { validFollowup } from "@/lib/dashboard/attendance-followup";
 export async function POST(request: NextRequest) {
   // The request uses cookie authentication. Reject cross-origin mutations.
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
-    return NextResponse.json({ ok: false, error: "Geçersiz istek." }, { status: 403 });
+  // TLS terminates upstream. Never derive allowed origins from forwarded headers.
+  const panelOrigin = origin === "https://kayit.sprintyuzmekursu.com" ||
+    origin === "https://panel.larayuzmekursu.com";
+  const samePanel = panelOrigin && (request.headers.get("sec-fetch-site") === "same-origin" ||
+    (!request.headers.has("sec-fetch-site") && origin === "https://" + request.headers.get("host")));
+  if (origin && origin !== new URL(request.url).origin && !samePanel) {
+    return NextResponse.json({ ok: false, error: "İstek adresi doğrulanamadı. SprintOS panelini kendi adresinden açıp tekrar deneyin." }, { status: 403 });
   }
   const profile = await requireProfile(["owner", "admin", "branch_manager", "registration_staff"]);
   if (!profile.organization_id) return NextResponse.json({ ok: false, error: "Kurum bilgisi bulunamadı." }, { status: 400 });

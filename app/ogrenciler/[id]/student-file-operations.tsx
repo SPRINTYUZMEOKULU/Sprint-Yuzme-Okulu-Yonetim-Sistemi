@@ -479,6 +479,7 @@ export default function StudentFileOperations({
 
   async function submitCompensation() {
     if(submitting)return;
+    setCompensationRequestId("");
     const count = Number(lessonCount);
 
     if (!Number.isInteger(count) || count < 1 || count > 20) {
@@ -637,6 +638,7 @@ export default function StudentFileOperations({
             className="green"
             onClick={() => {
               setResult("");
+              setCompensationRequestId("");
               setPanel("compensation");
             }}
           >
@@ -1066,7 +1068,7 @@ export default function StudentFileOperations({
                 </>
               )}
 
-              {result && <div className="fileOpsResult" role="status" aria-live="polite">{result}{panel === "compensation" && compensationRequestId ? <a href={`/onay-merkezi?requestId=${compensationRequestId}`} style={{display:"block",marginTop:8,fontWeight:700}}>Telafi Talebini Aç →</a> : null}{panel === "delete" && statusApprovalPath ? <a href={statusApprovalPath} style={{display:"block",marginTop:8,fontWeight:700}}>Bekleyen Talebi Aç →</a> : null}</div>}
+              {result && <div className="fileOpsResult" data-error={panel === "compensation" && !compensationRequestId} role="status" aria-live="polite">{result}{panel === "compensation" && compensationRequestId ? <a href={`/onay-merkezi?requestId=${compensationRequestId}`} style={{display:"block",marginTop:8,fontWeight:700}}>Telafi Talebini Aç →</a> : null}{panel === "delete" && statusApprovalPath ? <a href={statusApprovalPath} style={{display:"block",marginTop:8,fontWeight:700}}>Bekleyen Talebi Aç →</a> : null}</div>}
             </div>
 
             <footer>
@@ -1558,6 +1560,12 @@ export default function StudentFileOperations({
         .scheduleChoices label span {
           color: #60758b;
           font-size: 11px;
+        }
+
+        .fileOpsResult[data-error="true"] {
+          color: #991b1b;
+          background: #fff1f2;
+          border-color: #fecaca;
         }
 
         .fileOpsResult {

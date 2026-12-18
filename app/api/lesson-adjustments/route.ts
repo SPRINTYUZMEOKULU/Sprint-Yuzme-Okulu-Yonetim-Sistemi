@@ -51,7 +51,12 @@ export async function POST(request: NextRequest) {
     const profile = await actorProfile(supabase);
     if (!profile) return NextResponse.json({ok:false,error:"Yetkili oturum bulunamadı."},{status:403});
     const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin) return NextResponse.json({ok:false,error:"Geçersiz istek."},{status:403});
+    // TLS terminates upstream. Never derive allowed origins from forwarded headers.
+    const panelOrigin = origin === "https://kayit.sprintyuzmekursu.com" ||
+      origin === "https://panel.larayuzmekursu.com";
+    const samePanel = panelOrigin && (request.headers.get("sec-fetch-site") === "same-origin" ||
+      (!request.headers.has("sec-fetch-site") && origin === "https://" + request.headers.get("host")));
+    if (origin && origin !== new URL(request.url).origin && !samePanel) return NextResponse.json({ok:false,error:"İstek adresi doğrulanamadı. SprintOS panelini kendi adresinden açıp tekrar deneyin."},{status:403});
     const body = (await request.json()) as RequestBody;
 
     const requestType = body.request_type;
