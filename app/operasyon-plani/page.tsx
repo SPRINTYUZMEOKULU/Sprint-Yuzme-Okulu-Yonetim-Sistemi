@@ -1,3 +1,4 @@
+import { sprintAgeLabel } from "@/lib/sprint-age";
 import { assignStudentLevel } from "@/lib/students/assign-level";
 import "./session-assignment.css";
 import DailyWorkspace, { type DailySlot } from "./daily-workspace";
@@ -340,7 +341,7 @@ async function loadAssignmentRoster(db: Awaited<ReturnType<typeof createClient>>
     ...statuses.keys(),
   ])];
   if (!ids.length) return [];
-  const students = await db.from("students").select("id,first_name,last_name,student_number,status,swimming_level")
+  const students = await db.from("students").select("id,first_name,last_name,student_number,status,swimming_level,birth_date")
     .eq("organization_id", organizationId).eq("is_deleted", false).in("id", ids);
   if (students.error) return null;
   const currentEnrollmentIds = new Set((enrollments.data || []).map((row) => row.id));
@@ -423,7 +424,7 @@ async function DailyPlan({ organizationId, date, params }: {
           note: plan?.note || null, published: Boolean(plan?.published_at),
           students: roster?.map((student) => {
             return {
-              id: student.id, name: adSoyad(student), level: student.swimming_level,
+              id: student.id, name: adSoyad(student), ageLabel: sprintAgeLabel(student.birth_date,date), level: student.swimming_level,
               registrationState: student.registrationState, expected: student.expected,
               attendance: attendanceLabels[student.attendanceStatus] || (student.registrationState ? "—" : student.makeup ? "Telafi planlandı" : "Yoklama bekliyor"),
             };
@@ -569,7 +570,7 @@ async function FocusedAssignment({ params, organizationId, date }: {
                           : roleNames("coach");
                         return <li key={student.id}>
                           <div className="opAssignmentStudent">
-                            <Link href={`/ogrenciler/${student.id}`}>{name}</Link>
+                            <Link href={`/ogrenciler/${student.id}`}>{name}</Link> <span className="sprintAge">{sprintAgeLabel(student.birth_date,date)}</span>
                             <small>{[student.student_number && `No. ${student.student_number}`, student.swimming_level].filter(Boolean).join(" · ")}</small>
                             <span className="opAssignmentStudentCoach">{effectiveCoach}</span>
                           </div>

@@ -44,3 +44,20 @@ body .sprintAge,body .studentAgeBadge{
  body .rosterStudentRow>span{min-width:0;flex-wrap:wrap}
 }
 }
+@media screen {
+ body :is(.guardianCard,.guardianStat,.moduleCard,.newBranchCard,.alertsCard,.page-shell .stat-card,.planSession,.planGroup,.opAssignmentRoster,.ppPersonPicker,.preRegistrationCard){
+  border:1px solid #d5e4f3;border-radius:18px!important;box-shadow:0 4px 18px #1139640d!important;min-width:0;overflow-wrap:anywhere
+ }
+ body :is(.moduleHero,.alertsHero,.branchesHeader,.ppHeader,.page-shell .page-header,.dailyWorkspace .planHeader){
+  border-inline-start:4px solid #f38a32!important;border-radius:18px!important;box-shadow:0 6px 20px #103a6812;min-width:0;overflow-wrap:anywhere
+ }
+ body :is(.guardianChild,.opAssignmentStudent,.preCardBadges,.planStudentIdentity) .sprintAge{width:fit-content;flex:0 1 auto}
+ body .guardianChild>span:first-child{min-width:0;display:grid;gap:5px}
+ body .planMoreActions[open] a{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ @media(max-width:700px){
+ body :is(.guardianTools,.guardianChild,.guardianChildActions,.ppHeaderActions,.moduleHeroActions,.alertsHeroActions,.opAssignmentStudent,.page-shell .header-actions){flex-wrap:wrap;min-width:0;gap:8px}
+ body :is(.guardianTools,.moduleCard,.newBranchCard,.ppPersonPicker,.alertsCard,.centralSettings,.guardianPanel) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){min-width:0;max-width:100%;box-sizing:border-box;font-size:16px;min-height:44px}
+ body :is(.moduleCard,.guardianCard,.alertsCard,.newBranchCard,.ppHeader,.planSession,.centralSettings) :is(button:not([hidden]),summary){min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ body .moduleCard .twoCols,body .newBranchCard .formGrid{grid-template-columns:minmax(0,1fr)!important}
+ }
+}

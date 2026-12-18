@@ -9,6 +9,7 @@ import "./daily-workspace.css";
 type Student = {
   id: string;
   name: string;
+  ageLabel?: string;
   level: string | null;
   registrationState: string | null;
   attendance: string;
@@ -75,6 +76,7 @@ export default function DailyWorkspace(p: Props) {
   const roster = (rows: Student[]) => <ul className="planRoster">{rows.map((student) => <li key={student.id}>
     <div className="planStudentIdentity">
       <Link href={`/ogrenciler/${student.id}`}>{student.name}</Link>
+      {student.ageLabel && <span className="sprintAge">{student.ageLabel}</span>}
       {student.level && levelBadge(student.level)}
     </div>
     <div className="planStudentStatus">

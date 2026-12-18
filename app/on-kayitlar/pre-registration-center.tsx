@@ -1,4 +1,6 @@
 "use client";
+import { sprintAgeLabel } from "@/lib/sprint-age";
+
 
 import { Icons as SprintIcons } from "@/app/components/dashboard-icons";
 import { packageMatchesCourse } from "@/lib/registrations/course-type";
@@ -531,7 +533,7 @@ export default function PreRegistrationCenter({
                         {student.student_number || "ÖN KAYIT"}
                       </span>
                       <h3>
-                        {student.first_name} {student.last_name}
+                        {student.first_name} {student.last_name} <span className="sprintAge">{sprintAgeLabel(student.birth_date)}</span>
                       </h3>
                     </div>
 
