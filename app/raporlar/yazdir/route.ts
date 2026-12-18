@@ -7,7 +7,10 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   await requireProfile(["owner", "admin", "branch_manager"]);
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
+  // The production reverse proxy may expose an internal URL to Next.js.
+  // Only trust the exact public HTTPS origin, never arbitrary forwarded hosts.
+  const productionOrigin = "https://kayit.sprintyuzmekursu.com";
+  if (origin && origin !== new URL(request.url).origin && origin !== productionOrigin) {
     return new Response("Geçersiz rapor isteği.", { status: 403 });
   }
   const form = await request.formData();
