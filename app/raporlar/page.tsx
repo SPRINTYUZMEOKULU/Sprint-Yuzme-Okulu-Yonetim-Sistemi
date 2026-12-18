@@ -1,3 +1,4 @@
+import { isCollectedPayment, periodPackageBalance } from "@/lib/guardian/payment-summary";
 import { formatDisplayDate } from "@/lib/dates/display";
 import { readSettings } from "@/lib/settings/server";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
@@ -59,8 +60,6 @@ function statusIsAbsent(status?: string | null) {
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const profile = await requireProfile(["owner", "admin", "branch_manager"]);
   const organizationId = profile.organization_id;
-  const settingsDb = await createClient();
-  const [brandSettings, reportSettings] = organizationId ? await Promise.all([readSettings(settingsDb, organizationId, "kurum"), readSettings(settingsDb, organizationId, "sistem")]) : [null, null];
   const params = await searchParams;
   const today = isoToday();
   const monthStart = `${today.slice(0, 7)}-01`;
@@ -74,7 +73,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   }
 
   const supabase = await createClient();
-  const {error:lessonSyncError}=await supabase.rpc("sync_scheduled_used_lessons",{p_organization_id:organizationId});
+  const [{error:lessonSyncError},brandSettings,reportSettings]=await Promise.all([
+    supabase.rpc("sync_scheduled_used_lessons",{p_organization_id:organizationId}),
+    readSettings(supabase, organizationId, "kurum"),
+    readSettings(supabase, organizationId, "sistem"),
+  ]);
   if(lessonSyncError)return <main className="reportsShell"><div className="reportsError">Ders bakiyesi doğrulanamadı.</div></main>;
 
   // Read every page rather than silently accepting the Data API row limit.
@@ -88,7 +91,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     }
   }
 
-  const [branchesResult, groupsResult, studentsResult, enrollmentsResult, attendanceResult, paymentsResult, profilesResult, schedulesResult, staffResult, assignmentsResult, packagesResult, plansResult, installmentsResult] = await Promise.all([
+  const [branchesResult, groupsResult, studentsResult, enrollmentsResult, attendanceResult, paymentsResult, profilesResult, schedulesResult, staffResult, assignmentsResult, packagesResult, plansResult, installmentsResult, extraReceiptsResult, rightsContext] = await Promise.all([
     readAll(supabase.from("branches").select("id,name,is_active").eq("organization_id", organizationId).order("name")),
     readAll(supabase.from("training_groups").select("id,branch_id,name,is_active,primary_coach_id").eq("organization_id", organizationId).order("name")),
     readAll(supabase.from("students").select("id,first_name,last_name,status,branch_id,created_at").eq("organization_id", organizationId).eq("is_deleted", false)),
@@ -102,11 +105,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     readAll(supabase.from("course_packages").select("id,name,price").eq("organization_id", organizationId)),
     readAll(supabase.from("student_payment_plans").select("id,enrollment_id,total_amount,status").eq("organization_id", organizationId)),
     readAll(supabase.from("student_payment_installments").select("id,plan_id,enrollment_id,due_date,amount,paid_amount,status").eq("organization_id", organizationId)),
+    readAll(supabase.from("student_activity_logs").select("id,new_value").eq("organization_id", organizationId).eq("activity_type","financial_obligation_payment")),
+    loadLessonRightsContext(supabase, organizationId).catch(() => null),
   ]);
 
-  const loadError = branchesResult.error || groupsResult.error || studentsResult.error || enrollmentsResult.error || attendanceResult.error || paymentsResult.error || profilesResult.error || schedulesResult.error || staffResult.error || assignmentsResult.error || packagesResult.error || plansResult.error || installmentsResult.error;
-  if (loadError) {
-    return <main className="reportsShell"><div className="reportsError"><strong>Rapor verileri yüklenemedi.</strong><span>{loadError.message}</span><Link href="/">Yönetim paneline dön</Link></div></main>;
+  const loadError = branchesResult.error || groupsResult.error || studentsResult.error || enrollmentsResult.error || attendanceResult.error || paymentsResult.error || profilesResult.error || schedulesResult.error || staffResult.error || assignmentsResult.error || packagesResult.error || plansResult.error || installmentsResult.error || extraReceiptsResult.error;
+  if (loadError || !rightsContext) {
+    return <main className="reportsShell"><div className="reportsError"><strong>Rapor verileri yüklenemedi.</strong><span>Eksik verilerle rapor oluşturulmadı. Lütfen tekrar deneyin.</span><Link href="/">Yönetim paneline dön</Link></div></main>;
   }
 
   const branches = (branchesResult.data || []) as Branch[];
@@ -123,9 +128,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const packages = packagesResult.data || [];
   const plans = plansResult.data || [];
   const installments = installmentsResult.data || [];
-  const received = (p: Payment) => !p.cancelled_at && ["received", "paid", "completed"].includes(String(p.payment_status).toLowerCase());
-  const paymentDate = (p: Payment) => p.received_at ? new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Istanbul"}).format(new Date(p.received_at)) : "";
-  const inPeriod = (p: Payment) => Boolean(paymentDate(p) && paymentDate(p) >= from && paymentDate(p) <= to);
+  const received = (p: Payment) => isCollectedPayment({...p,payment_status:String(p.payment_status).toLowerCase()});
+  const extraReceiptIds = new Set<string>((extraReceiptsResult.data ?? []).map((r:any) => r.new_value?.payment_id));
+  const packageReceipts = new Map<string, {id:string;amount:number}[]>();
+  for (const p of payments) {
+    if (!p.student_id || !p.enrollment_id || !received(p)) continue;
+    const key = p.student_id + ":" + p.enrollment_id;
+    const list = packageReceipts.get(key) ?? [];
+    list.push({id:p.id,amount:Number(p.amount || 0)});
+    packageReceipts.set(key,list);
+  }
+  const paymentClock = new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Istanbul"});
+  const paymentDate = (p: Payment) => p.received_at ? paymentClock.format(new Date(p.received_at)) : "";
+  const inPeriod = (p: Payment) => { const date = paymentDate(p); return Boolean(date && date >= from && date <= to); };
   const dateLabel = (value?: string | null) => value ? formatDisplayDate(value) : "—";
   const dayNames = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
   const branchId = requestedBranch !== "all" && branches.some((b) => b.id === requestedBranch) ? requestedBranch : "all";
@@ -177,7 +192,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const attendanceRate = attendanceBase ? (presentCount / attendanceBase) * 100 : 0;
   const validPayments = filteredPayments.filter(received);
   const collectionTotal = validPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-  const rightsContext=await loadLessonRightsContext(supabase, organizationId);
+
   const rightsByEnrollment = new Map(enrollments.map(enrollment => [enrollment.id, rightsForEnrollment(rightsContext, enrollment)]));
   const remainingLessons = activeEnrollments.reduce((sum,e) => sum + rightsByEnrollment.get(e.id)!.total, 0);
 
@@ -266,7 +281,6 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const name = `${student.first_name || ""} ${student.last_name || ""}`.trim();
     const rights = rightsByEnrollment.get(e.id)!;
     const hasRenewal = enrollments.some(next => next.student_id === e.student_id && next.id !== e.id && ["active", "scheduled"].includes(next.status || "") && String(next.start_date || "") > String(e.start_date || ""));
-    const paid = payments.filter(p => p.enrollment_id === e.id && received(p)).reduce((sum,p) => sum + Number(p.amount || 0), 0);
     const activePlans = plans.filter(p => p.enrollment_id === e.id && !["cancelled","canceled"].includes(p.status));
     const rawPrice = activePlans.length === 1 ? (activePlans[0].total_amount == null ? NaN : Number(activePlans[0].total_amount)) : null;
     // Same package source as the Payment Center, scoped to this enrollment.
@@ -277,7 +291,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       : activePlans.length === 0 && catalogPrice !== null && Number.isFinite(catalogPrice) && catalogPrice >= 0 ? catalogPrice : null;
     const priceSource = activePlans.length === 1 ? "Kayıt dönemi ödeme planı" : price !== null ? "Ödeme Merkezi · güncel paket ücreti" : "Ücret kaydı eksik / çelişkili";
     const periodNumber = periodNumbers.get(e.id)!;
-    const balance = price !== null && Number.isFinite(price) ? Math.max(0, price - paid) : null;
+    const {paid,remaining} = periodPackageBalance(price ?? 0, packageReceipts.get(e.student_id + ":" + e.id) ?? [], extraReceiptIds);
+    const balance = price === null ? null : remaining;
     const planIds = new Set(activePlans.map(p => p.id));
     const overdue = installments.filter(i => i.enrollment_id === e.id && planIds.has(i.plan_id) && i.due_date < today && !["cancelled","paid"].includes(i.status)).reduce((sum,i) => sum + Math.max(0, Number(i.amount)-Number(i.paid_amount)), 0);
     const status = balance === null ? "Ücret kontrolü gerekli" : balance === 0 ? "Borcu yok" : overdue > 0 || (e.payment_due_date && e.payment_due_date < today) ? "Gecikmiş" : paid > 0 ? "Kısmi ödeme" : "Ödeme yapılmadı";

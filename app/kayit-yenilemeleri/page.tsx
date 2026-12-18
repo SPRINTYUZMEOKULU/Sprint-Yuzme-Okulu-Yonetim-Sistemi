@@ -40,19 +40,18 @@ export default async function RenewalOperationsPage(){
   const { error: syncError } = await supabase.rpc("sync_scheduled_used_lessons", { p_organization_id: organizationId });
   if (syncError) return <Unavailable reason="Ders sayıları eşitlenemedi."/>;
 
-  const [studentsRes,branchesRes,groupsRes,membershipsRes,enrollmentsRes,balanceRes,statusRequestsRes,activityResult,approvalResult]=await Promise.all([
+  const [studentsRes,branchesRes,groupsRes,membershipsRes,enrollmentsRes,statusRequestsRes,activityResult,approvalResult]=await Promise.all([
     supabase.from("students").select("id,first_name,last_name,student_number,status,branch_id,is_deleted").eq("organization_id",organizationId).eq("is_deleted",false).in("status",["active","passive"]),
     supabase.from("branches").select("id,name").eq("organization_id",organizationId),
     supabase.from("training_groups").select("id,name").eq("organization_id",organizationId),
     supabase.from("student_group_memberships").select("student_id,group_id,started_at,is_active").eq("organization_id",organizationId).eq("is_active",true).order("started_at",{ascending:false}),
     supabase.from("student_enrollments").select("id,student_id,group_id,total_lessons,used_lessons,start_date,planned_end_date,status,created_at").eq("organization_id",organizationId).order("created_at",{ascending:false}),
-    supabase.from("student_lesson_balance").select("student_id,compensation_lesson_balance"),
     supabase.from("student_status_change_requests").select("student_id,status,request_type,reason,description,created_at,reviewed_at").eq("organization_id",organizationId).order("created_at",{ascending:false}),
     supabase.from("student_activity_logs").select("id,student_id,title,description,new_value,performed_at").eq("organization_id",organizationId).eq("activity_type","registration_renewed").order("performed_at",{ascending:false}).limit(250),
     supabase.from("approval_requests").select("id,student_id,status,new_values,metadata,requested_at,created_at,reviewed_at").eq("organization_id",organizationId).eq("request_type","registration_custom_lesson_count").order("created_at",{ascending:false}).limit(250),
   ]);
 
-  const dataError=studentsRes.error||branchesRes.error||groupsRes.error||membershipsRes.error||enrollmentsRes.error||balanceRes.error||statusRequestsRes.error||activityResult.error||approvalResult.error;
+  const dataError=studentsRes.error||branchesRes.error||groupsRes.error||membershipsRes.error||enrollmentsRes.error||statusRequestsRes.error||activityResult.error||approvalResult.error;
   if(dataError) return <Unavailable reason="Kayıt bilgileri alınamadı."/>;
   const branches=new Map(((branchesRes.data||[]) as any[]).map(x=>[x.id,x.name]));
   const groups=new Map(((groupsRes.data||[]) as any[]).map(x=>[x.id,x.name]));
@@ -61,7 +60,6 @@ export default async function RenewalOperationsPage(){
   const enrollments=new Map<string,any>();
   for(const row of (enrollmentsRes.data||[]) as any[]){const current=enrollments.get(row.student_id);if(!current||(row.status==="active"&&current.status!=="active"))enrollments.set(row.student_id,row)}
   const scheduledIds=new Set((enrollmentsRes.data||[]).filter((row:any)=>row.status==="scheduled").map((row:any)=>row.student_id));
-  const balances=new Map(((balanceRes.data||[]) as any[]).map(x=>[x.student_id,Number(x.compensation_lesson_balance||0)]));
   const latestStatusRequest=new Map<string,any>();
   for(const row of (statusRequestsRes.data||[]) as any[]){if(!latestStatusRequest.has(row.student_id))latestStatusRequest.set(row.student_id,row)}
   const lastRenewed=new Map<string,string>();
@@ -74,7 +72,7 @@ export default async function RenewalOperationsPage(){
   const items:CenterItem[]=((studentsRes.data||[]) as any[]).map((student):CenterItem=>{
     const enrollment=enrollments.get(student.id);
     const total=Number(enrollment?.total_lessons||0);
-    const rights=rightsForEnrollment(rightsContext,enrollment,Number(balances.get(student.id)||0));
+    const rights=rightsForEnrollment(rightsContext,enrollment);
     const used=rights.used;
     const compensation=rights.compensation;
     const remaining=rights.total;
@@ -84,9 +82,9 @@ export default async function RenewalOperationsPage(){
     const endedByRights=student.status==="active"&&total>0&&remaining<=0;
     const endedByDate=student.status==="active"&&compensation<=0&&enrollmentDateEnded(endDate,today);
     const endingSoon=student.status==="active"&&!endedByRights&&!endedByDate&&((total>0&&remaining<=3)||Boolean(endDate&&endDate<=soonDate));
-    const category:CenterItem["category"]=scheduledIds.has(student.id)?"active":student.status==="passive"?"passive":endedByRights||endedByDate?"action":endingSoon?"soon":"active";
+    const category:CenterItem["category"]=student.status==="passive"?"passive":scheduledIds.has(student.id)?"active":endedByRights||endedByDate?"action":endingSoon?"soon":"active";
     const status:CenterItem["status"]=student.status==="passive"?"passive":"active";
-    const reason=scheduledIds.has(student.id)?"Sonraki dönem hazır · Otomatik geçiş bekleniyor":student.status==="passive"?"Pasif öğrenci":endedByRights?"Ders hakkı tamamlandı":endedByDate?"Kayıt dönemi sona erdi":endingSoon?"Kayıt yenilemesi yaklaşıyor":"Aktif kayıt";
+    const reason=student.status==="passive"?"Pasif öğrenci":scheduledIds.has(student.id)?"Sonraki dönem hazır · Otomatik geçiş bekleniyor":endedByRights?"Ders hakkı tamamlandı":endedByDate?"Kayıt dönemi sona erdi":endingSoon?"Kayıt yenilemesi yaklaşıyor":"Aktif kayıt";
     return {
       id:student.id,studentNumber:student.student_number||null,name:`${student.first_name||""} ${student.last_name||""}`.trim()||"Kursiyer",status,
       branchName:student.branch_id?branches.get(student.branch_id)||null:null,groupName:membership?.group_id?groups.get(membership.group_id)||null:null,totalLessons:total,usedLessons:used,remainingLessons:remaining,plannedEndDate:endDate,reason,category,
