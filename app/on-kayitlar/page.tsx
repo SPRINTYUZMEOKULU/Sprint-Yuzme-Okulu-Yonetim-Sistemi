@@ -19,25 +19,15 @@ type ActivityRow = { student_id:string; activity_type:string|null; title:string|
 
 export default async function PreRegistrationsPage({searchParams}:{searchParams?:SearchParams}){
  const profile=await requireProfile(["owner","admin","branch_manager","registration_staff"]); const supabase=await createClient(); const params=searchParams?await searchParams:{}; const initialSelectedId=params.student||null; const selectedGroupId=params.group||null; const initialMainTab=params.view==="archive"?"archive":"pending"; const initialFilter=params.filter==="today"?"today":params.filter==="health"?"health":"all";
- const results=await Promise.all([
+ const [{data:students},{data:branches},{data:groups},{data:packages},{data:consents},{data:activities}]=await Promise.all([
   supabase.from("students").select("id,student_number,first_name,last_name,birth_date,phone,guardian_name,guardian_phone,preferred_days,preferred_time,swimming_level,registration_source,registration_note,created_at,branch_id,preferred_group_id,preferred_package_id,status").eq("organization_id",profile.organization_id).eq("status","pre_registration").order("created_at",{ascending:false}).limit(250),
   supabase.from("branches").select("id,name").eq("organization_id",profile.organization_id).order("name"),
   supabase.from("training_groups").select("id,name,branch_id,course_type,is_active").eq("organization_id",profile.organization_id).order("name"),
   supabase.from("course_packages").select("id,name,lesson_count,price,is_active,course_type").eq("organization_id",profile.organization_id).order("name"),
   supabase.from("registration_consents").select("student_id,registration_for,health_declaration,health_note,rules_accepted,whatsapp_permission,contact_request,rules_version,form_version,accepted_at,ip_address,user_agent,form_snapshot").eq("organization_id",profile.organization_id).order("accepted_at",{ascending:false}).limit(500),
+  supabase.from("student_activity_logs").select("student_id,activity_type,title,description,new_value,source_type,performed_at").eq("organization_id",profile.organization_id).order("performed_at",{ascending:false}).limit(1000)
  ]);
- if(results.some(row=>row.error)) return <main className="operationPage"><h1>Ön Kayıt Merkezi</h1><p role="alert">Başvurular yüklenemedi. Lütfen yeniden deneyin.</p></main>;
- const [{data:students},{data:branches},{data:groups},{data:packages},{data:consents}]=results;
- const allPending=(students||[]) as PreStudent[]; const list=selectedGroupId?allPending.filter(s=>s.preferred_group_id===selectedGroupId):allPending; const consentList=(consents||[]) as ConsentRow[]; const ids=list.map(row=>row.id);
- const batches:string[][]=[];
- for(let i=0;i<ids.length;i+=80)batches.push(ids.slice(i,i+80));
- const logs=await Promise.all(batches.map(batch=>supabase.from("student_activity_logs")
-   .select("student_id,activity_type,title,description,new_value,source_type,performed_at")
-   .eq("organization_id",profile.organization_id).in("student_id",batch)
-   .order("performed_at",{ascending:false}).limit(1000)));
- if(logs.some(row=>row.error))return <main className="operationPage"><h1>Ön Kayıt Merkezi</h1><p role="alert">İşlem geçmişi yüklenemedi. Lütfen yeniden deneyin.</p></main>;
- const activityList=logs.flatMap(row=>row.data||[]) as ActivityRow[];
-  const selectedGroup=selectedGroupId?(groups||[]).find(g=>g.id===selectedGroupId)||null:null; const renderedAt = new Date().toISOString();
+ const allPending=(students||[]) as PreStudent[]; const list=selectedGroupId?allPending.filter(s=>s.preferred_group_id===selectedGroupId):allPending; const consentList=(consents||[]) as ConsentRow[]; const activityList=(activities||[]) as ActivityRow[]; const selectedGroup=selectedGroupId?(groups||[]).find(g=>g.id===selectedGroupId)||null:null; const renderedAt = new Date().toISOString();
  const day = new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Istanbul", year:"numeric", month:"2-digit", day:"2-digit" });
  const today = day.format(new Date(renderedAt));
  const todayIds = list.filter(i => i.created_at && Number.isFinite(Date.parse(i.created_at)) && day.format(new Date(i.created_at)) === today).map(i => i.id);
