@@ -15,6 +15,7 @@ export default function ReviewEntry({
   entryId: string; amount: number; students: Student[]; suggested: string[];
   similar: boolean; existingRequests: ExistingRequest[];
 }) {
+  const [open, setOpen] = useState(false);
   const [student, setStudent] = useState("");
   const [search, setSearch] = useState("");
   const [requestId, setRequestId] = useState("");
@@ -23,8 +24,9 @@ export default function ReviewEntry({
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
-  const filtered = students.filter(s => suggested.includes(s.id) ||
-    !search || s.name.toLocaleLowerCase("tr-TR").includes(search.toLocaleLowerCase("tr-TR")));
+  const query = search.trim().toLocaleLowerCase("tr-TR");
+  const filtered = open ? students.filter(s =>
+    !query || s.name.toLocaleLowerCase("tr-TR").includes(query)) : [];
   const matched = existingRequests.filter(r =>
     r.studentId === student && Math.round(r.amount * 100) === Math.round(amount * 100));
   const confirmedDuplicate = !similar || duplicateNote.trim().length >= 10;
@@ -42,13 +44,23 @@ export default function ReviewEntry({
   }
 
   return <div>
+    <button type="button" aria-expanded={open} disabled={pending}
+      onClick={() => setOpen(value => !value)}>
+      {open ? "İncelemeyi kapat" : "Hareketi incele"}{!open && student ? " · Seçim var" : ""}
+    </button>
+    {open && <>
     <p>İsim önerisi otomatik onay değildir. Göndereni, tutarı ve kursiyeri bankadan doğrulayınız.</p>
     <label>Kursiyer ara
-      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Ad soyad" />
+      <input value={search} disabled={pending} onChange={e => {
+        setSearch(e.target.value);
+        setStudent("");
+        setRequestId("");
+        setMessage("");
+      }} placeholder="Ad soyad" />
     </label>
     <label>Kursiyer seç
       <select value={student} onChange={e => { setStudent(e.target.value); setRequestId(""); setMessage(""); }} disabled={pending}>
-        <option value="">Seçiniz</option>
+        <option value="">{filtered.length ? "Seçiniz" : "Kursiyer bulunamadı"}</option>
         {filtered.map(s => <option key={s.id} value={s.id}>{suggested.includes(s.id) ? "Öneri: " : ""}{s.name}</option>)}
       </select>
     </label>
@@ -88,6 +100,7 @@ export default function ReviewEntry({
       <button disabled={pending || note.trim().length < 5}
         onClick={() => run(() => excludeBankEntry(entryId, note))}>Gerekçeyle Kapsam Dışında Bırak</button>
     </details>
+    </>}
     <p role="status" aria-live="polite">{message}</p>
   </div>;
 }
