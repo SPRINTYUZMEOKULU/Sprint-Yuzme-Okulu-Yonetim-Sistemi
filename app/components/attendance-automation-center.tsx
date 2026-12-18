@@ -35,9 +35,9 @@ export default function AttendanceAutomationCenter(){
   },[]);
 
   useEffect(()=>{
-    if(!window.location.pathname.startsWith("/yoklama")||autoApplied.current)return;
+    if(window.location.pathname!=="/yoklama"||autoApplied.current||!document.querySelector("[data-attendance-client]"))return;
     const params=new URLSearchParams(window.location.search);
-    if(params.get("groupId")||params.get("scheduleId")){autoApplied.current=true;return;}
+    if(["date","branchId","time","groupId","scheduleId"].some(key=>params.has(key))){autoApplied.current=true;return;}
     let cancelled=false;
     (async()=>{
       try{
@@ -45,15 +45,20 @@ export default function AttendanceAutomationCenter(){
         const data=await response.json();
         if(cancelled||!response.ok||!data?.ok||!data.next)return;
         const apply=()=>{
-          const root=document.querySelector("[data-attendance-client]")||document;
-          const date=root.querySelector('input[type="date"]') as HTMLInputElement|null;
-          const selects=Array.from(root.querySelectorAll("select")) as HTMLSelectElement[];
-          if(!date||selects.length<2)return false;
+          if(cancelled||window.location.pathname!=="/yoklama")return false;
+          const root=document.querySelector("[data-attendance-client]");
+          if(!root)return false;
+          const date=root.querySelector<HTMLInputElement>('input[type="date"]');
+          const group=root.querySelector<HTMLSelectElement>('select[name="groupId"]');
+          const id=String(data.next.groupId||"");
+          if(!date||!group||!id||!Array.from(group.options).some(o=>o.value===id))return false;
           setNativeValue(date,data.next.date);
-          setNativeValue(selects[0],String(data.next.groupId||""));
+          setNativeValue(group,id);
           window.setTimeout(()=>{
-            const latest=Array.from((document.querySelector("[data-attendance-client]")||document).querySelectorAll("select")) as HTMLSelectElement[];
-            if(latest[1])setNativeValue(latest[1],String(data.next.scheduleId||""));
+            if(cancelled||!root.isConnected||window.location.pathname!=="/yoklama"||group.value!==id)return;
+            const schedule=root.querySelector<HTMLSelectElement>('select[name="scheduleId"]');
+            const value=String(data.next.scheduleId||"");
+            if(schedule&&value&&Array.from(schedule.options).some(o=>o.value===value))setNativeValue(schedule,value);
           },180);
           autoApplied.current=true;
           return true;
