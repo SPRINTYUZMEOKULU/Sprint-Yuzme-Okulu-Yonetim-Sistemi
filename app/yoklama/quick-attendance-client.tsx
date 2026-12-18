@@ -1,4 +1,5 @@
 "use client";
+import { sprintAgeLabel } from "@/lib/sprint-age";
 import type { CSSProperties } from "react";
 import { formatDisplayDate } from "@/lib/dates/display";
 
@@ -393,7 +394,7 @@ export default function QuickAttendanceClient(p:Props){
              const expired=(rem<=0||e?.status==="scheduled")&&!comp&&!storedStatuses[key];
              const nextPeriod=e?.status==="scheduled"?e:p.enrollments.filter(row=>row.student_id===s.id&&row.status==="scheduled"&&row.start_date&&row.start_date>=date).sort((a,b)=>String(a.start_date).localeCompare(String(b.start_date)))[0];
              return <article key={s.id} className={nextPeriod?"renewalPlanned":expired?"expired":rem===1&&!comp?"last":""}>
-               <div className="qaStudent"><i><AttendanceIcon name="swim"/></i><div><b>{fullName(s)}</b><span title={comp?"Telafi dersi":`Kayıt günleri: ${registrationDaysLabel(e?.lesson_weekdays)}`}>{comp?"Telafi dersi":nextPeriod?"KAYIT YENİLENDİ":expired?"Ders hakkı bitti":rem===1?"Son ders":`${rem} ders kaldı`}{cur==="excused"?" · İzinli kaydı":""}</span></div></div>
+               <div className="qaStudent"><i><AttendanceIcon name="swim"/></i><div><b>{fullName(s)} <em className="sprintAge">{sprintAgeLabel(s.birth_date,date)}</em></b><span title={comp?"Telafi dersi":`Kayıt günleri: ${registrationDaysLabel(e?.lesson_weekdays)}`}>{comp?"Telafi dersi":nextPeriod?"KAYIT YENİLENDİ":expired?"Ders hakkı bitti":rem===1?"Son ders":`${rem} ders kaldı`}{cur==="excused"?" · İzinli kaydı":""}</span></div></div>
                <div className="qaButtons">
                  <div className="qaStatuses" role="group" aria-label="Yoklama durumu">
                    <button type="button" disabled={expired||controlsDisabled} className="present" aria-pressed={cur==="present"||cur==="compensation"} onClick={()=>setStatus(g,s,"present")}><span aria-hidden="true">✓</span> Geldi</button>

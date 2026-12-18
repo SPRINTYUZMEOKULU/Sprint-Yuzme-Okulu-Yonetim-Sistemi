@@ -922,6 +922,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </header>
 
         <div className="dashboardContent">
+          <section className="sprintV4Overview" aria-label="Günlük özet">
+            <div><small>SPRINT YÜZME OKULU</small>
+            <h1>{isCoach ? "Eğitmen paneli" : "Günlük yönetim"}</h1>
+            <span>{today}</span></div>
+            <svg viewBox="0 0 300 115" aria-hidden="true" fill="none">{Array.from({length:9},(_,i)=><path key={i} d="M-10 90 Q60 20 140 58 T310 18" transform={"translate(0 "+i*6+")"} stroke={i===0?"#ffba65":"#7ceeff"} strokeWidth="2" opacity={i===0?1:0.55}/>)}</svg>
+          </section>
           <div id="sprint-home-today" />
           <div id="sprint-home-notifications" />
           {(favorites.length > 0 || canCreatePreRegistration) && (

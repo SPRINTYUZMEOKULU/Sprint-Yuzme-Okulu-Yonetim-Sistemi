@@ -5,6 +5,7 @@ import type {
 import { Suspense } from "react";
 
 import "./globals.css";
+import "./components/sprint-v4.css";
 import "./components/navigation-brand.css";
 import "./components/sprint-mobile.css";
 import "./components/permission-ui-guard.css";

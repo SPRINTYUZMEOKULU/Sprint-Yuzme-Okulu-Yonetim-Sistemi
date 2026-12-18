@@ -1,5 +1,6 @@
 "use client";
 
+import { sprintAge } from "@/lib/sprint-age";
 import { lessonRightsEnded } from "@/lib/students/ended-lessons";
 
 import UiIcon from "@/app/components/ui-icon";
@@ -390,20 +391,7 @@ function formatDate(value?: string | null) {
   return formatDisplayDate(date);
 }
 
-function ageFromBirthDate(value?: string | null) {
-  if (!value) return null;
-  const [year, month, day] = String(value).slice(0, 10).split("-").map(Number);
-  if (!year || !month || !day) return null;
-
-  const today = new Date();
-  let age = today.getFullYear() - year;
-  const birthdayPassed =
-    today.getMonth() + 1 > month ||
-    (today.getMonth() + 1 === month && today.getDate() >= day);
-
-  if (!birthdayPassed) age -= 1;
-  return age >= 0 && age <= 120 ? age : null;
-}
+function ageFromBirthDate(value?: string | null) { return sprintAge(value); }
 
 function ageLabel(value?: string | null) {
   const age = ageFromBirthDate(value);
@@ -3814,7 +3802,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
                       <div style={{maxHeight:180,overflow:"auto",display:"grid",gap:6}}>
                         {selectedStudents.map((student) => (
                           <div key={student.id} style={{display:"flex",justifyContent:"space-between",gap:12}}>
-                            <span>{student.first_name} {student.last_name}</span>
+                            <span>{student.first_name} {student.last_name} <em className="sprintAge">{ageLabel(student.birth_date)}</em></span>
                             <b>{student.normal_remaining_lessons ?? student.remaining_lessons ?? 0} ders</b>
                           </div>
                         ))}

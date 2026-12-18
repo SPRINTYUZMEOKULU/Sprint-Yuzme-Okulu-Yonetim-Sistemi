@@ -1,3 +1,4 @@
+import { sprintAgeLabel } from "@/lib/sprint-age";
 import Link from "next/link";
 import "@/app/components/secondary-pages.css";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
@@ -41,7 +42,7 @@ export default async function RenewalOperationsPage(){
   if (syncError) return <Unavailable reason="Ders sayıları eşitlenemedi."/>;
 
   const [studentsRes,branchesRes,groupsRes,membershipsRes,enrollmentsRes,statusRequestsRes,activityResult,approvalResult]=await Promise.all([
-    supabase.from("students").select("id,first_name,last_name,student_number,status,branch_id,is_deleted").eq("organization_id",organizationId).eq("is_deleted",false).in("status",["active","passive"]),
+    supabase.from("students").select("id,first_name,last_name,student_number,birth_date,status,branch_id,is_deleted").eq("organization_id",organizationId).eq("is_deleted",false).in("status",["active","passive"]),
     supabase.from("branches").select("id,name").eq("organization_id",organizationId),
     supabase.from("training_groups").select("id,name").eq("organization_id",organizationId),
     supabase.from("student_group_memberships").select("student_id,group_id,started_at,is_active").eq("organization_id",organizationId).eq("is_active",true).order("started_at",{ascending:false}),
@@ -86,7 +87,7 @@ export default async function RenewalOperationsPage(){
     const status:CenterItem["status"]=student.status==="passive"?"passive":"active";
     const reason=student.status==="passive"?"Pasif öğrenci":scheduledIds.has(student.id)?"Sonraki dönem hazır · Otomatik geçiş bekleniyor":endedByRights?"Ders hakkı tamamlandı":endedByDate?"Kayıt dönemi sona erdi":endingSoon?"Kayıt yenilemesi yaklaşıyor":"Aktif kayıt";
     return {
-      id:student.id,studentNumber:student.student_number||null,name:`${student.first_name||""} ${student.last_name||""}`.trim()||"Kursiyer",status,
+      id:student.id,ageText:sprintAgeLabel(student.birth_date),studentNumber:student.student_number||null,name:`${student.first_name||""} ${student.last_name||""}`.trim()||"Kursiyer",status,
       branchName:student.branch_id?branches.get(student.branch_id)||null:null,groupName:membership?.group_id?groups.get(membership.group_id)||null:null,totalLessons:total,usedLessons:used,remainingLessons:remaining,plannedEndDate:endDate,reason,category,
       passiveRequestPending:statusRequest?.request_type==="deactivate"&&statusRequest?.status==="pending",passiveReason:student.status==="passive"?(statusRequest?.reason||null):null,passiveAt:student.status==="passive"?(statusRequest?.reviewed_at||statusRequest?.created_at||null):null,lastRenewedAt:lastRenewed.get(student.id)||null,
     };

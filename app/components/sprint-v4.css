@@ -1,0 +1,46 @@
+@media screen {
+body .sprintV4Overview {
+  position:relative; isolation:isolate; overflow:hidden; border-radius:20px;
+  padding:clamp(18px,3vw,30px); margin:0 0 16px; grid-column:1/-1;
+  background:linear-gradient(112deg,#081f48 5%,#104d94 70%,#037a94);color:white;
+  box-shadow:0 7px 22px #11396418;
+}
+body .sprintV4Overview h1{font-size:clamp(23px,4vw,32px)!important;margin:5px 0!important;color:white!important;line-height:1.25}
+body .sprintV4Overview small{font-weight:750;color:#a6eaff;letter-spacing:1.5px;font-size:11px}
+body .sprintV4Overview span{color:#ebf6ff;font-size:14px}
+body .sprintV4Overview svg{position:absolute;right:0;bottom:0;width:min(42%,420px);height:auto;z-index:-1}
+body :is(.sprintHomeQuick,.dashCard,.proStat,.preRegistrationToolbar,.reportPanel,.kpiCard,.paymentSummaryCard,.qaCoachCard,.opAssignmentCard,.sessionCard,.guardianPanel,.centralPanel,.operationCard,.invoice-card,.startingStudentCard,.studentFilePage .panel,.registrationShell .wizardCard,.approvalPanel,.studentCenter .studentCard){
+  border-radius:18px!important;box-shadow:0 4px 18px #1139640d!important;
+  min-width:0;overflow-wrap:anywhere;
+}
+body :is(.dashboardContent,.proMain) .sprintHomeShortcut{
+  border:1px solid #d6e5f3!important;border-radius:15px!important;background:white!important;color:#12345c!important;
+  min-height:58px;box-shadow:0 3px 12px #133b6909!important
+}
+body .sprintHomeShortcut .sprintHomeShortcutIcon{border-radius:12px!important}
+body .dashboardContent .proStat{background:linear-gradient(145deg,#fff,#edf6ff)!important;border:1px solid #d3e4f4!important;color:#0b2d56!important}
+body .dashboardContent .proStat strong{color:#0a315d!important;font-variant-numeric:tabular-nums}
+body :is(.reportsHeader,.operationHeader,.groupsHeader,.guardianHero,.studentHero,.centralHeader,.sprintSubHead,.opControlPanel,.studentCommandHeader,.qaToolbar,.paymentToolbar,.preRegistrationToolbar){
+  border-radius:18px!important;border-inline-start:4px solid #f38a32!important;
+  box-shadow:0 6px 20px #103a6812!important;min-width:0
+}
+body :is(.dashCardHeader,.panelHead,.integratedGroupHead,.paymentCardTop,.startingGroupHead,.preCardTop,.centralPanelHead,.guardianRequestHead){
+  border-bottom:1px solid #dbe9f5;padding-bottom:12px;gap:10px;min-width:0;overflow-wrap:anywhere
+}
+body :is(.reportsShell,.operationPage,.registrationShell,.qaPage,.paymentToolbar,.preRegistrationCenter,.groupsPage,.opAssignmentPage,.guardianShell,.centralContent) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){
+  min-width:0;max-width:100%;box-sizing:border-box;border-radius:11px
+}
+body :is(.proMain,.qaPage,.groupsPage,.registrationShell,.guardianShell,.reportsShell,.paymentToolbar,.studentCenter,.operationPage,.preRegistrationCenter) :is(a,button,input,select):focus-visible{outline:3px solid #0a83c5;outline-offset:3px}
+body .sprintAge,body .studentAgeBadge{
+ display:inline-block!important;vertical-align:middle;max-width:100%;white-space:normal!important;
+ font:700 12px/1.4 system-ui!important;font-style:normal!important;letter-spacing:normal;
+ color:#055d68!important;background:#e2f8f7!important;border:1px solid #b5e6e4!important;
+ padding:3px 8px!important;border-radius:12px!important;overflow-wrap:anywhere
+}
+@media(max-width:600px){
+ body .sprintV4Overview svg{width:30%}
+ body :is(.reportsShell,.registrationShell,.preRegistrationCenter,.opAssignmentPage,.groupsPage) :is(input[type=date],select){width:100%;min-height:44px;font-size:16px}
+ body :is(.rosterStudentRow,.paymentCardTop,.startingStudentCard h3,.integratedGroupHead){flex-wrap:wrap;overflow-wrap:anywhere}
+ body .rosterStudentRow>span{min-width:0;flex-wrap:wrap}
+}
+}

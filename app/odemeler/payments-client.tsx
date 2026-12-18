@@ -42,6 +42,7 @@ export type PaymentRecord = {
 export type PaymentStudent = {
   id: string;
   student_number: string | null;
+  ageText?: string;
   first_name: string;
   last_name: string;
   status: string | null;
@@ -1382,7 +1383,7 @@ export default function PaymentsClient({
                     <h3>
                       {studentName(
                         student
-                      )}
+                      )} <em className="sprintAge">{student.ageText}</em>
                     </h3>
 
                     <span>
@@ -1647,7 +1648,7 @@ export default function PaymentsClient({
                 <h2>
                   {studentName(
                     selectedStudent
-                  )}
+                  )} <em className="sprintAge">{selectedStudent.ageText}</em>
                 </h2>
               </div>
 
@@ -1860,7 +1861,7 @@ export default function PaymentsClient({
             <div className="paymentModalHeader">
               <div>
                 <p>ÖDEME VADESİ</p>
-                <h2>{studentName(dueDateStudent)}</h2>
+                <h2>{studentName(dueDateStudent)} <em className="sprintAge">{dueDateStudent.ageText}</em></h2>
               </div>
 
               <button
@@ -1973,7 +1974,7 @@ export default function PaymentsClient({
                 <h2>
                   {studentName(
                     historyStudent
-                  )}
+                  )} <em className="sprintAge">{historyStudent.ageText}</em>
                 </h2>
               </div>
 
@@ -2057,7 +2058,7 @@ export default function PaymentsClient({
                 <h2>
                   {studentName(
                     messageStudent
-                  )}
+                  )} <em className="sprintAge">{messageStudent.ageText}</em>
                 </h2>
               </div>
 

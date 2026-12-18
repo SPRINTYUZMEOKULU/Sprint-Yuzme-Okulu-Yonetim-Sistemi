@@ -1,3 +1,4 @@
+import { sprintAgeLabel, rosterAges } from "@/lib/sprint-age";
 import { Icons as SprintIcons } from "@/app/components/dashboard-icons";
 import { readSettings } from "@/lib/settings/server";
 import Link from "next/link";
@@ -60,6 +61,7 @@ type MembershipItem = {
 };
 
 type StudentItem = {
+  birth_date?: string|null;
   id: string;
   first_name: string;
   last_name: string;
@@ -89,6 +91,7 @@ type SessionItem = {
 };
 
 type RosterStudent = {
+  ageText:string;
   id: string;
   name: string;
   level: string;
@@ -276,7 +279,7 @@ export default async function GroupsPage({
     supabase
       .from("students")
       .select(
-        "id,first_name,last_name,swimming_level,preferred_group_id,status"
+        "id,first_name,last_name,birth_date,swimming_level,preferred_group_id,status"
       )
       .eq("organization_id", organizationId)
       .eq("is_deleted", false)
@@ -524,6 +527,7 @@ export default async function GroupsPage({
         bucket.students.set(membership.student_id, {
           id: membership.student_id,
           name: studentName(student),
+          ageText: sprintAgeLabel(student?.birth_date),
           level,
         });
 
@@ -603,6 +607,7 @@ export default async function GroupsPage({
             </span>
 
             <h3>{session.branchName}</h3>
+            {sessionStudentIds.size > 0 && <div className="sprintAge">{rosterAges(Array.from(sessionStudentIds,id=>studentMap.get(id)?.birth_date))}</div>}
 
             <p className="sessionPrimaryLine">
               {sessionScheduleText}
@@ -659,6 +664,7 @@ export default async function GroupsPage({
                     </span>
 
                     <h4><SprintIcons.group width={19} height={19} aria-hidden="true" /> {groupLevel}</h4>
+                    {studentCount > 0 && <div className="sprintAge">{rosterAges(groupMemberships.map(m=>studentMap.get(m.student_id)?.birth_date))}</div>}
 
                     <p>
                       Bu seans içindeki eğitim grubu · eğitmen ve öğrenci
@@ -751,7 +757,7 @@ export default async function GroupsPage({
                                   href={`/ogrenciler/${student.id}`}
                                   className="rosterStudentRow"
                                 >
-                                  <span><SprintIcons.child width={19} height={19} aria-hidden="true" /> {student.name}</span>
+                                  <span><SprintIcons.child width={19} height={19} aria-hidden="true" /> {student.name} <em className="sprintAge">{student.ageText}</em></span>
                                   <small>{student.level}</small>
                                 </Link>
                               ))

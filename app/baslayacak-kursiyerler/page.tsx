@@ -1,3 +1,4 @@
+import { sprintAgeLabel } from "@/lib/sprint-age";
 import {awaitingEnrollmentStart,nextRegisteredLesson} from "@/lib/enrollment/starting";
 import { formatDisplayDate } from "@/lib/dates/display";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import "./starting-center.css";
 
 export const dynamic = "force-dynamic";
 
-type StudentRow={id:string;student_number:string|null;first_name:string|null;last_name:string|null;phone:string|null;guardian_name:string|null;guardian_phone:string|null};
+type StudentRow={birth_date?:string|null;id:string;student_number:string|null;first_name:string|null;last_name:string|null;phone:string|null;guardian_name:string|null;guardian_phone:string|null};
 type EnrollmentRow={id:string;status:string;lesson_weekdays:number[]|null;student_id:string;group_id:string|null;branch_id:string|null;start_date:string|null;created_at:string|null;start_confirmation_required:boolean|null;actual_started_at:string|null};
 type BranchRow={id:string;name:string|null};
 type GroupRow={id:string;name:string|null;branch_id:string|null};
@@ -35,7 +36,7 @@ export default async function StartingStudentsPage({searchParams}:{searchParams?
   const weekEnd=addDays(today,7);
 
   const [studentsResult,enrollmentsResult,attendanceResult,transferStartedResult,branchesResult,groupsResult,schedulesResult]=await Promise.all([
-    supabase.from("students").select("id,student_number,first_name,last_name,phone,guardian_name,guardian_phone").eq("organization_id",organizationId).eq("status","active").eq("is_deleted",false),
+    supabase.from("students").select("id,student_number,first_name,last_name,birth_date,phone,guardian_name,guardian_phone").eq("organization_id",organizationId).eq("status","active").eq("is_deleted",false),
     supabase.from("student_enrollments").select("id,status,lesson_weekdays,student_id,group_id,branch_id,start_date,created_at,start_confirmation_required,actual_started_at").eq("organization_id",organizationId).in("status",["active","scheduled"]).order("created_at",{ascending:false}),
     supabase.from("attendance_records").select("student_id,enrollment_id,lesson_date,status").eq("organization_id",organizationId).in("status",["present","absent","excused"]),
     supabase.from("student_activity_logs").select("student_id").eq("organization_id",organizationId).eq("activity_type","legacy_transfer_manager_confirmed"),
@@ -82,7 +83,7 @@ export default async function StartingStudentsPage({searchParams}:{searchParams?
     return <article className="startingStudentCard" data-first-lesson-date={item.nextLesson?.date}>
       <div className="startingStudentMain">
         <div className="studentTopLine"><small>{s.student_number||"Kursiyer"}</small>{item.nextLesson?<span className="lessonBadge">{item.nextLesson.startTime}</span>:<span className="lessonBadge warningBadge">Program bekleniyor</span>}</div>
-        <h3>{s.first_name} {s.last_name}</h3>
+        <h3>{s.first_name} {s.last_name} <em className="sprintAge">{sprintAgeLabel(s.birth_date)}</em></h3>
         {item.enrollment.status==="scheduled"&&<p className="startingRenewal"><b>Kayıt yenilendi · Yeni dönem başlangıcı: {item.enrollment.start_date?formatDate(item.enrollment.start_date):"—"}</b></p>}
         <div className="startingProgramInfo"><span className="startingBranch">{branch}</span><p className="studentProgram">{groupLabel}</p></div>
         {item.nextLesson?<div className="lessonDate"><span>İlk ders</span><strong>{formatDate(item.nextLesson.date)}</strong><span>{item.nextLesson.startTime}{item.nextLesson.endTime?`–${item.nextLesson.endTime}`:""}</span></div>:null}

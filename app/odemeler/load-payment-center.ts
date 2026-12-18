@@ -1,4 +1,5 @@
 import "server-only";
+import { sprintAgeLabel } from "@/lib/sprint-age";
 import { periodPackageBalance, guardianObligationSummary, guardianPaymentReminder, isCollectedPayment } from "@/lib/guardian/payment-summary";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import { createClient } from "@/lib/supabase/server";
@@ -98,7 +99,7 @@ export async function loadPaymentCenter(organizationId: string) {
     completionResult,
     context,
   ] = await Promise.all([
-    readAll((start, end) => supabase.from("students").select("id,first_name,last_name,student_number,status,phone,guardian_name,guardian_phone,preferred_group_id,branch_id,preferred_package_id")
+    readAll((start, end) => supabase.from("students").select("id,first_name,last_name,student_number,birth_date,status,phone,guardian_name,guardian_phone,preferred_group_id,branch_id,preferred_package_id")
       .eq("organization_id", organizationId).eq("is_deleted", false).in("status", ["active", "passive"])
       .order("first_name").order("id").range(start, end)),
     readAll((start, end) => supabase.from("student_enrollments").select("*")
@@ -354,6 +355,7 @@ export async function loadPaymentCenter(organizationId: string) {
     return {
       id: String(student.id),
       student_number: student.student_number || null,
+      ageText: sprintAgeLabel(student.birth_date),
       first_name: student.first_name || "",
       last_name: student.last_name || "",
       status: student.status || null,
