@@ -340,6 +340,7 @@ export default function QuickAttendanceClient(p:Props){
  const controlsDisabled=pending||navigating;
  return <main className="qaRoot" aria-busy={navigating}>
    <section className="qaTop">
+     <div className="sprintSessionHeading"><h1>Yoklama</h1><span>{formatDisplayDate(date)}</span></div>
      <div className="qaSelectors">
        <label><i><AttendanceIcon name="calendar"/></i><input autoComplete="off" type="date" disabled={controlsDisabled} value={date} onChange={e=>selectSession(e.target.value,branchId,time)} aria-label="Yoklama tarihi"/></label>
        <label><i><AttendanceIcon name="pin"/></i><select autoComplete="off" aria-label="Şube / Havuz" disabled={controlsDisabled} value={branchId} onChange={e=>selectSession(date,e.target.value,time)}>{!p.branches.length&&<option value="">Atanmış şube yok</option>}{p.branches.map(b=><option key={b.id} value={b.id}>{b.name||b.short_name}</option>)}</select></label>

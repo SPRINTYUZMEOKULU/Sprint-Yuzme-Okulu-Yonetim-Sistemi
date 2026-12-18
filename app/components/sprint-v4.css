@@ -61,3 +61,31 @@ body .sprintAge,body .studentAgeBadge{
  body .moduleCard .twoCols,body .newBranchCard .formGrid{grid-template-columns:minmax(0,1fr)!important}
  }
 }
+
+@media screen{
+ body :is(.sprintRenewal,.studentFilePage,.guardianShell,.ppPage,.qaRoot,.paymentStudentGrid){--sprint-detail:1;min-width:0}
+ body :is(.sprintRenewal .hero,.studentFilePage .studentHero,.ppPage .ppHeader,.guardianShell .courseIdentity){border-inline-start:4px solid #ff9037!important;border-radius:18px!important;min-width:0;overflow-wrap:anywhere;box-shadow:0 6px 20px #103a6812}
+ body :is(.sprintRenewal .card,.guardianShell .guardianAction,.ppPage .ppPanel,.ppPage .ppCoachOverview,.paymentStudentGrid .paymentStudentCard,.qaRoot .qaCoachCard){border-radius:18px!important;min-width:0;overflow-wrap:anywhere;box-shadow:0 4px 16px #102f5510}
+ body .studentFilePage .heroBadges .ageBadge{background:#dbfaf3!important;color:#075956!important;border:1px solid #9bdace!important;font-weight:750}
+ body .sprintPeriod{display:flex;flex-wrap:wrap;gap:8px 14px;padding:11px 13px;margin:12px 0 0;background:#eef6ff;border-radius:12px;border:1px solid #d6e6f8;color:#42617d;font:600 13px/1.5 system-ui;font-variant-numeric:tabular-nums}
+ body .sprintPeriod>span{display:flex;flex:1 1 115px;gap:3px 8px;flex-wrap:wrap;align-items:center}
+ body .sprintPeriod>span strong{color:#123762;font-size:14px}
+ body .sprintRenewal .card .facts{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ body .sprintRenewal .facts>div{min-width:0;overflow-wrap:anywhere}
+ body .qaRoot .qaTop{border-radius:16px;border:1px solid #d6e5f6;border-inline-start:4px solid #ff9037;padding:12px;background:white;box-shadow:0 4px 14px #123a6310}
+ body .sprintSessionHeading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 10px;color:#143860}
+ body .sprintSessionHeading h1{margin:0;font:750 20px/1.2 system-ui;color:#103057}
+ body .sprintSessionHeading span{font:650 13px system-ui;color:#184d7d;background:#eaf4ff;padding:6px 10px;border-radius:10px}
+ body :is(.qaRoot,.sprintRenewal,.ppPage,.studentFilePage,.guardianShell,.paymentStudentGrid) :is(button,a,input,select):focus-visible{outline:3px solid #1389ca;outline-offset:3px}
+ @media(max-width:650px){
+ body .qaRoot .qaSelectors{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px}
+ body .qaRoot .qaSelectors label:nth-child(2){grid-column:1/-1;grid-row:2}
+ body .qaRoot .qaSelectors label{min-width:0;min-height:44px}
+ body .qaRoot .qaSelectors :is(input,select){min-width:0;max-width:100%;width:100%;font-size:16px;box-sizing:border-box}
+ body :is(.ppPage .ppDateTools,.ppPage .ppHeaderActions,.studentFilePage .heroBadges,.paymentCardTop,.sprintRenewal .heroBtns){min-width:0;flex-wrap:wrap;gap:8px}
+ body :is(.ppPage .ppTabs button,.ppPage .ppBack,.guardianShell .guardianAction,.studentFilePage .backButton,.sprintRenewal .heroBtns a,.paymentActions button){min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ body :is(.guardianShell .courseIdentity>div,.studentFilePage .heroText,.paymentCardTop>div,.sprintRenewal .card header>div){min-width:0;overflow-wrap:anywhere}
+ body .sprintRenewal .facts>div span{display:flex;flex-wrap:wrap;white-space:normal;line-height:1.35}
+ }
+ @media(max-width:390px){body .qaRoot .qaSelectors{grid-template-columns:minmax(0,1fr)!important}body .sprintRenewal .card .facts{grid-template-columns:minmax(0,1fr)!important}}
+}

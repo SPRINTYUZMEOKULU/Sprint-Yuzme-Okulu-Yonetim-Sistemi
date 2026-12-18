@@ -1,3 +1,4 @@
+import { sprintAgeLabel } from "@/lib/sprint-age";
 import Link from "next/link";
 import AttendanceSummary from "@/app/components/attendance-summary";
 import { attendanceSummary as currentPeriodAttendanceSummary } from "@/lib/students/attendance-summary";
@@ -35,7 +36,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
     <section className="courseIdentity">
       <div className="courseMonogram" aria-hidden="true">{[data.selected.first_name, data.selected.last_name].map(part => part?.trim().slice(0,1).toLocaleUpperCase("tr-TR")).join("")}</div>
       <div><small>Kursiyer özeti</small>
-        <StudentHeading>{data.selected.first_name} {data.selected.last_name}</StudentHeading>
+        <StudentHeading>{data.selected.first_name} {data.selected.last_name} <span className="sprintAge">{sprintAgeLabel(data.selected.birth_date)}</span></StudentHeading>
         <p><GuardianIcon name="location" size={16}/>{data.branch?.name || "Şube belirlenmedi"}</p>
       </div>
     </section>

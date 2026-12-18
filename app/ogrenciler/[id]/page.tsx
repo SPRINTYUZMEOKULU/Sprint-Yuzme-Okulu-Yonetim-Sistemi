@@ -1,3 +1,4 @@
+import { sprintAge } from "@/lib/sprint-age";
 import { paymentPresentation } from "@/lib/guardian/payment-summary";
 import { paymentMethodLabel } from "@/lib/guardian/payment-display";
 import { normalizeWeekday } from "@/lib/schedules/weekday";
@@ -113,20 +114,7 @@ function money(value: unknown) {
   }).format(Number.isFinite(amount) ? amount : 0);
 }
 
-function ageFromBirthDate(value?: string | null) {
-  if (!value) return null;
-  const [year, month, day] = String(value).slice(0, 10).split("-").map(Number);
-  if (!year || !month || !day) return null;
 
-  const today = new Date();
-  let age = today.getFullYear() - year;
-  const birthdayPassed =
-    today.getMonth() + 1 > month ||
-    (today.getMonth() + 1 === month && today.getDate() >= day);
-
-  if (!birthdayPassed) age -= 1;
-  return age >= 0 && age <= 120 ? age : null;
-}
 
 const noteLabels: Record<string, string> = {
   general: "Genel Not",
@@ -353,7 +341,7 @@ export default async function StudentFile({
       })
     : Promise.resolve(null);
 
-  const studentAge = ageFromBirthDate(student.birth_date);
+  const studentAge = sprintAge(student.birth_date);
   const canManageCompensation = ["owner", "admin", "branch_manager"].includes(String(profile.role));
   const enrollment = enrollmentResult.data;
   const membership = membershipResult.data;

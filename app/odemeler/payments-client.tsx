@@ -1410,6 +1410,7 @@ export default function PaymentsClient({
                   </div>
                 </div>
 
+                {student.enrollment_id && <div className="sprintPeriod"><span>Kayıt başlangıcı <strong>{formatDate(student.start_date)}</strong></span>{student.renewal_planned && student.renewal_start && <span>Yeni dönem <strong>{formatDate(student.renewal_start)}</strong></span>}</div>}
                 <div className="paymentMoneyStrip">
                   <div>
                     <span><SprintIcons.package width={19} height={19} aria-hidden="true" /> Paket Ücreti
