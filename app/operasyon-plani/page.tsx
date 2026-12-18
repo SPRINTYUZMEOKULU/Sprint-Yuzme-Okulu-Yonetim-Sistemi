@@ -489,8 +489,13 @@ async function FocusedAssignment({ params, organizationId, date }: {
   const selectedAssignable = selected && regularSessions.some((session) => session.id === selected.id);
   const roster = selected && selectedAssignable ? await loadAssignmentRoster(db, organizationId, selected, date) : null;
   const coachOptions = coaches.map((coach) => ({ value: coach.id, label: nameById.get(coach.id) || "Eğitmen" }));
-  const sessionLabel = (session: (typeof sessions)[number]) =>
-    `${session.start_time.slice(0, 5)}–${session.end_time.slice(0, 5)} · ${session.branch.short_name || session.branch.name} · ${session.group.name}`;
+  const sessionLabel = (session: (typeof sessions)[number]) => {
+    const start = session.start_time.slice(0, 5);
+    const branch = session.branch.short_name || session.branch.name;
+    const parts = session.group.name.split(/\s*·\s*/).map(s => s.trim())
+      .filter(s => s && s !== branch && s !== session.branch.name && s !== start);
+    return [`${start}–${session.end_time.slice(0, 5)}`, branch, ...parts].filter(Boolean).join(" · ");
+  };
   const roleNames = (role: string) => selected
     ? [...selected.coaches].filter(([, assignedRole]) => assignedRole === role)
         .map(([id]) => nameById.get(id) || "Eğitmen kaydı eşleşmedi").join(", ") || "Atanmamış"
@@ -522,7 +527,7 @@ async function FocusedAssignment({ params, organizationId, date }: {
                 <input type="hidden" name="tarih" value={date} />
                 {params.personel ? <input type="hidden" name="personel" value={params.personel} /> : null}
                 <label>Seans ve grup
-                  <select name="seans" required defaultValue={selectedAssignable ? selected.id : ""} disabled={!regularSessions.length}>
+                  <select key={date + (selected?.id || "")} name="seans" required defaultValue={selectedAssignable ? selected.id : ""} disabled={!regularSessions.length}>
                     <option value="">Seçilen günün seansları</option>
                     {regularSessions.map((session) => <option key={session.id} value={session.id}>{sessionLabel(session)}</option>)}
                   </select>
@@ -536,7 +541,7 @@ async function FocusedAssignment({ params, organizationId, date }: {
                   <h2>{sessionLabel(selected)}</h2>
                   <dl><div><dt>Ana eğitmen</dt><dd>{roleNames("coach")}</dd></div><div><dt>Yedek eğitmen</dt><dd>{roleNames("backup")}</dd></div></dl>
                   {person && !coaches.some((coach) => coach.id === person.auth_user_id) ? <p>Bu personel için atamaya uygun aktif bir kullanıcı hesabı bulunamadı.</p> : null}
-                  <SessionAssignmentForm key={selected.id} action={saveFocusedAssignment} scheduleId={selected.id}
+                  <SessionAssignmentForm key={date + selected.id} action={saveFocusedAssignment} scheduleId={selected.id}
                     coaches={coaches.map((coach) => ({ id: coach.id, name: nameById.get(coach.id) || "Eğitmen" }))}
                     selectedCoachId={person?.auth_user_id || ""} />
                   <section className="opAssignmentRoster" aria-labelledby="assignment-roster-title">
