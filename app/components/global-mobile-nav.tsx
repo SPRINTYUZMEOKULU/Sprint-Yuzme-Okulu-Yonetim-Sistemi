@@ -240,7 +240,7 @@ function isActive(pathname: string, href: string) {
 }
 
 
-export default function GlobalMobileNav() {
+export default function GlobalMobileNav({ managementRequests = false }: { managementRequests?: boolean } = {}) {
   const pathname = usePathname() || "/";
   const initialBranch = useMemo(() => {
     const items = groups.flatMap(group => group.items);
@@ -278,7 +278,7 @@ export default function GlobalMobileNav() {
     try { localStorage.setItem(menuKey,JSON.stringify(next)); } catch {}
   }
   const matches=menuEntries.filter(item=>normalizeMenu(item.label).includes(normalizeMenu(query)));
-  if (shouldHide(pathname)) return null;
+  if (managementRequests ? pathname !== "/veli-talepleri" : shouldHide(pathname)) return null;
 
   return (
     <>
