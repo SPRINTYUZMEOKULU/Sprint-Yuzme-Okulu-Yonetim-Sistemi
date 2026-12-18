@@ -130,7 +130,19 @@ export default function PreRegistrationForm({
     };
   }, [issue]);
 
+  const [stage,setStage]=useState(1);
+  const [review,setReview]=useState<string[]>([]);
+  const titles=["Program","Katılımcı","Beyanlar","Son kontrol"];
+  function go(n:number){
+    setIssue(null);
+    setStatus("idle");
+    setMessage("");
+    setStage(n);
+    requestAnimationFrame(()=>document.getElementById("preSteps")?.focus());
+  }
   function warn(control: HTMLElement, text: string) {
+    const step=control.closest<HTMLElement>("[data-stage]");
+    if(step) setStage(Number(step.dataset.stage));
     const host = control.closest<HTMLElement>("label") || control;
     setIssue({ control, host, text });
     setStatus("idle");
@@ -321,7 +333,9 @@ export default function PreRegistrationForm({
     event.preventDefault();
 
     const formElement = event.currentTarget;
-    const invalid = formElement.querySelector<HTMLInputElement>("input:invalid, select:invalid, textarea:invalid");
+    if(status==="sending" || loading || !options.groups.length) return;
+    const area=stage===4?formElement:formElement.querySelector<HTMLElement>('[data-stage="'+stage+'"]')!;
+    const invalid = area.querySelector<HTMLInputElement>("input:invalid, select:invalid, textarea:invalid");
     if (invalid) {
       const message = invalid.validity.valueMissing
         ? (invalid.type === "checkbox" ? "Devam etmek için bu alanı onaylayın." : "Bu bilgiyi girmeniz veya seçmeniz gerekiyor.")
@@ -333,6 +347,14 @@ export default function PreRegistrationForm({
     if (selectedSchedules.length && selectedDays.length < Math.min(2, new Set(selectedSchedules.map((s) => s.weekday)).size)) {
       warn(formElement.querySelector<HTMLInputElement>(".scheduleChoice input")!, "Lütfen en az iki ders günü seçin.");
       return;
+    }
+    if(stage<4){
+      if(stage===3){
+        const info=new FormData(formElement);
+        const contact=formElement.querySelector<HTMLInputElement>('input[name="contactRequest"]:checked');
+        setReview([String(info.get("firstName"))+" "+String(info.get("lastName")),birthDate.split("-").reverse().join("."),String(info.get("guardianName")||""),String(info.get("phone")||""),contact?.closest("label")?.textContent?.trim()||""]);
+      }
+      go(stage+1);return;
     }
     setStatus("sending");
     setMessage("");
@@ -387,6 +409,7 @@ export default function PreRegistrationForm({
         );
       }
 
+      setStage(1);setReview([]);setSelectedDays([]);
       setStatus("success");
 
       setMessage(
@@ -470,6 +493,10 @@ export default function PreRegistrationForm({
       onChangeCapture={() => { if (issue) setIssue(null); }}
       onSubmit={handleSubmit}
     >
+      <div id="preSteps" tabIndex={-1} aria-label="Ön kayıt adımları">
+        <div aria-live="polite"><strong>{titles[stage-1]}</strong><span>Adım {stage} / 4</span></div>
+        <ol>{titles.map((t,i)=><li key={t} aria-current={stage===i+1?"step":undefined} className={i<stage?"reached":""}>{t}</li>)}</ol>
+      </div>
       <input
         className="hiddenField"
         type="text"
@@ -478,9 +505,10 @@ export default function PreRegistrationForm({
         autoComplete="off"
       />
 
+<div data-stage="1" hidden={stage!==1}>
       <section className="formSection">
         <div className="formSectionTitle">
-          <b>1</b>
+          
 
           <div>
             <strong>
@@ -809,9 +837,11 @@ export default function PreRegistrationForm({
         ) : null}
       </section>
 
+</div>
+<div data-stage="2" hidden={stage!==2}>
       <section className="formSection">
         <div className="formSectionTitle">
-          <b>2</b>
+          
 
           <div>
             <strong>
@@ -959,7 +989,7 @@ export default function PreRegistrationForm({
 
       <section className="formSection">
         <div className="formSectionTitle">
-          <b>3</b>
+          
 
           <div>
             <strong>
@@ -1018,9 +1048,11 @@ export default function PreRegistrationForm({
 
       </section>
 
+</div>
+<div data-stage="3" hidden={stage!==3}>
       <section className="formSection">
         <div className="formSectionTitle">
-          <b>4</b>
+          
 
           <div>
             <strong>
@@ -1049,7 +1081,7 @@ export default function PreRegistrationForm({
 
       <section className="formSection">
         <div className="formSectionTitle">
-          <b>5</b>
+          
 
           <div>
             <strong>
@@ -1096,7 +1128,7 @@ export default function PreRegistrationForm({
 
       <section className="formSection">
         <div className="formSectionTitle">
-          <b>6</b>
+          
 
           <div>
             <strong>
@@ -1203,6 +1235,8 @@ export default function PreRegistrationForm({
         </label>
       </section>
 
+</div>
+<div data-stage="4" hidden={stage!==4}>
       <div
         style={{
           marginTop: 16,
@@ -1216,7 +1250,7 @@ export default function PreRegistrationForm({
         }}
       >
         <strong>Başvurunuz gönderildikten sonra:</strong>{" "}
-        Kayıt ekibimiz başvurunuzu inceleyip sizinle iletişime geçer.
+        Başvurunuzu inceleyip sizi bilgilendireceğiz.
       </div>
 
       {selectedGroup && (
@@ -1235,7 +1269,16 @@ export default function PreRegistrationForm({
         </section>
       )}
 
-      <div className="submitRow">
+      {stage===4 && <section className="formSection preReview">
+        <h3>Başvurunuzu kontrol edin</h3>
+        {review.map((value,i)=>value?<div key={i}><span>{["Katılımcı","Doğum tarihi","Veli","Telefon","İletişim tercihi"][i]}</span><strong>{value}</strong></div>:null)}
+        <p>Sağlık beyanı, kurs kuralları ve WhatsApp onayı işaretlendi.</p>
+        <button type="button" disabled={status==="sending"} onClick={()=>go(1)}>Programı düzenle</button>
+        <button type="button" disabled={status==="sending"} onClick={()=>go(2)}>Bilgileri düzenle</button>
+      </section>}
+      </div>
+      <div className="submitRow preNav">
+        {stage>1 && <button type="button" disabled={status==="sending"} onClick={()=>go(stage-1)}>Geri</button>}
         <button
           className="submitButton"
           disabled={
@@ -1247,7 +1290,7 @@ export default function PreRegistrationForm({
         >
           {status === "sending"
             ? "Başvurunuz gönderiliyor..."
-            : "Başvuruyu gönder"}
+            : stage===4?"Başvuruyu gönder":stage===3?"Başvuruyu kontrol et":"Devam et"}
         </button>
       </div>
 

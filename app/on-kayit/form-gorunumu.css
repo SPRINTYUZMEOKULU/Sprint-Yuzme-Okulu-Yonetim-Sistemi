@@ -27,3 +27,35 @@
 .preRegPage .preRegBrand { background: linear-gradient(145deg,#f5fbff,#dfF4ff); color: #102e56; border-top: 6px solid #103663; border-bottom: 4px solid #21bfd8; }
 .preRegPage .preRegBrand h1, .preRegPage .preRegBenefit strong { color: #102e56; }
 .preRegPage .preRegBrand h1 span { color: #b84a04; }
+
+.preRegPage .registrationForm [data-stage][hidden]{display:none!important}
+.preRegPage .registrationForm [data-stage]{min-width:0;grid-column:1/-1}
+.preRegPage .preRegBenefits{display:none}
+.preRegPage .preRegBrand{background:linear-gradient(112deg,#08224a,#0d548f);border:0;border-bottom:4px solid #1fc5cf}
+.preRegPage .preRegBrand h1{color:#fff;font-size:clamp(22px,4vw,34px)}
+.preRegPage .preRegBrand h1 span{color:#87edf6}
+.preRegPage .preRegLogo{border-radius:16px;padding:5px}
+.preRegPage .preRegTop{margin-bottom:14px}
+.preRegPage .preRegTop h2{font-size:clamp(22px,4vw,30px)}
+#preSteps{background:#092a56;color:white;padding:16px 18px;border-radius:18px;scroll-margin:14px;margin-bottom:16px;outline-offset:4px;grid-column:1/-1}
+#preSteps div,.preReview>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#preSteps strong{font-size:20px}
+#preSteps span{font-size:13px;color:#a3f4fc}
+#preSteps ol{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);padding:0;margin:15px 0 0;gap:5px}
+#preSteps li{color:#cad8ed;font:600 clamp(10px,2.6vw,13px)/1.25 system-ui;border-top:4px solid #527092;padding-top:8px;text-align:center}
+#preSteps li.reached{color:white;border-color:#42d9d3}
+#preSteps li[aria-current]{border-color:#ff943c}
+.preRegPage .formSectionTitle{display:block;grid-template-columns:1fr}
+.preRegPage .preNav{display:flex;gap:10px;position:static;align-items:stretch;margin:16px 0}
+.preRegPage .preNav button,.preRegPage .preReview button{min-height:48px;border-radius:12px;font:700 15px system-ui;cursor:pointer;padding:10px 14px}
+.preRegPage .preNav button[type=button],.preRegPage .preReview button{background:white;color:#104d88;border:1px solid #bed3e8}
+.preRegPage .preNav .submitButton{flex:1;min-width:0;width:auto;background:#0a509e;color:white;white-space:normal}
+.preRegPage .preReview>div{padding:12px 0;border-bottom:1px solid #e1ebf4;font-size:14px;flex-wrap:wrap;overflow-wrap:anywhere}
+.preRegPage .preReview button{margin:4px}
+.preRegPage .registrationForm :is(input,select,textarea){min-width:0;max-width:100%;box-sizing:border-box}
+@media(max-width:600px){.preRegPage .preRegBrand{padding:14px}.preRegPage .preRegContent{padding:12px}.preRegPage .registrationForm :is(input,select,textarea){font-size:16px}.preRegPage .preRegTop p{display:none}#preSteps{padding:14px 10px}}
+
+.preRegPage .registrationForm{gap:12px;grid-template-columns:minmax(0,1fr)}
+.preRegPage .registrationForm [data-stage]>.formSection+.formSection{margin-top:14px}
+.preRegPage #preSteps{margin:0}
+.preRegPage .registrationForm .preNav{margin:0}
