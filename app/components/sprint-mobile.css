@@ -284,3 +284,48 @@ body .noteHistoryTitle:has(.sprintDetails){display:flex;gap:8px;flex-wrap:wrap}
  body .dailyWorkspace .planTitle,body .sprint-forms>header{flex-wrap:wrap}
  body .registrationCountRow{display:flex;gap:6px;flex-wrap:wrap}
 }
+
+/* Operations: keep white menus independent of the navy header. */
+body .dailyWorkspace .planMoreActions>div {background:#fff;color:#102d54;box-sizing:border-box;padding:6px}
+body .dailyWorkspace .planMoreActions>div>a {color:#102d54!important;background:#fff;line-height:1.35;border-radius:8px;font-weight:600;text-align:left;white-space:normal;overflow-wrap:anywhere}
+body .dailyWorkspace .planMoreActions>div>a+a {border-top:1px solid #e2ebf5}
+body .dailyWorkspace .planMoreActions>div>a:is(:hover,:focus-visible){background:#eaf3ff;color:#074ba9!important}
+body .dailyWorkspace .planMoreActions>summary {cursor:pointer;color:#123766;background:white}
+body .opAssignmentPage :is(label,input,select,button,fieldset,section),body .dailyWorkspace .planTitle * {box-sizing:border-box;min-width:0;max-width:100%}
+body .opAssignmentPage .opAssignmentFields label {grid-template-columns:minmax(0,1fr);font-size:14px;color:#314d70}
+body .opAssignmentPage .opAssignmentFields :is(select,input,button) {font-size:16px;min-height:46px;border-radius:11px}
+body .opAssignmentPage .opAssignmentFields :is(select,input) {color:#10294b;border:1px solid #bacde4;padding:9px;background-color:white}
+body .opAssignmentPage .opAssignmentDetails h2 {line-height:1.45;overflow-wrap:anywhere;color:#123f77}
+body .opAssignmentPage .opAssignmentDetails dd {overflow-wrap:anywhere}
+body .opAssignmentPage .opAssignmentEditor>p {font-size:14px;line-height:1.5;background:#eff7ff;color:#204b77;border-left:3px solid #2580ce;padding:10px 12px;border-radius:8px}
+body .opAssignmentPage .opAssignmentFields button {background:#115bbd;border-color:#115bbd}
+body .opAssignmentPage .opAssignmentFields button:disabled {opacity:.55}
+@media(max-width:760px){
+ body .dailyWorkspace .planTitle {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:14px;background:linear-gradient(115deg,#0b2751,#105593);border-radius:18px;color:white}
+ body .dailyWorkspace .planTitle h1,body .dailyWorkspace .planTitle h1 svg {color:white}
+ body .dailyWorkspace .planHeaderActions {display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+ body .dailyWorkspace .planHeaderActions>a,body .dailyWorkspace .planMoreActions>summary {display:flex;justify-content:center;align-items:center;min-height:44px;font-size:14px;font-weight:650;border-radius:10px;color:#11467e}
+ body .dailyWorkspace .planMoreActions>summary:after {content:"＋";margin-left:10px}
+ body .dailyWorkspace .planMoreActions[open]>summary:after {content:"−"}
+ body .dailyWorkspace .planMoreActions>summary::-webkit-details-marker {display:none}
+ body .dailyWorkspace .planMoreActions>div {position:static;width:100%;max-width:100%;margin-top:6px;box-shadow:none}
+ body .dailyWorkspace .planFilters {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}
+ body .dailyWorkspace .planFilters label {grid-template-columns:minmax(0,1fr)}
+ body .dailyWorkspace .planFilters :is(a,select,input) {color:#132e52;background:#fff;height:46px;padding:6px;font-size:16px}
+ body .dailyWorkspace .planFilters :is(select,input) {width:100%}
+ body .dailyWorkspace .planFilters .planBranchField,body .dailyWorkspace .planFilters button {grid-column:1/-1}
+ body .dailyWorkspace .planFilters button {font-size:15px;background:#1766da;border:1px solid #71a9ed;min-height:44px}
+ body .opAssignmentPage {padding:12px;box-sizing:border-box;width:100%}
+ body .opAssignmentPage nav {margin-bottom:12px}
+ body .opAssignmentPage nav a {display:flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none}
+ body .opAssignmentPage .opAssignmentCard {padding:16px;border-radius:18px}
+ body .opAssignmentPage .opAssignmentCard h1 {font-size:22px;letter-spacing:-.5px}
+ body .opAssignmentPage .opAssignmentCard>p {font-size:14px;color:#466281;margin:6px 0}
+ body .opAssignmentPage .opAssignmentFields {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;margin-inline:0}
+ body .opAssignmentPage .opAssignmentFields :is(button,input,select) {width:100%}
+ body .opAssignmentPage .opAssignmentDate button {background:#edf5ff;color:#124c96;border:1px solid #c2d9f4}
+ body .opAssignmentPage .opAssignmentDetails dl {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ body .opAssignmentPage .opAssignmentDetails dl>div {padding:10px}
+ body .opAssignmentPage .opAssignmentDetails dd {font-size:15px}
+ body .opAssignmentPage input[type=date]::-webkit-date-and-time-value,body .planFilters input[type=date]::-webkit-date-and-time-value {text-align:center;margin:0;min-height:1.3em}
+}
