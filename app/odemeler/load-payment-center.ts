@@ -82,7 +82,7 @@ export async function loadPaymentCenter(organizationId: string) {
   const supabase = await createClient();
 
   // Tüm ekranlar aynı merkezi normal ders bakiyesini okur.
-  const synced = Promise.resolve(supabase.rpc("sync_scheduled_used_lessons"));
+  await supabase.rpc("sync_scheduled_used_lessons");
 
   const [
     studentsResult,
@@ -101,8 +101,8 @@ export async function loadPaymentCenter(organizationId: string) {
     readAll((start, end) => supabase.from("students").select("id,first_name,last_name,student_number,status,phone,guardian_name,guardian_phone,preferred_group_id,branch_id,preferred_package_id")
       .eq("organization_id", organizationId).eq("is_deleted", false).in("status", ["active", "passive"])
       .order("first_name").order("id").range(start, end)),
-    synced.then(() => readAll((start, end) => supabase.from("student_enrollments").select("*")
-      .eq("organization_id", organizationId).order("created_at", { ascending: false }).order("id").range(start, end))),
+    readAll((start, end) => supabase.from("student_enrollments").select("*")
+      .eq("organization_id", organizationId).order("created_at", { ascending: false }).order("id").range(start, end)),
     readAll((start, end) => supabase.from("student_payments").select("*")
       .eq("organization_id", organizationId).order("received_at", { ascending: false, nullsFirst: false }).order("id").range(start, end)),
 
@@ -136,7 +136,7 @@ export async function loadPaymentCenter(organizationId: string) {
       .from("registration_completion_checklists")
       .select("student_id,draft_data,payment_due_date,payment_due_date_manual,payment_note,updated_at")
       .eq("organization_id", organizationId),
-    synced.then(() => loadLessonRightsContext(supabase, organizationId)),
+    loadLessonRightsContext(supabase, organizationId),
   ]);
 
   const loadError =
