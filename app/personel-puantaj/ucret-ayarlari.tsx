@@ -35,9 +35,15 @@ export default function UcretAyarlari() {
       const response = await fetch("/api/personel-puantaj/ucret", { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error || "Ücret ayarları alınamadı.");
-      const nextRows = Array.isArray(payload?.rows) ? payload.rows : [];
+      const nextRows: StaffPayRow[] = Array.isArray(payload?.rows) ? payload.rows : [];
       setRows(nextRows);
-      setDrafts(Object.fromEntries(nextRows.map((row: StaffPayRow) => [row.staffId, { ...row }])));
+      setDrafts(prev => {
+        const kept: Record<string, StaffPayRow> = {};
+        for (const row of nextRows) {
+          if (prev[row.staffId]) kept[row.staffId] = { ...prev[row.staffId], staffName: row.staffName, title: row.title };
+        }
+        return kept;
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ücret ayarları alınamadı.");
     } finally {
@@ -50,12 +56,17 @@ export default function UcretAyarlari() {
   }, [load]);
 
   function patch(id: string, changes: Partial<StaffPayRow>) {
-    setDrafts((prev) => ({ ...prev, [id]: { ...prev[id], ...changes } }));
+    const current = rows.find(row => row.staffId === id);
+    if (current) setDrafts(prev => ({ ...prev, [id]: { ...(prev[id] ?? current), ...changes } }));
   }
 
   async function save(id: string) {
     const row = drafts[id];
-    if (!row) return;
+    if (!row || busy || loading) return;
+    if ([row.perLessonRate, row.hourlyRate, row.monthlySalary].some(n => n != null && (!Number.isFinite(Number(n)) || Number(n) < 0))) {
+      setError("Ücret sıfırdan küçük olamaz.");
+      return;
+    }
     setBusy(id);
     setMessage(null);
     setError(null);
@@ -75,6 +86,13 @@ export default function UcretAyarlari() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error || "Ücret ayarı kaydedilemedi.");
       setMessage(`${row.staffName} için ücret ayarları kaydedildi.`);
+      setRows(prev => prev.map(r => r.staffId === id ? row : r));
+      setDrafts(prev => {
+        if (prev[id] !== row) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ücret ayarı kaydedilemedi.");
@@ -95,7 +113,7 @@ export default function UcretAyarlari() {
           <strong>{rows.length} aktif personel</strong>
           <span>Her personelin ücret modelini ayrı belirleyebilirsiniz.</span>
         </div>
-        <button type="button" onClick={() => void load()} disabled={loading}>{loading ? "Yenileniyor…" : "Listeyi Yenile"}</button>
+        <button type="button" onClick={() => void load()} disabled={loading || !!busy}>{loading ? "Yenileniyor…" : "Listeyi Yenile"}</button>
       </div>
 
       <div className="payGrid">
@@ -110,30 +128,30 @@ export default function UcretAyarlari() {
 
               <label>
                 <span>Ücret modeli</span>
-                <select value={draft.payType} onChange={(e) => patch(row.staffId, { payType: e.target.value })}>
+                <select disabled={loading || busy === row.staffId} value={draft.payType} onChange={(e) => patch(row.staffId, { payType: e.target.value })}>
                   {Object.entries(modelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
 
               {(draft.payType === "per_lesson" || draft.payType === "monthly_plus_lesson") ? (
-                <label><span>Ders başı ücret</span><div className="moneyInput"><b>₺</b><input type="number" min="0" step="1" value={draft.perLessonRate} onChange={(e) => patch(row.staffId, { perLessonRate: Number(e.target.value) })} /></div></label>
+                <label><span>Ders başı ücret</span><div className="moneyInput"><b>₺</b><input disabled={loading || busy === row.staffId} type="number" min="0" step="1" value={draft.perLessonRate} onChange={(e) => patch(row.staffId, { perLessonRate: Number(e.target.value) })} /></div></label>
               ) : null}
 
               {draft.payType === "hourly" ? (
-                <label><span>Saatlik ücret</span><div className="moneyInput"><b>₺</b><input type="number" min="0" step="1" value={draft.hourlyRate} onChange={(e) => patch(row.staffId, { hourlyRate: Number(e.target.value) })} /></div></label>
+                <label><span>Saatlik ücret</span><div className="moneyInput"><b>₺</b><input disabled={loading || busy === row.staffId} type="number" min="0" step="1" value={draft.hourlyRate} onChange={(e) => patch(row.staffId, { hourlyRate: Number(e.target.value) })} /></div></label>
               ) : null}
 
               {(draft.payType === "monthly" || draft.payType === "monthly_plus_lesson") ? (
-                <label><span>Aylık sabit ücret</span><div className="moneyInput"><b>₺</b><input type="number" min="0" step="1" value={draft.monthlySalary} onChange={(e) => patch(row.staffId, { monthlySalary: Number(e.target.value) })} /></div></label>
+                <label><span>Aylık sabit ücret</span><div className="moneyInput"><b>₺</b><input disabled={loading || busy === row.staffId} type="number" min="0" step="1" value={draft.monthlySalary} onChange={(e) => patch(row.staffId, { monthlySalary: Number(e.target.value) })} /></div></label>
               ) : null}
 
               <label className="payToggle">
-                <input type="checkbox" checked={draft.payrollActive} onChange={(e) => patch(row.staffId, { payrollActive: e.target.checked })} />
+                <input disabled={loading || busy === row.staffId} type="checkbox" checked={draft.payrollActive} onChange={(e) => patch(row.staffId, { payrollActive: e.target.checked })} />
                 <span>Puantaj ve hakediş hesabına dahil et</span>
               </label>
 
-              <button className="paySave" type="button" onClick={() => void save(row.staffId)} disabled={busy === row.staffId}>
-                {busy === row.staffId ? "Kaydediliyor…" : "Ücret Ayarını Kaydet"}
+              <button className="paySave" type="button" onClick={() => void save(row.staffId)} disabled={!!busy || loading || !drafts[row.staffId]}>
+                {busy === row.staffId ? "Kaydediliyor…" : drafts[row.staffId] ? "Değişiklikleri kaydet" : "Değişiklik yok"}
               </button>
             </article>
           );

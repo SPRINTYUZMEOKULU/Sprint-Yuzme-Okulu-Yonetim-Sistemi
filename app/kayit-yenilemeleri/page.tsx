@@ -1,3 +1,4 @@
+import "@/app/components/secondary-pages.css";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import { redirect } from "next/navigation";
 import UstGezinme from "@/app/components/UstGezinme";
@@ -17,13 +18,26 @@ function isoDateInIstanbul(date=new Date()){
 }
 function addDays(value:string,days:number){const d=new Date(`${value}T12:00:00+03:00`);d.setDate(d.getDate()+days);return isoDateInIstanbul(d)}
 
+function Unavailable({ reason }: { reason: string }) {
+  console.error("[kayit-yenilemeleri]", reason);
+  return <main className="sprintSub">
+    <header className="sprintSubHead">
+      <Link href="/">← Yönetim paneli</Link>
+      <h1>Kayıt Yenileme</h1>
+      <p>Güncel bilgileri doğrulayana kadar yenileme işlemleri kapalı.</p>
+    </header>
+    <section role="alert"><strong>{reason}</strong><p>Eski bilgilerle işlem yapmamak için sayfayı yeniden yükleyin.</p>
+    <a href="/kayit-yenilemeleri">Yeniden dene →</a></section>
+  </main>;
+}
+
 export default async function RenewalOperationsPage(){
   const profile=await requireProfile(["owner","admin","branch_manager","registration_staff","accounting"]);
   if(!profile.organization_id) redirect("/");
   const organizationId=profile.organization_id;
   const supabase=await createClient();
   const { error: syncError } = await supabase.rpc("sync_scheduled_used_lessons", { p_organization_id: organizationId });
-  if (syncError) throw syncError;
+  if (syncError) return <Unavailable reason="Ders sayıları eşitlenemedi."/>;
 
   const [studentsRes,branchesRes,groupsRes,membershipsRes,enrollmentsRes,balanceRes,statusRequestsRes,activityResult,approvalResult]=await Promise.all([
     supabase.from("students").select("id,first_name,last_name,student_number,status,branch_id,is_deleted").eq("organization_id",organizationId).eq("is_deleted",false).in("status",["active","passive"]),
@@ -38,7 +52,7 @@ export default async function RenewalOperationsPage(){
   ]);
 
   const dataError=studentsRes.error||branchesRes.error||groupsRes.error||membershipsRes.error||enrollmentsRes.error||balanceRes.error||statusRequestsRes.error||activityResult.error||approvalResult.error;
-  if(dataError) throw dataError;
+  if(dataError) return <Unavailable reason="Kayıt bilgileri alınamadı."/>;
   const branches=new Map(((branchesRes.data||[]) as any[]).map(x=>[x.id,x.name]));
   const groups=new Map(((groupsRes.data||[]) as any[]).map(x=>[x.id,x.name]));
   const memberships=new Map<string,any>();
@@ -54,7 +68,8 @@ export default async function RenewalOperationsPage(){
 
   const today=isoDateInIstanbul();
   const soonDate=addDays(today,RENEWAL_WARNING_DAYS);
-  const rightsContext=await loadLessonRightsContext(supabase,organizationId,(studentsRes.data||[]).map(student=>student.id));
+  const rightsContext=await loadLessonRightsContext(supabase,organizationId,(studentsRes.data||[]).map(student=>student.id)).catch(() => null);
+  if (!rightsContext) return <Unavailable reason="Ders hakları alınamadı."/>;
   const items:CenterItem[]=((studentsRes.data||[]) as any[]).map((student):CenterItem=>{
     const enrollment=enrollments.get(student.id);
     const total=Number(enrollment?.total_lessons||0);

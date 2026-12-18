@@ -1,0 +1,25 @@
+.sprintSub,.sprintSub *{box-sizing:border-box}
+main.sprintSub{width:100%;max-width:1100px;margin:0 auto;padding:20px 16px 100px;color:#122949;overflow-wrap:anywhere}
+.sprintSub .sprintSubHead{position:relative;isolation:isolate;overflow:hidden;overflow:clip;border-radius:18px;background:linear-gradient(115deg,#0b244c,#105da0);border-inline-start:5px solid #ff8d30;color:white;padding:18px 22px;margin-bottom:18px}
+.sprintSubHead:after{content:"";position:absolute;z-index:-1;width:210px;height:210px;border-radius:50%;border:1px solid #fff2;box-shadow:0 0 0 18px #ffffff09,0 0 0 36px #ffffff09;right:-125px;bottom:-130px}
+.sprintSub .sprintSubHead a{display:inline-flex;align-items:center;min-height:44px;margin-top:-10px;color:#def1ff;font-size:14px;font-weight:600;text-decoration:none}
+.sprintSub .sprintSubHead h1{font:750 clamp(23px,4vw,30px)/1.18 system-ui;margin:1px 0 7px;letter-spacing:-.035em;color:white}
+.sprintSub .sprintSubHead p{font-size:14px;line-height:1.5;color:#e1efff;margin:0;max-width:55ch}
+.sprintSub :is(article,section,header,div,form,label,select,input,textarea){min-width:0}
+.sprintSub :is(article a,section[role=alert] a){display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:#105abb;font-weight:700;text-decoration:none}
+.sprintSub article p{color:#506781;font-size:14px;margin:6px 0}
+.sprintSub .subCount{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px;font-size:17px;font-weight:700}
+.sprintSub .subCount span{border-radius:20px;background:#dfedff;color:#1257a6;font-size:13px;padding:6px 12px}
+.sprintSub>p,.sprintSub>section[role=alert]{padding:18px;border:1px solid #dce6f4;border-radius:16px;background:white;line-height:1.5}
+.sprintSub .paySave:disabled{cursor:default;background:#edf3f9;color:#415873;box-shadow:none;opacity:1}
+@media(max-width:640px){
+ main.sprintSub{padding:12px 12px 94px}
+ .sprintSub .sprintSubHead{padding:15px 16px 18px;margin-bottom:14px}
+ .sprintSub :is(input,select,textarea){max-width:100%;font-size:16px!important}
+ .sprintSub .attendanceReminderPanel .arpFields{display:grid;grid-template-columns:minmax(0,1fr)}
+ .sprintSub .attendanceReminderPanel :is(.arpHead,.arpFormFooter,.arpOptions summary),.sprintSub .payToolbar{flex-wrap:wrap;gap:10px}
+ .sprintSub .payToolbar button,.sprintSub .attendanceReminderPanel .arpSave{width:100%;min-height:44px}
+ .sprintSub .attendanceReminderPanel .arpHeading p,.sprintSub .payToolbar span{font-size:13px}
+ .sprintSub .payGrid{grid-template-columns:minmax(0,1fr)}
+ .sprintSub .attendanceReminderPanel input[type=date]{appearance:none;width:100%;min-height:44px}
+}

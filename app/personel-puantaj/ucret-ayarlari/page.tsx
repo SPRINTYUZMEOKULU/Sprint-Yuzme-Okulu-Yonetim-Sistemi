@@ -1,3 +1,4 @@
+import "@/app/components/secondary-pages.css";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/profile";
 import UcretAyarlari from "../ucret-ayarlari";
@@ -9,16 +10,13 @@ export default async function UcretAyarlariPage() {
   await requireProfile(["owner", "admin", "branch_manager"]);
 
   return (
-    <main className="payPage">
+    <main className="payPage sprintSub">
       <section className="payShell">
-        <header className="payHeader">
-          <div>
-            <p>SPRİNTOS · PERSONEL & PUANTAJ</p>
-            <h1>Ücret Ayarları</h1>
-            <span>Ders başı, saatlik veya aylık ücretleri personel bazında belirleyin. Kaydettiğiniz tutarlar aylık hakediş hesabına otomatik yansır.</span>
-          </div>
-          <Link href="/personel-puantaj">← Personel & Puantaj</Link>
-        </header>
+        <header className="sprintSubHead">
+      <Link href="/personel-puantaj">← Personel ve Puantaj</Link>
+      <h1>Ücret Ayarları</h1>
+      <p>Her personelin ücret modelini ayrı kaydedin.</p>
+    </header>
         <UcretAyarlari />
       </section>
     </main>
