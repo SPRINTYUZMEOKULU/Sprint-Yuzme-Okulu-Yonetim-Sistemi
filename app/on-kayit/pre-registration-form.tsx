@@ -421,34 +421,42 @@ export default function PreRegistrationForm({
         <style>{`
           .sprintWelcome{position:fixed;inset:0;overflow:auto;overscroll-behavior:contain;z-index:100000;background:linear-gradient(150deg,#e0efff,#f6f9fe 55%,#d9f3f4);color:#102951;display:flex;padding:24px 14px;box-sizing:border-box}
           .sprintWelcome article{margin:auto;width:min(100%,520px);background:white;border-radius:26px;overflow:hidden;box-shadow:0 18px 55px #0c326320;text-align:center}
-          .sprintWelcome header{position:relative;background:linear-gradient(120deg,#092451,#105798);padding:25px 14px 42px;color:white}
-          .sprintWelcome img{width:92px;height:92px;object-fit:contain;background:white;border-radius:24px;padding:5px;box-sizing:border-box}
-          .sprintWelcome h1{font:800 clamp(24px,5vw,32px)/1.2 system-ui;color:white;margin:16px 0 8px;letter-spacing:-.6px}
-          .sprintWelcome p{font:400 16px/1.55 system-ui;color:#435b78;margin:12px 0}
-          .sprintWelcome button{background:#104c94;color:white;min-height:48px;border:none;border-radius:13px;font:700 16px system-ui;width:100%;cursor:pointer}
+          .sprintWelcome article{font-family:system-ui,sans-serif;padding-bottom:22px}
+          .sprintWelcome .pool{background:linear-gradient(white,transparent 20%),url(/sprint-indoor.svg) center/cover;aspect-ratio:896/390;position:relative}
+          .sprintWelcome .mark{display:block;margin:-26px auto 9px;position:relative;border:5px solid white;border-radius:50%;box-shadow:0 5px 12px #00695740;background:linear-gradient(150deg,#00cbb6,#007259);width:68px;height:68px;box-sizing:border-box}
+          .sprintWelcome .accepted{font-size:15px;letter-spacing:2px;font-weight:800;color:#00795f}
+          @keyframes sprintAccepted{0%,100%{opacity:1}50%{opacity:.35}}
+          @media(prefers-reduced-motion:no-preference){.sprintWelcome .accepted,.sprintWelcome .mark{animation:sprintAccepted 1.65s ease-in-out 3}}
+          .sprintWelcome h1{font:800 clamp(22px,7vw,34px)/1.15 system-ui;color:#092350;margin:10px 0;letter-spacing:-.6px}
+          .sprintWelcome p{font:400 16px/1.45 system-ui;color:#374963;margin:10px 0 18px}
+          .sprintWelcome .next{background:#eaf8ff;border-radius:18px;padding:16px;text-align:left;margin-bottom:18px}
+          .sprintWelcome .step{display:flex;gap:12px;align-items:center;margin-top:14px;font-size:15px;line-height:1.4;color:#263d57}
+          .sprintWelcome .step svg{width:24px;flex:none;background:#cef1ff;padding:9px;border-radius:50%;box-sizing:content-box}
+          .sprintWelcome button{background:white;color:#082451;min-height:48px;border:2px solid #103460;border-radius:13px;font:700 16px system-ui;width:100%;cursor:pointer}
         `}</style>
         <article>
-          <header>
-            <img src="/sprint-logo.png?v=6" alt="Sprint Yüzme Okulu"/>
-            <h1 id="sprintWelcomeTitle">Sprint’e hoş geldiniz!</h1>
-            <div style={{color:"#c9f9ee",fontWeight:700}}>✓ Ön kaydınız alındı</div>
-            <svg aria-hidden="true" viewBox="0 0 520 36" preserveAspectRatio="none" style={{position:"absolute",bottom:-1,left:0,width:"100%",height:36}}>
+          <img src="/sprint-logo.png?v=6" alt="Sprint Yüzme Okulu" width="94" height="94" style={{display:"block",margin:"8px auto 0",objectFit:"contain"}}/>
+          <div className="pool" aria-hidden="true">
+            <svg viewBox="0 0 520 36" preserveAspectRatio="none" style={{position:"absolute",bottom:-1,left:0,width:"100%",height:36}}>
               <path d="M0 7 Q120 54 265 15 T520 12 V36 H0Z" fill="#5bd8df"/>
               <path d="M0 14 Q120 56 270 22 T520 19 V36 H0Z" fill="white"/>
             </svg>
-          </header>
-          <div style={{padding:"6px clamp(18px,5vw,36px) 28px"}}>
-            <p>Yüzme yolculuğunuzda bize yer verdiğiniz için teşekkür ederiz. Sizi havuz başında karşılamak için sabırsızlanıyoruz.</p>
-            <div style={{background:"#f0f6ff",borderRadius:16,padding:18,textAlign:"left",borderLeft:"4px solid #ff933f",marginBlock:20}}>
-              <strong>Sırada ne var?</strong>
-              <p style={{marginBottom:0}}>Kayıt ekibimiz seçtiğiniz grubun kontenjanını kontrol edecek ve en kısa sürede sizinle iletişime geçecek. Ders tarihlerini ve kesin kayıt adımlarını birlikte netleştireceğiz.</p>
+          </div>
+          <svg aria-hidden="true" className="mark" viewBox="0 0 48 48"><path d="M12 24l8 8 16-17" fill="none" stroke="white" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          <div className="accepted">ÖN KAYDINIZ ALINDI</div>
+          <div style={{paddingInline:16}}>
+            <h1 id="sprintWelcomeTitle">Sprint’e hoş geldiniz!</h1>
+            <p>Bize duyduğunuz güven için teşekkür ederiz. Sizi havuz başında karşılamak için sabırsızlanıyoruz.</p>
+            <div className="next">
+              <strong style={{fontSize:21}}>Sırada ne var?</strong>
+              <div className="step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#096abe" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6M17 2v6M3 10h18M8 15l3 3 5-5"/></svg>Ekibimiz seçtiğiniz grubun kontenjanını kontrol edecek.</div>
+              <div className="step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#096abe" strokeWidth="2"><path d="M3 6q0-3 3-3h12q3 0 3 3v9q0 3-3 3H9l-6 4zM7 9h10M7 13h7"/></svg>Ders tarihleri ve kesin kayıt adımları hakkında sizi bilgilendireceğiz.</div>
             </div>
-            <p style={{color:"#123f71",fontWeight:700}}>Sprint Yüzme Okulu ekibi</p>
             <button type="button" autoFocus onClick={() => {
               setStatus("idle");
               setMessage("");
               requestAnimationFrame(() => window.scrollTo(0,0));
-            }}>Yeni ön kayıt oluştur</button>
+            }}>＋ Yeni ön kayıt oluştur</button>
           </div>
         </article>
       </div>, document.body
