@@ -1,3 +1,4 @@
+import { publicPackageMatches } from "@/lib/registrations/course-type";
 import { readSettings } from "@/lib/settings/server";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -795,7 +796,7 @@ export async function POST(
           "course_packages"
         )
         .select(
-          "id,name,lesson_count,price,is_active"
+          "id,name,lesson_count,price,is_active,course_type"
         )
         .eq(
           "organization_id",
@@ -821,6 +822,12 @@ export async function POST(
         );
       }
 
+      if (!publicPackageMatches(data, group?.course_type || courseType)) {
+        return NextResponse.json(
+          { field: "packageId", error: "Seçilen paket bu kursa uygun değil. Lütfen paketi yeniden seçin." },
+          { status: 400 }
+        );
+      }
       coursePackage =
         data;
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { normalizeCourseType } from "@/lib/registrations/course-type";
+import { normalizeCourseType, publicPackageMatches } from "@/lib/registrations/course-type";
 import {
   FormEvent,
   useEffect,
@@ -34,6 +34,7 @@ type Schedule = {
 };
 
 type Package = {
+  course_type?: string | null;
   id: string;
   name: string;
   lesson_count: number;
@@ -249,6 +250,9 @@ export default function PreRegistrationForm({
       (group) =>
         group.id === groupId
     );
+
+  const packageCourse = selectedGroup?.course_type || courseType;
+  const availablePackages = options.packages.filter(item => publicPackageMatches(item, packageCourse));
 
   const selectedSchedules =
     options.schedules.filter(
@@ -1091,14 +1095,15 @@ export default function PreRegistrationForm({
 
               <select
                 name="packageId"
+                key={packageCourse}
                 defaultValue=""
                 required
               >
                 <option value="">
-                  Paket seçin
+                  {availablePackages.length ? "Paket seçin" : "Uygun paket bulunamadı"}
                 </option>
 
-                {options.packages.map(
+                {availablePackages.map(
                   (item) => (
                     <option
                       value={

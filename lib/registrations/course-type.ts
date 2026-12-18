@@ -12,3 +12,13 @@ export function packageMatchesCourse(packageType?: string | null, groupType?: st
   const group = normalizeCourseType(groupType);
   return !pack || !group || pack === group;
 }
+
+/** Apply the same public course selection rule before rendering and saving. */
+export function publicPackageMatches(pack: { course_type?: string | null; name: string }, course?: string | null): boolean {
+  const kind = normalizeCourseType(course);
+  
+  if (kind !== "child" && kind !== "adult") return true;
+  const name = pack.name.trim().toLocaleLowerCase("tr-TR");
+  const fallback = /^çocuk(?:\s|$)/.test(name) ? "child" : /^yetişkin(?:\s|$)/.test(name) ? "adult" : "";
+  return packageMatchesCourse(pack.course_type?.trim() || fallback, kind);
+}
