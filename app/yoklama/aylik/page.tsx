@@ -1,3 +1,4 @@
+import { sprintAgeLabel } from "@/lib/sprint-age";
 import { formatDisplayDate } from "@/lib/dates/display";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/profile";
@@ -32,14 +33,14 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
 
  const [{data:rows},{data:students},{data:groups},{data:branches},{data:schedules},{data:renewals}]=await Promise.all([
   s.from("attendance_records").select("student_id,group_id,branch_id,schedule_id,lesson_date,status,coach_note").eq("organization_id",profile.organization_id).gte("lesson_date",start).lt("lesson_date",end).order("lesson_date",{ascending:false}),
-  s.from("students").select("id,first_name,last_name,student_number").eq("organization_id",profile.organization_id),
+  s.from("students").select("id,first_name,last_name,birth_date,student_number").eq("organization_id",profile.organization_id),
   s.from("training_groups").select("id,name").eq("organization_id",profile.organization_id),
   s.from("branches").select("id,name,short_name").eq("organization_id",profile.organization_id).order("name"),
   s.from("lesson_schedules").select("id,branch_id,start_time,end_time").eq("organization_id",profile.organization_id),
   s.from("student_renewal_events").select("student_id,renewal_status,note,created_at").eq("organization_id",profile.organization_id).gte("created_at",`${start}T00:00:00+03:00`).lt("created_at",`${end}T00:00:00+03:00`).order("created_at",{ascending:false})
  ]);
 
- const sm=new Map((students||[]).map(x=>[x.id,{name:`${x.first_name||""} ${x.last_name||""}`.trim(),number:x.student_number||""}]));
+ const sm=new Map((students||[]).map(x=>[x.id,{name:`${x.first_name||""} ${x.last_name||""}`.trim(),birthDate:x.birth_date,number:x.student_number||""}]));
  const gm=new Map((groups||[]).map(x=>[x.id,x.name]));
  const bm=new Map((branches||[]).map(x=>[x.id,x.short_name||x.name]));
  const scheduleMap=new Map((schedules||[]).map(x=>[x.id,x]));
@@ -81,7 +82,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Record<s
    <div><b>{filteredRows.length}</b><span>Toplam kayıt</span></div><div><b>{stats.present}</b><span>Katıldı</span></div><div><b>{stats.absent}</b><span>Katılmadı</span></div><div><b>{stats.excused}</b><span>İzinli</span></div><div><b>{stats.compensation}</b><span>Telafi</span></div><div><b>{byDate.size}</b><span>Ders günü</span></div><div><b>{notedCount}</b><span>Notlu yoklama</span></div><div><b>{renewedCount}</b><span>Kayıt yenilendi</span></div>
   </section>
 
-  <div className="ahDays">{[...byDate.entries()].map(([date,list])=><section className="ahDay" key={date}><header><strong>{tr(date)}</strong><span>{list.length} kayıt</span></header>{list.map((r:any,i:number)=>{const schedule=scheduleMap.get(r.schedule_id);const renewal=renewalMap.get(r.student_id);return <div className="ahRow ahRichRow" key={`${r.student_id}-${r.schedule_id||"x"}-${i}`}><div className="ahRowMain"><b>{sm.get(r.student_id)?.name||"Kursiyer"}</b><small>{bm.get(r.branch_id)||"Şube"} · {gm.get(r.group_id)||"Grup"} · {trTime(schedule?.start_time)}{schedule?.end_time?`–${trTime(schedule.end_time)}`:""}</small><div className="ahRecordFlags">{r.coach_note&&<span className="ahNoteFlag">Not: {r.coach_note}</span>}{renewal&&<span className="ahRenewalFlag">✓ Kayıt yenilendi · {tr(String(renewal.created_at).slice(0,10))}</span>}</div></div><span className={`st ${r.status}`}>{r.status==="present"?"✓ Katıldı":r.status==="absent"?"✕ Katılmadı":r.status==="excused"?"○ İzinli":"T Telafi"}</span></div>})}</section>)}{!byDate.size&&<div className="ahEmpty">Bu filtrelere uygun yoklama kaydı bulunamadı.</div>}</div>
+  <div className="ahDays">{[...byDate.entries()].map(([date,list])=><section className="ahDay" key={date}><header><strong>{tr(date)}</strong><span>{list.length} kayıt</span></header>{list.map((r:any,i:number)=>{const schedule=scheduleMap.get(r.schedule_id);const renewal=renewalMap.get(r.student_id);return <div className="ahRow ahRichRow" key={`${r.student_id}-${r.schedule_id||"x"}-${i}`}><div className="ahRowMain"><b>{sm.get(r.student_id)?.name||"Kursiyer"} <span className="sprintAge" title="Ders tarihindeki yaş">{sprintAgeLabel(sm.get(r.student_id)?.birthDate,date)}</span></b><small>{bm.get(r.branch_id)||"Şube"} · {gm.get(r.group_id)||"Grup"} · {trTime(schedule?.start_time)}{schedule?.end_time?`–${trTime(schedule.end_time)}`:""}</small><div className="ahRecordFlags">{r.coach_note&&<span className="ahNoteFlag">Not: {r.coach_note}</span>}{renewal&&<span className="ahRenewalFlag">✓ Kayıt yenilendi · {tr(String(renewal.created_at).slice(0,10))}</span>}</div></div><span className={`st ${r.status}`}>{r.status==="present"?"✓ Katıldı":r.status==="absent"?"✕ Katılmadı":r.status==="excused"?"○ İzinli":r.status==="compensation"?"T Telafi":statusLabel(r.status)}</span></div>})}</section>)}{!byDate.size&&<div className="ahEmpty">Bu filtrelere uygun yoklama kaydı bulunamadı.</div>}</div>
  </main>
  </>
 }

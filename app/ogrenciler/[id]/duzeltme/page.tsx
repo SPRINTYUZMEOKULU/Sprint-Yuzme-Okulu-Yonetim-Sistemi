@@ -1,3 +1,4 @@
+import { sprintAge } from "@/lib/sprint-age";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/profile";
@@ -13,18 +14,7 @@ export const dynamic = "force-dynamic";
 const DAYS: Record<number, string> = { 1: "Pazartesi", 2: "Salı", 3: "Çarşamba", 4: "Perşembe", 5: "Cuma", 6: "Cumartesi", 7: "Pazar" };
 const normalizeIsoWeekday = (value: unknown) => Number(value) === 0 ? 7 : Number(value);
 const shortTime = (value?: string | null) => String(value || "").slice(0, 5);
-const ageFromBirthDate = (value?: string | null) => {
-  if (!value) return null;
-  const [year, month, day] = String(value).slice(0, 10).split("-").map(Number);
-  if (!year || !month || !day) return null;
-  const today = new Date();
-  let age = today.getFullYear() - year;
-  const birthdayPassed =
-    today.getMonth() + 1 > month ||
-    (today.getMonth() + 1 === month && today.getDate() >= day);
-  if (!birthdayPassed) age -= 1;
-  return age >= 0 && age <= 120 ? age : null;
-};
+
 
 export default async function ManagerCorrectionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const profile = await requireProfile(["owner", "admin"]);
@@ -47,7 +37,7 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
 
   if (!studentResult.data) notFound();
   const student = studentResult.data;
-  const studentAge = ageFromBirthDate(student.birth_date);
+  const studentAge = sprintAge(student.birth_date);
   const {data: nextEnrollment, error: nextError} = await supabase.from("student_enrollments").select("*")
     .eq("organization_id", organizationId).eq("student_id", id).eq("status", "scheduled").maybeSingle();
   if (nextError) throw new Error("Planlanmış kayıt dönemi kontrol edilemedi.");

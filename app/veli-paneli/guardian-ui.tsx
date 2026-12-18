@@ -1,4 +1,6 @@
 "use client";
+import { sprintAgeLabel } from "@/lib/sprint-age";
+
 import { Icons } from "@/app/components/dashboard-icons";
 import UiIcon from "@/app/components/ui-icon";
 
@@ -49,6 +51,7 @@ function portalHref(href: string, selectedId?: string) {
 
 export function GuardianHeader({ name, students, selectedId, issues = [], previewGuardian }: { name: string; students: GuardianStudent[]; selectedId?: string; issues?: string[]; previewGuardian?:string }) {
   const pathname = usePathname();
+  const child = students.find(student=>student.id===selectedId);
   const [menuOpen,setMenuOpen]=useState(false);
   const href=(path:string,child?:string)=>{const params=new URLSearchParams();if(child)params.set("child",child);if(previewGuardian)params.set("previewGuardian",previewGuardian);return path+(params.size?`${path.includes("?")?"&":"?"}${params}`:"");};
   return <>
@@ -67,13 +70,13 @@ export function GuardianHeader({ name, students, selectedId, issues = [], previe
       </div>
     </header>
     <div className="guardianNavWrap">
-      <div className="guardianBreadcrumb">{pathname !== "/veli-paneli" ? <Link href={href("/veli-paneli",selectedId)} aria-label="Seçili kursiyerin genel bakışına dön"><UiIcon name="arrowLeft" size={16}/> Genel Bakışa Dön</Link> : <span>Veli / Kursiyer Portalı</span>}<span>{students.find(student=>student.id===selectedId)?.first_name} {students.find(student=>student.id===selectedId)?.last_name}</span></div>
+      <div className="guardianBreadcrumb">{pathname !== "/veli-paneli" ? <Link href={href("/veli-paneli",selectedId)} aria-label="Seçili kursiyerin genel bakışına dön"><UiIcon name="arrowLeft" size={16}/> Genel Bakışa Dön</Link> : <span>Veli / Kursiyer Portalı</span>}{child && <span className="portalStudentName">{child.first_name} {child.last_name} {pathname!=="/veli-paneli" && <span className="sprintAge">{sprintAgeLabel(child.birth_date)}</span>}</span>}</div>
       {issues.length ? <div className="guardianDataNotice" role="alert">{issues.map(issue=><p key={issue}>{issue}</p>)}</div> : null}
       <button type="button" className="guardianMenuToggle" aria-expanded={menuOpen} aria-controls="guardian-navigation" onClick={()=>setMenuOpen(!menuOpen)}><span><GuardianIcon name={navItems.find(i=>i.href===pathname)?.icon||'home'}/>{navItems.find(i=>i.href===pathname)?.label||'Portal Menüsü'}</span><span>{menuOpen?'Kapat':'Tüm Menü'}<UiIcon name={menuOpen?'chevronUp':'chevronDown'} size={16}/></span></button>
       <nav id="guardian-navigation" className={`guardianNav ${menuOpen?'isOpen':''}`} aria-label="Portal menüsü">
         {navItems.map((item) => <Link key={item.href} onClick={()=>setMenuOpen(false)} aria-current={pathname === item.href ? "page" : undefined} href={item.href==="/portal-rehberi"?href("/portal-rehberi?from=portal", selectedId):href(item.href, selectedId)}><GuardianIcon name={item.icon} size={18}/><span>{item.label}</span></Link>)}
       </nav>
-      {students.length > 1 ? <div className="childSwitch"><span>Öğrenci:</span>{students.map((student) => <Link prefetch={false} key={student.id} aria-current={student.id === selectedId ? "true" : undefined} className={student.id === selectedId ? "active" : ""} href={href(pathname, student.id)}>{student.first_name} {student.last_name}</Link>)}</div> : null}
+      {students.length > 1 ? <div className="childSwitch"><span>Öğrenci:</span>{students.map((student) => <Link prefetch={false} key={student.id} aria-current={student.id === selectedId ? "true" : undefined} className={student.id === selectedId ? "active" : ""} href={href(pathname, student.id)}>{student.first_name} {student.last_name} · {sprintAgeLabel(student.birth_date)}</Link>)}</div> : null}
     </div>
   </>;
 }

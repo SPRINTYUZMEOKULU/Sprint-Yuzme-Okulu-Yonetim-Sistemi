@@ -37,6 +37,7 @@ export default async function Page({
       />
       <div className="guardianContent">
         <GuardianSectionHeading icon="wallet" title="Ödemeler ve Paket" description="Paket ücreti, alınan ödemeler ve kalan ödeme bilgisi."/>
+      {data.enrollment && <div className="sprintPeriod portalPeriod" role="group" aria-label="Kayıt dönemi"><span>Başlangıç <strong>{data.enrollment.start_date ? formatDate(data.enrollment.start_date) : "Belirlenmedi"}</strong></span><span>Planlanan bitiş <strong>{data.enrollment.planned_end_date ? formatDate(data.enrollment.planned_end_date) : "Belirlenmedi"}</strong></span></div>}
       <PaymentReminder reminder={!financeReady ? null : guardianCombinedReminder(data.enrollment, debt, data.paymentInstallments, data.paymentPlan,data.obligations||[])} accountId={profile.id} enrollmentId={data.enrollment?.id} childId={data.selected.id} previewGuardian={previewGuardian}/>
         <section className={'guardianFinanceTotal '+(financeReady ? (totalDebt>0?'hasDebt':'clear') : '')} aria-label="Toplam ödeme özeti"><div><span>TOPLAM KALAN BORÇ</span><strong>{financeReady?formatMoney(totalDebt):'Bilgi alınamadı'}</strong><p>Paket kalan borcu ve açık ek borçlarınız birlikte gösterilir.</p></div><div><span>Paket kalan: <b>{financeReady?formatMoney(debt):'—'}</b></span><span>Ek borç kalan: <b>{financeReady?formatMoney(extras.debt):'—'}</b></span></div></section>
         {canPay || query.paymentError ? <section id="guvenli-odeme" className="guardianCard guardianBankPayment">

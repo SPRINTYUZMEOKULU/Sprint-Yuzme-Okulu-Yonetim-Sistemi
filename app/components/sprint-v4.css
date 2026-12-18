@@ -89,3 +89,19 @@ body .sprintAge,body .studentAgeBadge{
  }
  @media(max-width:390px){body .qaRoot .qaSelectors{grid-template-columns:minmax(0,1fr)!important}body .sprintRenewal .card .facts{grid-template-columns:minmax(0,1fr)!important}}
 }
+
+@media screen{
+ body .guardianShell .portalStudentName{font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:#12365c;font-weight:700;overflow-wrap:anywhere}
+ body .guardianContent .portalPeriod{margin:0 0 14px;gap:8px 16px;border-inline-start:4px solid #15999e}
+ body .guardianContent .portalPeriod>span{flex:1 1 152px}
+ body :is(.ahRoot .ahHead,.correctionShell .correctionHero){border-radius:18px;border-inline-start:4px solid #f58a32;box-shadow:0 5px 18px #11396412;min-width:0}
+ body :is(.ahRoot .ahDay,.ahRoot .ahFilter,.correctionShell .correctionSection,.guardianContent .guardianCard,.guardianContent .guardianFinanceTotal){border-radius:18px;min-width:0;overflow-wrap:anywhere;box-shadow:0 4px 16px #15365510}
+ body .ahRoot .ahRowMain>b{display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;overflow-wrap:anywhere;white-space:normal}
+ body :is(.ahRoot,.correctionShell,.guardianShell) :is(input,select,textarea,button,a):focus-visible{outline:3px solid #0a83c5;outline-offset:3px}
+ @media(max-width:650px){
+ body :is(.ahRoot .ahHeadActions,.ahRoot .ahDayHeadActions,.correctionTopNav,.guardianContent .guardianCardHeader,.guardianShell .childSwitch){flex-wrap:wrap;gap:8px;min-width:0}
+ body :is(.ahRoot .ahFilter,.correctionShell .correctionSection,.guardianContent .noteReplyForm) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-width:0;max-width:100%;box-sizing:border-box;font-size:16px;min-height:44px}
+ body :is(.ahInlineActions a,.ahHeadActions a,.ahDayButton,.guardianContent .guardianPortalButton,.guardianContent .guardianPayButton,.correctionTopNav a,.guardianShell .childSwitch a){min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ body .ahRoot .ahRowMain{min-width:0;overflow-wrap:anywhere}
+ }
+}
