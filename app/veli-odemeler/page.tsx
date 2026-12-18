@@ -37,8 +37,8 @@ export default async function Page({
       />
       <div className="guardianContent">
         <GuardianSectionHeading icon="wallet" title="Ödemeler ve Paket" description="Paket ücreti, alınan ödemeler ve kalan ödeme bilgisi."/>
-      <PaymentReminder reminder={data.issues.some(issue=>issue.startsWith("Ödeme")) ? null : guardianCombinedReminder(data.enrollment, debt, data.paymentInstallments, data.paymentPlan,data.obligations||[])} accountId={profile.id} enrollmentId={data.enrollment?.id} childId={data.selected.id} previewGuardian={previewGuardian}/>
-        <section className={'guardianFinanceTotal '+(totalDebt>0?'hasDebt':'clear')} aria-label="Toplam ödeme özeti"><div><span>TOPLAM KALAN BORÇ</span><strong>{financeReady?formatMoney(totalDebt):'Bilgi alınamadı'}</strong><p>Paket kalan borcu ve açık ek borçlarınız birlikte gösterilir.</p></div><div><span>Paket kalan: <b>{financeReady?formatMoney(debt):'—'}</b></span><span>Ek borç kalan: <b>{financeReady?formatMoney(extras.debt):'—'}</b></span></div></section>
+      <PaymentReminder reminder={!financeReady ? null : guardianCombinedReminder(data.enrollment, debt, data.paymentInstallments, data.paymentPlan,data.obligations||[])} accountId={profile.id} enrollmentId={data.enrollment?.id} childId={data.selected.id} previewGuardian={previewGuardian}/>
+        <section className={'guardianFinanceTotal '+(financeReady ? (totalDebt>0?'hasDebt':'clear') : '')} aria-label="Toplam ödeme özeti"><div><span>TOPLAM KALAN BORÇ</span><strong>{financeReady?formatMoney(totalDebt):'Bilgi alınamadı'}</strong><p>Paket kalan borcu ve açık ek borçlarınız birlikte gösterilir.</p></div><div><span>Paket kalan: <b>{financeReady?formatMoney(debt):'—'}</b></span><span>Ek borç kalan: <b>{financeReady?formatMoney(extras.debt):'—'}</b></span></div></section>
         {canPay || query.paymentError ? <section id="guvenli-odeme" className="guardianCard guardianBankPayment">
           <div><h2>Güvenli Ödeme</h2><p>Belge bilgilerinizi girin, ardından VakıfBank IBAN’ı veya QR koduyla bankanızdan havale yapın.</p></div>
           {canPay ? <form action={openGuardianBankPayment.bind(null, data.selected.id)}>

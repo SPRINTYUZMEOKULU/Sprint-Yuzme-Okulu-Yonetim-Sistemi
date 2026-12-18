@@ -42,7 +42,16 @@ export default async function PaymentDocumentPage({ params, searchParams }: {
   const [{ token }, { kaynak }] = await Promise.all([params, searchParams]);
   const backLink = <PaymentBackLink fromGuardianPortal={kaynak === "veli"} />;
   const supabase = admin();
-  const { data: req } = await supabase.from("payment_document_requests").select("student_id,expected_amount,status,expires_at,recipient_type,recipient_name,tax_identity_number,tax_office,address,city,district,postal_code,email,phone").eq("public_token", token).maybeSingle();
+  const { data: req, error: requestError } = await supabase.from("payment_document_requests").select("student_id,expected_amount,status,expires_at,recipient_type,recipient_name,tax_identity_number,tax_office,address,city,district,postal_code,email,phone").eq("public_token", token).maybeSingle();
+  if (requestError) {
+    return <main className="doc-page"><section className="doc-card">
+      {backLink}
+      <header className="payment-brand-header"><img src="/sprint-logo.png?v=6" alt="Sprint Yüzme Okulu" className="payment-brand-logo" width={120} height={120}/></header>
+      <h1>Ödeme bilgileri yüklenemedi</h1>
+      <p role="alert">Bağlantıyı şu anda doğrulayamıyoruz. Ödeme yaptıysanız tekrar göndermeyin.</p>
+      <a href={`/odeme-belge/${encodeURIComponent(token)}${kaynak === "veli" ? "?kaynak=veli" : ""}`}>Yeniden dene</a>
+    </section></main>;
+  }
   if (!req) notFound();
   const state = publicDocumentState(req.status, req.expires_at);
   if (["cancelled", "expired"].includes(state)) return <main className="doc-page"><section className="doc-card">{backLink}<h1>Ödeme Bağlantısı</h1><p>Bu bağlantı iptal edilmiş veya süresi dolmuş. Sprint Yüzme Okulu ile iletişime geçiniz.</p></section></main>;
