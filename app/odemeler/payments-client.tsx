@@ -928,9 +928,13 @@ export default function PaymentsClient({
     );
   }
 
+  const attempt = useRef<{key:string; id:string; locked:boolean} | null>(null);
+
   function openPaymentModal(
     student: PaymentStudent
   ) {
+    if (attempt.current?.locked) return;
+    attempt.current = null;
     setSelectedStudent(student);
 
     setPaymentAmount(
@@ -999,7 +1003,7 @@ export default function PaymentsClient({
   }
 
   function submitPayment() {
-    if (!selectedStudent) return;
+    if (!selectedStudent || attempt.current?.locked || isPaymentPending) return;
 
     if (!selectedStudent.enrollment_id) {
       setPaymentMessage(
@@ -1008,11 +1012,9 @@ export default function PaymentsClient({
       return;
     }
 
-    const amount = Number(
-      String(paymentAmount)
-        .replace(/\./g, "")
-        .replace(",", ".")
-    );
+    // Number inputs expose a decimal point regardless of display locale.
+    const raw = paymentAmount.trim();
+    const amount = /^(?:\d+|\d*\.\d{1,2})$/.test(raw) ? Number(raw) : NaN;
 
     if (
       !Number.isFinite(amount) ||
@@ -1030,9 +1032,14 @@ export default function PaymentsClient({
 
     setPaymentMessage("");
 
+    const key = JSON.stringify([selectedStudent.id, selectedStudent.enrollment_id, amount, paymentMethod, paymentDescription]);
+    const request = {key, id: attempt.current?.key === key ? attempt.current.id : crypto.randomUUID(), locked:true};
+    attempt.current = request;
     startPaymentTransition(async () => {
+      try {
       const result =
         await createStudentPayment({
+          requestId: request.id,
           studentId:
             selectedStudent.id,
           enrollmentId:
@@ -1044,6 +1051,7 @@ export default function PaymentsClient({
         });
 
       if (!result.ok) {
+        request.locked = false;
         setPaymentMessage(result.message);
         return;
       }
@@ -1053,11 +1061,16 @@ export default function PaymentsClient({
       router.refresh();
 
       window.setTimeout(() => {
+        attempt.current = null;
         setSelectedStudent(null);
         setPaymentAmount("");
         setPaymentDescription("");
         setPaymentMessage("");
       }, 900);
+      } catch {
+        request.locked = false;
+        setPaymentMessage("Ödeme sonucu doğrulanamadı. Kasa kaydını kontrol edin. Tekrar deneyecekseniz bu pencereyi kapatmayın.");
+      }
     });
   }
 
