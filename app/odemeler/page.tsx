@@ -47,12 +47,13 @@ export default async function PaymentsPage({
     );
   }
 
-  const supabase = await createClient();
-  const result = await loadPaymentCenter(organizationId).catch(() => null);
+  const [result, messageBodies] = await Promise.all([
+    loadPaymentCenter(organizationId).catch(() => null),
+    loadEditedMessageBodies(profile.is_active ? settingsAdmin() : await createClient(), organizationId, ["payment", "renewal"]),
+  ]);
   if (!result) return <main className="operationPage"><h1>Ödeme Merkezi</h1><p role="alert">Ödeme Merkezi yüklenemedi.</p></main>;
   const { preparedStudents, validPayments } = result;
 
-  const messageBodies = await loadEditedMessageBodies(profile.is_active ? settingsAdmin() : supabase, organizationId, ["payment", "renewal"]);
   const week = istanbulWeek();
   const dueView = query.gorunum === "bu-hafta-vade";
   const receivedView = query.gorunum === "bu-hafta-tahsilat";

@@ -165,7 +165,6 @@ export async function loadStudentCenter(organizationId: string) {
     enrollmentsResult,
     membershipsResult,
     attendancePlansResult,
-    lessonBalancesResult,
     paymentSummariesResult,
     studentPaymentsResult,
     compensationPlansResult,
@@ -195,11 +194,6 @@ export async function loadStudentCenter(organizationId: string) {
           .in("student_id", studentIds)
           .eq("is_active", true)
           .order("created_at", { ascending: false }),
-
-        supabase
-          .from("student_lesson_balance")
-          .select("*")
-          .in("student_id", studentIds),
 
         financeSupabase
           .from("student_payment_summary")
@@ -262,14 +256,12 @@ export async function loadStudentCenter(organizationId: string) {
         { data: [], error: null },
         { data: [], error: null },
         { data: [], error: null },
-        { data: [], error: null },
       ];
 
   const secondaryErrors = [
     enrollmentsResult.error,
     membershipsResult.error,
     attendancePlansResult.error,
-    lessonBalancesResult.error,
     paymentSummariesResult.error,
     studentPaymentsResult.error,
     compensationPlansResult.error,
@@ -363,10 +355,6 @@ export async function loadStudentCenter(organizationId: string) {
     (attendancePlansResult.data || []) as any[]
   );
 
-  const lessonBalanceMap = latestByStudent(
-    (lessonBalancesResult.data || []) as any[]
-  );
-
   const paymentSummaryMap = latestByStudent(
     (paymentSummariesResult.data || []) as any[]
   );
@@ -452,7 +440,7 @@ export async function loadStudentCenter(organizationId: string) {
       const membership = membershipMap.get(student.id) as any;
       const candidatePlan = attendancePlanMap.get(student.id) as any;
       const attendancePlan = candidatePlan?.enrollment_id === enrollment?.id ? candidatePlan : null;
-      const lessonBalance = lessonBalanceMap.get(student.id) as any;
+
       const paymentSummary = paymentSummaryMap.get(student.id) as any;
       const attendanceRows = attendanceByStudent.get(student.id) ?? [];
       const lastAttendance = lastAttendanceMap.get(student.id) as any;
@@ -502,7 +490,7 @@ export async function loadStudentCenter(organizationId: string) {
           0
       );
 
-      const rights=rightsForEnrollment(rightsContext,enrollment,toNumber(lessonBalance?.compensation_lesson_balance||0));
+      const rights=rightsForEnrollment(rightsContext,enrollment,toNumber(rightsContext.balances.get(student.id) ?? 0));
       const usedLessons=rights.used;
       const normalRemaining=rights.normal;
       const compensationBalance=rights.compensation;
@@ -696,5 +684,5 @@ export async function loadStudentCenter(organizationId: string) {
   );
 
   return { preparedStudents, branches, groups, schedules, passiveCount: (passiveCountResult.count ?? 0) + frozenIds.size,
-    lessonRightsIncomplete: Boolean(enrollmentsResult.error || lessonBalancesResult.error || branchesResult.error || freezeRequests.error) };
+    lessonRightsIncomplete: Boolean(enrollmentsResult.error || branchesResult.error || freezeRequests.error) };
 }

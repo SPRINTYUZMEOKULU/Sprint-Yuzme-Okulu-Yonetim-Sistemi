@@ -215,7 +215,6 @@ export default async function GroupsPage({
   ]);
 
   const organizationId = profile.organization_id || "";
-  const { values: groupDefaults } = await readSettings(await createClient(), organizationId, "gruplar");
   const supabase = await createClient();
 
   const [
@@ -228,6 +227,7 @@ export default async function GroupsPage({
     studentsResult,
     staffAssignmentsResult,
     studentAssignmentsResult,
+    { values: groupDefaults },
   ] = await Promise.all([
     supabase
       .from("branches")
@@ -293,6 +293,7 @@ export default async function GroupsPage({
       .select("schedule_id,group_id,student_id,coach_id")
       .eq("organization_id", organizationId)
       .eq("is_active", true),
+    readSettings(supabase, organizationId, "gruplar"),
   ]);
 
   const queryError =
@@ -302,7 +303,7 @@ export default async function GroupsPage({
     schedulesResult.error ||
     coachesResult.error ||
     membershipsResult.error ||
-    studentsResult.error;
+    studentsResult.error || staffAssignmentsResult.error || studentAssignmentsResult.error;
 
   const branches = branchesResult.data || [];
   const allLevels = levelsResult.data || [];

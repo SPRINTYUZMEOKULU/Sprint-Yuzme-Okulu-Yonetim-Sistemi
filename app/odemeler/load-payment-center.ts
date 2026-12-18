@@ -96,8 +96,9 @@ export async function loadPaymentCenter(organizationId: string) {
     planResult,
     extraReceiptsResult,
     completionResult,
+    context,
   ] = await Promise.all([
-    readAll((start, end) => supabase.from("students").select("*")
+    readAll((start, end) => supabase.from("students").select("id,first_name,last_name,student_number,status,phone,guardian_name,guardian_phone,preferred_group_id,branch_id,preferred_package_id")
       .eq("organization_id", organizationId).eq("is_deleted", false).in("status", ["active", "passive"])
       .order("first_name").order("id").range(start, end)),
     readAll((start, end) => supabase.from("student_enrollments").select("*")
@@ -107,13 +108,13 @@ export async function loadPaymentCenter(organizationId: string) {
 
     supabase
       .from("training_groups")
-      .select("*")
+      .select("id,name,branch_id,course_type")
       .eq("organization_id", organizationId)
       .eq("is_active", true),
 
     supabase
       .from("branches")
-      .select("*")
+      .select("id,name")
       .eq("organization_id", organizationId)
       .eq("is_active", true),
 
@@ -135,6 +136,7 @@ export async function loadPaymentCenter(organizationId: string) {
       .from("registration_completion_checklists")
       .select("student_id,draft_data,payment_due_date,payment_due_date_manual,payment_note,updated_at")
       .eq("organization_id", organizationId),
+    loadLessonRightsContext(supabase, organizationId),
   ]);
 
   const loadError =
@@ -267,7 +269,7 @@ export async function loadPaymentCenter(organizationId: string) {
     const payments = period ? paymentsByEnrollment.get(`${period.student_id}:${period.id}`) ?? [] : [];
     return {...periodPackageBalance(price, payments, extraReceiptIds), payments};
   }
-  const context = await loadLessonRightsContext(supabase, organizationId);
+
   const renewals = new Map<string, AnyRow>();
   for (const row of enrollments) {
     if (row.status !== "scheduled") continue;
