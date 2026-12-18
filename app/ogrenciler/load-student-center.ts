@@ -158,7 +158,6 @@ export async function loadStudentCenter(organizationId: string) {
   const students = studentsResult.data || [];
   const studentIds = students.map((student) => student.id);
 
-  const rightsReady = loadLessonRightsContext(supabase, organizationId, studentIds).catch(() => null);
   // Read-only page: calculate only the loaded enrollments below.
   // Do not run an organization-wide enrollment UPDATE on every list refresh.
 
@@ -335,7 +334,7 @@ export async function loadStudentCenter(organizationId: string) {
     await Promise.all(Array.from({ length: Math.min(6, listedEnrollments.length) }, worker));
   }
   const [rightsContext, freezeRequests] = await Promise.all([
-    rightsReady,
+    loadLessonRightsContext(supabase, organizationId, studentIds),
     studentIds.length
       ? supabase.from("approval_requests").select("entity_id,student_id")
         .eq("organization_id", organizationId).eq("request_type", "enrollment_freeze")
@@ -343,7 +342,6 @@ export async function loadStudentCenter(organizationId: string) {
       : { data: [], error: null },
     verifyCounters(),
   ]);
-  if (!rightsContext) throw new Error("Ders hakları alınamadı.");
   const pendingFreezeEnrollments = new Set((freezeRequests.data || [])
     .filter(row => enrollmentMap.get(row.student_id)?.id === row.entity_id)
     .map(row => row.entity_id));
