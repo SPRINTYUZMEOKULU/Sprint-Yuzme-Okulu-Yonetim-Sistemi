@@ -88,7 +88,7 @@ export default async function RenewalOperationsPage(){
     const reason=student.status==="passive"?"Pasif öğrenci":scheduledIds.has(student.id)?"Sonraki dönem hazır · Otomatik geçiş bekleniyor":endedByRights?"Ders hakkı tamamlandı":endedByDate?"Kayıt dönemi sona erdi":endingSoon?"Kayıt yenilemesi yaklaşıyor":"Aktif kayıt";
     return {
       id:student.id,ageText:sprintAgeLabel(student.birth_date),studentNumber:student.student_number||null,name:`${student.first_name||""} ${student.last_name||""}`.trim()||"Kursiyer",status,
-      branchName:student.branch_id?branches.get(student.branch_id)||null:null,groupName:membership?.group_id?groups.get(membership.group_id)||null:null,totalLessons:total,usedLessons:used,remainingLessons:remaining,startDate:enrollment?.start_date||null,plannedEndDate:endDate,reason,category,
+      branchName:student.branch_id?branches.get(student.branch_id)||null:null,groupName:membership?.group_id?groups.get(membership.group_id)||null:null,normalLeft:rights.normal,makeupLeft:compensation,makeupUsed:enrollment?.id?rightsContext.compensations.filter(row=>row.student_id===student.id&&row.enrollment_id===enrollment.id&&row.status==="completed").length:0,totalLessons:total,usedLessons:used,remainingLessons:remaining,startDate:enrollment?.start_date||null,plannedEndDate:endDate,reason,category,
       passiveRequestPending:statusRequest?.request_type==="deactivate"&&statusRequest?.status==="pending",passiveReason:student.status==="passive"?(statusRequest?.reason||null):null,passiveAt:student.status==="passive"?(statusRequest?.reviewed_at||statusRequest?.created_at||null):null,lastRenewedAt:lastRenewed.get(student.id)||null,
     };
   }).sort((a,b)=>{
