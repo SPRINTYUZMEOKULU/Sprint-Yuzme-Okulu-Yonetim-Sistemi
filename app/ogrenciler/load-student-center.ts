@@ -447,6 +447,8 @@ export async function loadStudentCenter(organizationId: string) {
     }
   }
 
+  const mediaResult=await financeSupabase.from("sprint_media_current").select("student_id,choices,recorded_at,source").eq("organization_id",organizationId);
+  const permissions=new Map((mediaResult.data||[]).map(row=>[row.student_id,row] as const));
   const preparedStudents: StudentListItem[] = students.filter(student => !frozenIds.has(student.id)).map(
     (student) => {
       const enrollment = enrollmentMap.get(student.id) as any;
@@ -593,6 +595,7 @@ export async function loadStudentCenter(organizationId: string) {
       return {
         id: student.id,
         student_number: student.student_number || null,
+        media:mediaResult.error?null:{values:permissions.get(student.id)?.choices?.values||{},date:permissions.get(student.id)?.recorded_at,source:permissions.get(student.id)?.source},
         birth_date: student.birth_date || null,
 
         first_name: student.first_name || "",

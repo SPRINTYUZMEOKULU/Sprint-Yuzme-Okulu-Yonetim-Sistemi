@@ -1,5 +1,7 @@
 "use client";
 
+import MediaFields from "@/app/components/media-fields";
+import {mediaKeys,channels,type Choices} from "@/app/components/media";
 import { createPortal } from "react-dom";
 import { normalizeCourseType, publicPackageMatches } from "@/lib/registrations/course-type";
 import {
@@ -130,6 +132,8 @@ export default function PreRegistrationForm({
     };
   }, [issue]);
 
+  const [identityVersion,resetIdentity]=useState(0);
+  const [media,setMedia]=useState<Choices>({});
   const [stage,setStage]=useState(1);
   const [review,setReview]=useState<string[]>([]);
   const titles=["Program","Katılımcı","Beyanlar","Son kontrol"];
@@ -332,10 +336,13 @@ export default function PreRegistrationForm({
   ) {
     event.preventDefault();
 
-    const formElement = event.currentTarget;
-    if(status==="sending" || loading || !options.groups.length) return;
-    const area=stage===4?formElement:formElement.querySelector<HTMLElement>('[data-stage="'+stage+'"]')!;
-    const invalid = area.querySelector<HTMLInputElement>("input:invalid, select:invalid, textarea:invalid");
+    return navigate(event.currentTarget,stage+1);
+  }
+  async function navigate(formElement:HTMLFormElement,target:number){
+    if(status==="sending")return;
+    if(target<=stage){go(target);return;}
+    if(loading || !options.groups.length) return;
+    const invalid = Array.from(formElement.querySelectorAll<HTMLInputElement>("input:invalid, select:invalid, textarea:invalid")).find(el=>Number(el.closest<HTMLElement>("[data-stage]")?.dataset.stage||0)<target);
     if (invalid) {
       const message = invalid.validity.valueMissing
         ? (invalid.type === "checkbox" ? "Devam etmek için bu alanı onaylayın." : "Bu bilgiyi girmeniz veya seçmeniz gerekiyor.")
@@ -348,13 +355,13 @@ export default function PreRegistrationForm({
       warn(formElement.querySelector<HTMLInputElement>(".scheduleChoice input")!, "Lütfen en az iki ders günü seçin.");
       return;
     }
-    if(stage<4){
-      if(stage===3){
+    if(target<=4){
+      if(target===4){
         const info=new FormData(formElement);
         const contact=formElement.querySelector<HTMLInputElement>('input[name="contactRequest"]:checked');
         setReview([String(info.get("firstName"))+" "+String(info.get("lastName")),birthDate.split("-").reverse().join("."),String(info.get("guardianName")||""),String(info.get("phone")||""),contact?.closest("label")?.textContent?.trim()||""]);
       }
-      go(stage+1);return;
+      go(target);return;
     }
     setStatus("sending");
     setMessage("");
@@ -409,7 +416,7 @@ export default function PreRegistrationForm({
         );
       }
 
-      setStage(1);setReview([]);setSelectedDays([]);
+      setMedia({});setStage(1);setReview([]);setSelectedDays([]);
       setStatus("success");
 
       setMessage(
@@ -490,12 +497,15 @@ export default function PreRegistrationForm({
     <form
       className="registrationForm"
       noValidate
-      onChangeCapture={() => { if (issue) setIssue(null); }}
+      onChangeCapture={e => {
+        if(e.target instanceof HTMLInputElement && ["firstName","lastName","guardianName","birthDate","phone","applicantChoice"].includes(e.target.name)){
+          resetIdentity(n=>n+1);setMedia({});
+        } if (issue) setIssue(null); }}
       onSubmit={handleSubmit}
     >
       <div id="preSteps" tabIndex={-1} aria-label="Ön kayıt adımları">
         <div aria-live="polite"><strong>{titles[stage-1]}</strong><span>Adım {stage} / 4</span></div>
-        <ol>{titles.map((t,i)=><li key={t} aria-current={stage===i+1?"step":undefined} className={i<stage?"reached":""}>{t}</li>)}</ol>
+        <ol>{titles.map((t,i)=><li key={t} aria-current={stage===i+1?"step":undefined} className={i<stage?"reached":""}><button type="button" aria-current={stage===i+1?"step":undefined} disabled={status==="sending"} onClick={e=>{if(e.currentTarget.form)void navigate(e.currentTarget.form,i+1)}}>{t}</button></li>)}</ol>
       </div>
       <input
         className="hiddenField"
@@ -1233,6 +1243,7 @@ export default function PreRegistrationForm({
             gönderilmesini kabul ediyorum.
           </span>
         </label>
+        <MediaFields key={identityVersion} onUpdate={setMedia}/>
       </section>
 
 </div>
@@ -1273,6 +1284,7 @@ export default function PreRegistrationForm({
         <h3>Başvurunuzu kontrol edin</h3>
         {review.map((value,i)=>value?<div key={i}><span>{["Katılımcı","Doğum tarihi","Veli","Telefon","İletişim tercihi"][i]}</span><strong>{value}</strong></div>:null)}
         <p>Sağlık beyanı, kurs kuralları ve WhatsApp onayı işaretlendi.</p>
+        <details><summary>Görsel izinleri · {mediaKeys.filter(k=>media[k]==="yes").length} seçim onaylı</summary>{mediaKeys.map(k=><p key={k}>{channels[k]} · {media[k]==="yes"?"Evet":media[k]==="no"?"Hayır":"İzin alınmadı"}</p>)}<button type="button" disabled={status==="sending"} onClick={()=>go(3)}>İzinleri düzenle</button></details>
         <button type="button" disabled={status==="sending"} onClick={()=>go(1)}>Programı düzenle</button>
         <button type="button" disabled={status==="sending"} onClick={()=>go(2)}>Bilgileri düzenle</button>
       </section>}

@@ -1,3 +1,5 @@
+import MediaEditor from "./media-editor";
+import {createClient as mediaDb} from "@supabase/supabase-js";
 import PeriodCalendar from "./period-calendar";
 import GuardianOverviewCards from "./guardian-overview-cards";
 import { randomUUID } from "node:crypto";
@@ -31,6 +33,11 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery;identi
   }
 
   const selectedId = data.selected.id;
+  const db=mediaDb(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false}});
+  const [media,primary]=await Promise.all([
+   db.from("sprint_media_current").select("choices,id").eq("organization_id",profile.organization_id).eq("student_id",selectedId).maybeSingle(),
+   db.from("guardian_students").select("guardian_id,guardians!inner(auth_user_id)").eq("student_id",selectedId).eq("is_primary",true).eq("portal_access",true).eq("guardians.auth_user_id",profile.id).maybeSingle()
+  ]);
   const unreadMessages=data.unreadMessageCount??data.messages.filter((m:any)=>m.kind!=="note"&&!m.read_at).length;
   const pendingDocuments=data.documents.filter((document:any)=>document.requires_consent&&!currentDocumentConsent(document,data.consents)).length;
   const openRequests=data.openRequestCount??(data.requests||[]).filter((request:any)=>!["resolved","rejected","archived"].includes(request.status)).length;
@@ -40,6 +47,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery;identi
     <GuardianHeader previewGuardian={previewGuardian} name={profile.full_name || "Değerli Velimiz"} issues={data.issues} students={data.students} selectedId={selectedId} />
     <div className="guardianContent guardianOverview">
       <PeriodCalendar data={data} name={previewGuardian ? "" : profile.full_name?.trim().split(/\s+/)[0] || ""} />
+      <MediaEditor key={selectedId} studentId={selectedId} previous={String(media.data?.id??0)} initial={media.data?.choices?.values||{}} editable={!previewGuardian&&!!primary.data} failed={!!media.error}/>
       <GuardianOverviewCards data={data} accountId={profile.id} previewGuardian={previewGuardian} />
 
       <section className="guardianFollowUps" aria-label="Takip ve bekleyen işlemler">

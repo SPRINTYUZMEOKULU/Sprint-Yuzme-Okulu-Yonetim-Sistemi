@@ -59,3 +59,11 @@
 .preRegPage .registrationForm [data-stage]>.formSection+.formSection{margin-top:14px}
 .preRegPage #preSteps{margin:0}
 .preRegPage .registrationForm .preNav{margin:0}
+
+#preSteps ol{grid-template-columns:repeat(4,minmax(0,1fr))}
+#preSteps li{padding:0;border:0;min-width:0}
+#preSteps li>button{display:block;width:100%;box-sizing:border-box;margin:0;padding:8px 0 4px;min-height:44px;min-width:0;border:0;border-top:4px solid #527092;border-radius:0;box-shadow:none;background:transparent;color:inherit;font:inherit;letter-spacing:normal;cursor:pointer;overflow-wrap:anywhere}
+#preSteps li.reached>button{border-color:#42d9d3}
+#preSteps li[aria-current]>button{border-color:#ff943c}
+#preSteps li>button:is(:hover,:focus-visible){background:#ffffff17;outline:2px solid #84e9ff;outline-offset:1px}
+@media(max-width:380px){#preSteps{padding-inline:8px}#preSteps ol{gap:2px}}
