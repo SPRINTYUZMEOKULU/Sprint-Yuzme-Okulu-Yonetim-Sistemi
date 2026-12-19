@@ -23,7 +23,7 @@ function parse(raw:string){
  return null;
 }
 type Hit=Awaited<ReturnType<typeof voiceStudent>>[number];
-export default function VoiceDesk({manage,reports}:{manage:boolean;reports?:boolean}){
+export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:boolean;reports?:boolean}){
  const [answer,setAnswer]=useState<Awaited<ReturnType<typeof voiceReport>>>();
  const [raw,setRaw]=useState(""),[tip,setTip]=useState(""),[busy,setBusy]=useState(false),[listening,setListening]=useState(false);
  const [hits,setHits]=useState<Hit[]>([]),[selected,pick]=useState<Hit>(),[session,setSession]=useState("");
@@ -93,8 +93,9 @@ export default function VoiceDesk({manage,reports}:{manage:boolean;reports?:bool
  }
  const btn={border:"1px solid #c7daee",borderRadius:12,padding:"10px 14px",minHeight:44,fontWeight:700,color:"#103867",background:"white",cursor:"pointer"};
  const primary={...btn,background:"#134f99",color:"white"};
- return <details style={{borderRadius:16,background:"#eff6ff",padding:14,color:"#102e53",lineHeight:1.5,minWidth:0,overflowWrap:"anywhere"}} onToggle={e=>{if(!e.currentTarget.open)stop()}}>
- <summary style={{fontWeight:750,cursor:"pointer",paddingBlock:8}}>Sesli komut · Türkçe</summary>
+ const box=useRef<HTMLDialogElement>(null);
+ const desk=<details open={home} style={{borderRadius:16,background:"#eff6ff",padding:14,color:"#102e53",lineHeight:1.5,minWidth:0,overflowWrap:"anywhere"}} onToggle={e=>{if(!e.currentTarget.open)stop()}}>
+ <summary style={{display:home?"none":undefined,fontWeight:750,cursor:"pointer",paddingBlock:8}}>Sesli komut · Türkçe</summary>
  <p>Bugün saat 19 grubunda gelenler Ayşe Yılmaz ve Ali Kaya</p>
  {manage&&<p>“Ali Kaya ders haklarını söyle” veya “Ali Kaya 2 telafi ekle gerekçe havuz iptali”</p>}
  {reports&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>
@@ -118,5 +119,13 @@ export default function VoiceDesk({manage,reports}:{manage:boolean;reports?:bool
  <label>Ders sayısı <input type="number" min={1} max={100} value={count||""} onChange={e=>setCount(Number(e.target.value))}/></label>
  <label>Gerekçe <input style={{width:"100%",boxSizing:"border-box"}} maxLength={250} value={reason} onChange={e=>setReason(e.target.value)}/></label>
  <button type="button" style={primary} disabled={!Number.isInteger(count)||count<1||count>100||!reason.trim()} onClick={request}>{count} ders için onaya gönder</button></fieldset>:<p>Önce aktif dönem ve başlangıç durumunu kontrol edin.</p>)}</div>}
- </details>
+ </details>;
+ if(!home)return desk;
+ return <div style={{gridColumn:"1/-1",minWidth:0,marginBlock:10}}>
+ <button type="button" onClick={()=>{box.current?.showModal();if(!busy)listen()}} style={{...primary,display:"flex",alignItems:"center",gap:12,width:"100%",textAlign:"left",padding:"10px 15px",background:"linear-gradient(110deg,#092755,#07599d)",color:"white",borderRadius:16}}>
+ <svg aria-hidden="true" width="42" height="42" viewBox="0 0 42 42" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round"><circle cx="21" cy="21" r="20" fill="#087ecc" stroke="none"/><rect x="17" y="9" width="8" height="16" rx="4"/><path d="M12 20a9 9 0 0 0 18 0M21 29v4m-4 0h8"/></svg>
+ <span>Sesli komut başlat<small style={{display:"block",fontWeight:400,color:"#deefff"}}>Tek komut dinler ve sesli yanıt verir</small></span></button>
+ <dialog ref={box} aria-label="Sprint sesli asistan" onClose={()=>{stop();clear();setRaw("")}} style={{position:"fixed",margin:"auto",padding:0,width:"min(94vw,500px)",maxHeight:"88dvh",border:0,borderRadius:18,background:"#eff6ff",color:"#102e53",overflow:"auto"}}>
+ <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 14px",position:"sticky",top:0,background:"#102e53",color:"white",zIndex:2}}><strong aria-live="polite">{listening?"Dinliyorum…":busy?"Kontrol ediyorum…":"Sprint Asistan"}</strong><button type="button" style={btn} onClick={()=>box.current?.close()}>Kapat</button></div>
+ {desk}</dialog></div>
 }
