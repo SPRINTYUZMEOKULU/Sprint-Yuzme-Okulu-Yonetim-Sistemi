@@ -1,3 +1,4 @@
+import { guardianBulletinNumbers } from "./actions";
 import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
 import { settingsAdmin } from "@/lib/settings/server";
 import { loadMessageTemplates } from "@/lib/messaging/settings-catalog";
@@ -58,6 +59,13 @@ export default async function ReadyMessagesPage() {
     }
   }
 
+  let verified:Record<string,string>|null=null;
+  if(canDirectWhatsApp&&profile.is_active){
+    try{
+      verified={};
+      for(let i=0;i<activeIds.length;i+=100) Object.assign(verified,await guardianBulletinNumbers(activeIds.slice(i,i+100)));
+    }catch{verified=null}
+  }
   const loadError = branchesRes.error || groupsRes.error || schedulesRes.error || studentsRes.error || membershipsRes.error || plansRes.error;
 
   return (
@@ -75,6 +83,7 @@ export default async function ReadyMessagesPage() {
         <div className={styles.error}>Veriler yüklenemedi: {loadError.message}</div>
       ) : (
         <MessageCenter
+          verified={verified} allowBulletins={canDirectWhatsApp}
           assistantUserId={profile.role === "owner" ? profile.id : undefined}
           templates={templates}
           editableTemplates={canEdit ? editRes.data ?? [] : null}
