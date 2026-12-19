@@ -25,6 +25,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
   const {debt} = guardianPaymentSummary(data.enrollment, data.coursePackage, data.payments, data.paymentPlan);
   const extraDebt=guardianObligationSummary(data.obligations||[]).debt;
   const totalDebt=debt+extraDebt;
+  const due=guardianCombinedReminder(data.enrollment,debt,data.paymentInstallments,data.paymentPlan,data.obligations||[]);
   const selectedId = data.selected.id;
   const previewQuery = previewGuardian ? `&previewGuardian=${encodeURIComponent(previewGuardian)}` : "";
   const StudentHeading = management ? "h2" : "h1";
@@ -66,8 +67,9 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
     </section> : null}
 
     <PaymentReminder reminder={data.issues.some(issue=>issue.startsWith("Ödeme")) ? null : guardianCombinedReminder(data.enrollment, debt, data.paymentInstallments, data.paymentPlan,data.obligations||[])} accountId={accountId} enrollmentId={data.enrollment?.id} childId={data.selected.id} previewGuardian={previewGuardian} managementHref={management ? paymentUrl : undefined}/>
-    {totalDebt > 0 && !data.issues.some(issue => (issue.startsWith("Ödeme") || issue.startsWith("Kayıt"))) ? <section className="guardianPaymentOverview">
-      <div><span>Kalan ödeme</span><strong>{formatMoney(totalDebt)}</strong>
+    {totalDebt > 0 && !data.issues.some(issue => (issue.startsWith("Ödeme") || issue.startsWith("Kayıt"))) ? <section className="guardianPaymentOverview" data-payment={management?"standard":due?.state||"unscheduled"}>
+      <div>{!management&&<h2>{due?.state==="overdue"?"Ödemeniz gecikti":due?.state==="today"?"Son ödeme günü bugün":due?.state==="upcoming"?"Yaklaşan ödeme":"Ödeme bekleniyor"}</h2>}
+      {!management&&due?.dueDate&&<span>Vade · {formatDate(due.dueDate)} · {formatMoney(due.amount)}</span>}<span>Kalan ödeme</span><strong>{formatMoney(totalDebt)}</strong>
         <small>Paket {formatMoney(debt)} · Ek borç {formatMoney(extraDebt)}</small></div>
       <div className="guardianPayActions">
         {!management && !previewGuardian ? <Link className="guardianPayButton" href={`/veli-odemeler?child=${selectedId}#guvenli-odeme`}>Güvenli Ödeme Yap</Link> : null}
@@ -95,7 +97,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
       <article className="guardianCard">
         <div className="guardianCardHeader"><h2>Son Yoklamalar</h2><Link href={attendanceUrl}>{management ? "Yoklamayı yönet" : "Tümünü gör"}</Link></div>
         {currentAttendance.length > 0 && <div className="courseAttendance"><AttendanceSummary summary={currentPeriodAttendanceSummary(data.attendance,data.enrollment)} />{attendanceRate !== null && <span>Devam oranı <strong>%{attendanceRate}</strong></span>}</div>}
-        <div className="timeline">{data.attendance.slice(0,5).map((item: any) => <div className="timelineItem" key={item.id}><time>{formatDate(item.lesson_date)}</time><strong>{item.coach_note || "Ders kaydı"}</strong><StatusPill tone={attendancePresentation(item.status).tone}>{attendancePresentation(item.status).label}</StatusPill></div>)}</div>
+        <div className="timeline">{data.attendance.slice(0,5).map((item: any) => <div className="timelineItem" data-mark={item.status} key={item.id}><time>{formatDate(item.lesson_date)}</time><strong>{item.coach_note || "Ders kaydı"}</strong><StatusPill tone={attendancePresentation(item.status).tone}>{item.status==="absent"?"✕ ":item.status==="present"?"✓ ":""}{attendancePresentation(item.status).label}</StatusPill></div>)}</div>
         {!data.attendance.length ? <p className="guardianSectionLead">Henüz yoklama kaydı bulunmuyor.</p> : null}
       </article>
     </section>
