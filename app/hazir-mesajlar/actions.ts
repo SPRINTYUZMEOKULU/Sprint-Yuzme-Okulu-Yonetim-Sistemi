@@ -1,4 +1,5 @@
 "use server";
+import {addressedMessage} from "@/lib/messaging/ready-recipient";
 
 import { settingsAdmin } from "@/lib/settings/server";
 import { isAdultCourse } from "@/lib/lesson-operations/course";
@@ -23,7 +24,7 @@ export async function addGiftLessons(input:GiftLessonInput){
   if(!ids.length||!input.targetGroupId)return{ok:false as const,message:"Kursiyer ve grup seçimi zorunludur.",messages:[]};
   const supabase=await createClient();
   const [studentsRes,groupRes,schedulesRes,enrollmentsRes,plansRes]=await Promise.all([
-    supabase.from("students").select("id,first_name,last_name,phone,guardian_phone,status").eq("organization_id",organizationId).in("id",ids),
+    supabase.from("students").select("id,first_name,last_name,guardian_name,phone,guardian_phone,status").eq("organization_id",organizationId).in("id",ids),
     supabase.from("training_groups").select("id,name,branch_id,course_type").eq("organization_id",organizationId).eq("id",input.targetGroupId).maybeSingle(),
     supabase.from("lesson_schedules").select("id,group_id,weekday,start_time,end_time,is_active").eq("organization_id",organizationId).eq("group_id",input.targetGroupId).eq("is_active",true),
     supabase.from("student_enrollments").select("id,student_id,group_id,total_lessons,used_lessons,planned_end_date,status,created_at").eq("organization_id",organizationId).eq("status","active").in("student_id",ids).order("created_at",{ascending:false}),
@@ -59,7 +60,7 @@ export async function addGiftLessons(input:GiftLessonInput){
     const recipient=adult?cleanPhone(student.phone)||cleanPhone(student.guardian_phone)||null:cleanPhone(student.guardian_phone)||cleanPhone(student.phone)||null;
     const toGuardian = Boolean(cleanPhone(student.guardian_phone)) && (!adult || !cleanPhone(student.phone));
     const scheduleText=selectedSchedule?`${DAY_NAMES[Number(selectedSchedule.weekday)]||""} ${String(selectedSchedule.start_time||"").slice(0,5)}-${String(selectedSchedule.end_time||"").slice(0,5)}`:weekdays.map((d:number)=>DAY_NAMES[d]).join(" / ");
-    messages.push({studentId:student.id,studentName,recipient,message:`🎁 *SPRİNT YÜZME OKULU'NDAN HEDİYE DERS*\n\nDeğerli ${toGuardian?"Velimiz":"Kursiyerimiz"},\n\n*${studentName}* için SPRİNT YÜZME OKULU tarafından *${lessonCount} adet yüzme dersi hediye edilmiştir.* 💙\n\n🏊 *Grup:* ${group.name}\n🗓️ *Ders planı:* ${scheduleText}\n🎁 *Hediye ders:* ${lessonCount} ders\n📌 *Önceki planlanan bitiş:* ${formatDateTR(oldEnd)}\n✅ *Yeni planlanan bitiş:* ${formatDateTR(newEnd)}\n\nHediye dersler kursiyerin ders haklarına eklenmiştir.${input.note?.trim()?`\n\n📝 ${input.note.trim()}`:""}\n\n*SPRİNT YÜZME OKULU*\nBilgilendirme Hattı: 0551 896 83 19`,oldEndDate:oldEnd,newEndDate:newEnd,giftDates});processed++;
+    messages.push({studentId:student.id,studentName,recipient,message:addressedMessage(`🎁 *SPRİNT YÜZME OKULU'NDAN HEDİYE DERS*\n\nDeğerli ${toGuardian?"Velimiz":"Kursiyerimiz"},\n\n${toGuardian?`*${studentName}* için`:"Size"} SPRİNT YÜZME OKULU tarafından *${lessonCount} adet yüzme dersi hediye edilmiştir.* 💙\n\n🏊 *Grup:* ${group.name}\n🗓️ *Ders planı:* ${scheduleText}\n🎁 *Hediye ders:* ${lessonCount} ders\n📌 *Önceki planlanan bitiş:* ${formatDateTR(oldEnd)}\n✅ *Yeni planlanan bitiş:* ${formatDateTR(newEnd)}\n\nHediye dersler kursiyerin ders haklarına eklenmiştir.${input.note?.trim()?`\n\n📝 ${input.note.trim()}`:""}\n\n*SPRİNT YÜZME OKULU*\nBilgilendirme Hattı: 0551 896 83 19`,student,toGuardian?"Veli":"Kursiyer"),oldEndDate:oldEnd,newEndDate:newEnd,giftDates});processed++;
   }
   revalidatePath("/hazir-mesajlar");revalidatePath("/ogrenciler");revalidatePath("/yoklama");
   return{ok:processed>0,message:`${processed} kursiyere hediye ders eklendi${skipped?`, ${skipped} kayıt atlandı`:""}.`,messages};
