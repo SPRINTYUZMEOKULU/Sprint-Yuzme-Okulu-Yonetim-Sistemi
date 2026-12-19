@@ -1,3 +1,4 @@
+import { GET as dashboard } from "@/app/api/dashboard/live/route";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import Link from "next/link";
 import "@/app/components/secondary-pages.css";
@@ -33,9 +34,21 @@ function Unavailable({ reason }: { reason: string }) {
   </main>;
 }
 
-export default async function RenewalOperationsPage(){
+export default async function RenewalOperationsPage({searchParams}:{searchParams:Promise<{filter?:string}>}){
   const profile=await requireProfile(["owner","admin","branch_manager","registration_staff","accounting"]);
   if(!profile.organization_id) redirect("/");
+  if((await searchParams).filter==="ending-today"){
+    const response=await dashboard();
+    const data=response.ok?await response.json():null;
+    const people:{studentId:string;name:string}[]=data?.registrationFollowups?.endingToday;
+    if(!Array.isArray(people)||data.date!==isoDateInIstanbul())return <Unavailable reason="Bugünkü bitişler doğrulanamadı."/>;
+    return <><UstGezinme/><main className="sprintSub" style={{maxWidth:780,margin:"auto",padding:16}}>
+      <h1>Bugün bitişi planlananlar · {people.length}</h1>
+      <p>Yenilemeden önce telafileri ve kalan ders haklarını kontrol edin.</p>
+      {people.map(p=><Link key={p.studentId} href={"/ogrenciler/"+p.studentId+"?bulkRenewal=1"} style={{display:"flex",flexWrap:"wrap",justifyContent:"space-between",gap:10,padding:16,marginBottom:10,borderRadius:14,background:"white",color:"#15396c",border:"1px solid #d6e2f5"}}><strong>{p.name}</strong> Yenilemeyi aç →</Link>)}
+      <Link href="/kayit-yenilemeleri">Tüm yenilemeler →</Link>
+    </main></>;
+  }
   const organizationId=profile.organization_id;
   const supabase=await createClient();
   const { error: syncError } = await supabase.rpc("sync_scheduled_used_lessons", { p_organization_id: organizationId });
