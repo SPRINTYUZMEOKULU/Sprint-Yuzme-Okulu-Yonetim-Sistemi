@@ -322,6 +322,19 @@ export async function loadStudentCenter(organizationId: string) {
   // Only the newest active enrollment appears on a student's card.
   const listedEnrollments = [...enrollmentMap.values()].filter(row => !frozenIds.has(row.student_id));
   async function verifyCounters() {
+    if(!listedEnrollments.length)return;
+    const counts=new Map<string,number>();
+    for(let start=0;start<listedEnrollments.length;start+=200){
+      const batch=listedEnrollments.slice(start,start+200);
+      const result=await supabase.rpc("sprint_schedule_counts",{p_org:organizationId,p_ids:batch.map(e=>e.id)});
+      if(result.error||!Array.isArray(result.data))break;
+      for(const row of result.data)if(Number.isInteger(row.used_count))counts.set(row.enrollment_id,row.used_count);
+    }
+    if(listedEnrollments.every(e=>counts.has(e.id))){
+      for(const e of listedEnrollments)e.used_lessons=counts.get(e.id)!;
+      return;
+    }
+    // Preserve individual verification if the batch is incomplete.
     let next = 0;
     async function worker() {
       while (next < listedEnrollments.length) {
