@@ -49,7 +49,7 @@ export function guardianName(s:Person){
  const n=contactName(s.guardian_name);
  return n===participant(s)?"":n;
 }
-export function addressedMessage(raw:string,s:Person,role=readyAudience(s),children?:string[]){
+export function addressedMessage(raw:string,s:Person,role: ReturnType<typeof readyAudience> = readyAudience(s),children?:string[]){
  const name=role==="Veli"?guardianName(s):role==="Kursiyer"?participant(s):"";
  const title=role==="Veli"?"Velimiz":"Kursiyerimiz";
  const hello=role==="Belirsiz"?"Merhaba,":"Sayın "+title+(name?" "+name:"")+",";
