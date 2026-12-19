@@ -63,25 +63,29 @@ export default function PeriodCalendar({data,name}:{data:GuardianContext;name:st
   const rights=data.enrollment?.lesson_rights;
   const left=rights?.normal+rights?.compensation;
   const e=data.enrollment;
+  const student=[data.selected?.first_name,data.selected?.last_name].filter(Boolean).join(" ");
+  const child=/çocuk|altyapı|alt yapı/i.test(data.coursePackage?.name||"")||Boolean(data.selected?.birth_date && data.selected.birth_date>String(Number(today.slice(0,4))-18)+today.slice(4));
+  const greeting=child?(name && name.toLocaleLowerCase("tr-TR")!==student.toLocaleLowerCase("tr-TR")?name:"Değerli Velimiz"):student;
   return <div className="sprintPeriodView">
     <div className="periodWelcome">
-      <span>Hoş geldiniz{name?", "+name:""}</span>
-      <strong>{data.selected?.first_name} · {next?.kind==="makeup"?"Telafi dersi":next?"Sıradaki ders":"Ders programı"}</strong>
-      {next && <><b>{label(next.day,true)}</b><span>{next.hour}{next.end && " – "+next.end}</span><span>{next.venue}</span></>}
+      <h1>Hoş geldiniz{greeting?", "+greeting:""}</h1>
+      {child&&<span>Öğrenci · {student}</span>}<div className="poolGlass">
+      <strong>{next?.kind==="makeup"?"Telafi dersi":next?"Sıradaki ders":"Ders programı"}</strong>
+      {next && <><b>{label(next.day,true)}</b><span>{next.hour}{next.end && " – "+next.end}</span><span>{next.venue}</span></>}</div>
     </div>
     <section id="ders-takvimi">
       <h2>Dönem takvimi {total>0 && "· "+total+" ders"}</h2>
       {e?.start_date && <p>{formatDate(e.start_date)}{e.planned_end_date && " – "+formatDate(e.planned_end_date)}</p>}
       {Number.isFinite(left)&&total>0&&left>=0&&left<=total&&<>
-        <progress value={total-left} max={total} aria-label="Kullanılan ders hakkı"/>
-        <p>{total-left} ders hakkı kullanıldı · {left} kaldı</p>
+        <div className="aquaStats"><div style={{background:"conic-gradient(#00bfa8 "+(100*(total-left)/total)+"%,#e1edf5 0)"}}><b>%{Math.round(100*(total-left)/total)}</b></div><div><strong>{left} ders kaldı</strong><br/>{rights.normal} normal · {rights.compensation} telafi<br/>{total-left}/{total} hak kullanıldı</div></div>
       </>}
       {failed||paused?<p>{paused?"Dönem yeniden başlatılmayı bekliyor.":"Programın bir bölümü yüklenemedi."}</p>:<p>Planlanan tarihler güncel haftalık programa göre hesaplanır.</p>}
       {rows.filter(r=>r.kind==="makeup").map((r,i)=><div className="makeupNote" key={i}>Telafi · {label(r.day,true)} {r.hour||"Saat bekleniyor"} · {r.venue}</div>)}
       {rights?.compensation>rows.filter(r=>r.kind==="makeup").length && !failed && <p>Henüz tarih gösterilmeyen telafi hakkınız var.</p>}
-      <div className="periodDays">{rows.map((r,i)=><div key={i} data-kind={r.kind}>
-        <span>{r.status}</span><b>{label(r.day)}</b> {r.hour}
+      <div className="periodDays">{rows.map((r,i)=><div key={i} data-next={r===next?"yes":undefined} data-kind={r.kind}>
+        <b>{label(r.day)}</b> {r.hour}<span>{r.kind==="red"?"✕ ":r.kind==="green"?"✓ ":""}{r===next&&r.kind==="regular"?"Sıradaki":r.status}</span>
       </div>)}</div>
+      <aside className="makeupPolicy"><strong>Telafi koşulları</strong><p>Havuzdan kaynaklanan iptallerde toplu telafi planlanır. Bireysel devamsızlıkta ders hakkı kullanılır ve telafi yapılmaz.</p></aside>
       {!rows.length && <p>Ders tarihleri henüz görüntülenemiyor.</p>}
     </section>
   </div>;
