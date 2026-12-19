@@ -1,3 +1,5 @@
+import { schedulerHealth,integrationHealthRows } from "@/lib/system/integration-health";
+import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import {auditWindow,makeupAudit} from "@/lib/dashboard/makeup-audit";
 import { Suspense } from "react";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
@@ -8,6 +10,21 @@ import { redirect } from "next/navigation";
 import { assistantAccess } from "./access";
 import AssistantWorkspace from "./workspace";
 import styles from "./workspace.module.css";
+
+async function HealthWarning({actor}:{actor:string}){
+ let message="Sistem kontrolü yüklenemedi.";
+ try{
+ const {data,error}=await attendanceOperationsDb().rpc("sprint_system_integration_health",{p_actor:actor});
+ if(data&&!error){
+ const scheduler=schedulerHealth(data.scheduler);
+ const problems=integrationHealthRows(data.checks).filter(r=>r.state==="warning");
+ if(scheduler.state==="ok"&&!problems.length)return null;
+ message=[scheduler.state==="ok"?"":scheduler.title,...problems.map(p=>p.title+" · "+(p.count??"Kontrol gerekli"))].filter(Boolean).join(" • ");
+ }
+ }catch{}
+ return <Link href="/ayarlar/sistem-kontrolu" style={{display:"block",padding:"14px 16px",borderRadius:16,background:"#fff8e9",border:"1px solid #efcd81",color:"#704704",lineHeight:1.55,marginBottom:12,overflowWrap:"anywhere",textDecoration:"none"}}>
+ <strong style={{display:"block"}}>Sistem kontrolü →</strong>{message}</Link>
+}
 
 async function MakeupWarning({db,org}:{db:any;org:string}){
  const w=auditWindow(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date()));
@@ -62,7 +79,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       <h1><Icons.assistant width={32} height={32}/> Sprint Yüzme Okulu Asistanı</h1>
       <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "Komut yazın, işlemi kontrol edin ve SprintOS’a kaydedin."}</p>
     </header>}
-    {(owner||profile.role==="admin")&&!portalParams.has("previewGuardian")&&<Suspense fallback={<p>Telafiler kontrol ediliyor…</p>}><MakeupWarning db={db} org={profile.organization_id}/></Suspense>}
+    {(owner||profile.role==="admin")&&!portalParams.has("previewGuardian")&&<Suspense fallback={<p>Telafiler kontrol ediliyor…</p>}><Suspense fallback={null}><HealthWarning actor={access.userId}/></Suspense><MakeupWarning db={db} org={profile.organization_id}/></Suspense>}
     {owner && !portalParams.has("previewGuardian") && <Suspense fallback={<p>Ders hakları kontrol ediliyor…</p>}>
       <LessonWarnings db={db} org={profile.organization_id} />
     </Suspense>}
