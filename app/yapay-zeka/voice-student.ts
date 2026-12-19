@@ -40,8 +40,8 @@ export async function voiceStudent(name:string){
 
 import {loadPaymentCenter} from "@/app/odemeler/load-payment-center";
 import {loadStudentCenter} from "@/app/ogrenciler/load-student-center";
-import {loadPersonnelSessions,sessionClock} from "@/lib/personnel/sessions";
-import {attendanceOperationsDb} from "@/lib/attendance/operations-db";
+import {sessionClock} from "@/lib/personnel/sessions";
+import {GET as dailyDashboard} from "@/app/api/dashboard/live/route";
 import {getAssistantInsight} from "./insight-actions";
 
 type Answer={text:string;rows:{label:string;href:string}[]};
@@ -81,7 +81,10 @@ export async function voiceReport(kind:"payment"|"search"|"daily"|"ending",term:
  const ending=students.filter(s=>s.enrollment_id&&s.end_date===today&&!startsAfterToday({...s,start_date:s.enrollment_start_date},today));
  const names=ending.map(s=>({...link(s),label:link(s).label+" · Kalan "+(s.total_remaining_lessons??"belirsiz")+(s.renewal_start_date?" · Yenileme planlı":"")}));
  if(kind==="ending")return answer(ending.length?"Telafiler dahil bugün bitişi planlanan "+ending.length+" dönem var. "+ending.map(name).join(", ")+". Kalan hakları listeden kontrol edin.":"Bugün bitişi planlanan aktif dönem yok.",names);
- const [sessions,starts]=await Promise.all([loadPersonnelSessions(attendanceOperationsDb(),org,today),getAssistantInsight("starting")]);
- const slots=sessions.map(s=>({label:String(s.start_time).slice(0,5)+" · "+s.branch.name+" · "+s.group.name,href:"/yoklama"})).sort((x,y)=>x.label.localeCompare(y.label,"tr"));
- return answer("Bugün "+slots.length+" grup seansı var. "+("rows" in starts?starts.rows.length+" öğrenci ilk dersine başlıyor. ":"İlk ders listesi alınamadı. ")+ending.length+" dönemin bugün bitmesi planlanıyor.",slots);
+ const [response,starts]=await Promise.all([dailyDashboard(),getAssistantInsight("starting")]);
+ const daily=await response.json();
+ if(!response.ok||daily.date!==today||!daily.program)return answer("Bugünkü program doğrulanamadı. Lütfen tekrar deneyin.");
+ const {slots:count,groups,students:total}=daily.program;
+ const slots=groups.map((s:{time:string;branch:string;branchId:string|null;name:string})=>({label:s.time+" · "+s.branch+" · "+s.name,href:"/yoklama?date="+today+"&time="+encodeURIComponent(s.time)+(s.branchId?"&branchId="+encodeURIComponent(s.branchId):"")}));
+ return answer("Bugün "+count+" seans, "+slots.length+" grup ve "+total+" farklı öğrenci var. "+("rows" in starts?starts.rows.length+" öğrenci ilk dersine başlıyor. ":"İlk ders listesi alınamadı. ")+ending.length+" dönemin bugün bitmesi planlanıyor.",slots);
 }
