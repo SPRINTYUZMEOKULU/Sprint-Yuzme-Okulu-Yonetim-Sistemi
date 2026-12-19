@@ -241,11 +241,11 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
     data.historyAvailable === false && "geçmiş yoklamalar",
   ].filter(Boolean);
   const partial = loadError || missing.length > 0;
-  const actionLabel = partial ? "Eksik veri" : "Yapılacak işlem";
+  const actionLabel = partial ? "Eksik veri" : "Yapılacak işlemler";
   const actionTotal = partial ? "—" : actionCount;
   const summaryCards = [
-    { label: "Ders", value: data.sessions.filter(session => !session.cancelled).length, href: "/ders-programi", icon: Icons.calendar },
-    { label: "Yoklama bekleyen", value: data.summary.pendingAttendance, href: pendingAttendanceUrl, icon: Icons.check },
+    { label: "Bugünkü dersler", value: data.sessions.filter(session => !session.cancelled).length, href: "/ders-programi", icon: Icons.calendar },
+    { label: "Bekleyen yoklamalar", value: data.summary.pendingAttendance, href: pendingAttendanceUrl, icon: Icons.check },
     { label: actionLabel, value: actionTotal, href: "#sprint-home-priorities", icon: Icons.bell },
   ];
 
@@ -259,17 +259,17 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
         </div>
       ) : null}
       {createPortal(
-        <section className="sprintHomeToday" aria-label="Bugün">
-          <h2><Icons.calendar /> Bugün</h2>
-          <div>
-            {summaryCards.map(item => (
-              <Link key={item.label} href={item.href}>
-                <item.icon />
-                <strong>{item.value}</strong>
-                <span>{item.label}</span>
-              </Link>
-            ))}
-          </div>
+        <section className="osRows" aria-label="Bugün">
+          {summaryCards.map((item,i) => (
+            <Link key={item.label} href={item.href}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="17" rx="3"/>
+                <path d={["M7 2v5m10-5v5M3 10h18M8 14h1m5 0h1m-7 3h1m5 0h1","M9 3h6v3H9zM8 13l3 3 5-6","M6 10l1 1 2-2m3 1h5M6 16l1 1 2-2m3 1h5"][i]}/>
+              </svg>
+              <span>{item.label}</span><strong>{item.value}</strong>
+              <svg viewBox="0 0 14 20" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M4 4l6 6-6 6"/></svg>
+            </Link>
+          ))}
         </section>,
         todayHost,
       )}
