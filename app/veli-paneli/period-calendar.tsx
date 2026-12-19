@@ -85,7 +85,7 @@ export default function PeriodCalendar({data,name}:{data:GuardianContext;name:st
       <div className="periodDays">{rows.map((r,i)=><div key={i} data-next={r===next?"yes":undefined} data-kind={r.kind}>
         <b>{label(r.day)}</b> {r.hour}<span>{r.kind==="red"?"✕ ":r.kind==="green"?"✓ ":""}{r===next&&r.kind==="regular"?"Sıradaki":r.status}</span>
       </div>)}</div>
-      <aside className="makeupPolicy"><strong>Telafi koşulları</strong><p>Havuzdan kaynaklanan iptallerde toplu telafi planlanır. Bireysel devamsızlıkta ders hakkı kullanılır ve telafi yapılmaz.</p></aside>
+      <aside className="makeupPolicy"><strong>Telafi koşulları</strong><p>Havuz kaynaklı iptaller için iki haftalık telafi döneminde toplu ders planlanır. Tarih ve saat kesinleştiğinde takviminizde “Telafi” olarak görünür. Bireysel devamsızlıkta ders hakkı kullanılır ve telafi yapılmaz.</p></aside>
       {!rows.length && <p>Ders tarihleri henüz görüntülenemiyor.</p>}
     </section>
   </div>;
