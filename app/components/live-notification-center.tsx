@@ -74,6 +74,8 @@ export default function LiveNotificationCenter() {
   const currentRef = useRef<LiveNotification | null>(null);
   const seenRef = useRef<Set<string>>(new Set());
   const checkingRef = useRef(false);
+  const nextPoll=useRef(0);
+  const failureCount=useRef(0);
 
   useEffect(() => {
     currentRef.current = current;
@@ -99,19 +101,23 @@ export default function LiveNotificationCenter() {
     } catch {}
   }, []);
 
-  const check = useCallback(async () => {
+  const check = useCallback(async (periodic=false) => {
     if (checkingRef.current || document.visibilityState !== "visible") return;
 
+    if(periodic && (!document.hasFocus() || Date.now()<nextPoll.current))return;
     checkingRef.current = true;
+    let loaded=false;
     try {
       const response = await fetch("/api/notifications/live", {
         signal: AbortSignal.timeout(10000),
+        headers:periodic?{"X-Sprint-Poll":"1"}:undefined,
         cache: "no-store",
         credentials: "same-origin",
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.ok || !Array.isArray(data.notifications)) return;
 
+      loaded=true;
       const notifications: LiveNotification[] = data.notifications;
       const unique = new Map<string, LiveNotification>();
       for (const item of notifications) {
@@ -139,6 +145,8 @@ export default function LiveNotificationCenter() {
 
     } catch {
     } finally {
+      failureCount.current=loaded?0:Math.min(3,failureCount.current+1);
+      nextPoll.current=Date.now()+(loaded?10000:12000*2**failureCount.current);
       checkingRef.current = false;
     }
   }, [rememberHandled]);
@@ -149,10 +157,10 @@ export default function LiveNotificationCenter() {
     document.addEventListener("pointerdown",unlock);
     document.addEventListener("keydown",unlock);
     seenRef.current = readSeen();
-    void check();
-    const timer = window.setInterval(() => void check(), 12000);
-    const onVisibility = () => void check();
-    const onFocus = () => void check();
+    void check(true);
+    const timer = window.setInterval(() => void check(true), 12000);
+    const onVisibility = () => void check(true);
+    const onFocus = () => void check(true);
     const onCompleted=()=>void check();
     const onPush = (event: MessageEvent) => {
       if (event.data?.type === "sprintos-notification-refresh") void check();

@@ -23,15 +23,19 @@ export default function AttendanceAutomationCenter(){
   useEffect(()=>{
     let active=true;
     let inFlight=false;
+    let next=0;
     const sync=async()=>{
-      if(!active||inFlight||document.hidden)return;
+      if(!active||inFlight||document.hidden||!document.hasFocus()||Date.now()<next)return;
+      if(/^\/(on-kayit|login|veli-paneli|veli-odemeler|portal-rehberi)(\/|$)/.test(window.location.pathname))return;
+      next=Date.now()+55000;
       inFlight=true;
       try{await fetch("/api/attendance-alerts",{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(25000)});}catch{}finally{inFlight=false}
     };
     void sync();
     const timer=window.setInterval(()=>void sync(),60000);
     document.addEventListener("visibilitychange",sync);
-    return()=>{active=false;document.removeEventListener("visibilitychange",sync);window.clearInterval(timer);};
+    window.addEventListener("focus",sync);
+    return()=>{active=false;window.removeEventListener("focus",sync);document.removeEventListener("visibilitychange",sync);window.clearInterval(timer);};
   },[]);
 
   useEffect(()=>{

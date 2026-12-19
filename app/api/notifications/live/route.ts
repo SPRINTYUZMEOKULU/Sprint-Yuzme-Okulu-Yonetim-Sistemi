@@ -119,10 +119,21 @@ async function syncStartingStudentNotifications(supabase: SupabaseClient, organi
   }
 }
 
-export async function GET(){
+// Only throttle periodic maintenance. Authentication and recipient reads always run.
+const lastMaintenance = new Map<string,number>();
+function maintenanceDue(key:string, periodic:boolean){
+  const now=Date.now();
+  if(periodic && now-(lastMaintenance.get(key)??0)<30000)return false;
+  if(lastMaintenance.size>=512)for(const [k,stamp] of Array.from(lastMaintenance))if(now-stamp>=30000)lastMaintenance.delete(k);
+  if(lastMaintenance.size<512)lastMaintenance.set(key,now);
+  return true;
+}
+export async function GET(request:Request){
  try{
   const profile=await requireProfile([...ROLES]); if(!profile.organization_id) return NextResponse.json({ok:true,notifications:[]});
   const supabase=await createClient(); const manager=["owner","admin"].includes(String((profile as any).role||""));
+  const maintenanceKey=[profile.organization_id,profile.id,profile.role].join(":");
+  if(maintenanceDue(maintenanceKey,request.headers.get("X-Sprint-Poll")==="1")){
   const backgroundResults = await Promise.allSettled([
     resolveStartedRenewalNotifications(supabase, profile.organization_id),
     ...(["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
@@ -131,6 +142,8 @@ export async function GET(){
   ]);
   for (const result of backgroundResults) {
     if (result.status === "rejected") console.error("SprintOS live notification sync:", result.reason);
+  }
+  if(backgroundResults.some(result=>result.status==="rejected"))lastMaintenance.delete(maintenanceKey);
   }
   const recipientFilter=`recipient_profile_id.eq.${profile.id},recipient_user_id.eq.${profile.id},and(recipient_profile_id.is.null,recipient_user_id.is.null)`;
   const since=new Date(Date.now()-48*60*60*1000).toISOString(); const nowIso=new Date().toISOString();
