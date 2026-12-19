@@ -93,7 +93,7 @@ export default async function AuditCenter({
       "id,student_id,activity_type,title,description,old_value,new_value,performed_by,performed_at",
     )
     .eq("organization_id", organizationId)
-    .order("performed_at", { ascending: false })
+    .order("performed_at", { ascending: false }).order("id",{ascending:false})
     .limit(300);
 
   const logs = logsResult.data || [];
@@ -140,13 +140,22 @@ export default async function AuditCenter({
     return haystack.includes(search);
   });
 
+  const pages=Math.max(1,Math.ceil(visibleLogs.length/25));
+  const page=Math.min(pages,Math.max(1,Math.floor(Number(query.page)||1)));
+  const current=visibleLogs.slice((page-1)*25,page*25);
+  const pageLink=(n:number)=>"/denetim-merkezi?"+new URLSearchParams({q:query.q||"",page:String(n)})+"#denetim";
+  const nav=pages>1?<nav aria-label="Denetim sayfaları" style={{display:"flex",flexWrap:"wrap",gap:12,alignItems:"center",justifyContent:"space-between",background:"white",color:"#173760",borderRadius:14,padding:14,marginBlock:12}}>
+    {page>1?<Link prefetch={false} style={{paddingBlock:12}} href={pageLink(page-1)}>← Önceki</Link>:<span/>}
+    <strong>{page} / {pages}</strong>
+    {page<pages?<Link prefetch={false} style={{paddingBlock:12}} href={pageLink(page+1)}>Sonraki →</Link>:<span/>}
+  </nav>:null;
   return (
     <>
       <UstGezinme />
       <main className="auditPage">
         <section className="auditHero">
           <div>
-            <span>SPRİNTOS · OWNER / ADMIN</span>
+            <span>SPRİNTOS · YÖNETİM</span>
             <h1>Değişiklik ve Denetim Merkezi</h1>
             <p>
               Öğrenci ve kayıt işlemlerinin önceki ve güncel değerlerini yan
@@ -156,7 +165,7 @@ export default async function AuditCenter({
           </div>
           <aside>
             <b>{visibleLogs.length}</b>
-            <span>görüntülenen kayıt</span>
+            <span>eşleşen kayıt</span>
             <small>Son 300 işlem</small>
           </aside>
         </section>
@@ -182,8 +191,8 @@ export default async function AuditCenter({
           </div>
         ) : null}
 
-        <section className="auditList">
-          {visibleLogs.map((row) => {
+        <div id="denetim" style={{scrollMarginTop:200}}>{nav}</div><section className="auditList">
+          {current.map((row) => {
             const before = flatten(objectValue(row.old_value));
             const after = flatten(objectValue(row.new_value));
             const paths = Array.from(
@@ -255,7 +264,7 @@ export default async function AuditCenter({
               Aramanıza uygun denetim kaydı bulunamadı.
             </div>
           ) : null}
-        </section>
+        </section>{nav}
       </main>
     </>
   );
