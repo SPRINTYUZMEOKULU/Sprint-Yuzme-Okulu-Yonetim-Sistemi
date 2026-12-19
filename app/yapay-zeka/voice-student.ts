@@ -37,3 +37,51 @@ export async function voiceStudent(name:string){
   return {id:s.id,label:s.full+" · "+sprintAgeLabel(s.birth_date)+" · No "+(s.student_number||"—"),text,period:e?.start_date||"",branch:e?.branch_id||s.branch_id,group:e?.group_id||null,eligible:Boolean(e&&!waiting)};
  }));
 }
+
+import {loadPaymentCenter} from "@/app/odemeler/load-payment-center";
+import {loadStudentCenter} from "@/app/ogrenciler/load-student-center";
+import {loadPersonnelSessions,sessionClock} from "@/lib/personnel/sessions";
+import {attendanceOperationsDb} from "@/lib/attendance/operations-db";
+import {getAssistantInsight} from "./insight-actions";
+
+type Answer={text:string;rows:{label:string;href:string}[]};
+export async function voiceReport(kind:"payment"|"search"|"daily"|"ending",term:string):Promise<Answer>{
+ const answer=(text:string,rows:Answer["rows"]=[])=>({text,rows});
+ const a=await assistantAccess();
+ if(!a||!["owner","admin"].includes(a.profile.role)||!["payment","search","daily","ending"].includes(kind)||typeof term!=="string"||term.length>120)return answer("Bu sorgu için yetkiniz yok.");
+ const org=a.profile.organization_id;
+ const allowed=(mod:string)=>assistantModuleAllowed(a.userId,org,a.profile.role,mod);
+ if(!await allowed(kind==="payment"?"finance":"students"))return answer("Bu modüle erişim yetkiniz yok.");
+ const key=(v:string)=>normalizeAssistantText(v).replace(/[^a-z0-9]+/g," ").trim();
+ const q=key(term);
+ const today=sessionClock().date;
+ const name=(s:{first_name?:string|null;last_name?:string|null})=>[s.first_name,s.last_name].filter(Boolean).join(" ");
+ if(kind==="payment"){
+  if(q.length<3)return answer("Öğrencinin adını ve soyadını söyleyin.");
+  const {preparedStudents}=await loadPaymentCenter(org);
+  const found=preparedStudents.filter(s=>key(name(s))===q);
+  if(found.length!==1)return answer(found.length?"Aynı isimde birden fazla öğrenci var. Ödeme Merkezinden kontrol edin.":"Tam ad eşleşmedi. Ad ve soyadı ek kullanmadan söyleyin.");
+  const s=found[0];
+  if(!s.enrollment_id||!(s.package_price>0))return answer("Paket tutarı veya dönem doğrulanamadı. Ödeme Merkezini kontrol edin.");
+  const tl=(n:number)=>new Intl.NumberFormat("tr-TR",{maximumFractionDigits:2}).format(n)+" lira";
+  return answer(name(s)+" için paket tutarı "+tl(s.package_price)+", ödenen "+tl(s.total_paid)+", kalan "+tl(s.remaining_payment)+"."+
+   (s.extra_debt>0?" Ek borç "+tl(s.extra_debt)+".":"")+(s.renewal_balance?" Yenileme döneminde kalan "+tl(s.renewal_balance.remaining)+".":""),
+   [{label:"Ödeme Merkezi",href:"/odemeler"}]);
+ }
+ if(kind==="daily"&&!await allowed("attendance"))return answer("Yoklama yetkisi gerekli.");
+ const {preparedStudents,lessonRightsIncomplete}=await loadStudentCenter(org);
+ if(lessonRightsIncomplete)return answer("Öğrenci bilgileri tam olarak doğrulanamadı. Tekrar deneyin.");
+ const students=preparedStudents.filter(s=>s.status==="active");
+ const link=(s:typeof students[number])=>({label:name(s)+" · "+sprintAgeLabel(s.birth_date)+" · "+(s.branch_name||"Şube belirtilmedi"),href:"/ogrenciler/"+s.id});
+ if(kind==="search"){
+  if(q.length<3)return answer("Aramak için en az üç harf söyleyin.");
+  const hits=students.filter(s=>key(name(s)).includes(q));
+  return answer(hits.length?hits.length+" aktif öğrenci bulundu. "+hits.slice(0,3).map(name).join(", ")+(hits.length>10?". İlk on sonuç gösteriliyor.":""):"Aktif öğrenci bulunamadı.",hits.slice(0,10).map(link));
+ }
+ const ending=students.filter(s=>s.enrollment_id&&s.end_date===today&&!startsAfterToday({...s,start_date:s.enrollment_start_date},today));
+ const names=ending.map(s=>({...link(s),label:link(s).label+" · Kalan "+(s.total_remaining_lessons??"belirsiz")+(s.renewal_start_date?" · Yenileme planlı":"")}));
+ if(kind==="ending")return answer(ending.length?"Telafiler dahil bugün bitişi planlanan "+ending.length+" dönem var. "+ending.map(name).join(", ")+". Kalan hakları listeden kontrol edin.":"Bugün bitişi planlanan aktif dönem yok.",names);
+ const [sessions,starts]=await Promise.all([loadPersonnelSessions(attendanceOperationsDb(),org,today),getAssistantInsight("starting")]);
+ const slots=sessions.map(s=>({label:String(s.start_time).slice(0,5)+" · "+s.branch.name+" · "+s.group.name,href:"/yoklama"})).sort((x,y)=>x.label.localeCompare(y.label,"tr"));
+ return answer("Bugün "+slots.length+" grup seansı var. "+("rows" in starts?starts.rows.length+" öğrenci ilk dersine başlıyor. ":"İlk ders listesi alınamadı. ")+ending.length+" dönemin bugün bitmesi planlanıyor.",slots);
+}
