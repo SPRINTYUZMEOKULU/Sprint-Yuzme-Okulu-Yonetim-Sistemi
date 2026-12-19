@@ -35,3 +35,46 @@ export function readyText(text: string, audience: ReturnType<typeof readyAudienc
 export function brokenMessage(text: string) {
   return /[\uFFFD\uD800-\uDFFF]/u.test(text);
 }
+
+type Person=Contact & {guardian_name?:string|null;first_name?:string|null;last_name?:string|null};
+export function contactName(raw?:string|null){
+ const name=(raw||"").trim().replace(/\s+/g," ");
+ if(!/^[\p{L}\p{M}][\p{L}\p{M} .’'-]{1,89}$/u.test(name)||/^(yok|bilinmiyor|belirsiz|veli|velimiz|anne|baba|isimsiz|tanımsız|test|null|undefined|ad soyad)$/iu.test(name))return "";
+ return name.toLocaleLowerCase("tr-TR").replace(/(^|[\s-])\p{L}/gu,s=>s.toLocaleUpperCase("tr-TR"));
+}
+export function participant(s:Person){
+ return contactName([s.first_name,s.last_name].filter(Boolean).join(" "));
+}
+export function guardianName(s:Person){
+ const n=contactName(s.guardian_name);
+ return n===participant(s)?"":n;
+}
+export function addressedMessage(raw:string,s:Person,role=readyAudience(s),children?:string[]){
+ const name=role==="Veli"?guardianName(s):role==="Kursiyer"?participant(s):"";
+ const title=role==="Veli"?"Velimiz":"Kursiyerimiz";
+ const hello=role==="Belirsiz"?"Merhaba,":"Sayın "+title+(name?" "+name:"")+",";
+ let body=readyText(raw.replace(/^(?:sayın|değerli|sevgili)\s+(?:velimiz|kursiyerimiz|öğrencimiz)\s+[\p{L} .’'-]+,/gimu,"Sayın Velimiz,"),role);
+ const child=participant(s);
+ if(role==="Kursiyer"){
+   const original=[s.first_name,s.last_name].filter(Boolean).join(" ").trim();
+   if(original)for(const token of ["*"+original+"* ",original+" "]){
+     for(const [a,b] of [
+       ["öğrencimizin kaydı ","Kaydınız "],["öğrencimizin mevcut yüzme programında","Mevcut yüzme programınızda"],
+       ["öğrencimizin kayıt durumuyla","Kayıt durumunuzla"],["öğrencimiz için telafi dersi","Telafi dersiniz"],
+       ["öğrencimizin ödeme durumuna","Ödeme durumunuza"],["öğrencimizin paketinde","Paketinizde"],
+       ["öğrencimizin mevcut paketindeki ders hakları","Mevcut paketinizdeki ders haklarınız"],
+       ["öğrencimizin güncel yüzme programı","Güncel yüzme programınız"],["öğrencimizin yüzme programı","Yüzme programınız"],
+       ["öğrencimizin güncel ders programı","Güncel ders programınız"],["öğrencimiz için ","Size "],
+       ["isimli öğrencimizin ders programı","Ders programınız"],["öğrencimizin ",""]
+     ])body=body.split(token+a).join(b);
+   }
+   body=body.replaceAll("katılım sağlayamadığı görülmektedir","katılım sağlayamadığınız görülmektedir").replaceAll("seansına ilişkin","seansınıza ilişkin").replaceAll("Çocuğunuzun ders tarihlerini, yoklama durumunu, kalan haklarını ve ödeme bilgilerini","Ders tarihlerinizi, yoklama durumunuzu, kalan haklarınızı ve ödeme bilgilerinizi").replaceAll("veli hesabınıza","kursiyer hesabınıza").replaceAll("veli paneli","kursiyer paneli");
+ }
+ const names=(children??[child]).filter(Boolean);
+ const original=[s.first_name,s.last_name].filter(Boolean).join(" ").trim();
+ const addNames=role==="Veli"&&names.length>0&&(names.length>1||!original||!body.toLocaleLowerCase("tr-TR").includes(original.toLocaleLowerCase("tr-TR")));
+ const line=hello+(addNames?"\n\n"+(names.length===1?"Öğrencimiz":"Öğrencilerimiz")+" · *"+names.join(" ve ")+"*":"");
+ if(names.length>1)body=body.replaceAll("Çocuğunuzun","Çocuklarınızın").replaceAll("çocuğunuzun","çocuklarınızın");
+ const sal=/^(?:Değerli (?:Velimiz|Kursiyerimiz)|Merhaba),$/m;
+ return sal.test(body)?body.replace(sal,()=>line):line+"\n\n"+body;
+}

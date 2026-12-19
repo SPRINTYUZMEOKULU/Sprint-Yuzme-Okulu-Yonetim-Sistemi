@@ -1,5 +1,5 @@
 "use server";
-import { readyAudience, readyText, brokenMessage } from "@/lib/messaging/ready-recipient";
+import { addressedMessage, brokenMessage } from "@/lib/messaging/ready-recipient";
 
 import { revalidatePath } from "next/cache";
 
@@ -175,7 +175,7 @@ export async function bulkTransferStudents(input: BulkTransferInput) {
       supabase
         .from("students")
         .select(
-          "id,first_name,last_name,student_number,phone,guardian_phone,branch_id,preferred_group_id",
+          "id,first_name,last_name,student_number,phone,guardian_name,guardian_phone,branch_id,preferred_group_id",
         )
         .eq("organization_id", organizationId)
         .in("id", studentIds),
@@ -635,7 +635,7 @@ export async function bulkTransferStudents(input: BulkTransferInput) {
           cleanPhone(student.phone) ||
           null;
 
-        const message =
+        const message = addressedMessage(
           `*SPRİNT YÜZME OKULU*\n\n` +
           `Sayın Velimiz,\n\n` +
           `${studentName} isimli öğrencimizin ders programı güncellenmiştir.\n\n` +
@@ -647,7 +647,7 @@ export async function bulkTransferStudents(input: BulkTransferInput) {
           (additionalLessons > 0 ? `🎁 *Ek Ders:* +${additionalLessons}\n` : "") +
           `📌 *Yeni Planlanan Bitiş:* ${formatDateTR(newNormalEndDate)}\n\n` +
           `Dersleriniz yeni program doğrultusunda kaldığı yerden devam edecektir.\n\n` +
-          `*Sprint Yüzme Okulu Yönetimi*`;
+          `*Sprint Yüzme Okulu Yönetimi*`,student);
 
         await supabase.from("message_logs").insert({
           organization_id: organizationId,
@@ -759,7 +759,7 @@ export async function prepareBulkStudentMessage(input: BulkMessageInput) {
 
     const { data: students, error } = await supabase
       .from("students")
-      .select("id,first_name,last_name,phone,guardian_phone")
+      .select("id,first_name,last_name,phone,guardian_name,guardian_phone")
       .eq("organization_id", organizationId)
       .in("id", studentIds);
 
@@ -776,7 +776,7 @@ export async function prepareBulkStudentMessage(input: BulkMessageInput) {
     let count = 0;
 
     for (const student of students || []) {
-      const personalized = readyText(body, readyAudience(student));
+      const personalized = addressedMessage(body,student);
       const recipient =
         cleanPhone(student.guardian_phone) || cleanPhone(student.phone) || null;
 

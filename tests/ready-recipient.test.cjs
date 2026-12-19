@@ -38,3 +38,21 @@ test("İç içe duyuru ve simgeler", () => {
   assert.ok(brokenMessage("� Saat"));
   assert.ok(brokenMessage("\ud800"));
 });
+
+const {addressedMessage}=load("../lib/messaging/ready-recipient.ts");
+test("Kişiselleştirme ve seçilen kardeşler",()=>{
+ const guardian={guardian_phone:"05550000000",guardian_name:"ayşe kaya",first_name:"Ada",last_name:"Kaya"};
+ const adult={phone:"05551111111",first_name:"Can",last_name:"Kaya"};
+ for(const t of SPRINT_MESSAGE_TEMPLATES){
+   for(const [s,hello] of [[guardian,"Sayın Velimiz Ayşe Kaya,"],[adult,"Sayın Kursiyerimiz Can Kaya,"],[{...guardian,guardian_name:null},"Sayın Velimiz,"]]){
+     const body=renderSprintMessage(t.body,{ogrenci_adi:s.first_name+" Kaya",mesaj:"Duyuru"});
+     const text=addressedMessage(body,s);
+     assert.ok(text.includes(hello),t.key);
+     assert.equal(text.split("Sayın ").length,2);
+     if(s===adult)assert.doesNotMatch(text,/öğrencimiz/i);
+   }
+ }
+ const sibling=addressedMessage("Sayın Velimiz,\nÇocuğunuzun programı",guardian,"Veli",["Ada Kaya","Ece Kaya"]);
+ assert.ok(sibling.includes("Ada Kaya ve Ece Kaya"));
+ assert.ok(sibling.includes("Çocuklarınızın programı"));
+});
