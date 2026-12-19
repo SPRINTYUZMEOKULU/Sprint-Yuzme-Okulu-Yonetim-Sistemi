@@ -656,7 +656,8 @@ export async function saveAttendance(input: SaveAttendanceInput) {
             await createNotification({
               organizationId,
               title: "Ders katılım bilgisi",
-              body: `${studentName}, ${input.lessonDate} tarihli derse katılmadı. Detayları Dersler & Yoklama ekranından görebilirsiniz.`,
+              pushPreview: "Öğrencimiz derse katılmadı. Ayrıntıları veli panelinde görebilirsiniz.",
+              body: `Merhaba, ${studentName} ${input.lessonDate.split("-").reverse().join(".")} tarihli dersimize katılmadı. Umarız her şey yolundadır. Düzenli katılım yüzme becerilerini pekiştirir. Bireysel devamsızlıkta ders hakkı kullanılır ve telafi yapılamaz. Bir sonraki derste havuzda buluşmak dileğiyle! 🏊`,
               category: "attendance",
               eventKey: `guardian_attendance_absent:${record.studentId}:${input.lessonDate}:${input.scheduleId}`,
               dedupeKey: `guardian_attendance_absent:${record.studentId}:${input.lessonDate}:${input.scheduleId}`,
