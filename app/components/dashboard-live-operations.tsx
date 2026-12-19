@@ -55,6 +55,7 @@ type PastSlot = {date:string;branchId:string;branchName:string;time:string;missi
     celebratedAt?: string | null;
     celebratedBy?: string | null;
   }>;
+  program?: {slots:number;groups:unknown[];students:number};
   summary: {
     todayLessons: number;
     pendingAttendance: number;
@@ -244,7 +245,7 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
   const actionLabel = partial ? "Eksik veri" : "Yapılacak işlemler";
   const actionTotal = partial ? "—" : actionCount;
   const summaryCards = [
-    { label: "Bugünkü dersler", value: data.sessions.filter(session => !session.cancelled).length, href: "/ders-programi", icon: Icons.calendar },
+    { label: "Bugünkü dersler", value: data.program?.slots ?? data.sessions.filter(session => !session.cancelled).length, href: "/ders-programi", icon: Icons.calendar },
     { label: "Bekleyen yoklamalar", value: data.summary.pendingAttendance, href: pendingAttendanceUrl, icon: Icons.check },
     { label: actionLabel, value: actionTotal, href: "#sprint-home-priorities", icon: Icons.bell },
   ];
@@ -266,7 +267,7 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
                 <rect x="3" y="4" width="18" height="17" rx="3"/>
                 <path d={["M7 2v5m10-5v5M3 10h18M8 14h1m5 0h1m-7 3h1m5 0h1","M9 3h6v3H9zM8 13l3 3 5-6","M6 10l1 1 2-2m3 1h5M6 16l1 1 2-2m3 1h5"][i]}/>
               </svg>
-              <span>{item.label}</span><strong>{item.value}</strong>
+              <span>{item.label}{i===0 && data.program && <small style={{display:"block",fontSize:12,color:"#c7ecff",fontWeight:500,marginTop:3}}>{data.program.groups.length} grup · {data.program.students} öğrenci</small>}</span><strong>{item.value}{i===0 && <small style={{display:"block",fontSize:12,color:"inherit"}}>seans</small>}</strong>
               <svg viewBox="0 0 14 20" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M4 4l6 6-6 6"/></svg>
             </Link>
           ))}
@@ -392,7 +393,7 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
                     <div className="lessonInfo">
                       <strong>{session.groupName}</strong>
                       <span>{session.branchName} · {session.studentCount} öğrenci</span>
-                      <div className="lessonGroups">{session.groups.filter((group) => group.studentCount > 0).map((group) => <span key={group.id}>{group.groupName.split(" · ").at(-1)} · {group.studentCount} öğrenci · {group.cancelled ? "Ders iptal edildi" : `Geldi ${group.statusCounts.present} / Gelmedi ${group.statusCounts.absent} / İzinli ${group.statusCounts.excused}`}</span>)}</div>
+                      <div className="lessonGroups">{session.groups.map((group) => <span key={group.id}>{group.groupName.split(" · ").at(-1)} · {group.studentCount} öğrenci · {group.cancelled ? "Ders iptal edildi" : `Geldi ${group.statusCounts.present} / Gelmedi ${group.statusCounts.absent} / İzinli ${group.statusCounts.excused}`}</span>)}</div>
                       {!session.cancelled && <div className="lessonCounts">
                         <span className="present">Geldi {session.statusCounts.present}</span>
                         <span className="absent">Gelmedi {session.statusCounts.absent}</span>
