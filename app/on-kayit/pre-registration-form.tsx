@@ -132,6 +132,7 @@ export default function PreRegistrationForm({
     };
   }, [issue]);
 
+  const [identityVersion,resetIdentity]=useState(0);
   const [media,setMedia]=useState<Choices>({});
   const [stage,setStage]=useState(1);
   const [review,setReview]=useState<string[]>([]);
@@ -496,7 +497,10 @@ export default function PreRegistrationForm({
     <form
       className="registrationForm"
       noValidate
-      onChangeCapture={() => { if (issue) setIssue(null); }}
+      onChangeCapture={e => {
+        if(e.target instanceof HTMLInputElement && ["firstName","lastName","guardianName","birthDate","phone","applicantChoice"].includes(e.target.name)){
+          resetIdentity(n=>n+1);setMedia({});
+        } if (issue) setIssue(null); }}
       onSubmit={handleSubmit}
     >
       <div id="preSteps" tabIndex={-1} aria-label="Ön kayıt adımları">
@@ -1239,7 +1243,7 @@ export default function PreRegistrationForm({
             gönderilmesini kabul ediyorum.
           </span>
         </label>
-        <MediaFields onUpdate={setMedia}/>
+        <MediaFields key={identityVersion} onUpdate={setMedia}/>
       </section>
 
 </div>
