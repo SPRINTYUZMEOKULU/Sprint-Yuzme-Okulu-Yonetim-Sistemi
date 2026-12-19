@@ -10,7 +10,7 @@ import styles from "./workspace.module.css";
 type Session = NonNullable<Awaited<ReturnType<typeof listAssistantAttendanceSessions>>["sessions"]>[number];
 type Row = NonNullable<Awaited<ReturnType<typeof assistantAttendanceRoster>>["rows"]>[number];
 
-export default function AttendancePanel({ text }: { text: string }) {
+export default function AttendancePanel({ text, previewOnly=false }: { text: string; previewOnly?:boolean }) {
   const command = attendanceCommand(text);
   const [date, setDate] = useState("");
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -23,7 +23,7 @@ export default function AttendancePanel({ text }: { text: string }) {
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
   const [resultUrl, setResultUrl] = useState("");
-  const autoSave = useRef(Boolean(command.time && command.names.length && !command.mixed && !text.includes("?")));
+  const autoSave = useRef(Boolean(!previewOnly && command.time && command.names.length && !command.mixed && !text.includes("?")));
   const dateChanged = useRef(false);
 
   useEffect(() => {
