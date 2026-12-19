@@ -1,3 +1,4 @@
+import { sprintAgeLabel } from "@/lib/sprint-age";
 import { isCollectedPayment, periodPackageBalance } from "@/lib/guardian/payment-summary";
 import { formatDisplayDate } from "@/lib/dates/display";
 import { readSettings } from "@/lib/settings/server";
@@ -17,7 +18,7 @@ type SearchParams = Record<string, string | undefined>;
 
 type Branch = { id: string; name: string; is_active: boolean };
 type Group = { id: string; branch_id: string | null; name: string; primary_coach_id: string | null; is_active: boolean };
-type Student = { id: string; first_name: string | null; last_name: string | null; status: string | null; branch_id: string | null; created_at: string };
+type Student = { birth_date?:string|null; id: string; first_name: string | null; last_name: string | null; status: string | null; branch_id: string | null; created_at: string };
 type Enrollment = { id: string; student_id: string; branch_id: string | null; group_id: string | null; start_date: string | null; planned_end_date: string | null; total_lessons: number | null; used_lessons: number | null; status: string | null; created_at: string; lesson_weekdays: number[] | null; package_id: string | null; payment_due_date: string | null; start_confirmation_required?: boolean; actual_started_at?: string | null };
 type Attendance = { id: string; enrollment_id?: string | null; student_id: string; group_id: string | null; schedule_id: string | null; coach_id: string | null; lesson_date: string; status: string | null; branch_id: string | null; coach_note: string | null };
 type Payment = { id: string; student_id: string | null; enrollment_id: string | null; amount: number | string | null; payment_status: string | null; payment_method: string | null; received_at: string | null; cancelled_at: string | null; cash_handover_status: string | null };
@@ -94,7 +95,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const [branchesResult, groupsResult, studentsResult, enrollmentsResult, attendanceResult, paymentsResult, profilesResult, schedulesResult, staffResult, assignmentsResult, packagesResult, plansResult, installmentsResult, extraReceiptsResult, rightsContext] = await Promise.all([
     readAll(supabase.from("branches").select("id,name,is_active").eq("organization_id", organizationId).order("name")),
     readAll(supabase.from("training_groups").select("id,branch_id,name,is_active,primary_coach_id").eq("organization_id", organizationId).order("name")),
-    readAll(supabase.from("students").select("id,first_name,last_name,status,branch_id,created_at").eq("organization_id", organizationId).eq("is_deleted", false)),
+    readAll(supabase.from("students").select("id,first_name,last_name,birth_date,status,branch_id,created_at").eq("organization_id", organizationId).eq("is_deleted", false)),
     readAll(supabase.from("student_enrollments").select("id,student_id,branch_id,group_id,start_date,planned_end_date,total_lessons,used_lessons,status,created_at,lesson_weekdays,package_id,payment_due_date,start_confirmation_required,actual_started_at").eq("organization_id", organizationId)),
     readAll(supabase.from("attendance_records").select("id,enrollment_id,student_id,group_id,schedule_id,coach_id,lesson_date,status,branch_id,coach_note").eq("organization_id", organizationId).gte("lesson_date", from).lte("lesson_date", to)),
     readAll(supabase.from("student_payments").select("id,student_id,enrollment_id,amount,payment_status,payment_method,received_at,cancelled_at,cash_handover_status").eq("organization_id", organizationId)),
@@ -381,6 +382,33 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const missingCoachSessions = new Set(missingCoachAttendance.map(a => `${a.lesson_date}:${a.schedule_id || a.group_id || a.id}`)).size;
   const missingStudentAssignments = assignmentRows.filter(r => r.assigned === "Öğrenci ataması eksik");
   const missingAssignmentSessions = new Set(missingStudentAssignments.map(r => r.scheduleId)).size;
+  const reviewPeriods = reportEnrollments.filter(e => {
+    const r=rightsByEnrollment.get(e.id)!;
+    return Number(e.total_lessons)>0 && r.used+r.total>Number(e.total_lessons);
+  });
+  const reviewSource = reviewPeriods.length ? await readAll(supabase.from("student_compensation_lessons")
+    .select("id,source_request_id,lesson_adjustment_requests(status)").eq("organization_id",organizationId).eq("status","completed")).catch(()=>null) : null;
+  const approvedIds=new Set((reviewSource?.data||[]).filter(x=>x.source_request_id && x.lesson_adjustment_requests?.status==="approved").map(x=>x.id));
+  const reviewRows=reviewPeriods.map(e=>{
+    const st=studentMap.get(e.student_id)!;
+    const name=[st.first_name,st.last_name].filter(Boolean).join(" ")||"Kursiyer";
+    const r=rightsByEnrollment.get(e.id)!;
+    const done=rightsContext.compensations.filter(c=>c.enrollment_id===e.id&&c.student_id===e.student_id&&c.status==="completed");
+    const approved=reviewSource?.data?done.filter(c=>approvedIds.has(c.id)).length:"Belirsiz";
+    const early=done.filter(c=>c.lesson_date&&e.start_date&&rightsContext.cancellations.some(l=>l.student_id===e.student_id&&l.old_value?.cancelled_lesson_date<e.start_date!&&l.new_value?.compensation_date===c.lesson_date)).length;
+    const inRange=done.filter(c=>c.lesson_date>=from&&c.lesson_date<=to);
+    const available=attendance.filter(a=>a.student_id===e.student_id);
+    const missing:string[]=[],unclear:string[]=[];
+    let direct=0;
+    for(const c of inRange){
+      const idx=available.findIndex(a=>a.lesson_date===c.lesson_date&&a.enrollment_id===e.id&&a.status==="compensation");
+      if(idx>=0){available.splice(idx,1);direct++}
+      else (attendance.some(a=>a.student_id===e.student_id&&a.lesson_date===c.lesson_date)?unclear:missing).push(dateLabel(c.lesson_date));
+    }
+    const reason=[early?early+" telafi, paket öncesi iptal tarihiyle bağlantılı olabilir.":"",missing.length?"Yoklama bulunamadı ("+missing.join(", ")+").":"",unclear.length?"Aynı gün yoklama var, dönem veya telafi eşleşmesi belirsiz ("+unclear.join(", ")+").":"",!inRange.length?"Seçilen tarihlerde tamamlanan telafi yok.":""].filter(Boolean).join(" ")||"Ek hak ve paket hareketlerini inceleyin.";
+    const label=name+" · "+sprintAgeLabel(st.birth_date);
+    return {e,label,branch:branchMap.get(enrollmentBranch(e)||"")||"—",r,done:done.length,approved,reason,direct,count:inRange.length};
+  });
   const exportSheets = [
     {name:"Yönetici özeti",rows:[
       ["Rapor aralığı",`${dateLabel(from)} – ${dateLabel(to)}`],
@@ -417,6 +445,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     {name:"Gerçekleşen dersler",rows:[["Tarih","Saat","Öğrenci","Grup","Mevcut plan eğitmeni","Yoklamadaki eğitmen","Durum","Ders notu","Kayıt durumu"],...lessonRows.map(r=>[r.date,r.time,r.name,r.group,r.planned,r.actual,r.status,r.note,r.scope])]},
     {name:"Tahsilat hareketleri",rows:[["Öğrenci","Tarih","Tutar","Durum","Yöntem","Kasa teslimi","Kayıt durumu"],...paymentRows.map(r=>[r.name,r.date,r.amount,r.status,r.method,r.handover,r.scope])]},
     {name:"Yapılacak işlemler",rows:[["Sıra","Öncelik","Kategori","İlgili kayıt","Eksik / kontrol konusu","Yapılması gereken"],...requiredActions.map((r,i)=>[i+1,r.priority,r.category,r.subject,r.detail,r.action])]},
+    {name:"Paket ve telafi kontrolü",rows:[["Öğrenci / Şube","Paket dönemi","Paket","İşlenen","Dahil telafi","Onaylı talep (ders)","Kalan normal / telafi","Yoklama "+dateLabel(from)+" – "+dateLabel(to),"Kontrol notu"],...reviewRows.map(x=>[x.label+" · "+x.branch,dateLabel(x.e.start_date)+" – "+dateLabel(x.e.planned_end_date),Number(x.e.total_lessons),x.r.used,x.done,x.approved,x.r.normal+" / "+x.r.compensation,x.direct+" / "+x.count,x.reason])]},
     {name:"Kontrol notları",rows:[["İlgili","Kontrol notu"],...uniqueNotes.map(r=>[r.subject,r.detail])]},
     {name:"Şubeler",rows:[["Şube","Aktif öğrenci","Grup","Katılım %","Tahsilat"],...branchRows.map(r=>[r.name,r.students,r.groups,Math.round(r.attendance),r.collection])]},
     {name:"Eğitmenler",rows:[["Eğitmen","Grup","Yoklamaya işlenen ders","Katılım %"],...coachRows.map(r=>[r.name,r.groups,r.lessons,Math.round(r.attendance)])]},
@@ -444,6 +473,21 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </form>
         <ReportExports key={JSON.stringify([from, to, branchId, reportStatus])} sheets={exportSheets} filename={`Sprint-Yonetim-Raporu-${from}-${to}`} initialSelection={params.reportType} />
 
+        <details style={{background:"white",border:"1px solid #cedeef",borderRadius:16,padding:16,overflowWrap:"anywhere",color:"#132e50"}} open={params.reportType==="Paket ve telafi kontrolü"}>
+          <summary style={{cursor:"pointer",fontWeight:750,lineHeight:1.65}}>Paket ve telafi kontrolü · {reviewRows.length} dönem</summary>
+          <p>İşlenen ve kalan derslerin toplamı paketi aşan kayıtlar. Ek haklar farkı açıklayabilir. Ders sayıları tüm dönemi, yoklama kontrolü {dateLabel(from)} – {dateLabel(to)} aralığını kapsar.</p>
+          <p>Onaylı telafi, onaylı taleplere bağlı tamamlanan dersleri gösterir. Yoklama eşleşmesi için öğrenci, kayıt dönemi, tarih ve telafi durumu aynı olmalıdır.</p>
+          {!reviewRows.length&&<p>Seçilen şube ve kayıt kapsamında paket aşımı bulunmadı.</p>}
+          {reviewRows.map(({e,label,branch,r,done,approved,reason,direct,count})=><article key={e.id} style={{borderTop:"1px solid #dde6f0",paddingBlock:14,lineHeight:1.6}}>
+            <strong>{label}</strong><div>{branch} · {dateLabel(e.start_date)} – {dateLabel(e.planned_end_date)}</div>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(108px,1fr))",gap:6,marginBlock:10}}>
+              {[["Paket",e.total_lessons],["İşlenen",r.used],["Dahil telafi",done],["Kalan normal",r.normal],["Kalan telafi",r.compensation],["Onaylı telafi",approved]].map(([k,v])=><div key={String(k)} style={{background:"#eff6ff",padding:8,borderRadius:10}}><small>{k}</small><br/><strong>{v}</strong></div>)}
+            </div>
+            <div>Telafi yoklaması · {count?direct+" / "+count+" eşleşti":"Aralıkta telafi yok"}</div>
+            <div style={{color:"#784c08",background:"#fff8e7",padding:10,borderRadius:10,marginBlock:8}}>{reason}</div>
+            <Link href={"/ogrenciler/"+e.student_id+"#ders-hareketleri"} style={{display:"inline-block",paddingBlock:10}}>Ders hareketlerini incele →</Link>
+          </article>)}
+        </details>
         {inconsistentActiveEnrollmentCount > 0 ? (
           <div className="dataNotice">
             <details><summary><strong>{inconsistentActiveEnrollmentCount} açık dönem · {inconsistentStudents} öğrenci</strong></summary><span>Pasif veya bulunamayan öğrencilerin açık dönemleri aktif öğrenci ve kalan ders hesaplarına dahil edilmedi.</span></details>
