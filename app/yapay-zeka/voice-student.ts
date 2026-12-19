@@ -46,10 +46,10 @@ import {GET as dailyDashboard} from "@/app/api/dashboard/live/route";
 
 
 type Answer={text:string;rows:{label:string;href:string}[]};
-export async function voiceReport(kind:"payment"|"search"|"daily"|"ending",term:string):Promise<Answer>{
+export async function voiceReport(kind:"payment"|"search"|"daily"|"ending"|"attendance",term:string):Promise<Answer>{
  const answer=(text:string,rows:Answer["rows"]=[])=>({text,rows});
  const a=await assistantAccess();
- if(!a||!["owner","admin"].includes(a.profile.role)||!["payment","search","daily","ending"].includes(kind)||typeof term!=="string"||term.length>120)return answer("Bu sorgu için yetkiniz yok.");
+ if(!a||!["owner","admin"].includes(a.profile.role)||!["payment","search","daily","ending","attendance"].includes(kind)||typeof term!=="string"||term.length>120)return answer("Bu sorgu için yetkiniz yok.");
  const org=a.profile.organization_id;
  const allowed=(mod:string)=>assistantModuleAllowed(a.userId,org,a.profile.role,mod);
  if(!await allowed(kind==="payment"?"finance":"students"))return answer("Bu modüle erişim yetkiniz yok.");
@@ -69,11 +69,21 @@ export async function voiceReport(kind:"payment"|"search"|"daily"|"ending",term:
    (s.extra_debt>0?" Ek borç "+tl(s.extra_debt)+".":"")+(s.renewal_balance?" Yenileme döneminde kalan "+tl(s.renewal_balance.remaining)+".":""),
    [{label:"Ödeme Merkezi",href:"/odemeler"}]);
  }
- if(kind==="daily"&&!await allowed("attendance"))return answer("Yoklama yetkisi gerekli.");
+ if((kind==="daily"||kind==="attendance")&&!await allowed("attendance"))return answer("Yoklama yetkisi gerekli.");
  const window90=auditWindow(today);
  const [response,audit]=await Promise.all([kind==="search"?null:dailyDashboard(),kind==="daily"?makeupAudit(a.db,org,window90.from,window90.to):null]);
  const daily=response?.ok?await response.json():null;
  if(kind!=="search"&&daily?.date!==today)return answer("Bugünün bilgileri doğrulanamadı. Lütfen tekrar deneyin.");
+ if(kind==="attendance"){
+  if(!Array.isArray(daily.sessions)||!daily.sessions.every((x:{missingCount:number;attendanceCount:number})=>Number.isInteger(x.missingCount)&&Number.isInteger(x.attendanceCount)))return answer("Bugünün yoklamalarını doğrulayamadım.");
+  type Group={id:string;branchName:string;startTime:string;groupName:string;missingCount:number;attendanceCount:number};
+  const sessions:Group[]=daily.sessions;
+  const pending=sessions.filter(x=>x.missingCount>0);
+  const saved=sessions.filter(x=>x.attendanceCount>0&&!x.missingCount);
+  const missing=pending.reduce((sum,x)=>sum+x.missingCount,0);
+  const summary=pending.length ? "Bugünkü yoklamalar henüz tamamlanmadı. "+pending.length+" grupta "+missing+" yoklama kaydı eksik." : saved.length ? "Bugün yoklama gereken tüm grupların kayıtları tamamlandı." : "Bugün yoklama bekleyen grup veya kaydedilmiş yoklama görünmüyor.";
+  return answer(summary,pending.map(x=>({label:x.startTime+" · "+x.branchName+" · "+x.groupName+" — "+x.missingCount+" eksik",href:"/yoklama?date="+today+"&scheduleId="+encodeURIComponent(x.id)})));
+ }
  const follow=daily?.registrationFollowups;
  if(kind==="daily"){
  if(!daily.program)return answer("Bugünkü program doğrulanamadı.");
