@@ -1,3 +1,4 @@
+import {auditWindow,makeupAudit} from "@/lib/dashboard/makeup-audit";
 import { Suspense } from "react";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import { Icons } from "@/app/components/dashboard-icons";
@@ -7,6 +8,16 @@ import { redirect } from "next/navigation";
 import { assistantAccess } from "./access";
 import AssistantWorkspace from "./workspace";
 import styles from "./workspace.module.css";
+
+async function MakeupWarning({db,org}:{db:any;org:string}){
+ const w=auditWindow(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date()));
+ const a=await makeupAudit(db,org,w.from,w.to);
+ return <Link href={w.href} style={{display:"block",background:"#102e55",color:"#fff",padding:"16px 18px",borderRadius:18,textDecoration:"none",borderLeft:"5px solid #ff9943",marginBottom:12}}>
+ <span style={{fontSize:12,color:"#bfdbfe",fontWeight:700}}>TELAFİ KONTROLÜ · SON 90 GÜN</span>
+ <strong style={{display:"block",fontSize:19,margin:"7px 0"}}>{a?a.rows.length?a.rows.length+" telafi · "+a.people+" öğrenci":"Eksik yoklama bulunmadı":"Kontrol yüklenemedi"}</strong>
+ {a&&a.rows.length>0&&<span style={{display:"block",fontSize:14,marginBottom:12}}>Tamamlandı görünen bu telafiler için aynı gün yoklama kaydı yok.</span>}
+ <b style={{color:"#99e7ff"}}>Raporu incele →</b></Link>
+}
 
 export const metadata = { title: "Yapay Zekâ Asistanı" };
 
@@ -51,6 +62,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       <h1><Icons.assistant width={32} height={32}/> Sprint Yüzme Okulu Asistanı</h1>
       <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "Komut yazın, işlemi kontrol edin ve SprintOS’a kaydedin."}</p>
     </header>}
+    {(owner||profile.role==="admin")&&!portalParams.has("previewGuardian")&&<Suspense fallback={<p>Telafiler kontrol ediliyor…</p>}><MakeupWarning db={db} org={profile.organization_id}/></Suspense>}
     {owner && !portalParams.has("previewGuardian") && <Suspense fallback={<p>Ders hakları kontrol ediliyor…</p>}>
       <LessonWarnings db={db} org={profile.organization_id} />
     </Suspense>}
