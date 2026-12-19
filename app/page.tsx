@@ -1,3 +1,4 @@
+import VoiceDesk from "./yapay-zeka/voice-desk";
 import { formatDisplayDate } from "@/lib/dates/display";
 import Link from "next/link";
 import { countStartedStudents } from "@/lib/students/start-status";
@@ -922,6 +923,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </header>
 
         <div className="dashboardContent">
+          <VoiceDesk home manage={["owner","admin","branch_manager"].includes(profile.role)} reports={["owner","admin"].includes(profile.role)} />
           <section className="sprintV4Overview" aria-label="Günlük özet">
             <div><small>SPRINT YÜZME OKULU</small>
             <h1>{isCoach ? "Eğitmen paneli" : "Günlük yönetim"}</h1>
