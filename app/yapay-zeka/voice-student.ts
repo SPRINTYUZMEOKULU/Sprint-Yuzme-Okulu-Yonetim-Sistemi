@@ -42,7 +42,7 @@ import {loadPaymentCenter} from "@/app/odemeler/load-payment-center";
 import {loadStudentCenter} from "@/app/ogrenciler/load-student-center";
 import {sessionClock} from "@/lib/personnel/sessions";
 import {GET as dailyDashboard} from "@/app/api/dashboard/live/route";
-import {getAssistantInsight} from "./insight-actions";
+
 
 type Answer={text:string;rows:{label:string;href:string}[]};
 export async function voiceReport(kind:"payment"|"search"|"daily"|"ending",term:string):Promise<Answer>{
@@ -69,6 +69,16 @@ export async function voiceReport(kind:"payment"|"search"|"daily"|"ending",term:
    [{label:"Ödeme Merkezi",href:"/odemeler"}]);
  }
  if(kind==="daily"&&!await allowed("attendance"))return answer("Yoklama yetkisi gerekli.");
+ const response=kind==="search"?null:await dailyDashboard();
+ const daily=response?.ok?await response.json():null;
+ if(kind!=="search"&&daily?.date!==today)return answer("Bugünün bilgileri doğrulanamadı. Lütfen tekrar deneyin.");
+ const follow=daily?.registrationFollowups;
+ if(kind==="daily"){
+ if(!daily.program)return answer("Bugünkü program doğrulanamadı.");
+ const {slots:count,groups,students:total}=daily.program;
+ const slots=groups.map((s:{time:string;branch:string;branchId:string|null;name:string})=>({label:s.time+" · "+s.branch+" · "+s.name,href:"/yoklama?date="+today+"&time="+encodeURIComponent(s.time)+(s.branchId?"&branchId="+encodeURIComponent(s.branchId):"")}));
+ return answer("Bugün "+count+" seans, "+slots.length+" grup ve "+total+" farklı öğrenci var. "+(daily.startsAvailable && Array.isArray(follow?.beginningToday)?follow.beginningToday.length+" öğrenci ilk dersine başlıyor. ":"İlk ders listesi alınamadı. ")+(Array.isArray(follow?.endingToday)?follow.endingToday.length+" dönemin bugün bitmesi planlanıyor.":"Bitiş listesi alınamadı."),slots);
+}
  const {preparedStudents,lessonRightsIncomplete}=await loadStudentCenter(org);
  if(lessonRightsIncomplete)return answer("Öğrenci bilgileri tam olarak doğrulanamadı. Tekrar deneyin.");
  const students=preparedStudents.filter(s=>s.status==="active");
@@ -78,13 +88,14 @@ export async function voiceReport(kind:"payment"|"search"|"daily"|"ending",term:
   const hits=students.filter(s=>key(name(s)).includes(q));
   return answer(hits.length?hits.length+" aktif öğrenci bulundu. "+hits.slice(0,3).map(name).join(", ")+(hits.length>10?". İlk on sonuç gösteriliyor.":""):"Aktif öğrenci bulunamadı.",hits.slice(0,10).map(link));
  }
- const ending=students.filter(s=>s.enrollment_id&&s.end_date===today&&!startsAfterToday({...s,start_date:s.enrollment_start_date},today));
- const names=ending.map(s=>({...link(s),label:link(s).label+" · Kalan "+(s.total_remaining_lessons??"belirsiz")+(s.renewal_start_date?" · Yenileme planlı":"")}));
- if(kind==="ending")return answer(ending.length?"Telafiler dahil bugün bitişi planlanan "+ending.length+" dönem var. "+ending.map(name).join(", ")+". Kalan hakları listeden kontrol edin.":"Bugün bitişi planlanan aktif dönem yok.",names);
- const [response,starts]=await Promise.all([dailyDashboard(),getAssistantInsight("starting")]);
- const daily=await response.json();
- if(!response.ok||daily.date!==today||!daily.program)return answer("Bugünkü program doğrulanamadı. Lütfen tekrar deneyin.");
- const {slots:count,groups,students:total}=daily.program;
- const slots=groups.map((s:{time:string;branch:string;branchId:string|null;name:string})=>({label:s.time+" · "+s.branch+" · "+s.name,href:"/yoklama?date="+today+"&time="+encodeURIComponent(s.time)+(s.branchId?"&branchId="+encodeURIComponent(s.branchId):"")}));
- return answer("Bugün "+count+" seans, "+slots.length+" grup ve "+total+" farklı öğrenci var. "+("rows" in starts?starts.rows.length+" öğrenci ilk dersine başlıyor. ":"İlk ders listesi alınamadı. ")+ending.length+" dönemin bugün bitmesi planlanıyor.",slots);
+ if(!Array.isArray(follow?.endingToday))return answer("Planlanan bitişler doğrulanamadı.");
+ const ending:{studentId:string;name:string}[]=follow.endingToday;
+ const rows=ending.map(person=>{
+   const s=students.find(row=>row.id===person.studentId);
+   if(!s)return {label:person.name+" · Dönemi kontrol edin",href:"/ogrenciler/"+person.studentId};
+   return {...link(s),label:link(s).label+" · Kalan "+(s.total_remaining_lessons??"belirsiz")+
+    (s.end_date&&s.end_date!==today?" · Güncel bitiş "+s.end_date.split("-").reverse().join("."):"")+
+    (s.renewal_start_date?" · Yenileme planlı":"")};
+ });
+ return answer(ending.length?"Bugün bitişi planlanan "+ending.length+" dönem var. "+ending.map(p=>p.name).join(", ")+". Telafi ve kalan hakları kontrol edin.":"Bugün bitişi planlanan aktif dönem yok.",rows);
 }
