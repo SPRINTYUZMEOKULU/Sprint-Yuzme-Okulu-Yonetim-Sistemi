@@ -21,7 +21,19 @@ import {
   prepareBulkStudentMessage,
 } from "./bulk-actions";
 
+import {channels,mediaKeys,mediaSummary,type Choices} from "@/app/components/media";
+function MediaBadge({media}:{media:StudentListItem["media"]}){
+ const values=media?.values||{};
+ const approved=mediaKeys.filter(k=>values[k]==="yes").length;
+ const color=!media||!Object.keys(values).length?"#8a5207":approved===mediaKeys.length?"#006850":approved>0?"#164da0":"#a32936";
+ return <details style={{marginTop:5,color,fontSize:12,fontWeight:600,whiteSpace:"normal",lineHeight:1.6,overflowWrap:"anywhere"}} onClick={e=>e.stopPropagation()}>
+ <summary style={{cursor:"pointer"}}>Görsel · {media?mediaSummary(values):"Doğrulanamadı"}</summary>
+ {media&&<>{mediaKeys.map(k=><div key={k}>{channels[k]} · {values[k]==="yes"?"Evet":values[k]==="no"?"Hayır":"İzin alınmadı"}</div>)}
+ {media.date&&<div>{media.source==="guardian"?"Veli paneli":"Ön kayıt"} · {new Date(media.date).toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul"})}</div>}</>}
+ </details>
+}
 export type StudentListItem = {
+  media?:{values:Choices;date?:string;source?:string}|null;
   id: string;
   student_number?: string | null;
   birth_date?: string | null;
@@ -3184,6 +3196,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
                   <span className="studentAgeBadge" title={student.birth_date ? `Doğum tarihi: ${formatDate(student.birth_date)}` : "Doğum tarihi girilmemiş"}>
                     {ageLabel(student.birth_date)}
                   </span>
+                  <MediaBadge media={student.media}/>
                 </div>
 
                 <span
