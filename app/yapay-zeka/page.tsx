@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import { Icons } from "@/app/components/dashboard-icons";
 import Link from "next/link";
 import { assistantProviderConfigured } from "@/lib/assistant/provider";
@@ -49,6 +51,9 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       <h1><Icons.assistant width={32} height={32}/> Sprint Yüzme Okulu Asistanı</h1>
       <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "Komut yazın, işlemi kontrol edin ve SprintOS’a kaydedin."}</p>
     </header>}
+    {owner && !portalParams.has("previewGuardian") && <Suspense fallback={<p>Ders hakları kontrol ediliyor…</p>}>
+      <LessonWarnings db={db} org={profile.organization_id} />
+    </Suspense>}
     <div className={styles.grid}>
       {owner && <nav aria-label="Kurucu kontrolleri" className={styles.ownerLinks}>
         <Link href="/sistem-sagligi"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 2 21h20L12 3Zm0 6v5m0 3v1"/></svg>Bugünkü tutarsızlıkları göster</Link>
@@ -84,3 +89,46 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   </main>;
 }
 
+
+async function LessonWarnings({db,org}:{db:NonNullable<Awaited<ReturnType<typeof assistantAccess>>>["db"];org:string}) {
+  try {
+    const periods: Array<{id:string;student_id:string;start_date:string|null;total_lessons:number|null;used_lessons:number|null;students:any}> = [];
+    for(let offset=0;;offset+=500){
+      const {data,error}=await db.from("student_enrollments")
+        .select("id,student_id,group_id,start_date,planned_end_date,total_lessons,used_lessons,students!inner(first_name,last_name)")
+        .eq("organization_id",org).eq("status","active").eq("students.status","active")
+        .eq("students.organization_id",org).eq("students.is_deleted",false)
+        .order("id").range(offset,offset+499);
+      if(error||!data)throw Error();
+      periods.push(...data);
+      if(data.length<500)break;
+    }
+    if(!periods.length)return null;
+    const ctx=await loadLessonRightsContext(db,org,periods.map(e=>e.student_id));
+    const warnings=periods.flatMap(e=>{
+      const r=rightsForEnrollment(ctx,e);
+      const size=Number(e.total_lessons);
+      if(!(size>0 && r.used+r.total>size))return [];
+      const completed=ctx.compensations.filter(c=>c.student_id===e.student_id&&c.enrollment_id===e.id&&c.status==="completed");
+      const previous=completed.filter(c=>c.lesson_date&&ctx.cancellations.some(l=>l.student_id===e.student_id&&e.start_date&&l.old_value?.cancelled_lesson_date<e.start_date&&l.new_value?.compensation_date===c.lesson_date));
+      const student=Array.isArray(e.students)?e.students[0]:e.students;
+      const note=previous.length ? previous.length+" telafinin tarihi önceki dönemden bir iptal kaydıyla eşleşiyor. Dönem bağlantısını kontrol edin."
+        : completed.length && !Number(e.used_lessons) ? "Telafiler tamamlanmış ancak normal ders sayacı sıfır. Ek hakları ve yoklamayı kontrol edin."
+        : "Ek hak, iptal ve ders hareketlerini karşılaştırın.";
+      return [<div key={e.id} style={{paddingBlock:12,borderTop:"1px solid #edd5a2"}}>
+        <strong>{student?.first_name} {student?.last_name} · {size} derslik paket</strong>
+        <div>İşlenen {r.used} ({completed.length} telafi dahil) · Kalan {r.normal} normal + {r.compensation} telafi</div>
+        <div>{note}</div>
+        <Link style={{display:"inline-block",paddingBlock:10,color:"#154982"}} href={"/ogrenciler/"+e.student_id+"#ders-hareketleri"}>Ders hareketlerini incele →</Link>
+      </div>];
+    });
+    if(!warnings.length)return null;
+    return <section aria-label="Ders hakkı uyarıları" style={{background:"#fff8ec",border:"1px solid #efd197",borderRadius:16,padding:16,marginBottom:14,color:"#593809",lineHeight:1.5,overflowWrap:"anywhere"}}>
+      <strong role="status">Kontrol gerekli · {warnings.length} aktif dönemde paket toplamı aşılıyor</strong>
+      <div>Ek haklar bu farkı açıklayabilir. Bakiyeler değiştirilmedi.</div>
+      {warnings.slice(0,3)}{warnings.length>3&&<details><summary>Diğer kayıtları göster ({warnings.length-3})</summary>{warnings.slice(3)}</details>}
+    </section>;
+  } catch {
+    return <p role="status">Ders hakları kontrol edilemedi. <Link href="/kayit-yenilemeleri">Kayıt yenilemelerini açın</Link></p>;
+  }
+}
