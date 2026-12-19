@@ -1,3 +1,4 @@
+import {makeupAudit,auditTitle} from "@/lib/dashboard/makeup-audit";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import { isCollectedPayment, periodPackageBalance } from "@/lib/guardian/payment-summary";
 import { formatDisplayDate } from "@/lib/dates/display";
@@ -409,6 +410,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const label=name+" · "+sprintAgeLabel(st.birth_date);
     return {e,label,branch:branchMap.get(enrollmentBranch(e)||"")||"—",r,done:done.length,approved,reason,direct,count:inRange.length};
   });
+  const audit=await makeupAudit(supabase,organizationId,from,to,branchId);
+  const checks=(audit?.rows||[]).map(row=>{
+    const s=studentMap.get(row.student);
+    const name=s?[s.first_name,s.last_name].filter(Boolean).join(" ")+" · "+sprintAgeLabel(s.birth_date):"Öğrenci bilgisi yok";
+    return {...row,name,known:Boolean(s),pool:branchMap.get(row.branch)||"Şube belirsiz"};
+  });
   const exportSheets = [
     {name:"Yönetici özeti",rows:[
       ["Rapor aralığı",`${dateLabel(from)} – ${dateLabel(to)}`],
@@ -445,6 +452,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     {name:"Gerçekleşen dersler",rows:[["Tarih","Saat","Öğrenci","Grup","Mevcut plan eğitmeni","Yoklamadaki eğitmen","Durum","Ders notu","Kayıt durumu"],...lessonRows.map(r=>[r.date,r.time,r.name,r.group,r.planned,r.actual,r.status,r.note,r.scope])]},
     {name:"Tahsilat hareketleri",rows:[["Öğrenci","Tarih","Tutar","Durum","Yöntem","Kasa teslimi","Kayıt durumu"],...paymentRows.map(r=>[r.name,r.date,r.amount,r.status,r.method,r.handover,r.scope])]},
     {name:"Yapılacak işlemler",rows:[["Sıra","Öncelik","Kategori","İlgili kayıt","Eksik / kontrol konusu","Yapılması gereken"],...requiredActions.map((r,i)=>[i+1,r.priority,r.category,r.subject,r.detail,r.action])]},
+    ...(audit?[{name:auditTitle,rows:[["Tarih","Saat","Öğrenci / Yaş","Şube","Kontrol"],...checks.map(r=>[dateLabel(r.date),r.time||"—",r.name,r.pool,"Aynı gün yoklama yok"])]}]:[]),
     {name:"Paket ve telafi kontrolü",rows:[["Öğrenci / Şube","Paket dönemi","Paket","İşlenen","Dahil telafi","Onaylı talep (ders)","Kalan normal / telafi","Yoklama "+dateLabel(from)+" – "+dateLabel(to),"Kontrol notu"],...reviewRows.map(x=>[x.label+" · "+x.branch,dateLabel(x.e.start_date)+" – "+dateLabel(x.e.planned_end_date),Number(x.e.total_lessons),x.r.used,x.done,x.approved,x.r.normal+" / "+x.r.compensation,x.direct+" / "+x.count,x.reason])]},
     {name:"Kontrol notları",rows:[["İlgili","Kontrol notu"],...uniqueNotes.map(r=>[r.subject,r.detail])]},
     {name:"Şubeler",rows:[["Şube","Aktif öğrenci","Grup","Katılım %","Tahsilat"],...branchRows.map(r=>[r.name,r.students,r.groups,Math.round(r.attendance),r.collection])]},
@@ -471,6 +479,27 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <label><span>Şube</span><select name="branch" defaultValue={branchId}><option value="all">Tüm şubeler</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
           <button type="submit">Raporu getir</button>
         </form>
+        <section id="telafi-kontrol" style={{scrollMarginTop:205,background:"white",border:"1px solid #d5e3f1",borderRadius:18,overflow:"hidden",marginBottom:14,color:"#132e50"}}>
+          <div style={{padding:18,background:"linear-gradient(115deg,#10294f,#125694)",color:"white"}}>
+            <div style={{fontSize:12,fontWeight:700,color:"#c3e7ff"}}>{dateLabel(from)} – {dateLabel(to)} · {branchId==="all"?"Tüm şubeler":branchMap.get(branchId)}</div>
+            <strong style={{fontSize:21,display:"block",margin:"6px 0 14px"}}>Telafi ve yoklama</strong>
+            {audit?<div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6}}>
+              {[["Tamamlanan",audit.total],["Yoklama yok",checks.length],["İlgili öğrenci",audit.people]].map(([title,value],i)=><div key={title} style={{background:"#ffffff18",padding:"12px 7px",borderRadius:12,fontSize:12,overflowWrap:"anywhere"}}><b style={{display:"block",fontSize:24,color:i===1?"#ffd28b":"white"}}>{value}</b>{title}</div>)}
+            </div>:<span role="alert">Kontrol yüklenemedi. Tarih aralığını kontrol edip yeniden deneyin.</span>}
+          </div>
+          {audit&&<div style={{padding:16,fontSize:14,lineHeight:1.5}}>
+            Tüm kayıt durumları dahildir. Sistem süresi geçen telafileri otomatik tamamlayabilir. Aynı gün yoklaması bulunmayan kayıtları eğitmenle doğrulayın.
+            {checks.length?<details open={params.reportType===auditTitle} style={{marginTop:12}}>
+              <summary style={{cursor:"pointer",color:"#114e91",fontWeight:750,padding:"10px 0"}}>{checks.length} telafiyi incele</summary>
+              <div style={{maxHeight:"55vh",overflowY:"auto"}}>{checks.map(r=><div key={r.id} style={{padding:"13px 0",borderTop:"1px solid #e1eaf5",overflowWrap:"anywhere"}}>
+                <b>{r.name}</b><div>{dateLabel(r.date)} · {r.time} · {r.pool}</div>
+                <div style={{display:"flex",flexWrap:"wrap",gap:14,fontWeight:700,marginTop:6}}>
+                {r.known&&<Link href={"/ogrenciler/"+r.student}>Öğrenci kartı</Link>}
+                {r.branch&&r.time&&<Link href={"/yoklama?"+new URLSearchParams({date:r.date,branchId:r.branch,time:r.time})}>Yoklamayı aç →</Link>}</div>
+              </div>)}</div>
+            </details>:<strong style={{display:"block"}}>Bu kapsamda eksik yoklama bulunmadı.</strong>}
+          </div>}
+        </section>
         <ReportExports key={JSON.stringify([from, to, branchId, reportStatus])} sheets={exportSheets} filename={`Sprint-Yonetim-Raporu-${from}-${to}`} initialSelection={params.reportType} />
 
         <details style={{background:"white",border:"1px solid #cedeef",borderRadius:16,padding:16,overflowWrap:"anywhere",color:"#132e50"}} open={params.reportType==="Paket ve telafi kontrolü"}>
