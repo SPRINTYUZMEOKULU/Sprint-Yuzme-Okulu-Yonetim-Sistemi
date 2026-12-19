@@ -511,8 +511,10 @@ async function FocusedAssignment({ params, organizationId, date }: {
           <Link href={`/operasyon-plani?${dailyParams}`}>← Operasyon Planı</Link>
         </nav>
         <section className="opAssignmentCard">
-          <h1>Eğitmen Atamaları</h1>
-          <p>{[formatDisplayDate(date), personName].filter(Boolean).join(" · ")}</p>
+          <div className="assignmentHero">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 12-5m1 4 2 2 5-6"/></svg>
+            <div><h1>Eğitmen Atamaları</h1><p>{[formatDisplayDate(date), personName].filter(Boolean).join(" · ")}</p></div>
+          </div>
           {loadFailed ? <p role="alert">Seans veya personel listesi yüklenemedi. <Link href={assignmentUrl}>Tekrar deneyin</Link>.</p> : (
             <>
               <form className="opAssignmentFields opAssignmentDate" action="/operasyon-plani">

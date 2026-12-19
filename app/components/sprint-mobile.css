@@ -329,3 +329,18 @@ body .opAssignmentPage .opAssignmentFields button:disabled {opacity:.55}
  body .opAssignmentPage .opAssignmentDetails dd {font-size:15px}
  body .opAssignmentPage input[type=date]::-webkit-date-and-time-value,body .planFilters input[type=date]::-webkit-date-and-time-value {text-align:center;margin:0;min-height:1.3em}
 }
+
+/* Shared target sizes for the school administration screens. */
+body .branchesPage .branchCard summary,body .history details>summary{min-height:44px;box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;gap:6px;cursor:pointer}
+body .history details>summary:after{top:50%;transform:translateY(-50%)}
+body .branchesPage .branchCard summary{color:#124d94;font-weight:700}
+body .branchesPage .branchCard summary:before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 3px 3px}
+body .branchesPage .branchCard details[open]>summary:before{transform:rotate(225deg);margin-top:6px}
+body .branchesPage .branchActions :is(button,a),body .branchesPage .branchCardTop button,body .branchListCard button,body .sprintSchedule :is(input:not([type=checkbox]),select,button){min-height:44px;box-sizing:border-box}
+body .sprintSchedule :is(input,select,form,section,article,div,label){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+body .sprintSchedule :is(button,a){touch-action:manipulation}
+body .dailyWorkspace .planTitle h1 svg{color:#b4e6ff}
+@media(max-width:760px){
+ body .sprintSchedule :is(input:not([type=checkbox]),select){width:100%;font-size:16px!important}
+ body .sprintSchedule :is(button,a){font-size:14px!important}
+}

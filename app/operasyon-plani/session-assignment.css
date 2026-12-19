@@ -54,3 +54,20 @@
 @media (max-width: 600px) {
   .opAssignmentRoster li { grid-template-columns: minmax(0, 1fr); }
 }
+
+body .opAssignmentPage nav a {min-height:44px;display:inline-flex;align-items:center;text-decoration:none;font-size:14px;font-weight:700;gap:8px}
+body .opAssignmentPage nav{gap:4px 18px;margin-bottom:8px}
+body .opAssignmentPage .assignmentHero{display:flex;align-items:center;gap:13px;background:linear-gradient(115deg,#0b2751,#105593);color:white;border-left:5px solid #ff922c;padding:19px 20px;border-radius:16px;overflow-wrap:anywhere}
+body .opAssignmentPage .assignmentHero svg{flex:none;color:#a9e2ff}
+body .opAssignmentPage .assignmentHero h1{color:white;font-size:clamp(20px,3vw,25px);line-height:1.24;margin:0}
+body .opAssignmentPage .assignmentHero p{color:#deeeff;font-size:14px;margin:5px 0 0}
+body .opAssignmentPage .opAssignmentFields button {min-height:46px;padding:10px 16px}
+body .opAssignmentPage .opAssignmentFields .opSessionChoices label:focus-within{outline:2px solid #125fc0;outline-offset:2px}
+@media(min-width:821px){
+ body .opAssignmentPage .opAssignmentFields .opSessionChoices{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+ body .opAssignmentPage .assignmentHero{padding:16px 12px;gap:10px}
+ body .opAssignmentPage nav{margin:0 0 4px}
+ body .opAssignmentPage .opAssignmentFields input[type=date]{min-width:0;max-width:100%}
+}

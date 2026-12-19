@@ -553,7 +553,7 @@ export default async function DersProgramiPage({
 
   if (!organizationId) {
     return (
-      <main style={pageStyle}>
+      <main className="sprintSchedule" style={pageStyle}>
         <div
           style={containerStyle}
         >
@@ -644,6 +644,7 @@ export default async function DersProgramiPage({
       .select(
         "id,first_name,last_name,preferred_days"
       )
+      .eq("status", "active")
       .eq(
         "organization_id",
         organizationId
@@ -707,7 +708,7 @@ export default async function DersProgramiPage({
 
   if (loadError) {
     return (
-      <main style={pageStyle}>
+      <main className="sprintSchedule" style={pageStyle}>
         <div
           style={containerStyle}
         >
@@ -852,7 +853,7 @@ export default async function DersProgramiPage({
   );
 
   return (
-    <main style={pageStyle}>
+    <main className="sprintSchedule" style={pageStyle}>
       <div
         style={containerStyle}
       >
@@ -1555,7 +1556,7 @@ function SummaryCard({
 const pageStyle: React.CSSProperties =
   {
     minHeight: "100vh",
-    padding: 28,
+    padding: "clamp(12px, 2vw, 28px)",
     background:
       "linear-gradient(180deg,#f5f8fc 0%,#eef3f9 100%)",
     color: "#13233f",
@@ -1582,7 +1583,7 @@ const headerStyle: React.CSSProperties =
 const eyebrowStyle: React.CSSProperties =
   {
     color: "#1769e8",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 900,
     letterSpacing: 1.3,
   };
@@ -1590,7 +1591,7 @@ const eyebrowStyle: React.CSSProperties =
 const titleStyle: React.CSSProperties =
   {
     margin: "7px 0 0",
-    fontSize: 34,
+    fontSize: "clamp(24px, 4vw, 32px)",
   };
 
 const subtitleStyle: React.CSSProperties =
@@ -1635,7 +1636,7 @@ const summaryGridStyle: React.CSSProperties =
   {
     display: "grid",
     gridTemplateColumns:
-      "repeat(auto-fit,minmax(160px,1fr))",
+      "repeat(auto-fit,minmax(min(130px,100%),1fr))",
     gap: 10,
     marginBottom: 16,
   };
@@ -1653,7 +1654,7 @@ const summaryTitleStyle: React.CSSProperties =
   {
     display: "block",
     color: "#64748b",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 750,
   };
 
@@ -1670,7 +1671,7 @@ const createCardStyle: React.CSSProperties =
     border:
       "1px solid #dfe7f1",
     borderRadius: 20,
-    padding: 22,
+    padding: "clamp(12px, 2vw, 22px)",
     marginBottom: 16,
     boxShadow:
       "0 8px 25px rgba(15,23,42,.04)",
@@ -1701,7 +1702,7 @@ const sectionHeaderStyle: React.CSSProperties =
 const smallBlueStyle: React.CSSProperties =
   {
     color: "#1769e8",
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: 900,
     letterSpacing: 1,
   };
@@ -1768,7 +1769,7 @@ const filterButtonStyle: React.CSSProperties =
     borderRadius: 7,
     textDecoration: "none",
     color: "#64748b",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 850,
     whiteSpace: "nowrap",
   };
@@ -1800,7 +1801,7 @@ const weekGridStyle: React.CSSProperties =
   {
     display: "grid",
     gridTemplateColumns:
-      "repeat(auto-fit,minmax(190px,1fr))",
+      "repeat(auto-fit,minmax(min(210px,100%),1fr))",
     gap: 10,
     alignItems: "start",
   };
@@ -1826,13 +1827,13 @@ const dayHeaderStyle: React.CSSProperties =
     padding: "2px 3px 8px",
     borderBottom:
       "1px solid #e4eaf3",
-    fontSize: 11,
+    fontSize: 12,
   };
 
 const noLessonStyle: React.CSSProperties =
   {
     color: "#94a3b8",
-    fontSize: 11,
+    fontSize: 12,
     textAlign: "center",
     padding: 20,
   };
@@ -1865,13 +1866,13 @@ const lessonMetaStyle: React.CSSProperties =
   {
     marginTop: 4,
     color: "#64748b",
-    fontSize: 10,
+    fontSize: 12,
   };
 
 const coachStyle: React.CSSProperties =
   {
     marginTop: 7,
-    fontSize: 10,
+    fontSize: 12,
     color: "#475569",
   };
 
@@ -1883,7 +1884,7 @@ const typeBadgeStyle: React.CSSProperties =
     borderRadius: 6,
     background: "#eef5ff",
     color: "#1769e8",
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: 800,
   };
 
@@ -1897,24 +1898,24 @@ const lessonActionsStyle: React.CSSProperties =
 
 const detailButtonStyle: React.CSSProperties =
   {
-    padding: "6px 8px",
+    display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, boxSizing:"border-box", padding: "8px 10px",
     borderRadius: 7,
     background: "#1769e8",
     color: "#fff",
     textDecoration: "none",
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: 800,
   };
 
 const disableButtonStyle: React.CSSProperties =
   {
-    padding: "6px 8px",
+    display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, boxSizing:"border-box", padding: "8px 10px",
     borderRadius: 7,
     border:
       "1px solid #fecaca",
     background: "#fff1f2",
     color: "#dc2626",
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: 800,
     cursor: "pointer",
   };
@@ -1941,6 +1942,7 @@ const passiveGridStyle: React.CSSProperties =
 
 const passiveItemStyle: React.CSSProperties =
   {
+    flexWrap: "wrap",
     display: "flex",
     alignItems: "center",
     justifyContent:
@@ -1963,12 +1965,13 @@ const passiveMetaStyle: React.CSSProperties =
 
 const activateButtonStyle: React.CSSProperties =
   {
+    minHeight:44,
     border: 0,
     borderRadius: 8,
     padding: "8px 10px",
     background: "#dcfce7",
     color: "#166534",
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: 850,
     cursor: "pointer",
   };

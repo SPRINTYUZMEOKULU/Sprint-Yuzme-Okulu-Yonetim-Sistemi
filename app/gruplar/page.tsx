@@ -318,8 +318,7 @@ export default async function GroupsPage({
   const students = (studentsResult.data || []) as StudentItem[];
   const visibleStudents = students.filter(
     (student) =>
-      String(student.status || "active").toLocaleLowerCase("tr-TR") !==
-      "passive"
+      student.status === "active"
   );
   const staffAssignments =
     (staffAssignmentsResult.data || []) as StaffAssignmentItem[];

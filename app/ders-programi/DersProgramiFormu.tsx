@@ -904,7 +904,7 @@ function Field({
 const formGridStyle: CSSProperties = {
   display: "grid",
   gridTemplateColumns:
-    "repeat(auto-fit,minmax(190px,1fr))",
+    "repeat(auto-fit,minmax(min(190px,100%),1fr))",
   gap: 10,
 };
 
@@ -915,7 +915,7 @@ const fieldStyle: CSSProperties = {
 };
 
 const fieldLabelStyle: CSSProperties = {
-  fontSize: 10,
+  fontSize: 12,
   fontWeight: 900,
   color: "#64748b",
   textTransform: "uppercase",
@@ -962,7 +962,7 @@ const daysTitleStyle: CSSProperties = {
 const daysDescriptionStyle: CSSProperties = {
   marginTop: 4,
   color: "#64748b",
-  fontSize: 11,
+  fontSize: 12,
   lineHeight: 1.45,
 };
 
@@ -973,8 +973,8 @@ const refreshDaysButtonStyle: CSSProperties =
     borderRadius: 9,
     background: "#ffffff",
     color: "#1769e8",
-    padding: "8px 11px",
-    fontSize: 10,
+    minHeight:44, padding: "8px 11px",
+    fontSize: 12,
     fontWeight: 850,
     cursor: "pointer",
   };
@@ -982,7 +982,7 @@ const refreshDaysButtonStyle: CSSProperties =
 const daysGridStyle: CSSProperties = {
   display: "grid",
   gridTemplateColumns:
-    "repeat(auto-fit,minmax(145px,1fr))",
+    "repeat(auto-fit,minmax(min(145px,100%),1fr))",
   gap: 8,
 };
 
@@ -1011,7 +1011,7 @@ const legendStyle: CSSProperties = {
   gap: 14,
   flexWrap: "wrap",
   color: "#64748b",
-  fontSize: 9,
+  fontSize: 12,
 };
 
 const selectedSummaryStyle: CSSProperties =
@@ -1023,7 +1023,7 @@ const selectedSummaryStyle: CSSProperties =
     border:
       "1px solid #dbeafe",
     color: "#1769e8",
-    fontSize: 10,
+    fontSize: 12,
   };
 
 const submitButtonStyle: CSSProperties = {
