@@ -312,6 +312,7 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
                     <strong>{person.name}</strong><b>Yenilemeyi aç <Icons.arrow /></b>
                   </Link>
                 ))}
+                <Link href="/kayit-yenilemeleri?filter=ending-today">Bugünkü bitişleri aç →</Link>
                 <Link href="/kayit-yenilemeleri">Tüm yenilemeler</Link>
               </details>
             )}
