@@ -11,7 +11,7 @@ import {
   type SprintMessageKey,
   type SprintMessageTemplate,
 } from "@/lib/messaging/sprint-message-catalog";
-import { readyAudience, readyText, brokenMessage } from "@/lib/messaging/ready-recipient";
+import { readyAudience, addressedMessage, participant, guardianName, brokenMessage } from "@/lib/messaging/ready-recipient";
 import { currentRecipient, navigateWhatsapp } from "@/lib/messaging/current-recipient";
 import { guardianBulletinNumbers, addGiftLessons } from "./actions";
 import styles from "./page.module.css";
@@ -19,11 +19,11 @@ import styles from "./page.module.css";
 type Branch = { id:string; name:string; is_active:boolean };
 type Group = { id:string; name:string; branch_id:string; course_type?:string|null; is_active:boolean };
 type Schedule = { id:string; group_id:string; branch_id:string; weekday:number; start_time:string; end_time:string; is_active:boolean };
-type Student = { id:string; first_name:string; last_name:string; phone?:string|null; guardian_phone?:string|null; branch_id?:string|null; preferred_group_id?:string|null; status:string };
+type Student = { guardian_name?:string|null; id:string; first_name:string; last_name:string; phone?:string|null; guardian_phone?:string|null; branch_id?:string|null; preferred_group_id?:string|null; status:string };
 type Membership = { student_id:string; group_id:string; is_active:boolean };
 type AttendancePlan = { student_id:string; group_id?:string|null; selected_weekdays?:number[]|null; is_active:boolean };
 type Props = { verified?:Record<string,string>|null; allowBulletins?:boolean; assistantUserId?: string; editableTemplates: EditableTemplate[] | null; compensationDates: Record<string, Record<string, string | null>>; templates?:SprintMessageTemplate[]; branches:Branch[]; groups:Group[]; schedules:Schedule[]; students:Student[]; memberships:Membership[]; attendancePlans:AttendancePlan[]; whatsappApiReady?:boolean };
-type QueueItem = { bulletin?:boolean; interactionId?:string; portalDeliveryId?:string; templateKey?:string; templateTitle?:string; studentId:string; studentName:string; phone:string; message:string; status:"waiting"|"opened"|"sent"|"error" };
+type QueueItem = { copies?:QueueItem[]; draft?:string; bulletin?:boolean; interactionId?:string; portalDeliveryId?:string; templateKey?:string; templateTitle?:string; studentId:string; studentName:string; phone:string; message:string; status:"waiting"|"opened"|"sent"|"error" };
 
 const STATUS_LABELS:Record<string,string>={sent:"Gönderildi",confirmed:"Gönderim onaylandı",opened:"WhatsApp açıldı · Onay bekliyor",failed:"Gönderilemedi",prepared:"Hazırlandı"};
 const CATEGORY_LABELS:Record<string,string>={registration:"Kayıt ve yenileme",lesson:"Ders ve katılım",payment:"Ödeme ve banka",operation:"Program ve duyurular",gift:"Hediye ders",general:"Genel iletişim"};
@@ -54,7 +54,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   ];
   function applyGuide(i:number){
     setTemplateKey("general");setFieldValues({});setMediaUrl("");setPreviewId("");setPortalResult("");setApiResult("");
-    setMessage("Değerli Velimiz,\n\n"+guides[i][1]+"\n\n*SPRİNT YÜZME OKULU*");
+    setMessage(guides[i][1]+"\n\n*SPRİNT YÜZME OKULU*");
   }
   const [tab,setTab] = useState<"compose"|"templates"|"media"|"history"|"gift">("compose");
   const [templateSearch,setTemplateSearch]=useState("");
@@ -128,8 +128,8 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
       if(restored.length!==saved.queue.length){sessionStorage.removeItem(queueStorageKey);return;}
       queueRef.current=restored;
       updateQueue(restored);
-      if(restored[0]?.bulletin){setBulletin(true);setTemplateKey("general");setMessage(restored[0].message);}
-      setSelected(restored.map((q:QueueItem)=>q.studentId));
+      if(restored[0]?.bulletin){setBulletin(true);setTemplateKey("general");setMessage(restored[0].draft||restored[0].message);}
+      setSelected(restored.flatMap((q:QueueItem)=>(q.copies||[q]).map(c=>c.studentId)));
     }catch{ /* Ignore an unavailable or invalid saved queue. */ }
   },[students]);
   const deliveryDraft = useRef<{ key: string; id: string } | null>(null);
@@ -224,14 +224,35 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
     return true;
   }
   function composeFor(student?: Student) {
-    if(bulletin)return message.trim();
-    return readyText(renderSprintMessage(message, variablesFor(student)), readyAudience(student));
+    const raw=bulletin?message.trim():renderSprintMessage(message,variablesFor(student));
+    return student?addressedMessage(raw,student):raw;
+  }
+  function family(s:Student){
+    const phone=verified?.[s.id];
+    if(!phone)return [s];
+    const same=activeStudents.filter(x=>verified?.[x.id]===phone);
+    return same.length>1&&guardianName(s)&&same.every(x=>guardianName(x)===guardianName(s))?same:[s];
+  }
+  function combined(group:Student[]){
+    const first=group[0];
+    if(group.length===1)return composeFor(first);
+    const raw=group.map(s=>bulletin?message.trim():renderSprintMessage(message,variablesFor(s)));
+    if(raw.every(v=>v===raw[0])&&!message.includes("{ogrenci_adi}"))return addressedMessage(raw[0],first,"Veli",group.map(participant));
+    return group.map((s,i)=>i?composeFor(s).replace(/^Sayın Velimiz[^\n]*\n*/m,""):composeFor(s)).join("\n\n────────\n\n");
+  }
+  const recipients=activeStudents.filter(s=>family(s)[0]?.id===s.id);
+  function hasConflict(){
+    return bulletin&&recipients.length!==new Set(activeStudents.map(s=>verified?.[s.id])).size;
+  }
+  function checkFamily(){
+    if(hasConflict()){window.alert("Aynı numarada farklı veya eksik veli adları var. Kayıtları ayrı ayrı seçin.");return false;}
+    return true;
   }
   const [previewId, setPreviewId] = useState("");
-  const previewStudent = activeStudents.find(s => s.id === previewId) || activeStudents[0];
-  const preview = composeFor(previewStudent);
-  const sendableCount = bulletin?new Set(activeStudents.map(s=>verified?.[s.id])).size:activeStudents.filter(s=>cleanPhone(s.guardian_phone)||cleanPhone(s.phone)).length;
-  const missingPhoneCount = bulletin?0:Math.max(0,activeStudents.length-sendableCount);
+  const previewStudent = recipients.find(s => s.id === previewId) || recipients[0];
+  const preview = previewStudent?combined(family(previewStudent)):composeFor();
+  const sendableCount = recipients.filter(s=>cleanPhone(s.guardian_phone)||cleanPhone(s.phone)).length;
+  const missingPhoneCount = Math.max(0,recipients.length-sendableCount);
 
   function chooseTemplate(key:SprintMessageKey){
     const t=templates.find(x=>x.key===key); if(!t)return;
@@ -288,7 +309,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   }
 
   function buildQueue(){
-    if(!validateMessage())return;
+    if(!validateMessage()||!checkFamily())return;
     if(bulletin&&!window.confirm(sendableCount+" farklı veli numarası için kuyruk hazırlansın mı? Mesajlar WhatsApp’ta tek tek gönderilir."))return;
     const previous=queueRef.current;
     if(previous.length){
@@ -299,7 +320,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
       return;
     }
     const { deliveryId } = portalPayload();
-    const prepared:QueueItem[] = activeStudents.map(s=>({
+    const individual:QueueItem[] = activeStudents.map(s=>({
       bulletin, portalDeliveryId:deliveryId, interactionId:crypto.randomUUID(), templateKey, templateTitle:templates.find(t=>t.key===templateKey)?.title,
       studentId:s.id,
       studentName:studentName(s),
@@ -307,6 +328,11 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
       message:composeFor(s) + (mediaUrl?`\n\n📎 Görsel / Afiş: ${mediaUrl}`:""),
       status:"waiting" as const,
     })).filter(x=>Boolean(x.phone));
+    const prepared:QueueItem[]=recipients.flatMap(s=>{
+      const group=family(s),copies=individual.filter(q=>group.some(x=>x.id===q.studentId));
+      if(!copies.length)return [];
+      return [{...copies[0],draft:bulletin?message:undefined,...(copies.length>1?{copies,studentName:group.map(participant).join(" ve "),message:combined(group)+(mediaUrl?"\n\n📎 Görsel / Afiş: "+mediaUrl:"")}:{})}];
+    });
     if(!prepared.length){ window.alert("Seçili kursiyerlerde WhatsApp için geçerli telefon numarası bulunamadı."); return; }
     const unique=new Set<string>();
     const nonDuplicate=prepared.filter(q=>{const key=bulletin?q.phone:q.studentId+":"+q.phone+":"+q.message;if(unique.has(key))return false;unique.add(key);return true;});
@@ -314,6 +340,13 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   }
 
   async function recordQueueEvent(item:QueueItem,event:"opened"|"confirmed"){
+    if(item.copies?.length){
+      const results=await Promise.all(item.copies.map(copy=>recordSingle(copy,event)));
+      return results.some(Boolean);
+    }
+    return recordSingle(item,event);
+  }
+  async function recordSingle(item:QueueItem,event:"opened"|"confirmed"){
     const response=await fetch("/api/whatsapp-interactions",{
       method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
       body:JSON.stringify({studentId:item.studentId,recipient:item.phone,message:item.message,
@@ -351,9 +384,10 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
         setQueue(next);
       }
       if(index<0)return;
-      if(next[index].bulletin){
-        const id=next[index].studentId;
-        if((await guardianBulletinNumbers([id]))[id]!==next[index].phone)throw Error("Veli izni veya numara değişti. WhatsApp açılmadı. Listeyi yenileyin.");
+      if(next[index].bulletin||next[index].copies){
+        const ids=(next[index].copies||[next[index]]).map(q=>q.studentId);
+        const current=await guardianBulletinNumbers(ids);
+        if(ids.some(id=>current[id]!==next[index].phone))throw Error("Veli izni veya numara değişti. WhatsApp açılmadı. Listeyi yenileyin.");
       }
       const item={...next[index],phone:await currentRecipient(next[index].studentId,next[index].phone)};
       if (item.phone !== cleanPhone(next[index].phone)) throw new Error("Alıcı telefonu değişti. Sayfayı yenileyip mesajı yeniden hazırlayın.");
@@ -408,7 +442,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   const sentCount=queue.filter(q=>q.status==="sent").length;
   const queueComplete=queue.length>0 && sentCount===queue.length;
 
-  const direct=whatsappApiReady&&!bulletin;
+  const direct=whatsappApiReady&&!bulletin&&recipients.length===activeStudents.length;
   return <section className={styles.workspace}>
     {allowBulletins&&<section className={styles.card} style={{marginBottom:14,borderTop:"4px solid #008568"}}>
       <div className={styles.cardHead}><div><h2>Veli duyuruları</h2></div>
@@ -469,6 +503,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
               }}>Taslağı düzenleyiciye al</button>}
           </p>}</>}
           <label className={styles.editorLabel} htmlFor="ready-message-body">Mesaj metni <small>{message.length} karakter</small></label>
+          <p className={styles.note} aria-live="polite">{previewStudent?"Otomatik hitap · "+(preview.split("\n").find(line=>line.startsWith("Sayın ")||line==="Merhaba,")||"Merhaba,"):"Alıcı seçtiğinizde hitap ve isim otomatik eklenir."}</p>
           <textarea disabled={bulletin&&!!queue.length} id="ready-message-body" className={styles.textarea} value={message} onChange={e=>{setMessage(e.target.value);setQueue([]);}} rows={13}/>
           {missingDates.length > 0 && <p className={styles.error} role="status">
             Planlanan telafi tarihi bulunamadı: {missingDates.slice(0, 5).map(studentName).join(", ")}
@@ -497,11 +532,11 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
       </div>
 
       <aside className={styles.previewCol}>
-        <div className={styles.previewTitle}><span>WhatsApp önizlemesi</span><strong>{activeIds.length} alıcı</strong></div>
+        <div className={styles.previewTitle}><span>WhatsApp önizlemesi</span><strong>{sendableCount} alıcı</strong></div>
         {previewStudent && <label style={{display:"grid",gap:6,marginBottom:12}}>
           Hitap önizlemesi
           <select style={{width:"100%",minWidth:0,padding:8,borderRadius:8}} value={previewStudent.id} onChange={e=>setPreviewId(e.target.value)}>
-            {activeStudents.map(s=><option key={s.id} value={s.id}>{studentName(s)} · {readyAudience(s)} · {cleanPhone(s.guardian_phone)||cleanPhone(s.phone)||"Telefon yok"}</option>)}
+            {recipients.map(s=><option key={s.id} value={s.id}>{family(s).map(studentName).join(" ve ")} · {readyAudience(s)} · {cleanPhone(s.guardian_phone)||cleanPhone(s.phone)||"Telefon yok"}</option>)}
           </select>
         </label>}
         {brokenMessage(preview) && <div role="alert" className={styles.error}>Bozuk karakteri (�) gönderimden önce düzeltin.</div>}
@@ -512,13 +547,14 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
             <div className={styles.bubble}>{preview.split("\n").map((line,i)=><span key={i}>{line||" "}</span>)}<small>Şimdi ✓✓</small></div>
           </div>
         </div>
+        {hasConflict()&&<p role="alert">Aynı numarada farklı veya eksik veli adları var. Ayrı seçim yapın.</p>}
         <div className={styles.sendBox}><div><b>{direct?"WhatsApp Business API hazır":"Manuel gönderim kuyruğu hazır"}</b><small>{sendableCount} gönderilebilir · {missingPhoneCount} telefon eksik</small></div></div>
         <button className={styles.primary} disabled={portalSending || !activeStudents.length || (bulletin&&!!queue.length)} onClick={sendToPortal}>
           {portalSending ? "Uygulamaya gönderiliyor…" : "Uygulamadan Gönder"}
         </button>
         {portalResult && <p className={styles.note} role="status">{portalResult}</p>}
         <p className={styles.note}>WhatsApp açıldığında ilgili öğrenci için portal kopyası da gönderilir. WhatsApp’ta gönderdiğinizi ayrıca onaylayın.</p>
-        {direct ? <button className={styles.whatsapp} disabled={apiSending||!sendableCount} onClick={sendViaApi}>{apiSending?"Toplu gönderiliyor…":`${sendableCount} Kişiye Toplu Gönder`}</button> : <button className={styles.whatsapp} onClick={buildQueue} disabled={queue.length>0||!sendableCount}>{sendableCount} Kişilik WhatsApp Kuyruğu Oluştur</button>}
+        {direct ? <button className={styles.whatsapp} disabled={apiSending||!sendableCount} onClick={sendViaApi}>{apiSending?"Toplu gönderiliyor…":`${sendableCount} Kişiye Toplu Gönder`}</button> : <button className={styles.whatsapp} onClick={buildQueue} disabled={queue.length>0||!sendableCount||hasConflict()}>{sendableCount} Kişilik WhatsApp Kuyruğu Oluştur</button>}
         {apiResult&&<div className={apiResult.includes("başarısız")?styles.error:styles.success}>{apiResult}</div>}
         <p className={styles.note}>{direct?"API aktif olduğunda gönderim sunucu üzerinden yapılır. Meta'nın müşteri hizmeti penceresi ve onaylı şablon kuralları yine geçerlidir.":"Gerçek tek-tuş toplu gönderim için Meta WhatsApp Business Cloud API telefon numarası ve erişim anahtarı Vercel ortam değişkenlerine bağlanmalıdır. API hazır olana kadar güvenli gönderim kuyruğu kullanılabilir."}</p>
       </aside>
