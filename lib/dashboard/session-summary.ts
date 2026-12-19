@@ -12,7 +12,7 @@ type GroupSummary = {
 
 // A dashboard card opens a branch/time slot. Groups remain separate attendance
 // records inside that slot; this function only combines the read-only summary.
-export function summarizeSessionSlots(rows: GroupSummary[]) {
+export function summarizeSessionSlots(rows: GroupSummary[], includeEmpty = false) {
   const slots = new Map<string, GroupSummary[]>();
   for (const row of rows) {
     const key = JSON.stringify([row.branchId, row.startTime]);
@@ -54,5 +54,19 @@ export function summarizeSessionSlots(rows: GroupSummary[]) {
       },
       notes: [...notes.values()], notesAvailable: groups.every((group) => group.notesAvailable),
     };
-  }).filter((slot) => slot.studentCount > 0 || slot.cancellation.studentIds.length > 0);
+  }).filter((slot) => includeEmpty || slot.studentCount > 0 || slot.cancellation.studentIds.length > 0);
+}
+
+export function dailyProgram(rows: GroupSummary[]) {
+  const sessions = summarizeSessionSlots(rows, true);
+  const active = sessions.filter(slot => !slot.cancelled);
+  const students = new Set<string>();
+  for (const row of rows) {
+    for (const student of row.studentStates) {
+      if (!row.cancellation?.studentIds.includes(student.id)) students.add(student.id);
+    }
+  }
+  const groups = active.flatMap(slot => slot.groups.filter(group => !group.cancelled)
+    .map(group => ({branchId:slot.branchId,branch:slot.branchName,time:slot.startTime,name:group.groupName})));
+  return { sessions, program: { slots:active.length, groups, students:students.size } };
 }
