@@ -1,17 +1,17 @@
 "use client";
 import Link from "next/link";
 import {useState} from "react";
-export type Item={key:string;student:string;name:string;number:string;age:string;pool:string;active:boolean;kind:number;date?:string;flag?:boolean;late?:boolean;title:string;note:string;href?:string};
+export type Item={key:string;student:string;name:string;number:string;age:string;pool:string;active:boolean;kind:number;date?:string;flag?:boolean;pending?:boolean;adult?:boolean;late?:boolean;title:string;note:string;href?:string};
 const labels=["Telafi","Eski onay","Veli erişimi","Paket ve dönem"];
-const filters=[["Tüm kayıtlar","İptal ve yeni tarih","Aktif öğrenciler","Pasif öğrenciler","Dönem bitişinden sonra","Seans eksik"],["Tüm kayıtlar","Aktif öğrenciler","Pasif öğrenciler"],["Tüm kayıtlar","Başlangıç bekliyor","Başlangıç beklemiyor","Veli bağlantısı yok","Giriş hesabı yok"],["Tüm kayıtlar"]];
+const filters=[["Tüm kayıtlar","İptal ve yeni tarih","Aktif öğrenciler","Pasif öğrenciler","Dönem bitişinden sonra","Seans eksik","Planlı · Yoklama bekliyor"],["Tüm kayıtlar","Aktif öğrenciler","Pasif öğrenciler"],["Tüm kayıtlar","Başlangıç bekliyor","Başlangıç beklemiyor","Veli bağlantısı yok","Giriş hesabı yok","Yetişkin"],["Tüm kayıtlar"]];
 export default function Review({items,from,to,report}:{items:Item[];from:string;to:string;report:string}){
  const [k,setK]=useState(0),[term,setTerm]=useState(""),[f,setF]=useState(0);
  const groups=labels.map((_,i)=>items.filter(r=>r.kind===i));
  const rows=groups[k].filter(r=>{
- const ok=!f||(k===0?[true,r.flag,r.active,!r.active,r.late,!r.href][f]:k===1?f===1?r.active:!r.active:[true,r.flag,!r.flag,r.title===filters[k][f],r.title===filters[k][f]][f]);
+ const ok=!f||(k===0?[true,r.flag,r.active,!r.active,r.late,!r.href,r.pending][f]:k===1?f===1?r.active:!r.active:[true,r.flag,!r.flag,r.title===filters[k][f],r.title===filters[k][f],r.adult][f]);
  return ok&&[r.name,r.number,r.pool,r.title,r.note,r.date].join(" ").toLocaleLowerCase("tr-TR").includes(term.trim().toLocaleLowerCase("tr-TR"));
- }).sort((a,b)=>Number(!!b.flag)-Number(!!a.flag)||(b.date||"").localeCompare(a.date||"")||a.name.localeCompare(b.name,"tr"));
- const hints=[from+" – "+to+" · Aynı gün yoklaması bulunmayan tamamlanmış telafiler. İptal ve yeni tarih eşleşmelerini eğitmenle doğrulayın.","Tüm tarihler · Bağlı planı olmayan onaylar. Tarihler talep gününü gösterir.","Aktif öğrenciler · Yeni hesap açmadan önce veli kimliğini doğrulayın.","Aktif öğrenciler · Eksik plan tek başına borç göstermez."];
+ }).sort((a,b)=>Number(!!b.pending)-Number(!!a.pending)||Number(!!b.flag)-Number(!!a.flag)||(b.date||"").localeCompare(a.date||"")||a.name.localeCompare(b.name,"tr"));
+ const hints=[from+" – "+to+" · Seansla eşleşen yoklaması olmayan telafiler. İptal ve yeni tarih eşleşmelerini eğitmenle doğrulayın.","Tüm tarihler · Bağlı planı olmayan onaylar. Tarihler talep gününü gösterir.","Aktif öğrenciler · Yeni hesap açmadan önce veli kimliğini doğrulayın.","Aktif öğrenciler · Eksik plan tek başına borç göstermez."];
  return <main className="reviewOS"><header><Link href="/ayarlar/sistem-kontrolu">← Sistem kontrolü</Link><h1>İnceleme merkezi</h1><div>Bu ekran ders hakkını veya bakiyeyi değiştirmez.</div></header>
  <nav>{labels.map((l,i)=><button key={l} aria-pressed={i===k} onClick={()=>{setK(i);setTerm("");setF(0)}}><b>{groups[i].length}</b>{l}</button>)}</nav>
  <div className="tools"><input aria-label="Listede ara" type="search" placeholder="Ad, öğrenci no, şube veya tarih" value={term} onChange={e=>setTerm(e.target.value)}/><select aria-label="Durum" value={f} onChange={e=>setF(Number(e.target.value))}>{filters[k].map((l,i)=><option key={l} value={i}>{l}</option>)}</select></div>

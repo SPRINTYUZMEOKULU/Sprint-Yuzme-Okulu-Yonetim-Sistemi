@@ -32,7 +32,7 @@ async function MakeupWarning({db,org}:{db:any;org:string}){
  return <Link href={w.href} style={{display:"block",background:"#102e55",color:"#fff",padding:"16px 18px",borderRadius:18,textDecoration:"none",borderLeft:"5px solid #ff9943",marginBottom:12}}>
  <span style={{fontSize:12,color:"#bfdbfe",fontWeight:700}}>TELAFİ KONTROLÜ · SON 90 GÜN</span>
  <strong style={{display:"block",fontSize:19,margin:"7px 0"}}>{a?a.rows.length?a.rows.length+" telafi · "+a.people+" öğrenci":"Eksik yoklama bulunmadı":"Kontrol yüklenemedi"}</strong>
- {a&&a.rows.length>0&&<span style={{display:"block",fontSize:14,marginBottom:12}}>Tamamlandı görünen bu telafiler için aynı gün yoklama kaydı yok.</span>}
+ {a&&a.rows.length>0&&<span style={{display:"block",fontSize:14,marginBottom:12}}>{a.pending} telafi hâlâ planlı · {a.rows.length-a.pending} tamamlandı görünüyor. Seansla eşleşen yoklama bulunamadı.</span>}
  <b style={{color:"#99e7ff"}}>Raporu incele →</b></Link>
 }
 

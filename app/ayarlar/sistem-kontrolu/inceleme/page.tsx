@@ -54,17 +54,20 @@ async function load(org:string){
  for(const r of audit.rows){
   const p=byPeriod.get(r.period);
   const finish=p?.student_id===r.student?p.planned_end_date:null;
-  items.push({...person(r.student,r.branch),key:r.id,kind:0,date:r.date,flag:pairs.has(r.id),late:Boolean(finish&&r.date>finish),title:fmt(r.date)+" · "+(r.time||"Saat belirsiz"),note:(pairs.get(r.id)||(r.linked?"Talebe bağlı":"Talep bağlantısı yok"))+(finish?" · Dönem bitişi "+fmt(finish):""),href:r.time&&r.branch?"/yoklama?"+new URLSearchParams({branchId:r.branch,date:r.date,time:r.time}):""});
+  items.push({...person(r.student,r.branch),key:r.id,kind:0,date:r.date,flag:pairs.has(r.id),pending:r.pending,late:Boolean(finish&&r.date>finish),title:fmt(r.date)+" · "+(r.time||"Saat belirsiz"),note:(r.pending?"Planlı · Yoklama bekliyor · ":"Tamamlandı · ")+(pairs.get(r.id)||(r.linked?"Talebe bağlı":"Talep bağlantısı yok"))+(finish?" · Dönem bitişi "+fmt(finish):""),href:r.time&&r.branch?"/yoklama?"+new URLSearchParams({branchId:r.branch,date:r.date,time:r.time}):""});
  }
  for(const r of requests)if(!linked.has(r.id)){
   const d=r.requested_at?new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date(r.requested_at)):"";
   items.push({...person(r.student_id),key:r.id,kind:1,date:d,title:"Talep · "+fmt(d),note:"Onaylı talebe bağlı telafi planı bulunamadı."});
  }
+ const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date());
  for(const r of portal.rows){
   const base=person(r.id);
   const family=links.filter(l=>l.student_id===r.id&&guardians.some(g=>g.id===l.guardian_id));
   const reason=!family.length?"Veli bağlantısı yok":family.some(l=>l.portal_access&&guardians.some(g=>g.id===l.guardian_id&&g.login_enabled&&g.is_active&&!g.auth_user_id))?"Giriş hesabı yok":"Portal iznini ve profili kontrol edin";
-  if(!r.hasPortal)items.push({...base,key:r.id,kind:2,flag:r.awaitingStart,title:reason,note:r.awaitingStart?"Başlangıç bekliyor":"Veli bağlantısını ve giriş hesabını kontrol edin."});
+  const birth=names.get(r.id)?.birth_date;
+  const adult=!!birth&&birth<=(Number(today.slice(0,4))-18)+today.slice(4);
+  if(!r.hasPortal)items.push({...base,adult,key:r.id,kind:2,flag:r.awaitingStart,title:reason,note:(adult?"Yetişkin · Kendi erişimini doğrulayın. ":"")+(r.awaitingStart?"Başlangıç bekliyor":adult?"":"Veli bağlantısını ve giriş hesabını kontrol edin.")});
   if(r.missingPackage||r.missingPeriod){
    const p=periods.filter(e=>e.student_id===r.id&&["active","scheduled"].includes(e.status)).sort((a,b)=>Number(b.status==="active")-Number(a.status==="active")||String(b.created_at).localeCompare(String(a.created_at)))[0];
    items.push({...base,key:r.id,kind:3,title:p?fmt(p.start_date)+" – "+fmt(p.planned_end_date):"Dönem eksik",note:(r.awaitingStart?"Başlangıç bekliyor · ":"")+(p?"Paket veya ödeme planı eksik":"Kayıt dönemini kontrol edin.")});

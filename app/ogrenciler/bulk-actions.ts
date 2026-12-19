@@ -392,6 +392,10 @@ export async function bulkTransferStudents(input: BulkTransferInput) {
         continue;
       }
 
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveDate) || !Number.isFinite(Date.parse(input.effectiveDate)) || new Date(input.effectiveDate).toISOString().slice(0,10)!==input.effectiveDate || input.effectiveDate<enrollment.start_date) {
+        failed.push({studentId,reason:"Geçerli bir aktarım tarihi seçin. Tarih dönem başlangıcından önce olamaz."});
+        continue;
+      }
       if (enrollment.freeze_restart_pending) {
         failed.push({ studentId, reason: "Grup veya şube değişikliğinden önce dondurulan kaydı başlatın." });
         continue;
@@ -441,6 +445,10 @@ export async function bulkTransferStudents(input: BulkTransferInput) {
         .from("student_enrollments")
         .update({
           group_id: input.targetGroupId,
+          branch_id: input.targetBranchId,
+          transfer_group_id: input.targetGroupId,
+          transfer_effective_date: input.effectiveDate,
+          transfer_used_lessons: usedLessons,
           // Transfer is a schedule/group change, not a new enrollment.
           // Keep the student's original enrollment start date; effectiveDate only
           // marks when the new group/schedule becomes active.
@@ -456,8 +464,15 @@ export async function bulkTransferStudents(input: BulkTransferInput) {
           updated_at: now,
         })
         .eq("id", enrollment.id)
-        .eq("organization_id", organizationId);
+        .eq("organization_id", organizationId)
+        .eq("status","active")
+        .eq("updated_at",enrollment.updated_at)
+        .select("id").maybeSingle();
 
+      if (!enrollmentUpdate.error && !enrollmentUpdate.data) {
+        failed.push({studentId,reason:"Dönem değişti. Sayfayı yenileyip kalan dersleri kontrol edin."});
+        continue;
+      }
       if (enrollmentUpdate.error) {
         failed.push({
           studentId,
