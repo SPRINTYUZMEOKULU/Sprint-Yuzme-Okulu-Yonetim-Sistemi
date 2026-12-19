@@ -449,7 +449,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const hour = Number(new Intl.DateTimeFormat("en-GB",{timeZone:zone,hour:"2-digit",hourCycle:"h23"}).format(clock));
   const greeting = hour < 5 || hour >= 22 ? "İyi geceler" : hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
   const first = profile.full_name?.trim().split(/\s+/)[0];
-  const welcomeName = first?.toLocaleLowerCase("tr-TR")==="bulut" ? "Bulut Hoca" : first;
+  const ownerAlias = profile.role === "owner" && (!first || first.toLowerCase() === "sprintyuzmeokulu");
+  const welcomeName = ownerAlias || first?.toLocaleLowerCase("tr-TR")==="bulut" ? "Bulut Hoca" : first;
   const access = await getAllowedModules(profile.id, profile.role);
 
   const canAccessModule = (moduleKey: string) =>
