@@ -79,7 +79,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       <h1><Icons.assistant width={32} height={32}/> Sprint Yüzme Okulu Asistanı</h1>
       <p>{guardian ? "Veli Paneli, dersler ve gelişim kayıtları hakkında yardım alın." : "Komut yazın, işlemi kontrol edin ve SprintOS’a kaydedin."}</p>
     </header>}
-    {(owner||profile.role==="admin")&&!portalParams.has("previewGuardian")&&<Suspense fallback={<p>Telafiler kontrol ediliyor…</p>}><Suspense fallback={null}><HealthWarning actor={access.userId}/></Suspense><MakeupWarning db={db} org={profile.organization_id}/></Suspense>}
+    {(owner||profile.role==="admin")&&!portalParams.has("previewGuardian")&&<Suspense fallback={<p>Telafiler kontrol ediliyor…</p>}><Suspense fallback={null}><HealthWarning actor={access.userId}/><Link style={{display:"inline-block",padding:"12px 0",fontWeight:700}} href="/ayarlar/sistem-kontrolu/inceleme">İnceleme merkezini aç →</Link></Suspense><MakeupWarning db={db} org={profile.organization_id}/></Suspense>}
     {owner && !portalParams.has("previewGuardian") && <Suspense fallback={<p>Ders hakları kontrol ediliyor…</p>}>
       <LessonWarnings db={db} org={profile.organization_id} />
     </Suspense>}
