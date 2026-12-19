@@ -3,7 +3,7 @@ import { openStudentObligations, remainingObligation } from "@/lib/payments/stud
 import { cancellationSummary, reconcileCancellationMessages } from "@/lib/dashboard/cancellation-summary";
 import { partitionAttendance } from "@/lib/dashboard/attendance-followup";
 import { pastAttendance, historyStart, ATTENDANCE_HISTORY_DAYS } from "@/lib/dashboard/past-attendance";
-import { summarizeSessionSlots } from "@/lib/dashboard/session-summary";
+import { dailyProgram } from "@/lib/dashboard/session-summary";
 import { attendanceRoster } from "@/lib/attendance/roster";
 import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth/profile";
@@ -225,7 +225,7 @@ export async function GET() {
     };
   });
 
-  const sessions = summarizeSessionSlots(groupSessions);
+  const {sessions,program} = dailyProgram(groupSessions);
 
   const celebrationMap = new Map((celebrationsResult.data || []).map((row: any) => [row.student_id, row]));
 
@@ -344,6 +344,7 @@ export async function GET() {
     incompleteTasks: Boolean(approvalsResult.error || lessonApprovalsResult.error || cashResult.error ||
       alertsResult.error || preregResult.error || studentFollowupsResult.error),
     date: today.iso,
+    program,
     sessions,
     studentFollowups: {available:!studentFollowupsResult.error,items:studentFollowupsResult.data||[]},
     cancellationMessagesAvailable: !cancellationMessagesResult.error,
@@ -356,7 +357,7 @@ export async function GET() {
     historyAvailable,
     historyDays: ATTENDANCE_HISTORY_DAYS,
     summary: {
-      todayLessons: sessions.length,
+      todayLessons: program.slots,
       pendingAttendance,
       birthdays: birthdays.length,
       pendingApprovals: (approvalsResult.count || 0) + (lessonApprovalsResult.count || 0),
