@@ -1,5 +1,5 @@
-import {auditWindow,makeupAudit} from "@/lib/dashboard/makeup-audit";
 "use server";
+import {auditWindow,makeupAudit} from "@/lib/dashboard/makeup-audit";
 import {assistantAccess} from "./access";
 import {assistantModuleAllowed} from "./module-access";
 import {loadLessonRightsContext,rightsForEnrollment} from "@/lib/students/lesson-rights-context";
