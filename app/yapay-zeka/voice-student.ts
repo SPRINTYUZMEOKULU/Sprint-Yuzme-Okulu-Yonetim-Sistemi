@@ -1,3 +1,4 @@
+import {auditWindow,makeupAudit} from "@/lib/dashboard/makeup-audit";
 "use server";
 import {assistantAccess} from "./access";
 import {assistantModuleAllowed} from "./module-access";
@@ -69,7 +70,8 @@ export async function voiceReport(kind:"payment"|"search"|"daily"|"ending",term:
    [{label:"Ödeme Merkezi",href:"/odemeler"}]);
  }
  if(kind==="daily"&&!await allowed("attendance"))return answer("Yoklama yetkisi gerekli.");
- const response=kind==="search"?null:await dailyDashboard();
+ const window90=auditWindow(today);
+ const [response,audit]=await Promise.all([kind==="search"?null:dailyDashboard(),kind==="daily"?makeupAudit(a.db,org,window90.from,window90.to):null]);
  const daily=response?.ok?await response.json():null;
  if(kind!=="search"&&daily?.date!==today)return answer("Bugünün bilgileri doğrulanamadı. Lütfen tekrar deneyin.");
  const follow=daily?.registrationFollowups;
@@ -77,7 +79,7 @@ export async function voiceReport(kind:"payment"|"search"|"daily"|"ending",term:
  if(!daily.program)return answer("Bugünkü program doğrulanamadı.");
  const {slots:count,groups,students:total}=daily.program;
  const slots=groups.map((s:{time:string;branch:string;branchId:string|null;name:string})=>({label:s.time+" · "+s.branch+" · "+s.name,href:"/yoklama?date="+today+"&time="+encodeURIComponent(s.time)+(s.branchId?"&branchId="+encodeURIComponent(s.branchId):"")}));
- return answer("Bugün "+count+" seans, "+slots.length+" grup ve "+total+" farklı öğrenci var. "+(daily.startsAvailable && Array.isArray(follow?.beginningToday)?follow.beginningToday.length+" öğrenci ilk dersine başlıyor. ":"İlk ders listesi alınamadı. ")+(Array.isArray(follow?.endingToday)?follow.endingToday.length+" dönemin bugün bitmesi planlanıyor.":"Bitiş listesi alınamadı."),slots);
+ return answer("Bugün "+count+" seans, "+slots.length+" grup ve "+total+" farklı öğrenci var. "+(daily.startsAvailable && Array.isArray(follow?.beginningToday)?follow.beginningToday.length+" öğrenci ilk dersine başlıyor. ":"İlk ders listesi alınamadı. ")+(Array.isArray(follow?.endingToday)?follow.endingToday.length+" dönemin bugün bitmesi planlanıyor.":"Bitiş listesi alınamadı.")+(audit?audit.rows.length?" Son 90 günde "+audit.people+" öğrencinin "+audit.rows.length+" tamamlanmış telafisinde aynı gün yoklama kaydı yok.":" Son 90 günde yoklaması eksik tamamlanmış telafi bulunmadı.":" Telafi kontrolü yüklenemedi."),audit?.rows.length?[{label:"Telafi kontrolü · "+audit.rows.length,href:window90.href},...slots]:slots);
 }
  const {preparedStudents,lessonRightsIncomplete}=await loadStudentCenter(org);
  if(lessonRightsIncomplete)return answer("Öğrenci bilgileri tam olarak doğrulanamadı. Tekrar deneyin.");
