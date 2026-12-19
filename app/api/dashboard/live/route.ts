@@ -95,11 +95,12 @@ export async function GET() {
       if ((response.data || []).length < 1000) return { data: rows, error: null };
     }
   }
-  const [historySchedules, historyRecords, historyClosures, historyFollowups] = await Promise.all([
+  const [historySchedules, historyRecords, historyClosures, historyFollowups, historyMakeups] = await Promise.all([
     supabase.from("lesson_schedules").select("id,branch_id,group_id,weekday,start_time,end_time,is_active,created_at")
       .eq("organization_id", profile.organization_id).eq("is_active", true),
     readHistory("attendance_records", "id,student_id,group_id,schedule_id,lesson_date,status", "lesson_date"),
     readHistory("calendar_events", "id,event_date,event_type,status,start_time,end_time", "event_date"),
+    readHistory("student_compensation_lessons","id,student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status","lesson_date"),
     readHistory("attendance_followups", "id,branch_id,lesson_date,start_time,status,updated_at", "lesson_date"),
   ]);
   async function readCancellationData(table: string, columns: string, dateColumn: string, kindColumn: string, kind: string) {
@@ -126,7 +127,7 @@ export async function GET() {
     if((result.data||[]).length<1000) break;
   }
   const cancellationMessages = reconcileCancellationMessages(cancellationMessagesResult.data, capturedMessages);
-  const historyAvailable = !cancellationsResult.error && !historySchedules.error && !historyRecords.error && !historyClosures.error && !historyFollowups.error;
+  const historyAvailable = !cancellationsResult.error && !historySchedules.error && !historyRecords.error && !historyClosures.error && !historyFollowups.error && !historyMakeups.error;
 
   const rosterError = cancellationsResult.error || branchesResult.error || groupsResult.error || schedulesResult.error || membershipsResult.error || compensationResult.error || studentsResult.error || enrollmentsResult.error || attendanceResult.error;
   if (rosterError) return NextResponse.json({ ok: false, error: "Yoklama özeti yüklenemedi." }, { status: 500 });
@@ -292,7 +293,7 @@ export async function GET() {
   const history = partitionAttendance(historyAvailable ? pastAttendance({today:today.iso,
       schedules:filterEffectivelyActiveSchedules(historySchedules.data||[],branches,groups),
       students:rosterStudents,enrollments,memberships:membershipsResult.data||[],
-      records:historyRecords.data||[],cancellations:cancellationsResult.data,closures:(historyClosures.data||[]).filter(row=>row.event_type==="pool_closure"&&row.status!=="cancelled"),branches,groups}) : [],
+      compensationLessons:historyMakeups.data,records:historyRecords.data||[],cancellations:cancellationsResult.data,closures:(historyClosures.data||[]).filter(row=>row.event_type==="pool_closure"&&row.status!=="cancelled"),branches,groups}) : [],
     (historyFollowups.data || []).map(row => ({ date: row.lesson_date, branchId: row.branch_id, time: String(row.start_time).slice(0, 5), status: row.status, updatedAt: row.updated_at })));
 
   // Financial reminders share this already-polled dashboard response; no new endpoint or cron.
