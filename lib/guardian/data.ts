@@ -16,6 +16,7 @@ export type GuardianStudent = {
 };
 
 export type GuardianContext = {
+  guardianDisplayName?: string;
   students: GuardianStudent[];
   issues: string[];
   selected: GuardianStudent | null;
@@ -104,7 +105,7 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
 
   const { data: guardian, error: guardianError } = await admin
     .from("guardians")
-    .select("id,login_enabled,is_active")
+    .select("id,login_enabled,is_active,full_name")
     .eq("organization_id", profile.organization_id)
     .eq("auth_user_id", userId)
     .maybeSingle();
@@ -273,7 +274,7 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
   const obligationPaymentIds=new Set((obligationPaymentsRes.data||[]).map((row:any)=>row.new_value?.payment_id).filter(Boolean));
   const history=plan.attendanceHistory?attendanceRes.data:paymentHistoryRes.data;
   return {
-    students:studentList,issues,selected,enrollment,group,branch:branchRes.data||null,coursePackage:packageRes.data||null,
+    guardianDisplayName:guardian.full_name?.trim(),students:studentList,issues,selected,enrollment,group,branch:branchRes.data||null,coursePackage:packageRes.data||null,
     coach:coachesRes.data?.length?{full_name:coachesRes.data.map((row:any)=>row.full_name).join(", ")}:null,
     schedules:visibleSchedules(group ? schedulesRes.data||[] : [],enrollment,currentAssignments),
     cancelledSlots:(cancelledRes.data||[]).map(row=>({date:row.old_value?.cancelled_lesson_date,scheduleId:row.old_value?.schedule_id,target:row.new_value?.compensation_date,targetId:row.new_value?.target_schedule_id})),
