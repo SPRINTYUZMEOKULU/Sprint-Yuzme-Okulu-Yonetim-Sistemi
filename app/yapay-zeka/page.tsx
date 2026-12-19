@@ -112,7 +112,7 @@ async function LessonWarnings({db,org}:{db:NonNullable<Awaited<ReturnType<typeof
       const completed=ctx.compensations.filter(c=>c.student_id===e.student_id&&c.enrollment_id===e.id&&c.status==="completed");
       const previous=completed.filter(c=>c.lesson_date&&ctx.cancellations.some(l=>l.student_id===e.student_id&&e.start_date&&l.old_value?.cancelled_lesson_date<e.start_date&&l.new_value?.compensation_date===c.lesson_date));
       const student=Array.isArray(e.students)?e.students[0]:e.students;
-      const note=previous.length ? previous.length+" telafinin tarihi önceki dönemden bir iptal kaydıyla eşleşiyor. Dönem bağlantısını kontrol edin."
+      const note=previous.length ? previous.length+" telafinin tarihi paket başlangıcından önceki bir iptal kaydıyla eşleşiyor. Bu telafi ek hak olabilir. Kaynak dersi kontrol edin."
         : completed.length && !Number(e.used_lessons) ? "Telafiler tamamlanmış ancak normal ders sayacı sıfır. Ek hakları ve yoklamayı kontrol edin."
         : "Ek hak, iptal ve ders hareketlerini karşılaştırın.";
       return [<div key={e.id} style={{paddingBlock:12,borderTop:"1px solid #edd5a2"}}>
