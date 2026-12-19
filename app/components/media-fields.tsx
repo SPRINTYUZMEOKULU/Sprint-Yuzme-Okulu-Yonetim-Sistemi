@@ -30,7 +30,7 @@ export default function MediaFields({initial={},onUpdate}:{initial?:Choices;onUp
 .sprintMedia details.mediaMore{margin:0;padding:0;border:none;background:transparent}
 .sprintMedia details.mediaMore summary{cursor:pointer;color:#1557a1;font:500 13px/1.5 system-ui;padding:5px 0}`}</style>
  <legend>Fotoğraf ve video · İsteğe bağlı</legend>
- <p>Kendiniz veya yasal temsilcisi olduğunuz çocuk için çekime ve SPRİNT’in tanıtım için web sitesinde, Instagram’da, Facebook’ta, Google’da ve ücretli reklamlarda paylaşım yapmasına izin veriyor musunuz?</p>
+ <p>Katılımcı veya yasal temsilcisi olarak çekime ve tanıtım amaçlı paylaşıma izin veriyor musunuz?</p><p style={{fontSize:13}}>SPRİNT web sitesi, Instagram, Facebook, Google ve ücretli reklamlar.</p>
  <div className="quickMedia">{(["yes","no"] as const).map(v=><button key={v} type="button" aria-pressed={all(v)} onClick={()=>choose(v)}>{v==="yes"?"İzin veriyorum":"İzin vermiyorum"}</button>)}</div>
  {values.capture==="yes"&&<input type="hidden" name="mediaAuthority" value="yes"/>}
  <details className="mediaMore"><summary>{!all("yes")&&!all("no")&&Object.keys(values).length?"Özel seçim · ":""}Ayrıntılar ve kanal tercihleri</summary><p>{notice}</p><p>{authority}</p>
