@@ -1,3 +1,4 @@
+import {mediaSnapshot} from "@/app/components/media";
 import { publicPackageMatches } from "@/lib/registrations/course-type";
 import { readSettings } from "@/lib/settings/server";
 import { NextResponse } from "next/server";
@@ -90,6 +91,8 @@ export async function POST(
       });
     }
 
+    let media;
+    try{media=mediaSnapshot(body)}catch{return NextResponse.json({error:"Görsel izinlerini ve temsilci beyanını kontrol edin.",field:"mediaAuthority"},{status:400})}
     // Public applications cannot book or request a trial, including stale cached forms.
     if (clean(body.contactRequest,100) === "trial_lesson") {
       return NextResponse.json({error:"Form güncellendi. Sayfayı yenileyerek iletişim tercihinizi tekrar seçiniz."},{status:400});
@@ -1244,6 +1247,7 @@ export async function POST(
         ),
 
       consents: {
+          media,
         health_declaration:
           healthDeclaration,
 
