@@ -16,3 +16,38 @@
 .periodDays [data-kind=red]{background:#ffe9eb;color:#98273c}
 .periodDays [data-kind=makeup],.periodDays [data-kind=cancel],.sprintPeriodView .makeupNote{color:#874100;background:#fff0d1}
 .sprintPeriodView .makeupNote{margin:10px 0;font-size:14px;font-weight:650}
+
+.aquaPortal.guardianShell{background:radial-gradient(ellipse at 80% 10%,#aeecff80,transparent 44%),linear-gradient(165deg,#edf8ff,#d7f7ff 50%,#f4f9ff)}
+.aquaPortal .guardianBreadcrumb,.aquaPortal .guardianWelcome{display:none!important}
+.aquaPortal .guardianOverview{max-width:880px;min-width:0;padding:12px clamp(10px,3vw,22px) 48px;display:flex;flex-direction:column;gap:14px}
+.aquaPortal .guardianOverview>*{margin:0;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.aquaPortal .periodWelcome{position:relative;isolation:isolate;overflow:hidden;padding:24px 18px 45px;background:linear-gradient(118deg,#041b48eb,#082f6150 56%,transparent),url(/indoor-pool.svg) center/cover;box-shadow:0 10px 25px #157aa02d}
+.aquaPortal .periodWelcome:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 33%,#b9faff3d 46%,transparent 60%) 100% 0/300% 100%;pointer-events:none}
+.aquaPortal .periodWelcome h1{font-size:clamp(24px,6vw,34px);letter-spacing:-.035em;line-height:1.13;margin:0;color:white;text-shadow:0 2px 9px #082043}
+.aquaPortal .periodWelcome>span{font-weight:650;font-size:17px}
+.aquaPortal .poolGlass{display:grid;gap:4px;margin-top:28px;background:linear-gradient(125deg,#00295de8,#006089cc);backdrop-filter:blur(12px);border:1px solid #bcfaffaa;border-radius:19px;width:fit-content;max-width:100%;padding:14px 19px;box-shadow:0 6px 18px #02214d50}
+.aquaPortal .poolGlass strong{font-size:14px;color:#a0fff8;margin:0}
+.aquaPortal #ders-takvimi{position:relative;margin:-26px 8px 0;padding:clamp(10px,3vw,18px);border:1px solid white;background:linear-gradient(145deg,#fff,#f3fcff);box-shadow:0 9px 24px #046d9d1c}
+.aquaStats,.aquaStats>div:first-child,.aquaStats b{display:flex;align-items:center;justify-content:center}
+.aquaStats{gap:16px;margin:14px 0;font-size:14px;line-height:1.6;flex-wrap:wrap}
+.aquaStats>div:first-child{width:84px;height:84px;border-radius:50%}
+.aquaStats b{width:68px;height:68px;background:white;border-radius:50%;font-size:20px}
+.aquaStats strong{font-size:20px}
+.aquaPortal .periodDays{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+@media(min-width:560px){.aquaPortal .periodDays{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.aquaPortal .periodDays>div{padding:10px 7px;text-align:center;font-size:12px}
+.aquaPortal .periodDays span{margin:4px 0 0;font-size:13px}
+.aquaPortal .periodDays [data-kind=unknown]{color:#814502;background:#fff3d8}
+.aquaPortal .periodDays [data-next=yes][data-kind=regular]{background:linear-gradient(130deg,#006cd4,#133cda);color:white}
+.aquaPortal .makeupPolicy{margin-top:14px;border-left:3px solid #078fab;padding:5px 12px;background:#eaf7ff;border-radius:6px}
+.aquaPortal .timelineItem[data-mark=absent],.aquaPortal .periodDays [data-kind=red]{background:#ffe6e8;color:#ae1229;border:1px solid #ffacb8}
+.aquaPortal .guardianPaymentOverview[data-payment]:not([data-payment=upcoming]){background:linear-gradient(115deg,#880e28,#c91a34);box-shadow:0 8px 22px #ae122925;color:white;border:0}
+.aquaPortal .guardianPaymentOverview[data-payment]:not([data-payment=upcoming]) :is(h2,strong,small,span){color:white}
+.aquaPortal .guardianPaymentOverview[data-payment] h2{margin:0 0 6px;font-size:19px}
+.aquaPortal .guardianPaymentOverview[data-payment] .guardianPayActions a{background:white;color:#142f57;border-radius:12px;padding:12px;font-weight:700}
+.aquaPortal .guardianPaymentOverview[data-payment=upcoming]{background:#fff6df;color:#624000}
+.aquaPortal .guardianGrid{grid-template-columns:minmax(0,1fr)}
+.aquaPortal .guardianCard,.aquaPortal .guardianAction{box-shadow:0 5px 16px #145f9810;border-radius:18px}
+.aquaPortal .guardianActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.aquaPortal .guardianAction{display:flex;flex-direction:column;align-items:flex-start;padding:14px;min-width:0}
+@media(prefers-reduced-motion:no-preference){.aquaPortal .periodWelcome:before{animation:poolLight 9s ease-in-out infinite alternate}.aquaPortal .guardianAction{transition:transform .2s}.aquaPortal .guardianAction:active{transform:scale(.98)}@keyframes poolLight{to{background-position:0 0}}}
