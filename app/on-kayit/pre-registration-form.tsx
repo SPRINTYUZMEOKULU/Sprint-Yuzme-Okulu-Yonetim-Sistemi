@@ -1,7 +1,7 @@
 "use client";
 
-import MediaFields from "@/app/components/media-fields";
-import {mediaKeys,channels,type Choices} from "@/app/components/media";
+
+import {mediaKeys,notice,type Choices} from "@/app/components/media";
 import { createPortal } from "react-dom";
 import { normalizeCourseType, publicPackageMatches } from "@/lib/registrations/course-type";
 import {
@@ -1243,7 +1243,16 @@ export default function PreRegistrationForm({
             gönderilmesini kabul ediyorum.
           </span>
         </label>
-        <MediaFields key={identityVersion} onUpdate={setMedia}/>
+        <label className="consent" key={identityVersion}>
+          <input type="checkbox" name="mediaAuthority" value="yes" checked={media.capture==="yes"} onChange={e=>{
+            const next:Choices={};
+            if(e.currentTarget.checked) for(const k of mediaKeys) next[k]="yes";
+            setMedia(next);
+          }}/>
+          <span>Katılımcı veya yasal temsilcisi olarak fotoğraf ve video çekimine, SPRİNT’in web sitesinde, Instagram, Facebook, Google ve ücretli reklamlarda tanıtım amaçlı paylaşımına izin veriyorum. <strong>(İsteğe bağlı)</strong></span>
+        </label>
+        {media.capture==="yes"&&mediaKeys.map(k=><input key={k} type="hidden" name={"media_"+k} value="yes"/>)}
+        <details className="rulesDetails"><summary>İzin ayrıntıları</summary><p>{notice}</p></details>
       </section>
 
 </div>
@@ -1284,7 +1293,7 @@ export default function PreRegistrationForm({
         <h3>Başvurunuzu kontrol edin</h3>
         {review.map((value,i)=>value?<div key={i}><span>{["Katılımcı","Doğum tarihi","Veli","Telefon","İletişim tercihi"][i]}</span><strong>{value}</strong></div>:null)}
         <p>Sağlık beyanı, kurs kuralları ve WhatsApp onayı işaretlendi.</p>
-        <details><summary>Görsel izinleri · {mediaKeys.filter(k=>media[k]==="yes").length} seçim onaylı</summary>{mediaKeys.map(k=><p key={k}>{channels[k]} · {media[k]==="yes"?"Evet":media[k]==="no"?"Hayır":"İzin alınmadı"}</p>)}<button type="button" disabled={status==="sending"} onClick={()=>go(3)}>İzinleri düzenle</button></details>
+        <p>Fotoğraf ve video izni · {media.capture==="yes"?"İzin verildi":"İzin verilmedi"}</p>
         <button type="button" disabled={status==="sending"} onClick={()=>go(1)}>Programı düzenle</button>
         <button type="button" disabled={status==="sending"} onClick={()=>go(2)}>Bilgileri düzenle</button>
       </section>}
