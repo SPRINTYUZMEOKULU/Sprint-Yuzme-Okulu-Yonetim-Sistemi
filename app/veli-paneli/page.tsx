@@ -1,3 +1,4 @@
+import PeriodCalendar from "./period-calendar";
 import GuardianOverviewCards from "./guardian-overview-cards";
 import { randomUUID } from "node:crypto";
 import SatisfactionSurvey from "./support-survey";
@@ -38,6 +39,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery;identi
   return <main className="guardianShell">
     <GuardianHeader previewGuardian={previewGuardian} name={profile.full_name || "Değerli Velimiz"} issues={data.issues} students={data.students} selectedId={selectedId} />
     <div className="guardianContent guardianOverview">
+      <PeriodCalendar data={data} name={previewGuardian ? "" : profile.full_name?.trim().split(/\s+/)[0] || ""} />
       <GuardianOverviewCards data={data} accountId={profile.id} previewGuardian={previewGuardian} />
 
       <section className="guardianFollowUps" aria-label="Takip ve bekleyen işlemler">

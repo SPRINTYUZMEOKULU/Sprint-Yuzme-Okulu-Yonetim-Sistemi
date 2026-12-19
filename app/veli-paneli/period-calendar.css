@@ -1,0 +1,18 @@
+.sprintPeriodView{min-width:0;grid-column:1/-1;color:#102954}
+.sprintPeriodView .periodWelcome{display:grid;gap:6px;padding:23px 20px;border-radius:22px;background:linear-gradient(90deg,#052554 0%,#052554ed 43%,#05255444 100%),url(/indoor-pool.svg) center/cover;color:white;overflow-wrap:anywhere}
+.periodWelcome :is(span,strong,b){color:white;text-shadow:0 1px 4px #062956}
+.periodWelcome strong{margin-top:13px;font-size:19px}
+.periodWelcome b{font-size:21px}
+.periodWelcome span{font-size:15px}
+.sprintPeriodView #ders-takvimi{scroll-margin-top:160px;margin-top:14px;padding:16px;border-radius:20px;background:white}
+#ders-takvimi h2{font-size:19px;margin:0 0 12px}
+#ders-takvimi p{font-size:14px;color:#435974;margin:10px 0}
+#ders-takvimi progress{width:100%;accent-color:#008678}
+.periodDays{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px}
+.periodDays>div,.sprintPeriodView .makeupNote{font-size:13px;background:#eff5fb;border-radius:12px;padding:11px 9px}
+.periodDays span{display:block;font-weight:600;margin-bottom:5px}
+.periodDays b{font-size:14px}
+.periodDays [data-kind=green],.periodDays [data-kind=blue]{background:#dff7f1;color:#046354}
+.periodDays [data-kind=red]{background:#ffe9eb;color:#98273c}
+.periodDays [data-kind=makeup],.periodDays [data-kind=cancel],.sprintPeriodView .makeupNote{color:#874100;background:#fff0d1}
+.sprintPeriodView .makeupNote{margin:10px 0;font-size:14px;font-weight:650}

@@ -444,6 +444,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     return <CoachHome profile={profile} />;
   }
 
+  const clock = new Date();
+  const zone = "Europe/Istanbul";
+  const hour = Number(new Intl.DateTimeFormat("en-GB",{timeZone:zone,hour:"2-digit",hourCycle:"h23"}).format(clock));
+  const greeting = hour < 5 || hour >= 22 ? "İyi geceler" : hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
+  const first = profile.full_name?.trim().split(/\s+/)[0];
+  const welcomeName = first?.toLocaleLowerCase("tr-TR")==="bulut" ? "Bulut Hoca" : first;
   const access = await getAllowedModules(profile.id, profile.role);
 
   const canAccessModule = (moduleKey: string) =>
@@ -937,28 +943,23 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 #osMark>div{height:clamp(32px,10vw,47px);overflow:hidden}
 #osMark span{display:block!important;color:#072350;font:bold italic clamp(20px,6vw,29px)/1 Arial!important;letter-spacing:.03em}
 #osMark small{display:block;font:700 clamp(8px,2.4vw,11px)/1.45 Arial;letter-spacing:.1em}
-#osDaily{display:block;grid-column:1/-1;background:linear-gradient(120deg,#082b60,#031d44);color:white;padding:12px;border-radius:19px;min-width:0;margin-bottom:12px}
-#osDaily .dayTitle{position:relative;overflow:hidden;padding:4px 4px 6px}
-#osDaily h1{font-size:clamp(21px,5.6vw,28px);line-height:1.25;margin:0 0 5px;color:white}
-#osDaily time{font-size:14px;display:flex;align-items:center;gap:7px}
-#osDaily .dayTitle>svg{position:absolute;right:-4px;top:0;width:39%;height:100%;pointer-events:none}
-#osDaily time svg{width:17px;height:17px}
-#sprint-home-today .osRows{display:grid;gap:7px;margin:8px 0 0}
-#sprint-home-today .osRows a{display:grid;grid-template-columns:25px minmax(0,1fr) auto 14px;align-items:center;gap:9px;background:linear-gradient(105deg,#08417b,#062e60);padding:9px 12px;border:1px solid #2685b9;border-radius:12px;min-height:46px;color:#52edf9;text-decoration:none}
-#sprint-home-today .osRows a:last-child{color:#ffbf37}
-#sprint-home-today .osRows span{color:white;font-size:clamp(14px,3.9vw,17px);font-weight:650}
-#sprint-home-today .osRows strong{font-size:23px;color:inherit;line-height:1.1}
-#sprint-home-today .osRows svg{width:23px;height:23px}
-#sprint-home-today .osRows svg:last-child{width:14px;color:white}
-#sprint-home-today .osRows a:is(:hover,:focus-visible){border-color:white;background:#115497}
-@media(max-width:390px){#osDaily .dayTitle>svg{width:26%}#osDaily time{font-size:12px}#sprint-home-today .osRows a{padding:8px;gap:6px}}`}</style>
+#osDaily{grid-column:1/-1;min-width:0;margin-bottom:12px}
+#osDaily .welcomePool{border-radius:22px;padding:22px;color:white;background:linear-gradient(90deg,#052554 0%,#052554ed 42%,#05255422 100%),url(/indoor-pool.svg) center/cover}
+#osDaily h1{font-size:clamp(22px,5vw,29px);color:white;line-height:1.2;margin:16px 0;overflow-wrap:anywhere}
+#osDaily time{font-size:14px;color:#d2ebff}
+#osDaily .welcomePool a{display:inline-flex;align-items:center;min-height:44px;background:white;color:#102954;font-size:14px;padding:0 17px;text-decoration:none;font-weight:700;border-radius:24px}
+#osDaily summary{cursor:pointer;color:#164775;padding:12px 5px;font-weight:600}
+#osDaily .osRows{display:grid;gap:6px}
+#osDaily .osRows a{display:grid;grid-template-columns:22px 1fr auto 14px;align-items:center;gap:8px;background:#103962;padding:12px;border-radius:12px;color:white;text-decoration:none}
+#osDaily .osRows svg{width:20px;height:20px}
+`}</style>
           <section id="osDaily" aria-label="Günlük özet">
-            <div className="dayTitle">
-              <h1>{isCoach ? "Eğitmen paneli" : "Günlük yönetim"}</h1>
-              <time><Icons.calendar />{new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"numeric",month:"long",year:"numeric",weekday:"long"}).format(new Date())}</time>
-              <svg viewBox="0 0 250 85" aria-hidden="true" fill="none">{["#17ecf8","#098ded","#ffa600","#24cbff","#0867c6"].map((c,i)=><path key={c} d="M0 55 C70 3 95 80 170 22 Q210 -4 255 15" transform={"translate(0 "+i*8+")"} stroke={c} strokeWidth="3"/>)}</svg>
+            <div className="welcomePool">
+              <time>{new Intl.DateTimeFormat("tr-TR",{timeZone:zone,day:"numeric",month:"long",year:"numeric",weekday:"long"}).format(clock)}</time>
+              <h1>{greeting}{welcomeName && <>,<br/>{welcomeName}</>}</h1>
+              {canAccessModule("schedule") && <Link href="/ders-programi">Bugünün dersleri　›</Link>}
             </div>
-            <div id="sprint-home-today" />
+            <details><summary>Günlük özeti göster</summary><div id="sprint-home-today" /></details>
           </section>
           <div id="sprint-home-notifications" />
           {(favorites.length > 0 || canCreatePreRegistration) && (

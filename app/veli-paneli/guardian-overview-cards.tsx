@@ -45,7 +45,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
       makeup={Math.max(0, rights?.compensation ?? 0)}
       ready={rightsReady}
       alertKey={!management && !previewGuardian && data.enrollment?.id ? `${accountId}:${data.enrollment.id}` : undefined}
-      attendanceUrl={management ? `${studentFile}#ders-hareketleri` : attendanceUrl}
+      attendanceUrl={management ? `${studentFile}#ders-hareketleri` : "#ders-takvimi"}
       attendanceLabel={management ? "Ders hakları ve telafiyi yönet" : undefined}
       requestUrl={`/veli-talepleri?child=${selectedId}${previewQuery}`}
       showRequestLink={!management}
@@ -80,7 +80,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
     </section> : null}
     <section className="guardianGrid">
       <article className="guardianCard courseDetails">
-        <div className="guardianCardHeader"><div><h2>Kurs Bilgileri</h2></div><Link href={management ? `${studentFile}#kurs-kaydi` : attendanceUrl}><GuardianIcon name="calendar" size={16}/> {management ? "Kayıt ve programı yönet" : "Takvimi aç"}</Link></div>
+        <div className="guardianCardHeader"><div><h2>Kurs Bilgileri</h2></div><Link href={management ? `${studentFile}#kurs-kaydi` : "#ders-takvimi"}><GuardianIcon name="calendar" size={16}/> {management ? "Kayıt ve programı yönet" : "Takvimi aç"}</Link></div>
         <dl className="courseFacts">
           <div><dt>Yüzme seviyesi</dt><dd>{data.selected.swimming_level?.trim() || "Atanmadı"}</dd></div>
           <div><dt>Grup</dt><dd>{data.group?.name || "—"}</dd></div>
