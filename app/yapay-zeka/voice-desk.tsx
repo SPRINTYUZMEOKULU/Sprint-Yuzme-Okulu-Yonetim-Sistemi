@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {normalizeAssistantText as norm} from "@/lib/assistant/commands";
-import {voiceStudent} from "./voice-student";
+import {voiceReport,voiceStudent} from "./voice-student";
 import AttendancePanel from "./attendance-panel";
 import Link from "next/link";
 
@@ -23,19 +23,33 @@ function parse(raw:string){
  return null;
 }
 type Hit=Awaited<ReturnType<typeof voiceStudent>>[number];
-export default function VoiceDesk({manage}:{manage:boolean}){
+export default function VoiceDesk({manage,reports}:{manage:boolean;reports?:boolean}){
+ const [answer,setAnswer]=useState<Awaited<ReturnType<typeof voiceReport>>>();
  const [raw,setRaw]=useState(""),[tip,setTip]=useState(""),[busy,setBusy]=useState(false),[listening,setListening]=useState(false);
  const [hits,setHits]=useState<Hit[]>([]),[selected,pick]=useState<Hit>(),[session,setSession]=useState("");
  const [makeup,setMakeup]=useState(false),[count,setCount]=useState(1),[reason,setReason]=useState(""),[done,setDone]=useState(false);
  const mic=useRef<any>(null),seq=useRef(0),lock=useRef(false);
  function stop(){const r=mic.current;mic.current=null;r?.abort();setListening(false);window.speechSynthesis?.cancel()}
  useEffect(()=>()=>{seq.current++;mic.current?.abort();mic.current=null;window.speechSynthesis?.cancel()},[]);
- function clear(){seq.current++;setTip("");setSession("");setHits([]);pick(undefined);setDone(false);setMakeup(false);window.speechSynthesis?.cancel()}
+ function clear(){setAnswer(undefined);seq.current++;setTip("");setSession("");setHits([]);pick(undefined);setDone(false);setMakeup(false);window.speechSynthesis?.cancel()}
  function speak(text:string){if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){setTip("Sesli okuma desteklenmiyor.");return;}window.speechSynthesis.cancel();const msg=new SpeechSynthesisUtterance(text);msg.lang="tr-TR";window.speechSynthesis.speak(msg)}
  function choose(h:Hit,read:boolean){pick(h);if(read)speak(h.text)}
  async function run(input:string){
   if(lock.current)return;
   clear();const id=seq.current;setRaw(input);
+  const phrase=norm(input).trim().replace(/[.!?]+$/,"").replace(/\s+/g," ");
+  const pay=phrase.match(/^(.+?)\s+(?:odeme\w*|borc\w*|ne kadar odedi|ne kadar borcu)(?:\s+.*)?$/);
+  const search=phrase.match(/^(?:ogrenci(?:yi)?|kursiyer)\s+(?:ara|bul)\s+(.+)$/)||phrase.match(/^(.+?)\s+(?:isimli ogrenciyi |ogrencisini )?(?:bul|ara)$/);
+  const kind=/\bbugun\w*\b/.test(phrase)&&/bit(?:iyor|ecek|en)/.test(phrase)&&/ders|paket|donem/.test(phrase)?"ending":/^(?:bugun\w*|gunluk|operasyon).*(?:ozet|operasyon|program)/.test(phrase)?"daily":pay?"payment":search?"search":null;
+  if(kind&&reports){
+   setBusy(true);
+   try{
+    const result=await voiceReport(kind,(pay?.[1]||search?.[1]||"").replace(/(?:\s+icin|['’](?:nin|nun|in|un|yi|yu|i|u))$/,""));
+    if(seq.current===id){setAnswer(result);speak(result.text)}
+   }catch{setTip("Sorgu tamamlanamadı. Bağlantınızı kontrol edin.")}
+   finally{setBusy(false)}
+   return;
+  }
   const p=parse(input);
   if(p?.kind==="attendance"&&p.text){setSession(p.text);return}
   if(!p?.stem||!manage){setTip("Komut anlaşılmadı veya bu işlem için yetkiniz yok. Örneklere bakın.");return}
@@ -83,13 +97,17 @@ export default function VoiceDesk({manage}:{manage:boolean}){
  <summary style={{fontWeight:750,cursor:"pointer",paddingBlock:8}}>Sesli komut · Türkçe</summary>
  <p>Bugün saat 19 grubunda gelenler Ayşe Yılmaz ve Ali Kaya</p>
  {manage&&<p>“Ali Kaya ders haklarını söyle” veya “Ali Kaya 2 telafi ekle gerekçe havuz iptali”</p>}
- <small>Mikrofon tek komut dinler. Tarayıcı sesi kendi tanıma hizmetine iletebilir. Ders hakları sesli okunur. İsterseniz aşağıya yazın.</small>
+ {reports&&<div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>
+ {["Günlük operasyon özeti","Bugün kimlerin ders hakkı bitiyor?","Öğrenci ara Ali","Ali Kaya ödeme durumu"].map((v,i)=><button key={v} type="button" style={{...btn,textAlign:"left"}} disabled={busy||listening} onClick={()=>{if(i<2)void run(v);else{clear();setRaw(v)}}}>{v}</button>)}</div>}
+ <small>Mikrofon tek komut dinler. Tarayıcı sesi kendi tanıma hizmetine iletebilir. Sorgu sonuçları ve ödeme bilgileri sesli okunur. İsterseniz aşağıya yazın.</small>
  <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBlock:10}}>
  <button type="button" style={primary} disabled={busy} onClick={listen}>{listening?"Dinlemeyi iptal et":"Konuş"}</button>
  <button type="button" style={btn} onClick={stop}>Sesi durdur</button></div>
  <textarea aria-label="Sesli komut metni" rows={2} style={{...btn,width:"100%",boxSizing:"border-box",fontSize:16,cursor:"text"}} value={raw} disabled={busy||listening} onChange={e=>{clear();setRaw(e.target.value)}}/>
  <button type="button" style={btn} disabled={busy||listening||!raw.trim()} onClick={()=>void run(raw)}>Komutu çalıştır</button>
  <div role="status">{busy?"İşleniyor…":listening?"Dinliyorum…":tip}</div>
+ {answer&&<div aria-live="polite"><p>{answer.text}</p><button type="button" style={btn} onClick={()=>speak(answer.text)}>Tekrar dinle</button>
+ {answer.rows.map((row,i)=><Link key={i} href={row.href} style={{display:"block",paddingBlock:12,borderBottom:"1px solid #cadbed",color:"#154982"}}>{row.label}</Link>)}</div>}
  {session&&<AttendancePanel text={session} previewOnly/>}
  {!selected&&hits.map(h=><button type="button" style={btn} key={h.id} onClick={()=>choose(h,!makeup)}>{h.label}</button>)}
  {selected&&<div><strong>{selected.label}</strong><p>{selected.text}</p>
