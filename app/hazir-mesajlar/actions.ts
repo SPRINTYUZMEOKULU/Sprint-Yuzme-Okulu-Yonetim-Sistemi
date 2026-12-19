@@ -1,5 +1,6 @@
 "use server";
 
+import { settingsAdmin } from "@/lib/settings/server";
 import { isAdultCourse } from "@/lib/lesson-operations/course";
 import { revalidatePath } from "next/cache";
 import { requireProfile } from "@/lib/auth/profile";
@@ -62,4 +63,30 @@ export async function addGiftLessons(input:GiftLessonInput){
   }
   revalidatePath("/hazir-mesajlar");revalidatePath("/ogrenciler");revalidatePath("/yoklama");
   return{ok:processed>0,message:`${processed} kursiyere hediye ders eklendi${skipped?`, ${skipped} kayıt atlandı`:""}.`,messages};
+}
+
+function mobile(v:unknown){
+ const digits=String(v??"").replace(/\D/g,"").replace(/^(?:0090|90|0)(?=5\d{9}$)/,"");
+ return /^5\d{9}$/.test(digits)?"90"+digits:"";
+}
+export async function guardianBulletinNumbers(ids:string[]):Promise<Record<string,string>>{
+ const profile=await requireProfile([...ALLOWED_ROLES]);
+ const org=profile.organization_id;
+ if(!profile.is_active||!org||!Array.isArray(ids)||!ids.length||ids.length>100||ids.some(id=>typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id)))return {};
+ const db=await createClient();
+ const students=await db.from("students").select("id,guardian_phone").eq("organization_id",org).eq("status","active").eq("is_deleted",false).in("id",ids);
+ if(students.error)throw Error("Veli listesi doğrulanamadı.");
+ const result:Record<string,string>={};
+ if(!students.data?.length)return result;
+ const consents=await settingsAdmin().from("registration_consents")
+  .select("student_id,registration_for,whatsapp_permission,guardian_phone:form_snapshot->guardian->>phone")
+  .eq("organization_id",org).in("student_id",students.data.map(s=>s.id))
+  .order("accepted_at",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).order("id",{ascending:false});
+ if(consents.error)throw Error("WhatsApp izinleri doğrulanamadı.");
+ for(const s of students.data){
+  const c=consents.data?.find(row=>row.student_id===s.id);
+  const number=mobile(s.guardian_phone);
+  if(number&&c?.registration_for==="child"&&c.whatsapp_permission===true&&mobile(c.guardian_phone)===number)result[s.id]=number;
+ }
+ return result;
 }
