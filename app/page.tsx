@@ -908,11 +908,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
         <header className="proTopbar sprintHomeTopbar">
           <SidebarToggle />
-          <div className="sprintHomeBrand">
+          <div id="osMark" className="sprintHomeBrand"><div>
             <img className="sprintHomeTopbarLogo" src="/sprint-logo.png?v=6" width={64} height={64} alt="Sprint Yüzme Okulu" />
-            <span aria-hidden="true">SPRİNT YÜZME OKULU</span>
+            </div><span aria-hidden="true">SPRINT<small>YÜZME OKULU</small></span>
           </div>
-          <div className="sprintHomeSearch"><GlobalSearch /></div>
+          <div id="osSearch" className="sprintHomeSearch"><GlobalSearch /><VoiceDesk home manage={["owner","admin","branch_manager"].includes(profile.role)} reports={["owner","admin"].includes(profile.role)} /></div>
           <div className="sprintHomeTopActions">
             <Link href="/bildirimler" aria-label="Bildirimler" title="Bildirimleri Aç">
               <Icons.bell />
@@ -923,14 +923,43 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </header>
 
         <div className="dashboardContent">
-          <VoiceDesk home manage={["owner","admin","branch_manager"].includes(profile.role)} reports={["owner","admin"].includes(profile.role)} />
-          <section className="sprintV4Overview" aria-label="Günlük özet">
-            <div><small>SPRINT YÜZME OKULU</small>
-            <h1>{isCoach ? "Eğitmen paneli" : "Günlük yönetim"}</h1>
-            <span>{today}</span></div>
-            <svg viewBox="0 0 300 115" aria-hidden="true" fill="none">{Array.from({length:9},(_,i)=><path key={i} d="M-10 90 Q60 20 140 58 T310 18" transform={"translate(0 "+i*6+")"} stroke={i===0?"#ffba65":"#7ceeff"} strokeWidth="2" opacity={i===0?1:0.55}/>)}</svg>
+          
+          <style>{`#osSearch{display:flex;align-items:center;gap:9px;min-width:0}
+#osSearch>div:first-child{flex:1;min-width:0}
+#osSearch>div:last-child{margin:0!important;flex:0 0 46px}
+#osSearch>div:last-child>button{height:46px!important;width:46px!important;padding:0!important;justify-content:center;border-radius:14px!important;background:#0756b9!important}
+#osSearch>div:last-child>button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#osSearch>div:last-child>button svg{width:40px;height:40px}
+#osSearch circle{fill:none}
+#osSearch .searchBox{background:#edf5ff!important;border-radius:14px!important;min-height:46px!important}
+#osMark{display:flex!important;align-items:center;justify-content:center;gap:4px}
+#osMark img{display:block!important;width:clamp(52px,17vw,78px)!important;height:auto!important;max-height:none!important;margin-top:-5%;padding:0}
+#osMark>div{height:clamp(32px,10vw,47px);overflow:hidden}
+#osMark span{display:block!important;color:#072350;font:bold italic clamp(20px,6vw,29px)/1 Arial!important;letter-spacing:.03em}
+#osMark small{display:block;font:700 clamp(8px,2.4vw,11px)/1.45 Arial;letter-spacing:.1em}
+#osDaily{display:block;grid-column:1/-1;background:linear-gradient(120deg,#082b60,#031d44);color:white;padding:12px;border-radius:19px;min-width:0;margin-bottom:12px}
+#osDaily .dayTitle{position:relative;overflow:hidden;padding:4px 4px 6px}
+#osDaily h1{font-size:clamp(21px,5.6vw,28px);line-height:1.25;margin:0 0 5px;color:white}
+#osDaily time{font-size:14px;display:flex;align-items:center;gap:7px}
+#osDaily .dayTitle>svg{position:absolute;right:-4px;top:0;width:39%;height:100%;pointer-events:none}
+#osDaily time svg{width:17px;height:17px}
+#sprint-home-today .osRows{display:grid;gap:7px;margin:8px 0 0}
+#sprint-home-today .osRows a{display:grid;grid-template-columns:25px minmax(0,1fr) auto 14px;align-items:center;gap:9px;background:linear-gradient(105deg,#08417b,#062e60);padding:9px 12px;border:1px solid #2685b9;border-radius:12px;min-height:46px;color:#52edf9;text-decoration:none}
+#sprint-home-today .osRows a:last-child{color:#ffbf37}
+#sprint-home-today .osRows span{color:white;font-size:clamp(14px,3.9vw,17px);font-weight:650}
+#sprint-home-today .osRows strong{font-size:23px;color:inherit;line-height:1.1}
+#sprint-home-today .osRows svg{width:23px;height:23px}
+#sprint-home-today .osRows svg:last-child{width:14px;color:white}
+#sprint-home-today .osRows a:is(:hover,:focus-visible){border-color:white;background:#115497}
+@media(max-width:390px){#osDaily .dayTitle>svg{width:26%}#osDaily time{font-size:12px}#sprint-home-today .osRows a{padding:8px;gap:6px}}`}</style>
+          <section id="osDaily" aria-label="Günlük özet">
+            <div className="dayTitle">
+              <h1>{isCoach ? "Eğitmen paneli" : "Günlük yönetim"}</h1>
+              <time><Icons.calendar />{new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"numeric",month:"long",year:"numeric",weekday:"long"}).format(new Date())}</time>
+              <svg viewBox="0 0 250 85" aria-hidden="true" fill="none">{["#17ecf8","#098ded","#ffa600","#24cbff","#0867c6"].map((c,i)=><path key={c} d="M0 55 C70 3 95 80 170 22 Q210 -4 255 15" transform={"translate(0 "+i*8+")"} stroke={c} strokeWidth="3"/>)}</svg>
+            </div>
+            <div id="sprint-home-today" />
           </section>
-          <div id="sprint-home-today" />
           <div id="sprint-home-notifications" />
           {(favorites.length > 0 || canCreatePreRegistration) && (
             <section className="sprintHomeQuick" aria-labelledby="sprint-home-quick-heading">
