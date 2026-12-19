@@ -172,6 +172,13 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
     const request = new AbortController();
     requestRef.current = request;
     const { signal } = request;
+    const deadline=window.setTimeout(()=>{
+      if(requestRef.current===request){
+        request.abort();
+        setError("Puantaj verileri zamanında alınamadı. Yeniden deneyin.");
+        setLoading(false);
+      }
+    },25000);
     if (!background) {
       setLoading(true);
       setError(null);
@@ -185,11 +192,13 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error || "Veriler alınamadı.");
       if (signal.aborted) return;
+      setError(null);
       setData(payload);
       setLoadedDate(requestedDate);
     } catch (err) {
       if (!signal.aborted) setError(err instanceof Error ? err.message : "Veriler alınamadı.");
     } finally {
+      window.clearTimeout(deadline);
       if (requestRef.current === request) {
         requestRef.current = null;
         setLoading(false);
@@ -201,9 +210,12 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
     void load();
     const timer = window.setInterval(() => {
       setClockTick((value) => value + 1);
-      void load(true);
+      if(!document.hidden)void load(true);
     }, 60_000);
+    const resume=()=>{if(!document.hidden)void load(true)};
+    document.addEventListener("visibilitychange",resume);
     return () => {
+      document.removeEventListener("visibilitychange",resume);
       requestRef.current?.abort();
       requestRef.current = null;
       window.clearInterval(timer);
