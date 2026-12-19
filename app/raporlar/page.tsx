@@ -479,6 +479,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <label><span>Şube</span><select name="branch" defaultValue={branchId}><option value="all">Tüm şubeler</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
           <button type="submit">Raporu getir</button>
         </form>
+        {["owner","admin"].includes(profile.role)&&<Link style={{display:"inline-block",padding:"12px 0",fontWeight:700}} href="/ayarlar/sistem-kontrolu/inceleme">İnceleme merkezi · Son 90 gün ve açık kontroller →</Link>}
         <section id="telafi-kontrol" style={{scrollMarginTop:205,background:"white",border:"1px solid #d5e3f1",borderRadius:18,overflow:"hidden",marginBottom:14,color:"#132e50"}}>
           <div style={{padding:18,background:"linear-gradient(115deg,#10294f,#125694)",color:"white"}}>
             <div style={{fontSize:12,fontWeight:700,color:"#c3e7ff"}}>{dateLabel(from)} – {dateLabel(to)} · {branchId==="all"?"Tüm şubeler":branchMap.get(branchId)}</div>
