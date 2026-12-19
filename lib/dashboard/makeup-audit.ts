@@ -25,14 +25,14 @@ export async function makeupAudit(db:any,org:string,from:string,to:string,branch
  }
  }
  const [lessons,attendance,schedules]=await Promise.all([
- read("student_compensation_lessons","id,student_id,target_schedule_id,lesson_date"),
+ read("student_compensation_lessons","id,student_id,target_schedule_id,lesson_date,enrollment_id,source_request_id"),
  read("attendance_records","id,student_id,lesson_date"),
  read("lesson_schedules","id,branch_id,start_time")]);
  const byId=new Map<string,any>(schedules.map(s=>[s.id,s]));
  const scoped=lessons.filter(l=>branch==="all"||byId.get(l.target_schedule_id)?.branch_id===branch);
  const rows=unmatched(scoped,attendance).map(l=>{
  const s=byId.get(l.target_schedule_id);
- return {id:String(l.id),student:String(l.student_id),date:String(l.lesson_date),time:String(s?.start_time||"").slice(0,5),branch:String(s?.branch_id||"")};
+ return {id:String(l.id),student:String(l.student_id),schedule:l.target_schedule_id as string|null,period:l.enrollment_id as string|null,linked:Boolean(l.source_request_id),date:String(l.lesson_date),time:String(s?.start_time||"").slice(0,5),branch:String(s?.branch_id||"")};
  }).sort((a,b)=>b.date.localeCompare(a.date)||a.time.localeCompare(b.time));
  return {rows,people:new Set(rows.map(r=>r.student)).size,total:scoped.length};
  }catch{return null}
