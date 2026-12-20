@@ -127,7 +127,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
   return <main className="guardianShell aquaPortal">
     <GuardianHeader previewGuardian={previewGuardian} name={profile.full_name || "Değerli Velimiz"} issues={data.issues} students={data.students} selectedId={selectedId} />
     <div className="guardianContent guardianOverview">
-      <PeriodCalendar compact makeupHref={sub("telafi")} locationHref={sub("havuz")} data={data} name={data.guardianDisplayName || profile.full_name?.trim() || ""} />
+      <PeriodCalendar compact requestHref={to("/veli-talepleri")} makeupHref={sub("telafi")} locationHref={sub("havuz")} data={data} name={data.guardianDisplayName || profile.full_name?.trim() || ""} />
 
       <GuardianOverviewCards data={data} accountId={profile.id} previewGuardian={previewGuardian} />
 
