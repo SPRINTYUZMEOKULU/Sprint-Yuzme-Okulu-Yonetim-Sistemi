@@ -1,3 +1,5 @@
+import Welcome from "./Welcome";
+import { firstLessons } from "@/lib/enrollment/first-day";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import {awaitingEnrollmentStart,nextRegisteredLesson} from "@/lib/enrollment/starting";
 import { formatDisplayDate } from "@/lib/dates/display";
@@ -61,6 +63,11 @@ export default async function StartingStudentsPage({searchParams}:{searchParams?
 
   const starting:StartingStudent[]=((studentsResult.data||[]) as StudentRow[]).flatMap(student=>{const id=String(student.id);const enrollment=enrollmentMap.get(id);if(!enrollment||!awaitingEnrollmentStart(enrollment,today,(attendanceResult.data||[]).filter((row:any)=>row.student_id===id),transferStarted.has(id)))return[];const group=groupMap.get(String(enrollment.group_id||""))||null;const branchName=branchMap.get(String(group?.branch_id||enrollment.branch_id||""))||"Şube belirtilmemiş";return[{student,enrollment,group,branchName,nextLesson:nextRegisteredLesson(schedulesByGroup.get(String(enrollment!.group_id||""))||[],enrollment!.start_date,today,enrollment!.lesson_weekdays)}];}).sort((a,b)=>{const ad=a.nextLesson?.date||"9999-12-31";const bd=b.nextLesson?.date||"9999-12-31";if(ad!==bd)return ad.localeCompare(bd);return String(a.nextLesson?.startTime||"").localeCompare(String(b.nextLesson?.startTime||""));});
 
+  const canWelcome=profile.is_active && ["owner","admin","branch_manager","registration_staff"].includes(profile.role);
+  const due=canWelcome ? await firstLessons(supabase,organizationId).catch(error=>{
+    console.error("İlk ders doğrulanamadı",error);return [];
+  }) : [];
+  const welcomeIds=new Set(due.map(x=>x.row.id));
   const todayStudents=starting.filter(x=>x.nextLesson?.date===today);
   const tomorrowStudents=starting.filter(x=>x.nextLesson?.date===tomorrow);
   const comingStudents=starting.filter(x=>x.nextLesson&&x.nextLesson.date>tomorrow&&x.nextLesson.date<=weekEnd);
@@ -90,6 +97,7 @@ export default async function StartingStudentsPage({searchParams}:{searchParams?
         <div className="guardianLine"><span>{s.guardian_name?`Veli: ${s.guardian_name}`:"İletişim"}</span>{digits?<a href={`tel:${dial}`}>{phone}</a>:<span>Telefon belirtilmemiş</span>}</div>
       </div>
       {future?<div className="futureStartNotice"><span aria-hidden="true">◷</span><div><strong>İlk ders planlandı</strong><small>{formatDate(item.nextLesson!.date)} · {item.nextLesson!.date===tomorrow?"Yarın":"Başlangıç tarihi bekleniyor"}</small></div></div>:!item.nextLesson?<div className="futureStartNotice"><span aria-hidden="true">!</span><div><strong>Ders programı kontrol edilmeli</strong><small>İlk ders için uygun seans bulunamadı.</small></div></div>:null}
+      {welcomeIds.has(item.enrollment.id) && <Welcome key={item.enrollment.id} studentId={s.id} enrollmentId={item.enrollment.id}/>}
       <div className="startingStudentActions"><Link className="primaryAction" href={`/ogrenciler/${s.id}`}>Öğrenci Dosyası</Link>{item.nextLesson?<Link href={`/yoklama?${new URLSearchParams({date:item.nextLesson.date,branchId:item.group?.branch_id||item.enrollment.branch_id||"",time:item.nextLesson.startTime,scheduleId:item.nextLesson.scheduleId}).toString()}`}>Yoklamaya Git</Link>:<span className="startingDisabledAction" aria-disabled="true">Önce program tanımlayın</span>}</div>
     </article>;
   }
