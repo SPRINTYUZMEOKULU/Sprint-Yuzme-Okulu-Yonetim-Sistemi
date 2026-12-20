@@ -57,7 +57,7 @@ export async function loadPersonnelSessions(client: SupabaseClient, organization
     groups.data || [],
   );
 
-  const cancellationContext = cancellations.data?.length ? await loadAttendanceEligibility(client, organizationId) : null;
+  const cancellationContext = cancellations.data?.length ? await loadAttendanceEligibility(client, organizationId,date) : null;
   return eligible.flatMap((schedule) => {
     const cancelled = !schedule.makeup_date && (exceptions.data || []).some((row) =>
       ["cancelled", "not_held", "pool_closed", "frozen"].includes(row.exception_type) &&

@@ -149,7 +149,7 @@ async function getDashboard(ctx: NonNullable<Awaited<ReturnType<typeof getContex
     try {
       const [trials, eligibility, attendance] = await Promise.all([
         dayTrials(admin,organizationId,dateKey),
-        loadAttendanceEligibility(admin, organizationId),
+        loadAttendanceEligibility(admin, organizationId,dateKey),
         admin.from("attendance_records").select("student_id, schedule_id, group_id, lesson_date")
           .eq("organization_id", organizationId).eq("lesson_date", dateKey)
           .in("schedule_id", [...new Set(rows.map((row) => String(row.scheduleId)))]),
@@ -340,7 +340,7 @@ export async function POST(request: NextRequest) {
     if (action === "complete") {
       if (dateKey === today && nowMinutes < endMinutes) return NextResponse.json({ error: "Dersi, seans bitiş saatinden sonra tamamlayabilirsiniz." }, { status: 400 });
       const [eligibility, attendance] = await Promise.all([
-        loadAttendanceEligibility(ctx.admin, ctx.organizationId),
+        loadAttendanceEligibility(ctx.admin, ctx.organizationId,dateKey),
         ctx.admin.from("attendance_records").select("student_id, schedule_id, group_id, lesson_date")
           .eq("organization_id", ctx.organizationId).eq("schedule_id", scheduleId).eq("lesson_date", dateKey),
       ]);

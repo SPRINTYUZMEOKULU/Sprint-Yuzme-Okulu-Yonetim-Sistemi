@@ -25,10 +25,11 @@ export default async function TrialLessonsPage() {
     if (row.contact_request === "trial_lesson" && !latest.has(row.student_id)) requested.add(row.student_id);
   }
   const ids = [...new Set([...latest.keys(),...requested])];
-  const {data: students, error: studentsError} = ids.length ? await supabase.from("students").select("id,first_name,last_name,status").eq("organization_id",profile.organization_id).in("id",ids) : {data:[],error:null};
+  const {data: students, error: studentsError} = ids.length ? await supabase.from("students").select("id,first_name,last_name,status").eq("organization_id",profile.organization_id).eq("is_deleted",false).in("id",ids) : {data:[],error:null};
   if (studentsError) throw new Error("Deneme öğrencileri okunamadı.");
   const studentMap = new Map((students || []).map(s=>[s.id,s]));
   for (const id of requested) if (studentMap.get(id)?.status === "pre_registration") latest.set(id,{status:"requested"});
+  for(const id of latest.keys()) if(!studentMap.has(id)) latest.delete(id);
   const planned = [...latest.values()].filter(v=>v.status === "planned" && v.approved_at).length;
   const waiting = [...latest.values()].filter(v=>v.status === "requested").length;
   const rank = (s:string)=>s === "requested" ? 0 : s === "planned" ? 1 : 2;
