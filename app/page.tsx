@@ -1,3 +1,4 @@
+import Arrival from "./personel-puantaj/arrival";
 import VoiceDesk from "./yapay-zeka/voice-desk";
 import { formatDisplayDate } from "@/lib/dates/display";
 import Link from "next/link";
@@ -960,6 +961,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <h1>{greeting}{welcomeName && <>,<br/>{welcomeName}</>}</h1>
               {canAccessModule("schedule") && <Link href="/ders-programi">Bugünün dersleri　›</Link>}
             </div>
+            <Arrival/>
             <details><summary>Günlük özeti göster</summary><div id="sprint-home-today" /></details>
           </section>
           <div id="sprint-home-notifications" />
