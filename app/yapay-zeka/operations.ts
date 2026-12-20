@@ -25,12 +25,18 @@ export async function assistantEnrollments(studentId: string, purpose: "payment"
   return error ? { error: "Kayıt dönemleri yüklenemedi." } : { periods: data };
 }
 
-export async function assistantRegistrations() {
+export async function assistantRegistrations(todayOnly = false) {
   const access = await assistantAccess();
   if (!access || !registrationRoles.includes(access.profile.role) || !(await assistantModuleAllowed(access.userId, access.profile.organization_id, access.profile.role, "preregistration"))) return { error: "Ön kayıtları görüntüleme yetkiniz yok." };
-  const { data, error } = await access.db.from("students").select("id,first_name,last_name,created_at")
+  let query = access.db.from("students").select("id,first_name,last_name,created_at")
     .eq("organization_id", access.profile.organization_id).eq("is_deleted", false)
-    .eq("status", "pre_registration").order("created_at", { ascending: false }).limit(8);
+    .eq("status", "pre_registration");
+  if (todayOnly === true) {
+    const date = new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
+    const start = Date.parse(date+"T00:00:00+03:00");
+    query = query.gte("created_at", new Date(start).toISOString()).lt("created_at", new Date(start+86400000).toISOString());
+  }
+  const { data, error } = await query.order("created_at", { ascending: false }).order("id").limit(8);
   return error ? { error: "Ön kayıtlar yüklenemedi." } : { registrations: data };
 }
 
