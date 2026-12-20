@@ -18,6 +18,7 @@ type Checkin = {
 };
 
 type TodayRow = {
+  trialCount?: number;
   scheduleId: string;
   staffId: string;
   staffName: string;
@@ -471,6 +472,7 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
                     <div>
                       <strong>{row.groupName}</strong>
                       <span>{row.startTime}–{row.endTime} · {row.branchName}</span>
+                      {activeTab==="attendance" && !!row.trialCount && <small style={{color:"#6140b9"}}>{row.trialCount} deneme dersi</small>}
                       {activeTab === "attendance" && row.attendanceState ?
                         <small data-state={row.attendanceState}>{attendanceLabels[row.attendanceState]}</small> : null}
                     </div>
