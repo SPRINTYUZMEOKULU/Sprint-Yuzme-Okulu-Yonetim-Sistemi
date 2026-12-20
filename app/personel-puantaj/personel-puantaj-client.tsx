@@ -420,6 +420,7 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
         </div>
       </div>
 
+      {coachHome&&!previewStaffId&&activeTab==="development"&&<div className="cv3"><section><b>Gelişim dosyaları</b><Link href="/personel-puantaj/ogrenci-takibi">Aylık değerlendirmeler ve geçmiş ›</Link><Link href="/personel-puantaj/ogrenci-takibi?pending=1">Eksik raporları tamamla ›</Link></section></div>}
       {dateReady && coachHome && activeTab === "today" && upcoming ? (
         <section className="ppNextLesson" aria-label="Bugünkü sıradaki seans">
           <div>
@@ -432,10 +433,8 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
       ) : null}
       {dateReady && coachHome && activeTab === "today" ? (
         <section className="ppCoachOverview" aria-label="Seçilen tarihin özeti">
-          <div><strong>{data.today.length}</strong><span>Seans</span></div>
-          <div><strong>{pendingAttendance}</strong><span>Bekleyen yoklama</span></div>
-          <div><strong>{savedAttendance}</strong><span>Tamamlanan yoklama</span></div>
-          <button type="button" disabled={busyKey !== null} onClick={() => setActiveTab("attendance")}>Yoklamaları aç</button>
+          <div className="cvMeter"><strong>{savedAttendance} / {data.today.length}</strong><span>Seans yoklaması tamamlandı</span><progress value={savedAttendance} max={data.today.length||1}/></div>
+          <button type="button" disabled={busyKey !== null} onClick={() => setActiveTab("attendance")}>{pendingAttendance ? pendingAttendance+" bekleyen yoklama" : "Yoklamaları aç"}</button>
         </section>
       ) : null}
       {dateReady && !coachHome && activeTab === "today" ? <section className="ppStats ppCompactStats" aria-label="Ders planı özeti">
