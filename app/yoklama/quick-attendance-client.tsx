@@ -1,4 +1,5 @@
 "use client";
+import {TeamButton} from "../ekip/inbox";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import type { CSSProperties } from "react";
 import { formatDisplayDate } from "@/lib/dates/display";
@@ -407,6 +408,7 @@ export default function QuickAttendanceClient(p:Props){
                    {s.status==="active"&&date<=today()&&(p.reportScope?.[g.schedule.id]===null||p.reportScope?.[g.schedule.id]?.includes(s.id))&&<DevelopmentReportButton studentId={s.id} studentName={fullName(s)} scheduleId={g.schedule.id} date={date} disabled={controlsDisabled}/>}
                  </div>
                </div>
+               <TeamButton name={fullName(s)} when={formatDisplayDate(date)+" · "+tm(g.schedule.start_time)} absent={cur==="absent"}/>
                {nextPeriod&&<div className="qaRenewalNotice">Yeni dönem · <b>{formatDisplayDate(nextPeriod.start_date!)}</b> · {remaining(nextPeriod)} ders <a href="/baslayacak-kursiyerler">Başlayacak Kursiyerler</a></div>}
              </article>;
            })}{!filtered.length&&<p className="qaLoading">Aramayla eşleşen öğrenci yok.</p>}</div>

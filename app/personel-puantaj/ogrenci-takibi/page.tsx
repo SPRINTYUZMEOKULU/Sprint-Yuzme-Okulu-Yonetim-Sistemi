@@ -1,4 +1,5 @@
-import Skills from "./skills";
+import {TeamButton} from "../../ekip/inbox";
+import Skills, {Preview} from "./skills";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/profile";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
@@ -85,12 +86,22 @@ export default async function TrackingPage({ searchParams }: {
     for (const note of notes.data ?? []) if (!latest.has(note.student_id)) latest.set(note.student_id, note);
     for (const student of students.data) roster.set(student.id, { name: `${student.first_name} ${student.last_name || ""}`.trim(), level: student.swimming_level });
   }
+  const archive=new Map<string,Array<{body:string;review_month:string}>>();
+  if(coach&&studentIds.length){
+    for(let n=0;n<studentIds.length;n+=150){
+     const previous=await db.from("coach_monthly_reviews").select("student_id,body,review_month").eq("organization_id",org).eq("author_id",profile.id).in("student_id",studentIds.slice(n,n+150)).lt("review_month",month+"-01").not("approved_at","is",null).order("review_month",{ascending:false}).limit(900);
+     if(previous.error)throw previous.error;
+     for(const r of previous.data??[]){const rows=archive.get(r.student_id)||[]; if(rows.length<6)rows.push(r);archive.set(r.student_id,rows)}
+    }
+  }
   const byStudent = new Map(reviewResult.data.map((review) => [review.student_id, review]));
   const students = [...roster].sort((a, b) => a[1].name.localeCompare(b[1].name, "tr"));
   const missing = students.filter(([id]) => !byStudent.has(id) && history.get(id)?.some((row) => row.status === "present"));
   const visible = pending === "1" ? missing : students;
   const availableReviews = reviewResult.data.flatMap((review) =>
     review.students && !review.students.is_deleted ? [{ ...review, student: review.students }] : []);
+  const approved=availableReviews.filter(r=>!!r.approved_at).length;
+  const total=availableReviews.length+(coach?missing.length:missingReviews.length);
   const waiting = availableReviews.filter((review) => !review.approved_at && !review.return_reason).length;
   const returned = availableReviews.filter((review) => review.return_reason).length;
 
@@ -106,6 +117,7 @@ export default async function TrackingPage({ searchParams }: {
           <button type="submit">Göster</button>
         </form>
         {status && Object.hasOwn(messages, status) ? <p className="ppTrackNotice" role="status">{messages[status]}</p> : null}
+        <div className="cv3"><section><div className="cvRow"><b>{month} · Onaylanan raporlar</b><strong>{approved} / {total}</strong></div><progress value={approved} max={total||1}/></section></div>
         <section className="ppTrackSummary" aria-label="Dönem özeti">
           {coach ? <>
             <Link href={`?month=${month}`}>{students.length} kursiyer</Link>
@@ -123,14 +135,21 @@ export default async function TrackingPage({ searchParams }: {
               const attended = new Set(records.filter((row) => row.status === "present").map((row) => `${row.lesson_date}:${row.schedule_id || row.id}`)).size;
               const review = byStudent.get(id);
               const lastReport = latest.get(id);
+              const past=archive.get(id)||[];
+              const measure=(body?:string)=>Number(body?.match(/Kesintisiz yüzme · (\d+) m/)?.[1]||0);
+              const previous=measure(past[0]?.body),current=measure(review?.body);
               const fields = review?.return_reason ? developmentReportFields(review.body) : null;
               const statusLabel = review?.approved_at ? "Yayımlandı" : review?.return_reason ? "Düzeltme bekliyor" :
                 review ? "Onay bekliyor" : attended ? "Değerlendirme eksik" : "Katılım kaydı yok";
               return (
                 <details key={id} id={review ? `review-${review.id}` : undefined} open={Boolean(review && focusedReview === review.id)}>
                   <summary><strong>{name}</strong><span>{level?.trim() || "Seviye atanmamış"} · {attended} katılım · {statusLabel}</span></summary>
-                  <Link href="/ekip">Ekibe yaz ›</Link><ul>{records.map((row) => <li key={row.id}>{formatDisplayDate(row.lesson_date)} · {attendanceStatusLabels[row.status] ?? "Kayıtlı"}</li>)}</ul>
-                  {lastReport && !review?.approved_at ? <details>
+                  <TeamButton name={name} when={month+" · Gelişim dosyası"}/>
+                  <div className="cv3">{past.length>0&&<section><b>Gelişim geçmişi</b>
+                  {current>0&&previous>0&&<div><b>Kesintisiz yüzme</b><p>{past[0].review_month.slice(0,7)} · {previous} m</p><progress max={Math.max(previous,current)} value={previous}/><p>{month} · {current} m</p><progress max={Math.max(previous,current)} value={current}/></div>}
+                  {past.map(row=><details key={row.review_month}><summary>{row.review_month.slice(0,7)} · Onaylı karne</summary><p className="ppReviewBody">{row.body}</p></details>)}</section>}</div>
+                  <details><summary>Yoklama geçmişi · {records.length} kayıt</summary><ul>{records.map((row) => <li key={row.id}>{formatDisplayDate(row.lesson_date)} · {attendanceStatusLabels[row.status] ?? "Kayıtlı"}</li>)}</ul></details>
+                  {!past.length && lastReport && !review?.approved_at ? <details>
                     <summary>Son yayımladığım rapor · {formatDisplayDate(lastReport.created_at.slice(0, 10))}</summary>
                     <p className="ppReviewBody">{lastReport.body}</p>
                   </details> : null}
@@ -141,6 +160,7 @@ export default async function TrackingPage({ searchParams }: {
                       {fields && review ? <input type="hidden" name="revision" value={review.revision} /> : null}
                       <Skills level={level||""}/>
                       {developmentSections.map(({ key, label }) => <label key={key}>{label}<textarea name={key} defaultValue={fields?.[key]} maxLength={900} required /></label>)}
+                      <Preview name={name} month={month}/>
                       <button type="submit" className="ppPrimary">{fields ? "Düzenlenmiş raporu gönder" : "Yönetici onayına gönder"}</button>
                     </form>
                   ) : null}
