@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { attendanceCommand, matchAttendanceNames } from "@/lib/assistant/attendance-command";
 import { normalizeAssistantText } from "@/lib/assistant/commands";
 import { assistantAttendanceDate, assistantAttendanceRoster, listAssistantAttendanceSessions, saveAssistantAttendance } from "./attendance-actions";
@@ -10,7 +10,7 @@ import styles from "./workspace.module.css";
 type Session = NonNullable<Awaited<ReturnType<typeof listAssistantAttendanceSessions>>["sessions"]>[number];
 type Row = NonNullable<Awaited<ReturnType<typeof assistantAttendanceRoster>>["rows"]>[number];
 
-export default function AttendancePanel({ text, previewOnly=false }: { text: string; previewOnly?:boolean }) {
+export default function AttendancePanel({ text }: { text: string; previewOnly?:boolean }) {
   const command = attendanceCommand(text);
   const [date, setDate] = useState("");
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -23,8 +23,6 @@ export default function AttendancePanel({ text, previewOnly=false }: { text: str
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
   const [resultUrl, setResultUrl] = useState("");
-  const autoSave = useRef(Boolean(!previewOnly && command.time && command.names.length && !command.mixed && !text.includes("?")));
-  const dateChanged = useRef(false);
 
   useEffect(() => {
     let current = true;
@@ -54,7 +52,6 @@ export default function AttendancePanel({ text, previewOnly=false }: { text: str
       const candidates = byName.length ? byName : timed;
       if (candidates.length === 1) setScheduleId(candidates[0].id);
       else {
-        autoSave.current = false;
         if (!options.length) setStatus("Bu tarihte başlayıp erişebildiğiniz seans bulunamadı.");
         else if (requestedTime && !timed.length) setStatus("Belirtilen saatte uygun seans bulunamadı. Listeden bir seans seçin.");
         else setStatus("Birden fazla seans var. Şube ve grubu seçin.");
@@ -96,10 +93,6 @@ export default function AttendancePanel({ text, previewOnly=false }: { text: str
         setStatus("Komutta birden fazla yoklama durumu var. Bir durum ve o duruma ait kursiyerleri seçin.");
         setSelected([]);
       } else if (!list.length) setStatus("Bu seansta yoklama alınabilecek kursiyer bulunamadı.");
-      if (autoSave.current && !dateChanged.current && matched.length && !unknown.length) {
-        autoSave.current = false;
-        void save(scheduleId, matched, parsed.status);
-      }
     }).catch(() => { if (current) setStatus("Kursiyer listesi yüklenemedi."); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
@@ -108,7 +101,6 @@ export default function AttendancePanel({ text, previewOnly=false }: { text: str
   }, [date, scheduleId, text]);
 
   function reset() {
-    autoSave.current = false;
     setRows([]);
     setSelected([]);
     setUnresolved([]);
@@ -123,7 +115,7 @@ export default function AttendancePanel({ text, previewOnly=false }: { text: str
     <div className={styles.stack}>
       <div className={styles.fields}>
         <label>Ders tarihi<input type="date" value={date} disabled={busy} onChange={event => {
-          dateChanged.current = true; reset(); setScheduleId(""); setSessions([]); setDate(event.target.value);
+          reset(); setScheduleId(""); setSessions([]); setDate(event.target.value);
         }} /></label>
         <label>Seans<select value={scheduleId} disabled={!sessions.length || busy || loading} onChange={event => {
           reset(); setScheduleId(event.target.value);
