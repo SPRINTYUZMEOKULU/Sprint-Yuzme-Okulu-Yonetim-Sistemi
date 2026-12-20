@@ -29,7 +29,9 @@ for(const child of [true,false]){
   const message=welcomeText(child,"Deniz","Ece","Bugün","19:00","Havuz","https://example.org");
   assert.match(message,/SPRİNT yüzme bonesi hediyemiz/);
   assert.doesNotMatch(message,/talep edebilirsiniz|Boneniz yoksa/i);
-  const gear=message.split("\n").find(line=>line.startsWith("🎒"));
+  assert.doesNotMatch(message,/\p{Extended_Pictographic}|heyecanla bekliyoruz/u);
+  assert.match(message,/SPRİNT’e hoş geldiniz/);
+  const gear=message.split("\n").find(line=>line.startsWith("Mayo"));
   assert.ok(gear && !/bone/i.test(gear) && /Mayo.*gözlüğü.*havlu.*terliğini/.test(gear));
 }
-console.log("23 first lesson checks passed");
+console.log("27 first lesson checks passed");
