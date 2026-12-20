@@ -16,6 +16,8 @@ const labels: Record<string, string> = {
   "/ders-programi": "Ders Programı",
   "/operasyon-plani": "Operasyon Planı",
   "/ders-operasyonlari": "Ders İptali / Telafi",
+  "/personel-puantaj": "Antrenörler",
+  "/deneme-dersleri": "Deneme Dersleri",
   "/yoklama": "Yoklama",
   "/paketler": "Paketler",
   "/odemeler": "Ödemeler",
