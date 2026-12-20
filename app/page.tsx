@@ -1,4 +1,4 @@
-import Arrival from "./personel-puantaj/arrival";
+import Arrival,{TeamHub} from "./personel-puantaj/arrival";
 import VoiceDesk from "./yapay-zeka/voice-desk";
 import { formatDisplayDate } from "@/lib/dates/display";
 import Link from "next/link";
@@ -920,7 +920,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             <img className="sprintHomeTopbarLogo" src="/sprint-logo.png?v=6" width={64} height={64} alt="Sprint Yüzme Okulu" />
             </div><span aria-hidden="true">SPRINT<small>YÜZME OKULU</small></span>
           </div>
-          <div id="osSearch" className="sprintHomeSearch"><GlobalSearch /><VoiceDesk home manage={["owner","admin","branch_manager"].includes(profile.role)} reports={["owner","admin"].includes(profile.role)} /></div>
+          <div id="osSearch" className="sprintHomeSearch"><GlobalSearch />{profile.base_role!=="accounting"&&<Link href="/ekip" aria-label="Ekip mesajları" style={{display:"grid",placeItems:"center",width:42,height:44,flexShrink:0,color:"#0756b9",background:"#edf5ff",borderRadius:14}}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 4h16v13H10l-6 4zM8 9h8m-8 4h5"/></svg></Link>}<VoiceDesk home manage={["owner","admin","branch_manager"].includes(profile.role)} reports={["owner","admin"].includes(profile.role)} /></div>
           <div className="sprintHomeTopActions">
             <Link href="/bildirimler" aria-label="Bildirimler" title="Bildirimleri Aç">
               <Icons.bell />
@@ -961,7 +961,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <h1>{greeting}{welcomeName && <>,<br/>{welcomeName}</>}</h1>
               {canAccessModule("schedule") && <Link href="/ders-programi">Bugünün dersleri　›</Link>}
             </div>
-            <Arrival/>
+            {["owner","admin"].includes(profile.base_role)?<TeamHub/>:profile.base_role!=="accounting"?<Arrival/>:null}
             <details><summary>Günlük özeti göster</summary><div id="sprint-home-today" /></details>
           </section>
           <div id="sprint-home-notifications" />
