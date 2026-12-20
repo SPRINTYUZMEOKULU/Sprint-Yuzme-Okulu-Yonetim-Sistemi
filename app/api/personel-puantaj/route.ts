@@ -84,9 +84,13 @@ async function getDashboard(ctx: NonNullable<Awaited<ReturnType<typeof getContex
   const scopedDashboard = Boolean(previewStaffId || role === "coach");
   const studentAssignments = [];
   if (scopedDashboard && coachIds.size && sessions.length) {
+    const slots = [...new Set(sessions.map(s => s.id))];
+    const groups = [...new Set(sessions.map(s => s.group_id))];
+    // Keep other coaches' rows for exclusion, but only for today's sessions.
+    const scope = `schedule_id.in.(${slots.join(",")}),and(schedule_id.is.null,group_id.in.(${groups.join(",")}))`;
     for (let offset = 0; ; offset += 500) {
       const result = await admin.from("lesson_student_assignments").select("schedule_id, group_id, coach_id, student_id")
-        .eq("organization_id", organizationId).eq("is_active", true).order("id").range(offset, offset + 499);
+        .eq("organization_id", organizationId).eq("is_active", true).or(scope).order("id").range(offset, offset + 499);
       if (result.error) throw result.error;
       studentAssignments.push(...result.data);
       if (result.data.length < 500) break;
