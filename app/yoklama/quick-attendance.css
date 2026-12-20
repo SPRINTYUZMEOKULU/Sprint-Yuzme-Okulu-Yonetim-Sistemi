@@ -180,3 +180,11 @@
   background-position: right center;
   background-size: 100% 100%, auto 100%;
 }
+
+@media(max-width:720px){
+ .qaPage .qaButtons {display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .qaPage .qaButtons .qaStatuses,.qaPage .qaButtons .qaStudentTools{display:contents!important}
+ .qaPage .qaButtons :is(button,a){min-width:0!important;width:100%!important;font-size:13px!important;padding:6px 2px!important;min-height:46px;word-break:normal!important;overflow-wrap:normal!important}
+ .qaPage .qaButtons .followupTrigger span{word-break:normal;overflow-wrap:normal}
+ .qaPage .qaButtons .qaStudentTools>:last-child:not(.qaNote):not(.followupTrigger){grid-column:span 2}
+}

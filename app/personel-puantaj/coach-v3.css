@@ -1,0 +1,25 @@
+.cv3{color:#0a2145;font:15px/1.45 Inter,system-ui,sans-serif;min-width:0;overflow-wrap:anywhere}
+main.cv3{width:min(100%,630px);margin:auto;padding:16px 14px 110px;background:#f3f7fc;min-height:100dvh}
+.cv3 *{box-sizing:border-box;min-width:0}
+.cv3 section,.cv3 .cvCard{background:white;border:1px solid #e2eafa;border-radius:20px;box-shadow:0 5px 18px #122f610a;padding:16px;margin:12px 0;display:grid;gap:11px}
+.cv3 a{color:#0754cf;font-size:14px;text-decoration:none;font-weight:700}
+.cv3 .cvRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cv3 button,.cv3 select,.cv3 textarea,.cv3 input{max-width:100%;width:100%;font:inherit!important;font-size:16px!important;border-radius:14px!important;padding:11px!important;min-height:46px;border:1px solid #d8e5f5;color:#12355c;background:#f5f9ff}
+.cv3 button{background:#095be8;color:white;font-weight:700!important;border:0;cursor:pointer}
+.cv3 button:disabled{opacity:.55}.cv3 button.alt{background:#eaf2ff;color:#104db2}
+.cv3 button.dark{background:linear-gradient(110deg,#102456,#244b96);color:#cffff9}
+.cv3 .cvOK{background:#def8f3;color:#006452;padding:13px;border-radius:13px}
+.cv3 small{display:block;font:13px/1.5 system-ui;color:#49647e}
+.cv3 audio{width:100%;max-width:100%}.cv3 article{width:86%;padding:12px 15px;border-radius:18px 18px 18px 3px;background:white;margin:10px 0;white-space:pre-wrap}
+.cv3 article.mine{margin-left:auto;background:#0a56d9;color:white;border-radius:18px 18px 3px}
+.cv3 article.mine small{color:#e0eeff}.cv3 .composer{position:sticky;bottom:5px}.cv3 textarea{min-height:85px}
+.cv3 .opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.cv3 .opts button{font-size:12px!important;padding:4px!important}
+.ppPage.ppCoachHome .ppHeader:not(.x){background:linear-gradient(100deg,#041b45fa,#082b5dda 50%,#054b8530),url(/indoor-pool.svg) center/cover!important;color:white!important;border-radius:22px;padding:24px 18px!important;min-height:143px}
+.ppCoachHome .ppHeader h1{color:white!important;font-size:clamp(21px,5vw,29px)!important}
+.ppCoachHome .ppHeader .ppEyebrow{color:#93f3e9!important;letter-spacing:1px}
+.ppCoachHome .ppHeaderActions{margin:8px 0!important}
+.ppCoachHome .ppTabs.cvTabs{position:fixed!important;inset:auto 0 0!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;z-index:55;width:min(100%,640px);margin:auto!important;background:white;border-top:1px solid #dfe8f8;padding:7px 3px calc(7px + env(safe-area-inset-bottom))!important;box-shadow:0 -6px 24px #0e315211;gap:2px!important}
+.ppCoachHome .cvTabs button{min-width:0!important;display:grid!important;place-items:center;padding:6px 1px!important;font-size:clamp(10px,2.8vw,13px)!important;min-height:56px;gap:5px}
+.ppCoachHome .cvTabs svg{width:21px;height:21px}
+.ppCoachHome .ppShell{padding-bottom:112px!important}

@@ -388,15 +388,15 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
       ) : null}
 
       <div className="ppViewControls">
-        <div className="ppTabs" role="group" aria-label={coachHome ? "Eğitmen paneli bölümleri" : "Personel puantaj bölümleri"}>
-          <button type="button" disabled={busyKey !== null} aria-pressed={activeTab === "today"} className={activeTab === "today" ? "active" : ""} onClick={() => setActiveTab("today")}>{previewStaffId ? "Ders programı" : coachHome ? "Derslerim" : "Ders planı"}</button>
+        <div className={coachHome && !previewStaffId ? "ppTabs cvTabs" : "ppTabs"} role="group" aria-label={coachHome ? "Eğitmen paneli bölümleri" : "Personel puantaj bölümleri"}>
+          <button type="button" disabled={busyKey !== null} aria-pressed={activeTab === "today"} className={activeTab === "today" ? "active" : ""} onClick={() => {setActiveTab("today");if(coachHome)setDate("")}}>{coachHome&&!previewStaffId&&<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>}{previewStaffId ? "Ders programı" : coachHome ? "Bugün" : "Ders planı"}</button>
           {coachHome ? <>
             <button type="button" disabled={busyKey !== null} aria-pressed={activeTab === "attendance"}
-              className={activeTab === "attendance" ? "active" : ""} onClick={() => setActiveTab("attendance")}>Yoklama</button>
+              className={activeTab === "attendance" ? "active" : ""} onClick={() => setActiveTab("attendance")}>{!previewStaffId&&<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 4H20V20H4ZM8 12L11 15L17 9"/></svg>}Yoklama</button>
             <button type="button" disabled={busyKey !== null} aria-pressed={activeTab === "development"}
-              className={activeTab === "development" ? "active" : ""} onClick={() => setActiveTab("development")}>Gelişim raporları</button>
+              className={activeTab === "development" ? "active" : ""} onClick={() => setActiveTab("development")}>{!previewStaffId&&<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 20V18Q4 13 12 13T20 18V20M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7"/></svg>}Öğrencilerim</button>
           </> : null}
-          <button type="button" disabled={busyKey !== null} aria-pressed={activeTab === "payroll"} className={activeTab === "payroll" ? "active" : ""} onClick={() => { if (coachHome && !payrollMonth) setPayrollMonth(data.currentDate.slice(0, 7)); setActiveTab("payroll"); }}>{coachHome ? "Puantaj ve ödemeler" : "Puantaj ve hakediş"}</button>
+          <button type="button" disabled={busyKey !== null} aria-pressed={activeTab === "payroll"} className={activeTab === "payroll" ? "active" : ""} onClick={() => { if (coachHome && !payrollMonth) setPayrollMonth(data.currentDate.slice(0, 7)); setActiveTab("payroll"); }}>{coachHome&&!previewStaffId&&<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 3H9V9H3ZM15 3H21V9H15ZM3 15H9V21H3ZM15 15H21V21H15Z"/></svg>}{coachHome ? "Hesabım" : "Puantaj ve hakediş"}</button>
         </div>
         <div className="ppDateTools">
           {coachHome && activeTab === "payroll" ? (
@@ -578,13 +578,13 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
                         <div className="ppCheckinControl">
                           <button type="button" className="ppPrimary" onClick={() => void checkin(row)}
                             disabled={!canCheckin || busyKey !== null} aria-describedby={`checkin-${row.scheduleId}`}>
-                            {busyKey === row.scheduleId ? "Konum alınıyor…" : "Konumu doğrula ve geldim"}
+                            {busyKey === row.scheduleId ? "Konum alınıyor…" : "Seans girişini yap"}
                           </button>
                           <span id={`checkin-${row.scheduleId}`}>{checkinHint}</span>
                         </div>
                       ) : canCheckin ? (
                         <button type="button" className="ppPrimary" onClick={() => void checkin(row)} disabled={busyKey !== null}>
-                          {busyKey === row.scheduleId ? "Konum alınıyor…" : "Konumu doğrula ve geldim"}
+                          {busyKey === row.scheduleId ? "Konum alınıyor…" : "Seans girişini yap"}
                         </button>
                       ) : null}
                       {canApprove && row.checkin ? (
@@ -704,7 +704,7 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
       )}
 
       {coachHome && !previewStaffId && activeTab === "today" ? (
-        <div className="ppPrivacy">Konum yalnızca “Geldim” butonuna bastığınız anda alınır; sürekli konum takibi yapılmaz.</div>
+        <div className="ppPrivacy">Konum yalnızca “Seans girişini yap” butonuna bastığınız anda alınır; sürekli konum takibi yapılmaz.</div>
       ) : null}
     </div>
   );

@@ -1,3 +1,4 @@
+import Skills from "./skills";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/profile";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
@@ -128,7 +129,7 @@ export default async function TrackingPage({ searchParams }: {
               return (
                 <details key={id} id={review ? `review-${review.id}` : undefined} open={Boolean(review && focusedReview === review.id)}>
                   <summary><strong>{name}</strong><span>{level?.trim() || "Seviye atanmamış"} · {attended} katılım · {statusLabel}</span></summary>
-                  <ul>{records.map((row) => <li key={row.id}>{formatDisplayDate(row.lesson_date)} · {attendanceStatusLabels[row.status] ?? "Kayıtlı"}</li>)}</ul>
+                  <Link href="/ekip">Ekibe yaz ›</Link><ul>{records.map((row) => <li key={row.id}>{formatDisplayDate(row.lesson_date)} · {attendanceStatusLabels[row.status] ?? "Kayıtlı"}</li>)}</ul>
                   {lastReport && !review?.approved_at ? <details>
                     <summary>Son yayımladığım rapor · {formatDisplayDate(lastReport.created_at.slice(0, 10))}</summary>
                     <p className="ppReviewBody">{lastReport.body}</p>
@@ -138,6 +139,7 @@ export default async function TrackingPage({ searchParams }: {
                     <form className="ppReviewForm" action={submitMonthlyReview}>
                       <input type="hidden" name="studentId" value={id} /><input type="hidden" name="month" value={month} />
                       {fields && review ? <input type="hidden" name="revision" value={review.revision} /> : null}
+                      <Skills level={level||""}/>
                       {developmentSections.map(({ key, label }) => <label key={key}>{label}<textarea name={key} defaultValue={fields?.[key]} maxLength={900} required /></label>)}
                       <button type="submit" className="ppPrimary">{fields ? "Düzenlenmiş raporu gönder" : "Yönetici onayına gönder"}</button>
                     </form>
