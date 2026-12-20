@@ -15,7 +15,7 @@ export async function dayTrials(db:SupabaseClient,org:string,date:string){
   const ids=new Set<string>();
   const start=Date.parse(date+"T00:00:00+03:00");
   for(let i=0;;i+=500){
-    const {data,error}=await query().gte("new_value->>scheduled_at",new Date(start).toISOString())
+    const {data,error}=await db.from("student_activity_logs").select("id,student_id").eq("organization_id",org).eq("activity_type","trial_lesson").gte("new_value->>scheduled_at",new Date(start).toISOString())
       .lt("new_value->>scheduled_at",new Date(start+86400000).toISOString()).order("id").range(i,i+499);
     if(error)throw error;
     for(const r of data)if(r.student_id)ids.add(r.student_id);
@@ -36,7 +36,7 @@ export async function dayTrials(db:SupabaseClient,org:string,date:string){
       if(data.length<500)break;
     }
   }
-  return (slot:Slot,assignments:Parameters<typeof coachStudentScope>[0],coaches:Set<string>|null,broad:boolean)=>{
+  const lookup=(slot:Slot,assignments:Parameters<typeof coachStudentScope>[0],coaches:Set<string>|null,broad:boolean)=>{
     // Sessions without a lead can be staffed entirely through individual assignments.
     const own=coaches?coachStudentScope(assignments,slot.id,slot.group_id,coaches,false,[]):undefined;
     const shared=slot.coaches?.size===0 && Boolean(own?.length);
@@ -44,4 +44,5 @@ export async function dayTrials(db:SupabaseClient,org:string,date:string){
     return [...latest.values()].filter(r=>matchesTrial(r.new_value,slot,date)&&(!allowed||allowed.includes(r.student_id)))
       .map(r=>({...r,name:names.get(r.student_id)!}));
   };
+  return Object.assign(lookup,{hasMatches:(slots:Slot[])=>[...latest.values()].some(r=>slots.some(slot=>matchesTrial(r.new_value,slot,date)))});
 }
