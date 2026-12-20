@@ -54,7 +54,7 @@ export function buildPeriod(data:GuardianContext,today:string){
   return {rows,total,failed,paused};
 }
 
-export default function PeriodCalendar({data,name,locationHref,makeupHref,compact=false}:{compact?:boolean;data:GuardianContext;name:string;locationHref?:string;makeupHref?:string}){
+export default function PeriodCalendar({data,name,locationHref,makeupHref,requestHref,compact=false}:{compact?:boolean;data:GuardianContext;name:string;locationHref?:string;makeupHref?:string;requestHref?:string}){
   const now=new Date();
   const today=istanbulDate();
   const hm=now.toLocaleTimeString("en-GB",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"});
@@ -68,7 +68,8 @@ export default function PeriodCalendar({data,name,locationHref,makeupHref,compac
   const greeting=child?(name && name.toLocaleLowerCase("tr-TR")!==student.toLocaleLowerCase("tr-TR")?name:"Değerli Velimiz"):student;
   return <div className="sprintPeriodView">
     <div className="poolIntro">{!child&&<strong>Kursiyer hesabı</strong>}
-      <h1>Merhaba{greeting?", "+greeting:""}</h1>
+      <div className="welcomeActions"><h1>Merhaba{greeting?", "+greeting:""}</h1>
+      {requestHref&&<a className="newRequestLink" href={requestHref}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 1-2Z M9 10h7m-3.5-3.5v7"/></svg>Talep</a>}</div>
       {child?<span>Öğrenci · {student} / {data.coursePackage?.name||"Çocuk grubu"}</span>:data.coursePackage?.name?<span>{data.coursePackage.name}</span>:null}</div><div className="periodWelcome"><div className="poolGlass">
       <strong>{next?.kind==="makeup"?"SIRADAKİ DERS · TELAFİ":next?"Sıradaki ders":"Ders programı"}</strong>
       {next && <><b>{label(next.day,true)}</b><span>{next.hour}{next.end && " – "+next.end}</span><a href={next.kind==="makeup"?makeupHref:locationHref}>{next.venue} ›</a></>}{!next&&<span>{paused?"Dönem donduruldu":failed?"Program yüklenemedi":"Planlanmış yeni ders yok."}</span>}</div>
