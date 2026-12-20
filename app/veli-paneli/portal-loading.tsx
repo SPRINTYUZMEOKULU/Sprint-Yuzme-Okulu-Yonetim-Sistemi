@@ -10,10 +10,9 @@ export default function PortalLoading({title = "Veli Paneli"}: {title?: string})
       </div>
     </header>
     <div className="guardianContent">
-      <h1 className="guardianSectionTitle">{title}</h1>
-      <p className="guardianSectionLead" role="status">Bilgiler yükleniyor…</p>
+      <h1 className="guardianSectionTitle" aria-label={title+" · Bilgiler yükleniyor"}><span role="status">Bilgiler yükleniyor…</span></h1>
       
-      <div className="vSkeleton" aria-hidden="true" /><div className="vSkeleton" aria-hidden="true" /><div className="vSkeleton" aria-hidden="true" />
+      <div className="vSkeleton" aria-hidden="true" /><section className="vCard" aria-hidden="true">{[100,76,88].map(width=><div key={width} className="vSkeleton" style={{height:16,width:width+"%",margin:"12px 0"}} />)}</section>
     </div>
   </main>;
 }

@@ -33,7 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Gua
                   ))
                   : note.note}</p>
               </li>)}
-            </ul> : <p>Eğitmeniniz bir gelişim raporu veya notu paylaştığında burada görebilirsiniz.</p>}
+            </ul> : <p>Eğitmeniniz ilk raporu paylaştığında teknik değerlendirmeyi ve bir sonraki hedefi burada görebilirsiniz.</p>}
         </section>}
       {student&&<a className="vBtn" href={`/${data.progress.length?"veli-talepleri":"veli-devam"}?child=${student.id}${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>{data.progress.length?"Eğitmene soru sor":"Yoklamayı incele"}</a>}
     </div>
