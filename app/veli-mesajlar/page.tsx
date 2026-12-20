@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: {
     <main className="guardianShell">
       <GuardianHeader previewGuardian={previewGuardian} name={profile.full_name || "Değerli Velimiz"} students={data.students} selectedId={studentId} issues={data.issues} />
       <div className="guardianContent">
-        <GuardianSectionHeading icon="message" title="Mesaj Merkezi" description="Yönetimin portala gönderdiği kişisel ve kursiyere özel mesajlar. WhatsApp gönderim geçmişinden ayrı gösterilir." />
+        <h1>Mesajlar</h1><section className="vHero"><small>GELEN KUTUSU</small><h2>{data.issues.some(i=>i.startsWith("Mesaj"))?"Mesajlar":(data.unreadMessageCount??data.messages.filter(m=>m.kind!=="note"&&!m.read_at).length)+" yeni mesaj"}</h2>SPRİNT Yüzme Okulu</section>
         {query.saved && <div className="guardianFooterNote" role="status">{query.saved}</div>}
         {query.error && <div className="guardianDataNotice" role="alert">{query.error}</div>}
         {studentId ? (
@@ -74,6 +74,7 @@ export default async function Page({ searchParams }: {
         ) : (
           <EmptyGuardian title="Bağlı kursiyer bulunamadı" text="Hesabınıza aktif kursiyer bağlandığında mesajlar burada görüntülenir." />
         )}
+        {studentId&&<a className="vBtn" href={`/veli-talepleri?child=${studentId}${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>Yönetime yaz</a>}
       </div>
     </main>
   );

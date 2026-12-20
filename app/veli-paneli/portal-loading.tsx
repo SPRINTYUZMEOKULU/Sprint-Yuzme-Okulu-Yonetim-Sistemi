@@ -12,8 +12,8 @@ export default function PortalLoading({title = "Veli Paneli"}: {title?: string})
     <div className="guardianContent">
       <h1 className="guardianSectionTitle">{title}</h1>
       <p className="guardianSectionLead" role="status">Bilgiler yükleniyor…</p>
-      <div className="guardianLoadingBar" aria-hidden="true" />
-      <div className="guardianLoadingPanel" aria-hidden="true" />
+      
+      <div className="vSkeleton" aria-hidden="true" /><div className="vSkeleton" aria-hidden="true" /><div className="vSkeleton" aria-hidden="true" />
     </div>
   </main>;
 }

@@ -26,3 +26,13 @@
 @media(max-width:520px){.doc-card .payment-back-nav{padding:12px 20px 0}.bank-box img{max-width:100%;object-fit:contain}}
 
 .document-details-panel{margin:18px 28px;padding:14px;border:1px solid #d8e4f0;border-radius:14px;background:#f8fbff}.details-toggle,.details-edit{border:1px solid #cbdced;background:white;color:#174b80;border-radius:10px;padding:12px;font-weight:700;cursor:pointer;width:100%;text-align:left}.details-summary{overflow-wrap:anywhere;font-size:14px;line-height:1.5}.details-summary p{margin:10px 0}.details-edit{background:#e9f3ff;text-align:center}.document-details-panel .doc-form{margin:0}.doc-form button.secondary-action{background:#eaf0f6;color:#174b80}@media(max-width:520px){.document-details-panel{margin-left:20px;margin-right:20px}}
+
+.vBank.doc-page{background:linear-gradient(#e1f4ff,#f4f8fc 580px);font-family:system-ui,sans-serif;color:#102a4c;padding:14px}
+.vBank .doc-card{border:0;border-radius:22px;box-shadow:0 8px 20px #17396112}
+.vBank .summary{padding:20px;border-radius:18px;background:linear-gradient(120deg,#032551,#005ca2);margin:14px;color:#fff}
+.vBank .summary :is(strong,span){color:white;overflow-wrap:anywhere}
+.vBank .notice{border-radius:16px;padding:18px;margin:16px;line-height:1.55}
+.vBank .notice.success{background:#def8ef;color:#03694e}
+.vBank .bank-box{overflow-wrap:anywhere;min-width:0}
+.vBank .bank-box img{max-width:100%;height:auto}
+.vBank :is(input,select,textarea){font-size:16px;min-width:0;max-width:100%}
