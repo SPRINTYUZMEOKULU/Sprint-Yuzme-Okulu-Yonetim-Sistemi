@@ -238,3 +238,14 @@
 .guardianShell .agendaEntry small{display:block;font-size:12px;color:#536985;font-weight:450;margin-top:3px}
 .guardianShell .agendaEntry .vTag{text-align:center;line-height:1.35}
 @media(max-width:355px){.guardianShell .courseAgenda .agendaEntry{gap:6px;font-size:13px}.guardianShell .agendaEntry .vTag{font-size:11px;padding:5px 6px}}
+
+.guardianOverview .welcomeActions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.guardianOverview .welcomeActions h1{min-width:0;overflow-wrap:anywhere}
+.guardianShell .guardianOverview .newRequestLink,.guardianShell .guardianAdminPage .sprintRequest .sendRequest{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(115deg,#0664dd,#0045ac);box-shadow:0 5px 12px #004da325,inset 0 1px #ffffff36;color:#fff;text-decoration:none;border:none;font-weight:700;line-height:1.3;transition:background-color .18s}
+.guardianShell .guardianOverview .newRequestLink{flex:none;font-size:14px;padding:0 13px;min-height:44px;border-radius:14px}
+.guardianShell .guardianAdminPage .sprintRequest .sendRequest{width:100%;grid-column:1/-1;min-height:52px;border-radius:16px;cursor:pointer;font-size:16px}
+.guardianShell .guardianAdminPage .sprintRequest:invalid .sendRequest{background:#e4efff;color:#184779;box-shadow:none}
+.guardianShell .guardianAdminPage .sprintRequest .sendRequest:disabled{background:#e6edf6;color:#4a627e;cursor:default;box-shadow:none}
+.guardianShell .guardianAdminPage .sprintRequest .sendRequest[aria-busy=true]{background:#153e75;color:#fff;cursor:wait}
+.guardianShell .guardianAdminPage .sprintRequest .sendRequest[aria-busy=true]:before{content:"";width:15px;height:15px;border:2px solid #ffffff70;border-top-color:#fff;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){.sprintRequest .sendRequest[aria-busy=true]:before{animation:requestSpin .85s linear infinite}@keyframes requestSpin{to{transform:rotate(360deg)}}}
