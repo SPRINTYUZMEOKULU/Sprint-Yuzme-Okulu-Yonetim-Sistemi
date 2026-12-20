@@ -80,3 +80,27 @@ export function assistantScreen(text: string) {
     .sort((a, b) => b.score - a.score)[0]?.item;
   return screen ? { href: screen[1], name: screen[2] } : undefined;
 }
+
+// Route review requests before matching names, reports or attendance writes.
+export function registrationReview(text: string) {
+  const s = normalizeAssistantText(text).replace(/[^a-z0-9]+/g," ").trim();
+  if (!/\bon\s*kay(?:it|d)\w*\b/.test(s)) return null;
+  const closure = /\b(?:sil\w*|kaldir\w*|arsiv\w*|pasif\w*|kapat\w*|iptal\w*|reddet\w*)/.test(s);
+  if (!closure && /\b(?:form\w*|link\w*|olustur\w*|nasil|yenile\w*)\b/.test(s)) return null;
+  const otherDay = /\b(?:dun|yarin|gecen|onceki)\w*\b/.test(s);
+  const today = !otherDay && /\b(?:bugun\w*|bu sabah|bu aksam)\b/.test(s);
+  const trial = /\b(?:deneme|test)\w*\b/.test(s);
+  const href = "/on-kayitlar?view=pending&filter=" + (today ? "today" : "all") + "#pre-registration-center";
+  return {today, otherDay, closure, trial, href, name:today?"Bugünkü ön kayıtlar":"Bekleyen ön kayıtlar"};
+}
+
+export function deskNavigation(text:string) {
+  const s=normalizeAssistantText(text);
+  if (/\b(?:silme|silmesin|kaldirma|gonderme|yollama|ekleme|kaydetme|iptal etme)\b/.test(s)) return {name:"Sprint Asistan",href:"/yapay-zeka"};
+  if (/\btelafi (?:ekle\w*|tanimla)\b/.test(s) && !/\b(?:sil|kaldir|gonder)\b/.test(s)) return undefined;
+  if (/\b(?:sil\w*|iptal\w*|arsiv\w*|kaldir\w*|gonder\w*|yolla\w*)\b/.test(s))
+    return assistantScreen("ac "+s) ?? {name:"Sprint Asistan",href:"/yapay-zeka"};
+  if (/\b(?:ekran\w*|menu\w*|sayfa\w*|nerede|gotur\w*|gide\w*|acabilir\w*|acar|ac|git)\b/.test(s))
+    return assistantScreen("ac "+s);
+  return undefined;
+}

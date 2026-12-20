@@ -36,13 +36,14 @@ export default async function ReadyMessagesPage() {
   ]);
 
   const compensationDates: Record<string, ReturnType<typeof compensationMessageDates>> = {};
+  let missingDates = false;
   const activeIds = (studentsRes.data || []).map(student => student.id);
   for (let offset = 0; offset < activeIds.length; offset += 100) {
     const batch = activeIds.slice(offset, offset + 100);
     const periods = await supabase.from("student_enrollments").select("id,student_id,planned_end_date")
       .eq("organization_id", organizationId).eq("status", "active").in("student_id", batch)
       .order("created_at", { ascending: false }).order("id");
-    if (periods.error) continue;
+    if (periods.error) { missingDates = true; continue; }
     const current = new Map<string, NonNullable<typeof periods.data>[number]>();
     for (const period of periods.data) {
       if (!current.has(period.student_id)) current.set(period.student_id, period);
@@ -52,7 +53,7 @@ export default async function ReadyMessagesPage() {
       .eq("organization_id", organizationId).eq("status", "planned")
       .in("enrollment_id", [...current.values()].map(period => period.id))
       .order("lesson_date", { ascending: false });
-    if (lessons.error) continue;
+    if (lessons.error) { missingDates = true; continue; }
     for (const period of current.values()) {
       compensationDates[period.student_id] = compensationMessageDates(period.planned_end_date,
         lessons.data.filter(lesson => lesson.enrollment_id === period.id));
@@ -79,6 +80,7 @@ export default async function ReadyMessagesPage() {
         <Link href="/" className={styles.back}>Yönetim paneline dön</Link>
       </section>
 
+      {!loadError && missingDates && <div className={styles.error} role="alert">Bazı öğrencilerin dönem veya telafi tarihleri yüklenemedi. Tarih içeren mesajları göndermeden önce sayfayı yenileyip alıcı listesini kontrol edin.</div>}
       {loadError ? (
         <div className={styles.error}>Veriler yüklenemedi: {loadError.message}</div>
       ) : (

@@ -17,12 +17,14 @@ function load(path, imports = {}) {
 function fixture(options = {}) {
   const filters = [];
   const writes = [];
+  let legacy = false;
   const query = {
-    select: () => query,
+    select: fields => { legacy = fields === 'id'; return query; },
+    is: () => query, in: () => query,
     eq: (name, value) => { filters.push([name, value]); return query; },
     order: () => query,
     limit: () => query,
-    maybeSingle: async () => ({ data: writes[0]?.row || options.latest || null }),
+    maybeSingle: async () => ({ data: legacy ? options.legacy : (writes.length && options.race) || writes[0]?.row || options.latest || null }),
     upsert: async (row, settings) => { writes.push({ row, settings }); return {}; },
   };
   const { openGuardianBankPayment } = load('app/veli-odemeler/actions.ts', {
@@ -36,7 +38,7 @@ function fixture(options = {}) {
       issues: options.issues || [],
       enrollment: { id: 'package-enrollment', package_price: 4000 },
       payments: [],
-      obligations: [{ id: 'gear', title: 'Palet', enrollment_id: 'gear-enrollment', amount: 12000, paid_amount: 100, status: 'open' }],
+      obligations: options.obligations || [{ id: 'gear', title: 'Palet', enrollment_id: 'gear-enrollment', amount: 12000, paid_amount: 100, status: 'open' }],
     }) },
     '@/lib/guardian/payment-summary': load('lib/guardian/payment-summary.ts'),
     '@/lib/payments/document-admin': { documentAdmin: () => ({ from: table => {
@@ -74,9 +76,29 @@ test('A foreign child, missing debt or unavailable finance data cannot create a 
 
 test('Opening the same pending transfer reuses its existing link', async () => {
   const { submit, writes } = fixture({ latest: {
-    id: 'prior', public_token: 'token', status: 'waiting_payment', expected_amount: '4000',
+    guardian_target: 'package', id: 'prior', public_token: 'token', status: 'waiting_payment', expected_amount: '4000',
     enrollment_id: 'package-enrollment', expires_at: new Date(Date.now() + 60_000).toISOString(),
   } });
   await assert.rejects(submit('child', 'package'), error => error.url === '/odeme-belge/token?kaynak=veli');
   assert.equal(writes.length, 0);
+});
+
+test('Equal amounts across package and two extras stay separate, retries stay stable', async () => {
+  const obligations = ['a','b'].map(id => ({id, enrollment_id:'package-enrollment', amount:4000, status:'open'}));
+  async function issue(target) {
+    const {submit,writes,filters}=fixture({obligations});
+    await assert.rejects(submit('child',target), e=>e.url.startsWith('/odeme-belge/'));
+    assert.equal(writes[0].row.guardian_target,target);
+    assert.ok(filters.some(([key,value])=>key==='guardian_target' && value===target));
+    return writes[0].row.public_token;
+  }
+  const [pkg,a,b,retry]=await Promise.all(['package','a','b','a'].map(issue));
+  assert.equal(new Set([pkg,a,b]).size,3);
+  assert.equal(a,retry);
+});
+test('Legacy transfer and mismatched concurrent result never redirect to a payment',async()=>{
+  for(const options of [{legacy:{id:'pending'}},{race:{guardian_target:'other',status:'waiting_customer',expected_amount:4000,enrollment_id:'package-enrollment'}}]){
+    const {submit}=fixture(options);
+    await assert.rejects(submit('child','package'),e=>e.url.includes('paymentError='));
+  }
 });
