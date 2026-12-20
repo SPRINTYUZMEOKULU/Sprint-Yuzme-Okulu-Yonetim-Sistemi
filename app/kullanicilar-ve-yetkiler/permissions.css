@@ -81,3 +81,5 @@
 .personnelPortalSecondary { color: #1769e8; padding: 10px 0; font-size: 13px; }
 .personnelPortalNotice a:focus-visible { outline: 3px solid #1769e855; outline-offset: 3px; }
 @media(max-width:900px) { .personnelPortalNotice { padding: 22px 16px; } }
+
+@media(max-width:900px){.permissionsPage .personnelTabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible;flex-wrap:wrap}.permissionsPage .personnelTabs button{grid-column:span 2;white-space:normal;padding:6px!important;min-width:0;font-size:13px!important}.permissionsPage .personnelTabs button:nth-child(n+4){grid-column:span 3}}
