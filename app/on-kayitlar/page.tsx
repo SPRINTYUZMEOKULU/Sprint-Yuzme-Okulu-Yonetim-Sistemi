@@ -19,15 +19,15 @@ type ActivityRow = { student_id:string; activity_type:string|null; title:string|
 
 export default async function PreRegistrationsPage({searchParams}:{searchParams?:SearchParams}){
  const profile=await requireProfile(["owner","admin","branch_manager","registration_staff"]); const supabase=await createClient(); const params=searchParams?await searchParams:{}; const initialSelectedId=params.student||null; const selectedGroupId=params.group||null; const initialMainTab=params.view==="archive"?"archive":"pending"; const initialFilter=params.filter==="today"?"today":params.filter==="health"?"health":"all";
- const [{data:students},{data:branches},{data:groups},{data:packages},{data:consents},{data:activities}]=await Promise.all([
-  supabase.from("students").select("id,student_number,first_name,last_name,birth_date,phone,guardian_name,guardian_phone,preferred_days,preferred_time,swimming_level,registration_source,registration_note,created_at,branch_id,preferred_group_id,preferred_package_id,status").eq("organization_id",profile.organization_id).eq("status","pre_registration").order("created_at",{ascending:false}).limit(250),
+ const [{data:students,error:studentLoadError},{data:branches},{data:groups},{data:packages},{data:consents},{data:activities}]=await Promise.all([
+  supabase.from("students").select("id,student_number,first_name,last_name,birth_date,phone,guardian_name,guardian_phone,preferred_days,preferred_time,swimming_level,registration_source,registration_note,created_at,branch_id,preferred_group_id,preferred_package_id,status").eq("organization_id",profile.organization_id).eq("status","pre_registration").eq("is_deleted",false).order("created_at",{ascending:false}).order("id").limit(251),
   supabase.from("branches").select("id,name").eq("organization_id",profile.organization_id).order("name"),
   supabase.from("training_groups").select("id,name,branch_id,course_type,is_active").eq("organization_id",profile.organization_id).order("name"),
   supabase.from("course_packages").select("id,name,lesson_count,price,is_active,course_type").eq("organization_id",profile.organization_id).order("name"),
   supabase.from("registration_consents").select("student_id,registration_for,health_declaration,health_note,rules_accepted,whatsapp_permission,contact_request,rules_version,form_version,accepted_at,ip_address,user_agent,form_snapshot").eq("organization_id",profile.organization_id).order("accepted_at",{ascending:false}).limit(500),
   supabase.from("student_activity_logs").select("student_id,activity_type,title,description,new_value,source_type,performed_at").eq("organization_id",profile.organization_id).order("performed_at",{ascending:false}).limit(1000)
  ]);
- const allPending=(students||[]) as PreStudent[]; const list=selectedGroupId?allPending.filter(s=>s.preferred_group_id===selectedGroupId):allPending; const consentList=(consents||[]) as ConsentRow[]; const activityList=(activities||[]) as ActivityRow[]; const selectedGroup=selectedGroupId?(groups||[]).find(g=>g.id===selectedGroupId)||null:null; const renderedAt = new Date().toISOString();
+ const allPending=(students||[]).slice(0,250) as PreStudent[]; const list=selectedGroupId?allPending.filter(s=>s.preferred_group_id===selectedGroupId):allPending; const consentList=(consents||[]) as ConsentRow[]; const activityList=(activities||[]) as ActivityRow[]; const selectedGroup=selectedGroupId?(groups||[]).find(g=>g.id===selectedGroupId)||null:null; const renderedAt = new Date().toISOString();
  const day = new Intl.DateTimeFormat("en-CA", { timeZone:"Europe/Istanbul", year:"numeric", month:"2-digit", day:"2-digit" });
  const today = day.format(new Date(renderedAt));
  const todayIds = list.filter(i => i.created_at && Number.isFinite(Date.parse(i.created_at)) && day.format(new Date(i.created_at)) === today).map(i => i.id);
@@ -37,6 +37,7 @@ export default async function PreRegistrationsPage({searchParams}:{searchParams?
    <div><p>SprintOS</p><h1>Ön Kayıt Merkezi</h1></div>
    <Link href="/" className="preDesktopHome"><UiIcon name="home"/> Ana Sayfa</Link>
   </header>
+  {studentLoadError?<div className="preRegistrationFlash danger" role="alert">Ön kayıtlar yüklenemedi. Başvuru sayılarını kullanmadan önce sayfayı yenileyin.</div>:(students?.length||0)>250?<div className="preRegistrationFlash warning" role="status">Liste ve sayaçlar yalnızca en yeni 250 bekleyen başvuruyu kapsıyor.</div>:null}
   {selectedGroup?<div className="preRegistrationFlash" role="status"><strong>Seçili eğitim grubu: {selectedGroup.name}</strong><span>Bu gruba bağlı {list.length} bekleyen ön kayıt gösteriliyor. <Link href="/on-kayitlar#pre-registration-center">Tüm ön kayıtları göster</Link></span></div>:null}
   <section className="operationStats preRegistrationStats">
    <Link href={`/on-kayitlar?view=pending&filter=all${groupQuery}#pre-registration-center`} className={`preStatCard ${initialMainTab==="pending"&&initialFilter==="all"?"active":""}`}><Icons.note className="preMetricIcon"/><span>{selectedGroup?"Grubun Bekleyen Başvurusu":"Bekleyen Başvuru"}</span><strong>{list.length}</strong><small>Bekleyenleri göster →</small></Link>
