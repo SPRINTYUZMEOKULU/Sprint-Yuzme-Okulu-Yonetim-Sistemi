@@ -3,7 +3,7 @@ import { sprintAgeLabel } from "@/lib/sprint-age";
 import { isCollectedPayment, periodPackageBalance } from "@/lib/guardian/payment-summary";
 import { formatDisplayDate } from "@/lib/dates/display";
 import { readSettings } from "@/lib/settings/server";
-import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
+import { indexLessonContext, loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import Link from "next/link";
 import { startsAfterToday } from "@/lib/students/start-status";
 import ReportExports from "./report-exports";
@@ -85,8 +85,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   // Read every page rather than silently accepting the Data API row limit.
   async function readAll(query: any) {
     const data: any[] = [];
+    query = query.order("id");
     for (let offset = 0; ; offset += 500) {
-      const result = await query.order("id").range(offset, offset + 499);
+      const result = await query.range(offset, offset + 499);
       if (result.error) return { data: null, error: result.error };
       data.push(...(result.data || []));
       if ((result.data || []).length < 500) return { data, error: null };
@@ -195,7 +196,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const validPayments = filteredPayments.filter(received);
   const collectionTotal = validPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
-  const rightsByEnrollment = new Map(enrollments.map(enrollment => [enrollment.id, rightsForEnrollment(rightsContext, enrollment)]));
+  const forStudent = indexLessonContext(rightsContext);
+  const rightsByEnrollment = new Map(enrollments.map(enrollment => [enrollment.id, rightsForEnrollment(forStudent(enrollment.student_id), enrollment)]));
   const remainingLessons = activeEnrollments.reduce((sum,e) => sum + rightsByEnrollment.get(e.id)!.total, 0);
 
   const reportBranches = [...branches, ...(activeEnrollments.some(e => !branchMap.has(enrollmentBranch(e) || "")) ? [{id:"unassigned",name:"Şubesi belirlenemeyen",is_active:false}] : [])];
@@ -394,9 +396,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const st=studentMap.get(e.student_id)!;
     const name=[st.first_name,st.last_name].filter(Boolean).join(" ")||"Kursiyer";
     const r=rightsByEnrollment.get(e.id)!;
-    const done=rightsContext.compensations.filter(c=>c.enrollment_id===e.id&&c.student_id===e.student_id&&c.status==="completed");
+    const done=forStudent(e.student_id).compensations.filter(c=>c.enrollment_id===e.id&&c.student_id===e.student_id&&c.status==="completed");
     const approved=reviewSource?.data?done.filter(c=>approvedIds.has(c.id)).length:"Belirsiz";
-    const early=done.filter(c=>c.lesson_date&&e.start_date&&rightsContext.cancellations.some(l=>l.student_id===e.student_id&&l.old_value?.cancelled_lesson_date<e.start_date!&&l.new_value?.compensation_date===c.lesson_date)).length;
+    const early=done.filter(c=>c.lesson_date&&e.start_date&&forStudent(e.student_id).cancellations.some(l=>l.student_id===e.student_id&&l.old_value?.cancelled_lesson_date<e.start_date!&&l.new_value?.compensation_date===c.lesson_date)).length;
     const inRange=done.filter(c=>c.lesson_date>=from&&c.lesson_date<=to);
     const available=attendance.filter(a=>a.student_id===e.student_id);
     const missing:string[]=[],unclear:string[]=[];

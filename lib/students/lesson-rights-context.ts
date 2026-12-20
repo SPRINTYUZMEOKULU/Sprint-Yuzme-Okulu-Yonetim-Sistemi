@@ -53,3 +53,22 @@ export function rightsForEnrollment(context:Awaited<ReturnType<typeof loadLesson
  const endDate = compensationEndDate(enrollment?.planned_end_date, periodLessons);
  return {...rights,plannedCompensation,endDate,lastMakeupDate};
 }
+
+export function indexLessonContext(context: Awaited<ReturnType<typeof loadLessonRightsContext>>) {
+  function index(rows: any[]) {
+    const map = new Map<string, any[]>();
+    for (const row of rows) {
+      const bucket = map.get(row.student_id);
+      if (bucket) bucket.push(row);
+      else map.set(row.student_id, [row]);
+    }
+    return map;
+  }
+  const lessons = index(context.compensations);
+  const logs = index(context.cancellations);
+  return (studentId: string) => ({
+    ...context,
+    compensations: lessons.get(studentId) ?? [],
+    cancellations: logs.get(studentId) ?? []
+  });
+}

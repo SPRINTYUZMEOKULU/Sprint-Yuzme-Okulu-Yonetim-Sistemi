@@ -7,9 +7,11 @@ export async function paymentForms() {
   const profile = await requireProfile(["owner", "admin", "accounting"]);
   if (!profile.organization_id) throw new Error("Kurum bulunamadı");
   const db = documentAdmin();
-  const period = await db.from("secure_payment_periods").select("visible_from").eq("organization_id",profile.organization_id).maybeSingle();
+  const [period, branches] = await Promise.all([
+    db.from("secure_payment_periods").select("visible_from").eq("organization_id",profile.organization_id).maybeSingle(),
+    db.from("branches").select("id,name").eq("organization_id",profile.organization_id),
+  ]);
   if(period.error) throw new Error("Dönem bilgisi yüklenemedi.");
-  const branches = await db.from("branches").select("id,name").eq("organization_id",profile.organization_id);
   if (branches.error) throw new Error("Şubeler yüklenemedi.");
   const branchNames = new Map(branches.data.map(branch => [branch.id, String(branch.name)] as const));
   async function batch(offset: number) {

@@ -1,7 +1,7 @@
 import "server-only";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import { periodPackageBalance, guardianObligationSummary, guardianPaymentReminder, isCollectedPayment } from "@/lib/guardian/payment-summary";
-import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
+import { indexLessonContext, loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import { createClient } from "@/lib/supabase/server";
 import type { PaymentRecord, PaymentStudent } from "./payments-client";
 
@@ -151,6 +151,7 @@ export async function loadPaymentCenter(organizationId: string) {
 
   if (loadError) throw new Error(loadError.message);
 
+  const forStudent = indexLessonContext(context);
   const students =
     (studentsResult.data || []) as AnyRow[];
 
@@ -326,10 +327,10 @@ export async function loadPaymentCenter(organizationId: string) {
     );
 
     const usedLessons = toNumber(enrollment?.used_lessons ?? 0);
-    const rights = enrollment ? rightsForEnrollment(context, { ...enrollment, total_lessons: totalLessons }) : null;
+    const rights = enrollment ? rightsForEnrollment(forStudent(enrollment.student_id), { ...enrollment, total_lessons: totalLessons }) : null;
     const remainingLessons = rights?.total ?? Math.max(totalLessons - usedLessons, 0);
     const renewal = renewals.get(student.id);
-    const periodLessons = context.compensations.filter(row =>
+    const periodLessons = forStudent(student.id).compensations.filter(row =>
       enrollment?.id && row.enrollment_id === enrollment.id && row.student_id === student.id
     );
 
