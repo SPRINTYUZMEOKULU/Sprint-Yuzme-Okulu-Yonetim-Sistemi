@@ -120,7 +120,7 @@ export default function GlobalMobileNav({ managementRequests = false }: { manage
       </header></>}
 
       {open ? (
-        <div className="globalMobileDrawerRoot">
+        <div className="globalMobileDrawerRoot" style={{display:"block",position:"fixed",inset:0,zIndex:99999}}>
           <button className="globalMobileDrawerOverlay" onClick={() => setOpen(false)} aria-label="Menüyü kapat" />
           <aside className="globalMobileDrawer" aria-label="SPRİNT Yüzme Okulu ana menü">
             <div className="globalMobileDrawerHead">
