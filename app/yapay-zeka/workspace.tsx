@@ -15,7 +15,7 @@ import { assistantReminderDraftKey } from "@/lib/assistant/message-format";
 import VoiceDesk from "./voice-desk";
 import AttendancePanel from "./attendance-panel";
 import CommandPanel from "./command-panel";
-import { assistantCommand, assistantScreen, normalizeAssistantText } from "@/lib/assistant/commands";
+import { registrationReview, assistantCommand, assistantScreen, normalizeAssistantText } from "@/lib/assistant/commands";
 import MessageTools from "./message-tools";
 import styles from "./workspace.module.css";
 
@@ -63,7 +63,7 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
   const [pending, setPending] = useState(false);
   const [command, setCommand] = useState<{ value: ReturnType<typeof assistantCommand>; text: string; id: number } | null>(null);
   const sequence = useRef(0);
-  const [screen, setScreen] = useState<ReturnType<typeof assistantScreen>>();
+  const [screen, setScreen] = useState<{href:string;name:string}>();
   const [copyStatus, setCopyStatus] = useState("");
   useEffect(() => {
     if (!owner || !reminderId) return;
@@ -123,6 +123,13 @@ export default function AssistantWorkspace({ context, guardian, finance, owner, 
     let previousDraft: string | undefined;
     let previousMinutes: number | undefined;
     if (mode === "command") {
+      const review=file?null:registrationReview(question);
+      if(review && (review.today||review.closure)){
+        setScreen({href:review.href,name:review.name});
+        setReply({text:"Doğru başvuruyu listeden seçin. Hiçbir kayıt değiştirilmedi."});
+        setPending(false);
+        return;
+      }
       const report = file ? null : insightCommand(question);
       if (!report && !file && previousInsight && "rows" in previousInsight.result) {
         const followUp = assistantListFollowUp(question, previousInsight.result.rows);
