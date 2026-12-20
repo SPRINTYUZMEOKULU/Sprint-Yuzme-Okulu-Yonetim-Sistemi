@@ -121,7 +121,7 @@ const rosterIds = [...new Set([...(memberships.data || []).map(row => row.studen
 const [students, enrollments] = rosterIds.length ? await Promise.all([
   supabase.from("students").select("id,first_name,last_name,birth_date,status").eq("organization_id",organizationId)
     .eq("is_deleted",false).in("id",rosterIds).order("first_name"),
-  supabase.from("student_enrollments").select("id,student_id,group_id,total_lessons,used_lessons,lesson_weekdays,status,start_date,planned_end_date,created_at,updated_at,start_confirmation_required,actual_started_at,freeze_start_date,freeze_resume_date,freeze_restart_pending")
+  supabase.from("student_enrollments").select("id,student_id,group_id,total_lessons,used_lessons,normal_end_date,lesson_weekdays,status,start_date,planned_end_date,created_at,updated_at,start_confirmation_required,actual_started_at,freeze_start_date,freeze_resume_date,freeze_restart_pending")
     .eq("organization_id",organizationId).in("student_id",rosterIds).in("status",["active","scheduled"]).order("created_at",{ascending:false}),
 ]) : [{data: [], error: null}, {data: [], error: null}];
 if (memberships.error || students.error || enrollments.error) return <main><h1>Yoklama</h1><p role="alert">Seans öğrenci listesi yüklenemedi.</p></main>;
