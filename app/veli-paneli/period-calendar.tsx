@@ -67,9 +67,9 @@ export default function PeriodCalendar({data,name}:{data:GuardianContext;name:st
   const child=/çocuk|altyapı|alt yapı/i.test(data.coursePackage?.name||"")||Boolean(data.selected?.birth_date && data.selected.birth_date>String(Number(today.slice(0,4))-18)+today.slice(4));
   const greeting=child?(name && name.toLocaleLowerCase("tr-TR")!==student.toLocaleLowerCase("tr-TR")?name:"Değerli Velimiz"):student;
   return <div className="sprintPeriodView">
-    <div className="periodWelcome">
+    <div className="poolIntro">
       <h1>Hoş geldiniz{greeting?", "+greeting:""}</h1>
-      {child&&<span>Öğrenci · {student}</span>}<div className="poolGlass">
+      {child&&<span>Öğrenci · {student}</span>}</div><div className="periodWelcome"><div className="poolGlass">
       <strong>{next?.kind==="makeup"?"Telafi dersi":next?"Sıradaki ders":"Ders programı"}</strong>
       {next && <><b>{label(next.day,true)}</b><span>{next.hour}{next.end && " – "+next.end}</span><span>{next.venue}</span></>}</div>
     </div>
@@ -85,7 +85,7 @@ export default function PeriodCalendar({data,name}:{data:GuardianContext;name:st
       <div className="periodDays">{rows.map((r,i)=><div key={i} data-next={r===next?"yes":undefined} data-kind={r.kind}>
         <b>{label(r.day)}</b> {r.hour}<span>{r.kind==="red"?"✕ ":r.kind==="green"?"✓ ":""}{r===next&&r.kind==="regular"?"Sıradaki":r.status}</span>
       </div>)}</div>
-      <aside className="makeupPolicy"><strong>Telafi koşulları</strong><p>Havuz kaynaklı iptaller için iki haftalık telafi döneminde toplu ders planlanır. Tarih ve saat kesinleştiğinde takviminizde “Telafi” olarak görünür. Bireysel devamsızlıkta ders hakkı kullanılır ve telafi yapılmaz.</p></aside>
+      <aside id="telafi" className="makeupPolicy"><strong>Telafi koşulları</strong><p>Havuz kaynaklı iptaller için iki haftalık telafi döneminde toplu ders planlanır. Tarih ve saat kesinleştiğinde takviminizde “Telafi” olarak görünür. Bireysel devamsızlıkta ders hakkı kullanılır ve telafi yapılmaz.</p></aside>
       {!rows.length && <p>Ders tarihleri henüz görüntülenemiyor.</p>}
     </section>
   </div>;

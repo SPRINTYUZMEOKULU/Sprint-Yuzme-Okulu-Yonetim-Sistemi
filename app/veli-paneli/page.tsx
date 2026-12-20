@@ -43,6 +43,12 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery;identi
 
       <GuardianOverviewCards data={data} accountId={profile.id} previewGuardian={previewGuardian} />
 
+      <section className="sprintQuick"><h2>Hızlı erişim</h2><div>
+        <Link href={`/veli-devam?child=${selectedId}${previewQuery}`}><GuardianIcon name="calendar"/>Yoklama</Link>
+        <a href="#telafi"><GuardianIcon name="swimmer"/>Telafi</a>
+        <Link href={`/veli-gelisim?child=${selectedId}${previewQuery}`}><GuardianIcon name="progress"/>Gelişim</Link>
+        <a href="#kurs-bilgileri"><GuardianIcon name="book"/>Kurs bilgileri</a>
+      </div></section>
       <section className="guardianFollowUps" aria-label="Takip ve bekleyen işlemler">
         <Link className={unreadMessages>0?"guardianAttention":""} href={`/veli-mesajlar?child=${selectedId}${previewQuery}`}><span className="guardianFollowIcon"><GuardianIcon name="message"/></span><span><strong>{data.issues.some(issue=>issue.startsWith("Mesaj"))?"Bilgi alınamadı":`${unreadMessages} okunmamış mesaj`}</strong><small>Mesajlarınızı görüntüleyin</small></span><UiIcon name="chevronRight" size={18}/></Link>
         <Link href={`/veli-talepleri?child=${selectedId}${previewQuery}`}><span className="guardianFollowIcon"><GuardianIcon name="request"/></span><span><strong>{data.issues.some(issue=>issue.startsWith("Talep"))?"Bilgi alınamadı":`${openRequests} açık görüşme`}</strong><small>Talepler ve yönetim yanıtları</small></span><UiIcon name="chevronRight" size={18}/></Link>
