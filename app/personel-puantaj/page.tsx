@@ -1,5 +1,5 @@
 import {TeamHub} from "./arrival";
-import { cleanStaffName } from "@/lib/personnel/display";
+import { cleanStaffName, inTeam } from "@/lib/personnel/display";
 import { createClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import UstGezinme from "@/app/components/UstGezinme";
@@ -34,9 +34,13 @@ export default async function PersonelPuantajPage({ searchParams }: { searchPara
     });
     const result = await db.from("staff").select("id,auth_user_id,first_name,last_name,title")
       .eq("organization_id", profile.organization_id).eq("is_active", true).order("first_name").order("last_name");
-    directory = result.data || [];
+    directory = (result.data || []).filter(row=>inTeam(row.title));
     directoryError = Boolean(result.error);
     const selected = directory.find((person) => person.id === personel);
+    if (selected?.auth_user_id) {
+      const linked=await db.from("profiles").select("role").eq("organization_id",profile.organization_id).eq("id",selected.auth_user_id).maybeSingle();
+      if(linked.error || !linked.data || !inTeam(selected.title,linked.data.role)) return <main><p>Bu hesap için ekip önizlemesi kullanılamıyor.</p><Link href="/personel-puantaj">Antrenörlere dön</Link></main>;
+    }
     if (selected) return <CoachHome key={`${selected.id}:${initialDate || ""}:${initialSection || ""}`} profile={profile} initialDate={initialDate} initialSection={initialSection} preview={{
       id: selected.id, name: [selected.first_name, selected.last_name].map(cleanStaffName).filter(Boolean).join(" ") || "Personel ekranı", profileId: selected.auth_user_id,
     }} />;

@@ -9,6 +9,7 @@ const sidebarBranches: Record<string, Array<{ label: string; href: string }>> = 
   "/on-kayitlar": [
     { label: "Yeni Ön Kayıt", href: "/on-kayit" },
     { label: "Ön Kayıt Merkezi", href: "/on-kayitlar" },
+    { label: "Deneme Dersleri", href: "/deneme-dersleri" },
     { label: "Kesin Kayıt Merkezi", href: "/kesin-kayit-merkezi" },
     { label: "Ön Kayıt Form Ayarları", href: "/ayarlar/on-kayit-formu" },
   ],
@@ -71,7 +72,7 @@ const sidebarBranches: Record<string, Array<{ label: string; href: string }>> = 
     { label: "Fatura Merkezi", href: "/fatura-merkezi" },
     { label: "Kesilen Faturalar", href: "/fatura-merkezi?tab=issued" },
     { label: "VakıfBank Excel Yükle", href: "/fatura-merkezi/banka" },
-    { label: "Güvenli Ödeme Talepleri", href: "/odeme-bilgileri/belgeler" },
+    { label: "Güvenli Ödeme Talepleri", href: "/fatura-merkezi/guvenli" },
   ],
   "/odemeler": [
     { label: "Fatura Merkezi", href: "/fatura-merkezi" },
@@ -93,18 +94,15 @@ const sidebarBranches: Record<string, Array<{ label: string; href: string }>> = 
   "/uyarilar": [
     { label: "Uyarı Merkezi", href: "/uyarilar" },
     { label: "Bildirim Merkezi", href: "/bildirimler" },
-    { label: "Onay Merkezi", href: "/onay-merkezi" },
   ],
   "/onay-merkezi": [
     { label: "Onay Merkezi", href: "/onay-merkezi" },
     { label: "Onay Kuralları", href: "/ayarlar/onay-merkezi" },
     { label: "Değişiklik ve Denetim", href: "/denetim-merkezi" },
-    { label: "Kullanıcılar ve Yetkiler", href: "/kullanicilar-ve-yetkiler" },
   ],
   "/kullanicilar-ve-yetkiler": [
     { label: "Kullanıcılar ve Yetkiler", href: "/kullanicilar-ve-yetkiler" },
     { label: "Değişiklik ve Denetim", href: "/denetim-merkezi" },
-    { label: "Onay Merkezi", href: "/onay-merkezi" },
   ],
   "/raporlar": [
     { label: "Rapor Merkezi", href: "/raporlar" },

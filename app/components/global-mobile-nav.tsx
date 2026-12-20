@@ -120,7 +120,7 @@ const groups: NavGroup[] = [
         { label: "Fatura Merkezi", href: "/fatura-merkezi" },
         { label: "Kesilen Faturalar", href: "/fatura-merkezi?tab=issued" },
         { label: "VakıfBank Excel Yükle", href: "/fatura-merkezi/banka" },
-        { label: "Güvenli Ödeme Talepleri", href: "/odeme-bilgileri/belgeler" },
+        { label: "Güvenli Ödeme Talepleri", href: "/fatura-merkezi/guvenli" },
       ] },
       {
         label: "Paketler",
@@ -156,7 +156,7 @@ const groups: NavGroup[] = [
     items: [{ label: "Antrenörler", href: "/personel-puantaj" }],
   },
   {
-    title: "İLETİŞİM / YÖNETİM",
+    title: "İLETİŞİM",
     items: [
       {
         label: "Hazır Mesajlar",
@@ -176,13 +176,17 @@ const groups: NavGroup[] = [
           { label: "Bildirim Ayarları", href: "/ayarlar/bildirimler" },
         ],
       },
+    ],
+  },
+  {
+    title: "YÖNETİM",
+    items: [
       {
         label: "Uyarılar",
         href: "/uyarilar",
         children: [
           { label: "Uyarı Merkezi", href: "/uyarilar" },
           { label: "Bildirim Merkezi", href: "/bildirimler" },
-          { label: "Onay Merkezi", href: "/onay-merkezi" },
         ],
       },
       {
@@ -192,7 +196,14 @@ const groups: NavGroup[] = [
           { label: "Onay Merkezi", href: "/onay-merkezi" },
           { label: "Onay Kuralları", href: "/ayarlar/onay-merkezi" },
           { label: "Değişiklik ve Denetim", href: "/denetim-merkezi" },
+        ],
+      },
+      {
+        label: "Kullanıcılar ve Yetkiler",
+        href: "/kullanicilar-ve-yetkiler",
+        children: [
           { label: "Kullanıcılar ve Yetkiler", href: "/kullanicilar-ve-yetkiler" },
+          { label: "Değişiklik ve Denetim", href: "/denetim-merkezi" },
         ],
       },
       {
@@ -266,7 +277,7 @@ export default function GlobalMobileNav({ managementRequests = false }: { manage
     setLocationSearch(window.location.search);
     try {
       const saved=JSON.parse(localStorage.getItem(menuKey) || "null");
-      if(Array.isArray(saved)) setFavorites(saved.map(h=>h==="/ogrenciler?durum=passive"?"/ogrenciler/pasif-merkezi":h).filter(h=>menuEntries.some(e=>e.href===h)).slice(0,6));
+      if(Array.isArray(saved)) setFavorites(saved.map(h=>h==="/odeme-bilgileri/belgeler"?"/fatura-merkezi/guvenli":h==="/ogrenciler?durum=passive"?"/ogrenciler/pasif-merkezi":h).filter(h=>menuEntries.some(e=>e.href===h)).slice(0,6));
     } catch {}
     const escape=(event:KeyboardEvent)=>{if(event.key==="Escape")setOpen(false)};
     document.addEventListener("keydown",escape);

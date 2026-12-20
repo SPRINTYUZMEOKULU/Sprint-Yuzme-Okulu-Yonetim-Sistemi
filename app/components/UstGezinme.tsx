@@ -18,6 +18,7 @@ type AccessResponse = {
 const menuItems: MenuItem[] = [
   { label: "Ana Sayfa", href: "/", moduleKey: "dashboard" },
   { label: "Ön Kayıtlar", href: "/on-kayitlar", moduleKey: "preregistration" },
+  { label: "Deneme Dersleri", href: "/deneme-dersleri", moduleKey: "preregistration" },
   { label: "Öğrenciler", href: "/ogrenciler", moduleKey: "students" },
   { label: "Veliler", href: "/veliler", moduleKey: "students" },
   { label: "Veli Talepleri", href: "/veli-talepleri", moduleKey: "students" },
@@ -33,6 +34,7 @@ const menuItems: MenuItem[] = [
   { label: "Fatura Merkezi", href: "/fatura-merkezi", moduleKey: "finance" },
   { label: "Raporlar", href: "/raporlar", moduleKey: "reports" },
   { label: "Değişiklik ve Denetim", href: "/denetim-merkezi", moduleKey: "permissions" },
+  { label: "Onay Merkezi", href: "/onay-merkezi", moduleKey: "permissions" },
   { label: "Kullanıcılar ve Yetkiler", href: "/kullanicilar-ve-yetkiler", moduleKey: "permissions" },
 ];
 
