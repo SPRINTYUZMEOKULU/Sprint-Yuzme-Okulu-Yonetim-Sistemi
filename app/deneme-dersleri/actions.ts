@@ -75,8 +75,29 @@ export async function approvedTrialMessage(studentId: string) {
   const messageId=`${digest.slice(0,8)}-${digest.slice(8,12)}-${digest.slice(12,16)}-${digest.slice(16,20)}-${digest.slice(20)}`;
   const {data:log,error:logError}=await supabase.from("message_logs").select("status").eq("organization_id",profile.organization_id).eq("student_id",studentId).eq("id",messageId).maybeSingle();
   if(logError)return {ok:false as const,message:"Bilgilendirme geçmişi okunamadı."};
-  const {formatDisplayDateTime}=await import("@/lib/dates/display");
-  const message=`*SPRİNT YÜZME OKULU*\n\n${ownAccount ? "Değerli Kursiyerimiz" : "Sayın Velimiz"},\n\n${student.first_name} ${student.last_name} için deneme dersi başvurunuz okulumuz tarafından *onaylanmıştır*.\n\nGrup: ${trial.new_value.group_name}\nTarih ve saat: ${formatDisplayDateTime(new Date(trial.new_value.scheduled_at))}\n\nDeneme dersi kişi başına bir kez uygulanır. Katılımınızla ilgili değişiklik varsa lütfen bize bildiriniz.\n\nBilgilendirme Hattı: 0551 896 83 19`;
+  const {data:venue}=trial.new_value.branch_id
+    ? await supabase.from("branches").select("name,latitude,longitude,address").eq("organization_id",profile.organization_id).eq("id",trial.new_value.branch_id).maybeSingle()
+    : {data:null};
+  const at=new Date(trial.new_value.scheduled_at);
+  if(!Number.isFinite(at.getTime()))return {ok:false as const,message:"Deneme dersi tarihini kontrol edin."};
+  const zone="Europe/Istanbul";
+  const date=at.toLocaleDateString("tr-TR",{timeZone:zone,weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const clock=(d:Date)=>d.toLocaleTimeString("tr-TR",{timeZone:zone,hour:"2-digit",minute:"2-digit"});
+  const name=[student.first_name,student.last_name].filter(Boolean).join(" ");
+  const pool=venue?.name || String(trial.new_value.group_name || "").split("·")[0].trim();
+  const group=String(trial.new_value.group_name || "").split("·").map((x:string)=>x.trim()).filter((x:string)=>x && x!==pool && x!==clock(at)).join(" · ");
+  const pin=venue?.latitude != null && venue?.longitude != null
+    ? "https://www.google.com/maps/dir/?api=1&destination="+venue.latitude+","+venue.longitude : "";
+  const message=[
+    "🏊 *SPRİNT YÜZME OKULU*",
+    ownAccount ? `Sayın Kursiyerimiz *${name}*,\nDeneme dersiniz onaylandı. Sizi havuzda ağırlamak için sabırsızlanıyoruz!` : `Sayın Velimiz,\n*${name}* için deneme dersi başvurunuz onaylandı. Sizi havuzda görmek için sabırsızlanıyoruz!`,
+    `📅 *${date}*\n🕒 Ders başlangıcı *${clock(at)}*\nHazırlık için lütfen *${clock(new Date(at.getTime()-900000))}* saatinde tesiste olun.`,
+    [pool && "📍 *"+pool+"*",group,venue?.address,pin && "Yol tarifi 👇",pin].filter(Boolean).join("\n"),
+    "🎒 *Yanınızda getirmeniz gerekenler*\n• Mayo ve bone\n• Yüzücü gözlüğü\n• Havlu ve havuz terliği",
+    "Boneniz yoksa *okulumuzdan bone talep edebilirsiniz.*",
+    "Deneme dersine kişi başına bir kez katılabilirsiniz. Gelemeyecekseniz lütfen bu mesaja yanıt vererek önceden haber verin.",
+    "📞 *Bilgilendirme hattı*\n0551 896 83 19"
+  ].filter(Boolean).join("\n\n");
   return {ok:true as const,studentId,interactionId:trial.id,recipient:phone,message,sent:log?.status === "sent",opened:log?.status === "opened"};
 }
 
