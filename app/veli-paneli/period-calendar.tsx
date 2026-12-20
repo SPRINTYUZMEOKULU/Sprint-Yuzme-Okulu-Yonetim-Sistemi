@@ -54,7 +54,7 @@ export function buildPeriod(data:GuardianContext,today:string){
   return {rows,total,failed,paused};
 }
 
-export default function PeriodCalendar({data,name,locationHref}:{data:GuardianContext;name:string;locationHref?:string}){
+export default function PeriodCalendar({data,name,locationHref,compact=false}:{compact?:boolean;data:GuardianContext;name:string;locationHref?:string}){
   const now=new Date();
   const today=istanbulDate();
   const hm=now.toLocaleTimeString("en-GB",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"});
@@ -71,9 +71,9 @@ export default function PeriodCalendar({data,name,locationHref}:{data:GuardianCo
       <h1>Merhaba{greeting?", "+greeting:""}</h1>
       {child?<span>Öğrenci · {student} / {data.coursePackage?.name||"Çocuk grubu"}</span>:<span>{data.coursePackage?.name||"Kursiyer hesabı"}</span>}</div><div className="periodWelcome"><div className="poolGlass">
       <strong>{next?.kind==="makeup"?"SIRADAKİ DERS · TELAFİ":next?"Sıradaki ders":"Ders programı"}</strong>
-      {next && <><b>{label(next.day,true)}</b><span>{next.hour}{next.end && " – "+next.end}</span><a href={locationHref}>{next.venue} ›</a></>}</div>
+      {next && <><b>{label(next.day,true)}</b><span>{next.hour}{next.end && " – "+next.end}</span><a href={locationHref}>{next.venue} ›</a></>}{!next&&<span>{paused?"Dönem donduruldu":failed?"Program yüklenemedi":"Planlanmış yeni ders yok."}</span>}</div>
     </div>
-    <section id="ders-takvimi">
+    {!compact && <section id="ders-takvimi">
       <h2>Dönem takvimi {total>0 && "· "+total+" ders"}</h2>
       {e?.start_date && <p>{formatDate(e.start_date)}{e.planned_end_date && " – "+formatDate(e.planned_end_date)}</p>}
       {Number.isFinite(left)&&total>0&&left>=0&&left<=total&&<>
@@ -87,6 +87,6 @@ export default function PeriodCalendar({data,name,locationHref}:{data:GuardianCo
       </div>)}</div>
       <aside id="telafi" className="makeupPolicy"><strong>Telafi koşulları</strong><p>Havuz kaynaklı iptaller için iki haftalık telafi döneminde toplu ders planlanır. Tarih ve saat kesinleştiğinde takviminizde “Telafi” olarak görünür. Bireysel devamsızlıkta ders hakkı kullanılır ve telafi yapılmaz.</p></aside>
       {!rows.length && <p>Ders tarihleri henüz görüntülenemiyor.</p>}
-    </section>
+    </section>}
   </div>;
 }
