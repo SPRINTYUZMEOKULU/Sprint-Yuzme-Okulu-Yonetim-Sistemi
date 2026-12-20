@@ -32,7 +32,7 @@ async function handle(req:NextRequest){
  const body=write?await req.json():{};
  const mode=write?body.action:req.nextUrl.searchParams.get("view");
  const day=sessionClock().date;
- if(mode==="arrival" || mode==="home"){
+ if(mode==="arrival" || mode==="check" || mode==="home"){
   if(!staff)return reply({branches:[]});
   let branches=db.from("branches").select("id,name,latitude,longitude,checkin_radius_m").eq("organization_id",org).eq("is_active",true);
   if(!staff.all_branches){
@@ -49,12 +49,14 @@ async function handle(req:NextRequest){
   }
   const site=sites.find(s=>s.id===body.branch);
   if(!site||!inside(site,body.latitude,body.longitude,body.accuracy))return fail("Havuz konumu doğrulanamadı. Tesisteyken hassas konumla tekrar deneyin.");
+  if(mode==="check")return reply({message:site.name+" · Konum uygun. Test tamamlandı, giriş kaydedilmedi."});
   const {data:managers,error:err}=await db.from("profiles").select("id").eq("organization_id",org).eq("is_active",true).in("role",["owner","admin"]).neq("id",me);
   if(err)throw err;
   const {data:row,error:insertError}=await db.from("pool_arrivals").upsert({organization_id:org,staff_id:staff.id,branch_id:site.id,arrival_day:day},{ignoreDuplicates:true,onConflict:"organization_id,staff_id,branch_id,arrival_day"}).select("id,arrived_at").maybeSingle();
   if(insertError)throw insertError;
   if(!row)return reply({message:"Bugünkü girişiniz daha önce kaydedildi."});
-  const title=String(staff.first_name||"Personel").replace(/\s+hoca$/i,"")+" Hoca havuza geldi";
+  const first=String(staff.first_name||"Personel").trim().replace(/\s+hoca$/i,"").toLocaleLowerCase("tr-TR");
+  const title=first.replace(/(^|\s)\S/g,c=>c.toLocaleUpperCase("tr-TR"))+" Hoca havuza geldi";
   const time=new Date(row.arrived_at).toLocaleTimeString("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"});
   let notified=false;
   if(managers.length)try{
@@ -62,6 +64,11 @@ async function handle(req:NextRequest){
    notified=report.notificationIds.length>0;
   }catch{console.error("Havuz bildirimi oluşturulamadı",row.id)}
   return reply({message:"Giriş kaydedildi · "+time+(notified?"":" · Yönetim bildirimi doğrulanamadı")});
+ }
+ if(write&&mode==="template"){
+  const reason=body.absent===true?"derse katılmayan öğrencinin velisiyle görüşülmesini ve dönüş yapılmasını":"ders sonrası durumun incelenip dönüş yapılmasını";
+  const text=await generateAssistantText("Türkçe, samimi ve kısa bir kurum içi mesaj yaz. İsim, tarih, selamlama, durumun nedeni veya imza ekleme. Yalnız iki cümle metin döndür.",reason+" ekip arkadaşından rica et.");
+  return reply({text:text.trim().slice(0,500)});
  }
  if(write&&mode==="draft"){
   const scores=body.scores;
