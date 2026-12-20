@@ -50,7 +50,16 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
   const makeups=rows.filter(r=>r.kind==="makeup");
   const schedule=view&&<section className="vCard"><h2>Haftalık program</h2>{data.schedules.map(s=><div className="vLine" key={s.id}>{weekdayLabel(Number(s.weekday))}<b>{String(s.start_time||"").slice(0,5)} – {String(s.end_time||"").slice(0,5)}</b></div>)}{!data.schedules.length&&<p>Program henüz görünmüyor.</p>}{view!=="takvim"&&<Link className="vBtn" href={sub("takvim")}>Ders takvimini aç</Link>}</section>;
   const policy=<><section className="vCard"><h2>İki haftalık telafi dönemi</h2><p>Havuz kaynaklı iptallerde iki hafta içinde toplu telafi planlanır. Kesinleşen gün ve saat takvimde görünür.</p></section><section className="vCard"><h2>Bireysel devamsızlık</h2><p>Katılmadığınız ders hakkınızdan düşer. Bu ders için bireysel telafi yapılmaz.</p></section></>;
-  const visits=makeups.map((m,i)=><section key={i} className="vHero"><small>TOPLU TELAFİ</small><h2>{formatDate(m.day)}</h2>{m.hour||"Saat bekleniyor"}{m.end&&" – "+m.end}<p>{m.venue}</p></section>);
+  const visits=makeups.map((m,i)=>{
+    const mapUrl=safePortalUrl(m.venueUrl);
+    const date=new Date(m.day+"T12:00:00Z").toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul",weekday:"long",day:"numeric",month:"long"});
+    return <section key={i} className="vHero">
+      <small>TOPLU TELAFİ</small><h2>{date}</h2>
+      {m.hour||"Saat bekleniyor"}{m.end&&" – "+m.end}<p>{m.venue}</p>
+      {mapUrl?<a style={{color:"white",textDecoration:"underline"}} href={mapUrl} target="_blank" rel="noreferrer">Telafi havuzuna yol tarifi ↗</a>:
+        <Link style={{color:"white",textDecoration:"underline"}} href={sub("destek")}>Konumu teyit et ›</Link>}
+    </section>;
+  });
   const items=[
     ["Takvim",sub("takvim"),"calendar"],["Yoklama",to("/veli-devam"),"document"],["Telafi",sub("telafi"),"swimmer"],["Gelişim",to("/veli-gelisim"),"progress"],["Kurs bilgileri",sub("kurs"),"book"],["Ödemeler",to("/veli-odemeler"),"wallet"],["Mesajlar",to("/veli-mesajlar"),"message"],["Duyurular",to("/veli-duyurular"),"bell"],["Talepler",to("/veli-talepleri"),"request"],["Havuz",sub("havuz"),"location"],["Kurallar",to("/veli-belgeler"),"document"],["Destek",sub("destek"),"message"],["Hesabım",to("/veli-hesabim"),"key"],["Bildirimler",sub("bildirim"),"bell"]
   ] as const;
@@ -73,7 +82,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
   return <main className="guardianShell aquaPortal">
     <GuardianHeader previewGuardian={previewGuardian} name={profile.full_name || "Değerli Velimiz"} issues={data.issues} students={data.students} selectedId={selectedId} />
     <div className="guardianContent guardianOverview">
-      <PeriodCalendar compact locationHref={sub("havuz")} data={data} name={data.guardianDisplayName || profile.full_name?.trim() || ""} />
+      <PeriodCalendar compact makeupHref={sub("telafi")} locationHref={sub("havuz")} data={data} name={data.guardianDisplayName || profile.full_name?.trim() || ""} />
 
       <GuardianOverviewCards data={data} accountId={profile.id} previewGuardian={previewGuardian} />
 
