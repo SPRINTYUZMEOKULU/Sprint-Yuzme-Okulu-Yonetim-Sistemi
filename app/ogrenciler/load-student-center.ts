@@ -222,7 +222,7 @@ export async function loadStudentCenter(organizationId: string) {
 
         supabase
           .from("student_notes")
-          .select("id,student_id,note_type,body,created_at")
+          .select("id,student_id,note_type,target,body,created_at")
           .eq("organization_id", organizationId)
           .in("student_id", studentIds)
           .order("created_at", { ascending: false })
@@ -413,7 +413,19 @@ export async function loadStudentCenter(organizationId: string) {
     const match = /^SPRINT_NOTE_COMPLETED:([a-f0-9-]{36})\n/i.exec(row.description || "");
     if (match) completedNoteIds.add(match[1]);
   }
-  const noteRows = ((notesResult.data || []) as any[]).filter((row) => !completedNoteIds.has(String(row.id)));
+  // Keep the history intact. Renewal notices belong only to their pending period.
+  const upcomingTargets = new Set((enrollmentsResult.data || [])
+    .filter((e: any) => e.status === "scheduled" && (!e.start_date || e.start_date > today))
+    .map((e: any) => e.student_id + ":renewal:" + e.id));
+  const hiddenRenewalIds = new Set<string>();
+  const noteRows = ((notesResult.data || []) as any[]).filter((row) => {
+    if (row.target?.startsWith("renewal:") && !enrollmentsResult.error &&
+        !upcomingTargets.has(row.student_id + ":" + row.target)) {
+      hiddenRenewalIds.add(String(row.id));
+      return false;
+    }
+    return !completedNoteIds.has(String(row.id));
+  });
   const latestNoteMap = latestByStudent(noteRows);
   const noteByIdMap = new Map<string, any>(
     noteRows.filter((row) => row?.id).map((row) => [String(row.id), row]),
@@ -427,7 +439,7 @@ export async function loadStudentCenter(organizationId: string) {
   }
 
   for (const row of (noteRemindersResult.data || []) as any[]) {
-    if (!row.student_id || completedNoteIds.has(String(row.source_id)) || activeReminderMap.has(row.student_id)) continue;
+    if (!row.student_id || completedNoteIds.has(String(row.source_id)) || hiddenRenewalIds.has(String(row.source_id)) || activeReminderMap.has(row.student_id)) continue;
     activeReminderMap.set(row.student_id, row);
   }
 
