@@ -1,3 +1,4 @@
+import {dayTrials} from "@/lib/attendance/day-trials";
 import { attendanceRoster } from "@/lib/attendance/roster";
 import { loadPublishedOperationPlan } from "@/lib/attendance/published-operation-plan";
 import { formatDisplayDate } from "@/lib/dates/display";
@@ -279,7 +280,20 @@ const initialRows = initialRecords?.error || !initialRecords ? undefined : {
   records: (initialRecords.data||[]).filter(row => sessionStudentIds.get(row.schedule_id)?.has(row.student_id)),
   plans: Object.fromEntries(initialPlans),
 };
+const trialsBySession:Record<string,{id:string;name:string;status:string}[]>={};
+let trialError=false;
+if(selectedSchedules.length && (["owner","admin"].includes(profile.base_role)||coachStaff)){
+  try {
+    const list=await dayTrials(cancellationDb,organizationId,attendanceDate);
+    const manager=["owner","admin"].includes(profile.base_role)&&!selectedStaff;
+    for(const slot of await loadPersonnelSessions(cancellationDb,organizationId,attendanceDate)){
+      if(!selectedScheduleIds.includes(slot.id))continue;
+      trialsBySession[slot.id]=list(slot,studentAssignments.data||[],manager?null:coachIds,
+        [...coachIds].some(id=>slot.coaches.has(id))).map(r=>({id:r.id,name:r.name,status:r.new_value.status}));
+    }
+  }catch{trialError=true}
+}
 return <div className="qaPage"><header className="qaMasthead"><h1>Yoklama</h1></header>{selectedStaff || useOwnRoster ? <div className="saTopNav" aria-label="Eğitmen öğrenci görünümü">
   <Link href={personnelPanelUrl}>Personel Paneline Dön</Link>
   {selectedStaff ? <strong>{selectedStaff.first_name} {selectedStaff.last_name} · Öğrenci listesi</strong> : null}
-</div> : null}<nav className="saTopNav" aria-label="Yoklama hızlı erişim"><AttendanceBackButton><span className="saTopNavIcon"><Icon name="back"/></span><span><b>Geri</b><small>Önceki ekran</small></span></AttendanceBackButton><Link href={`/yoklama?date=${todayDate}`} className="saTopNavItem active"><span className="saTopNavIcon"><Icon name="today"/></span><span><b>Bugün</b><small>Günlük yoklama</small></span></Link><Link href="/yoklama/aylik" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="month"/></span><span><b>Tüm Ay</b><small>Aylık görünüm</small></span></Link><Link href="/yoklama/gecmis" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="history"/></span><span><b>Geçmiş</b><small>Ders kayıtları</small></span></Link></nav><QuickAttendanceClient key={`${attendanceDate}:${params.branchId||""}:${params.time||""}:${linkedSchedule?.id||""}:${selectedStaff?.id||""}`} initialRows={initialRows} initialFollowups={initialFollowups} coachDisplay={coachDisplay} baseCoachBySchedule={baseCoachBySchedule} studentCoachBySchedule={studentCoachBySchedule} viewerId={selectedStaff ? `${profile.id}:${selectedStaff.id}` : profile.id} cancellations={cancellations} branches={selectableBranches} groups={coachVisibleGroups} schedules={coachVisibleSchedules} allowedStudentIdsBySchedule={allowedStudentIdsBySchedule} reportScope={reportScope} memberships={memberships.data||[]} students={roster.students.filter(row=>displayedIds.includes(row.id))} enrollments={roster.enrollments.filter(row=>displayedIds.includes(row.student_id))} compensationLessons={selectedCompensation} initialBranchId={branchId} initialDate={attendanceDate} initialTime={time} initialScheduleId={linkedSchedule?.id}/></div>}
+</div> : null}<nav className="saTopNav" aria-label="Yoklama hızlı erişim"><AttendanceBackButton><span className="saTopNavIcon"><Icon name="back"/></span><span><b>Geri</b><small>Önceki ekran</small></span></AttendanceBackButton><Link href={`/yoklama?date=${todayDate}`} className="saTopNavItem active"><span className="saTopNavIcon"><Icon name="today"/></span><span><b>Bugün</b><small>Günlük yoklama</small></span></Link><Link href="/yoklama/aylik" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="month"/></span><span><b>Tüm Ay</b><small>Aylık görünüm</small></span></Link><Link href="/yoklama/gecmis" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="history"/></span><span><b>Geçmiş</b><small>Ders kayıtları</small></span></Link></nav>{trialError&&<p role="alert">Deneme dersleri alınamadı. Sayfayı yenileyin.</p>}<QuickAttendanceClient trials={trialsBySession} markTrial={Boolean(coachStaff&&!selectedStaff&&profile.role==="coach"&&attendanceDate<=todayDate)} key={`${attendanceDate}:${params.branchId||""}:${params.time||""}:${linkedSchedule?.id||""}:${selectedStaff?.id||""}`} initialRows={initialRows} initialFollowups={initialFollowups} coachDisplay={coachDisplay} baseCoachBySchedule={baseCoachBySchedule} studentCoachBySchedule={studentCoachBySchedule} viewerId={selectedStaff ? `${profile.id}:${selectedStaff.id}` : profile.id} cancellations={cancellations} branches={selectableBranches} groups={coachVisibleGroups} schedules={coachVisibleSchedules} allowedStudentIdsBySchedule={allowedStudentIdsBySchedule} reportScope={reportScope} memberships={memberships.data||[]} students={roster.students.filter(row=>displayedIds.includes(row.id))} enrollments={roster.enrollments.filter(row=>displayedIds.includes(row.student_id))} compensationLessons={selectedCompensation} initialBranchId={branchId} initialDate={attendanceDate} initialTime={time} initialScheduleId={linkedSchedule?.id}/></div>}

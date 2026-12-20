@@ -24,6 +24,8 @@ type Student={id:string;first_name?:string|null;last_name?:string|null;birth_dat
 type Enrollment={id:string;normal_end_date?:string|null;start_confirmation_required?:boolean;actual_started_at?:string|null;student_id?:string|null;group_id?:string|null;total_lessons?:number|null;used_lessons?:number|null;lesson_weekdays?:number[]|null;status?:string|null;start_date?:string|null;planned_end_date?:string|null;created_at?:string|null;updated_at?:string|null};
 type Compensation={student_id:string;target_group_id:string;target_schedule_id?:string|null;lesson_date:string;status:string};
 type Props={
+ trials?:Record<string,{id:string;name:string;status:string}[]>;
+ markTrial?:boolean;
   initialRows?: {
     records: {schedule_id:string;student_id:string;status:Status}[];
     plans: Record<string,{lane_label:string|null}|null>;
@@ -369,6 +371,7 @@ export default function QuickAttendanceClient(p:Props){
        coaches.set(coach,students);
      }
      return <section id={`seans-${g.schedule.id}`} className="qaGroup" key={groupSaveKey(g.group.id,g.schedule.id)}>
+       {p.trials?.[g.schedule.id]?.map(t=><TrialRow key={t.id} trial={t} date={date} scheduleId={g.schedule.id} editable={!!p.markTrial}/>)}
        {Array.from(coaches,([coach,students])=>{
          const display=p.coachDisplay[coach];
          const counts=groupCounts(g,students);
@@ -423,4 +426,31 @@ export default function QuickAttendanceClient(p:Props){
    {message&&ready&&<div className="qaMessage" role="status" aria-live="polite">{message}</div>}
    <div className="qaSticky"><div className="qaStickyInner"><div><b>{marked} / {total}</b><span>Yoklama Alındı</span></div><progress value={marked} max={total||1} aria-label="Yoklama ilerlemesi"/><strong>%{percent}</strong><button disabled={offline||syncing||controlsDisabled||!ready||!groups.length} onClick={saveAll}>✓ {pending?"Kaydediliyor…":"Yoklamayı Kaydet"}</button></div></div>
  </main>
+}
+
+function TrialRow({trial,date,scheduleId,editable}:{trial:{id:string;name:string;status:string};date:string;scheduleId:string;editable:boolean}){
+ const [status,setStatus]=useState(trial.status);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ async function save(next:string){
+   if(busy||!window.confirm(trial.name+" · Deneme dersi · "+(next==="attended"?"Geldi":"Gelmedi")+" olarak kaydedilsin mi?"))return;
+   setBusy(true);setError("");
+   try{
+     const res=await fetch("/api/personel-puantaj",{method:"POST",headers:{"Content-Type":"application/json"},
+       body:JSON.stringify({action:"trial",lessonDate:date,scheduleId,trialId:trial.id,status:next})});
+     const result=await res.json();
+     if(res.ok&&result.ok)setStatus(next);
+     else setError(result.error||"Tekrar deneyin.");
+   }catch{setError("Sonuç doğrulanamadı. Listeyi yenileyin.")}
+   finally{setBusy(false)}
+ }
+ return <div style={{background:"#f4f2ff",border:"1px solid #dbd4ff",padding:14,borderRadius:16,marginBottom:10}}>
+   <small style={{color:"#5c36ae",fontWeight:700}}>Deneme dersi</small>
+   <strong style={{display:"block",marginBlock:6}}>{trial.name}</strong>
+   {status==="planned"?editable?<div style={{display:"flex",gap:8}}>
+     {["attended","absent"].map((v,i)=><button type="button" key={v} disabled={busy} onClick={()=>save(v)}
+       style={{background:i?"#ab2338":"#096951",color:"white",border:0,borderRadius:12,minHeight:44,flex:1}}>{i?"× Gelmedi":"✓ Geldi"}</button>)}
+   </div>:<span>Planlandı</span>:<b role="status" style={{color:status==="attended"?"#096951":"#ab2338"}}>{status==="attended"?"✓ Geldi":"× Gelmedi"}</b>}
+   {error&&<p role="alert">{error}</p>}
+ </div>
 }
