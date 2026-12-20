@@ -74,7 +74,43 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
       {rows.filter(r=>r.kind!=="makeup").map((r,i)=><div className="vLine" key={i}><span>{new Date(r.day+"T12:00:00Z").toLocaleDateString("tr-TR",{weekday:"short",day:"numeric",month:"short"})} · {r.hour||"—"}</span><b className={"vTag "+r.kind}>{r.kind==="red"?"✕ ":r.kind==="green"?"✓ ":""}{r.status}</b></div>)}
       {!rows.length&&<p>Henüz ders tarihi yok.</p>}</section>{schedule}</>}
     {view==="telafi"&&<>{visits}<section className="vCard"><h2>{data.enrollment?.lesson_rights?.compensation??"—"} telafi hakkı</h2>{!visits.length&&<p>{failed?"Program yüklenemedi.":"Planlanmış telafi görünmüyor."}</p>}<Link className="vBtn" href={sub("takvim")}>Takvimde gör</Link></section>{policy}</>}
-    {view==="kurs"&&<><section className="vHero"><small>{data.coursePackage?.name}</small><h2>{person}</h2>{data.selected.swimming_level||"Seviye bekleniyor"}</section><section className="vCard">{[["Eğitmen",data.coach?.full_name],["Grup",data.group?.name],["Başlangıç",formatDate(data.enrollment?.start_date)],["Planlanan bitiş",formatDate(data.enrollment?.planned_end_date)]].map(([k,v])=><div key={k} className="vLine">{k}<b>{v||"—"}</b></div>)}</section>{schedule}<Link href={sub("havuz")}>{place} ›</Link></>}
+    {view==="kurs"&&<div className="sprintCourse">
+      <style>{`
+        .sprintCourse{display:grid;gap:11px;min-width:0;overflow-wrap:anywhere}
+        .guardianShell .sprintCourse .vHero,.guardianShell .sprintCourse .vCard{margin:0;padding:15px 17px;min-width:0}
+        .sprintCourse .vHero .packageName{display:inline-block;color:#adfff6;background:#003457ab;border:1px solid #91ffef75;border-radius:20px;font-size:12px;padding:5px 11px;font-weight:700}
+        .guardianShell .sprintCourse .vHero h2{font-size:26px;letter-spacing:-.8px;margin:12px 0 1px;line-height:1.2}
+        .guardianShell .sprintCourse .vHero a{display:flex;align-items:center;gap:7px;background:#061f44b8;border:1px solid #ffffff45;color:#fff;text-decoration:none;border-radius:13px;padding:10px;margin-top:13px;font-size:14px;font-weight:600;backdrop-filter:blur(8px)}
+        .sprintCourse svg{flex:none}.sprintCourse .vHero a svg:last-child{margin-left:auto}
+        .sprintCourse .coachLine{display:flex;gap:11px;align-items:center}
+        .sprintCourse .coachLine strong,.sprintCourse .dates strong{display:block;font-size:15px;margin-top:3px}
+        .sprintCourse .coachLine>span{display:grid;place-items:center;background:#e7f5ff;color:#0863c5;border-radius:14px;width:43px;height:43px;flex:none}
+        .sprintCourse .vCard small{font-size:12px;color:#536985}
+        .sprintCourse .dates{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid #e1ecf5;margin-top:11px;padding-top:9px}
+        .sprintCourse .dates div+div{padding-left:12px;border-left:1px solid #e1ecf5}
+        .sprintCourse details{margin-top:10px;font-size:14px;line-height:1.5;color:#3e5672}
+        .sprintCourse summary{cursor:pointer;color:#075cb7;font-weight:600}
+        .guardianShell .sprintCourse .slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(76px,100%),1fr));gap:6px;margin:10px 0 13px}
+        .sprintCourse .slots div{display:grid;text-align:center;border-radius:13px;padding:9px 2px;background:#edf7ff;font-size:12px;font-weight:600;color:#195990}
+        .sprintCourse .slots b{font-size:19px;color:#0b274e;line-height:1.3;margin:6px 0 0}
+        .guardianShell .guardianContent .sprintCourse .vBtn{margin:0;justify-content:center}
+      `}</style>
+      <section className="vHero">
+        <span className="packageName">{data.coursePackage?.name||"Yüzme kursu"}</span>
+        <h2>{person}</h2>{data.selected.swimming_level||"Seviye henüz belirlenmedi"}
+        <Link href={sub("havuz")}><UiIcon name="location" size={18}/>{place}<UiIcon name="chevronRight" size={17}/></Link>
+      </section>
+      <section className="vCard">
+        <div className="coachLine"><span><UiIcon name="group" size={23}/></span><div><small>Eğitmen</small><strong>{data.coach?.full_name||"Henüz atanmadı"}</strong></div></div>
+        <div className="dates"><div><small>Başlangıç</small><strong>{formatDate(data.enrollment?.start_date)}</strong></div><div><small>Planlanan bitiş</small><strong>{formatDate(data.enrollment?.planned_end_date)}</strong></div></div>
+        {data.group?.name&&<details><summary>Grup bilgileri</summary>{data.group.name}</details>}
+      </section>
+      <section className="vCard">
+        <h2>Haftalık program</h2>
+        {data.schedules.length?<div className="slots">{data.schedules.map(s=><div key={s.id}>{weekdayLabel(Number(s.weekday))}<b>{s.start_time?.slice(0,5)||"—"}</b><small>{s.end_time?"Bitiş "+s.end_time.slice(0,5):"Bitiş belirsiz"}</small></div>)}</div>:<p>Program henüz görünmüyor.</p>}
+        <Link className="vBtn" href={sub("takvim")}>Ders takvimini aç <UiIcon name="arrowRight" size={18}/></Link>
+      </section>
+    </div>}
     {view==="havuz"&&<><section className="vHero vPool"><small>SPRİNT YÜZME OKULU</small><h2>{place}</h2></section><section className="vCard"><h2>Havuza ulaşım</h2>{address?<a className="vBtn" href={address} target="_blank" rel="noreferrer">Yol tarifi al</a>:<p>Konum henüz paylaşılmadı.</p>}</section><section className="vCard"><h2>Derse hazırlık</h2><p>Bone, gözlük, havlu ve terliğinizi yanınıza alın. Hazırlık için ders başlamadan önce tesiste olun.</p></section><Link href={sub("destek")}>Tesise ulaşım için yardım ›</Link></>}
     {view==="destek"&&<><section className="vHero"><small>SPRİNT BİLGİLENDİRME HATTI</small><h2>0551 896 83 19</h2>WhatsApp üzerinden ulaşın</section><section className="vCard"><h2>Nasıl yardımcı olabiliriz?</h2><Link className="vBtn" href={to("/veli-talepleri")}>Yönetime yaz</Link><a className="vBtn vWhats" href="https://wa.me/905518968319" target="_blank" rel="noreferrer">WhatsApp’ta görüş</a></section><h2>Sık kullanılanlar</h2>{grid([2,5,9,10])}</>}
     {view==="bildirim"&&<>{previewGuardian?<section className="vCard">Telefon izinleri ve kişisel bildirimler yalnızca hesap sahibine açıktır.</section>:<GuardianNotifications full/>}<Link href={to("/veli-mesajlar")}>Tüm mesajları gör ›</Link></>}
