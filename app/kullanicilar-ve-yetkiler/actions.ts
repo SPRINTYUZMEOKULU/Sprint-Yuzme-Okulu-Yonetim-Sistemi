@@ -555,117 +555,22 @@ export async function updateStaffProfileAction(
   }
 }
 
-export async function setStaffActiveAction(
-  profileId: string,
-  active: boolean
-): Promise<ActionResult> {
-  try {
-    const manager = await getManager();
-    const admin = getAdminClient();
-
-    if (profileId === manager.user.id && !active) {
-      throw new Error("Kendi hesabınızı pasif yapamazsınız.");
-    }
-
-    const target = await getProfile(profileId, manager.profile.organization_id);
-    if (target.role === "owner" && !active) {
-      throw new Error("Sistem Sahibi pasif yapılamaz.");
-    }
-
-    const staff = await ensureStaff(profileId, manager.profile.organization_id);
-
-    const { error: profileError } = await admin
-      .from("profiles")
-      .update({
-        is_active: active,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", profileId)
-      .eq("organization_id", manager.profile.organization_id);
-
-    if (profileError) {
-      throw new Error(`Hesap durumu değiştirilemedi: ${profileError.message}`);
-    }
-
-    const { error: staffError } = await admin
-      .from("staff")
-      .update({
-        is_active: active,
-        login_enabled: active,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", staff.id);
-
-    if (staffError) {
-      throw new Error(`Personel durumu değiştirilemedi: ${staffError.message}`);
-    }
-
-    await writeAudit({
-      organizationId: manager.profile.organization_id,
-      actorProfileId: manager.profile.id,
-      actorStaffId: await actorStaffId(manager),
-      moduleKey: "accounts",
-      actionKey: active ? "account.activate" : "account.deactivate",
-      actionLabel: active ? "Hesap aktifleştirildi" : "Hesap pasifleştirildi",
-      entityType: "profile",
-      entityId: profileId,
-      description: `${target.full_name || "Kullanıcı"} hesabı ${
-        active ? "aktifleştirildi" : "pasifleştirildi"
-      }.`,
-    });
-
-    revalidatePath(PAGE_PATH);
-    return success(active ? "Hesap aktifleştirildi." : "Hesap pasifleştirildi.");
-  } catch (error) {
-    return failure(error);
-  }
+async function changeState(profileId:string,op:"activate"|"deactivate"|"archive"|"restore"|"enable"|"disable"):Promise<ActionResult>{
+ try{
+  const manager=await getManager();
+  const target=await getProfile(profileId,manager.profile.organization_id);
+  if(target.id===manager.user.id||target.role==="owner")return failure(new Error("Bu hesap üzerinde işlem yapılamaz."));
+  if((target.role==="admin"||op==="archive"||op==="restore")&&manager.profile.role!=="owner")return failure(new Error("Sistem sahibi yetkisi gerekiyor."));
+  const {error}=await getAdminClient().rpc("sprint_staff_state_v1",{actor:manager.user.id,target:profileId,op});
+  if(error)return failure(new Error("İşlem yapılamadı. Yetkinizi ve güncel hesap durumunu kontrol edin."));
+  revalidatePath(PAGE_PATH);
+  revalidatePath("/personel-puantaj");
+  return success(({activate:"Hesap aktif. Giriş iznini ayrıca açabilirsiniz.",deactivate:"Hesap pasife alındı. Giriş kapalı.",archive:"Hesap Silinenler’e taşındı.",restore:"Hesap pasif olarak geri alındı.",enable:"Giriş açıldı.",disable:"Giriş kapatıldı."})[op]);
+ }catch(error){return failure(error)}
 }
-
-export async function setLoginEnabledAction(
-  profileId: string,
-  enabled: boolean
-): Promise<ActionResult> {
-  try {
-    const manager = await getManager();
-    const admin = getAdminClient();
-
-    const target = await getProfile(profileId, manager.profile.organization_id);
-    if (target.role === "owner" && !enabled) {
-      throw new Error("Sistem Sahibinin giriş izni kapatılamaz.");
-    }
-
-    const staff = await ensureStaff(profileId, manager.profile.organization_id);
-
-    const { error } = await admin
-      .from("staff")
-      .update({
-        login_enabled: enabled,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", staff.id);
-
-    if (error) throw new Error(`Giriş izni değiştirilemedi: ${error.message}`);
-
-    await writeAudit({
-      organizationId: manager.profile.organization_id,
-      actorProfileId: manager.profile.id,
-      actorStaffId: await actorStaffId(manager),
-      moduleKey: "accounts",
-      actionKey: enabled ? "account.login.enable" : "account.login.disable",
-      actionLabel: enabled ? "Giriş izni açıldı" : "Giriş izni kapatıldı",
-      entityType: "profile",
-      entityId: profileId,
-      description: `${target.full_name || "Kullanıcı"} için giriş izni ${
-        enabled ? "açıldı" : "kapatıldı"
-      }.`,
-    });
-
-    revalidatePath(PAGE_PATH);
-    return success(enabled ? "Sisteme giriş açıldı." : "Sisteme giriş kapatıldı.");
-  } catch (error) {
-    return failure(error);
-  }
-}
+export async function setStaffActiveAction(id:string,active:boolean){return changeState(id,active?"activate":"deactivate")}
+export async function setLoginEnabledAction(id:string,enabled:boolean){return changeState(id,enabled?"enable":"disable")}
+export async function archiveAccountAction(id:string,restore:boolean){return changeState(id,restore?"restore":"archive")}
 
 export async function changeStaffPasswordAction(
   profileId: string,
