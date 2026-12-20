@@ -48,13 +48,13 @@ export async function firstLessons(db:DB,org:string,only?:string,now=Date.now())
 
 export function welcomeText(child:boolean,name:string,guardian:string,day:string,time:string,place:string,map:string){
   return [
-    "🏊 *SPRİNT YÜZME OKULU*",
+    "*SPRİNT YÜZME OKULU*",
     child ? "Sayın Velimiz"+(guardian?" *"+guardian+"*":"")+"," : "Sayın Kursiyerimiz *"+name+"*,",
-    child ? day+" *"+name+"* ilk yüzme dersine başlıyor! Sizi havuzda heyecanla bekliyoruz." : day+" ilk yüzme dersiniz var! Sizi havuzda heyecanla bekliyoruz.",
-    "🕒 *Saat "+time+"*\n📍 *"+place+"*"+(map?"\n"+map:""),
-    "🎒 Mayo, yüzücü gözlüğü, havlu ve havuz terliğini yanınıza almayı unutmayın.",
-    "🎁 *SPRİNT yüzme bonesi hediyemiz!* Ayrıca bone getirmenize gerek yok.",
+    child ? day+" *"+name+"* ilk yüzme dersine başlıyor. Ailece SPRİNT’e hoş geldiniz!" : day+" ilk yüzme dersinizde buluşuyoruz. SPRİNT’e hoş geldiniz!",
+    "*Saat "+time+"*\n*"+place+"*"+(map?"\n"+map:""),
+    "Mayo, yüzücü gözlüğü, havlu ve havuz terliğini yanınıza almayı unutmayın.",
+    "*SPRİNT yüzme bonesi hediyemiz!* Ayrıca bone getirmenize gerek yok.",
     "Rahatça hazırlanabilmeniz için dersten *15 dakika önce* havuzda olmanızı rica ederiz.",
-    "Görüşmek üzere! 💙"
+    "Havuzda görüşmek üzere."
   ].join("\n\n");
 }
