@@ -66,13 +66,13 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
       </div>
     </section> : null}
 
-    <PaymentReminder reminder={data.issues.some(issue=>issue.startsWith("Ödeme")) ? null : guardianCombinedReminder(data.enrollment, debt, data.paymentInstallments, data.paymentPlan,data.obligations||[])} accountId={accountId} enrollmentId={data.enrollment?.id} childId={data.selected.id} previewGuardian={previewGuardian} managementHref={management ? paymentUrl : undefined}/>
+    {management && <PaymentReminder reminder={data.issues.some(issue=>issue.startsWith("Ödeme")) ? null : guardianCombinedReminder(data.enrollment, debt, data.paymentInstallments, data.paymentPlan,data.obligations||[])} accountId={accountId} enrollmentId={data.enrollment?.id} childId={data.selected.id} previewGuardian={previewGuardian} managementHref={management ? paymentUrl : undefined}/>}
     {totalDebt > 0 && !data.issues.some(issue => (issue.startsWith("Ödeme") || issue.startsWith("Kayıt"))) ? <section className="guardianPaymentOverview" data-payment={management?"standard":due?.state||"unscheduled"}>
       <div>{!management&&<h2>{due?.state==="overdue"?"Ödemeniz gecikti":due?.state==="today"?"Son ödeme günü bugün":due?.state==="upcoming"?"Yaklaşan ödeme":"Ödeme bekleniyor"}</h2>}
-      {!management&&due?.dueDate&&<span>Vade · {formatDate(due.dueDate)} · {formatMoney(due.amount)}</span>}<span>Kalan ödeme</span><strong>{formatMoney(totalDebt)}</strong>
-        <small>Paket {formatMoney(debt)} · Ek borç {formatMoney(extraDebt)}</small></div>
+      {!management&&due?.dueDate&&<span>Vade · {formatDate(due.dueDate)}{due.amount!==totalDebt && ` · ${formatMoney(due.amount)}`}</span>}<span>Kalan ödeme</span><strong>{formatMoney(totalDebt)}</strong>
+        {(management||extraDebt>0)&&<small>Paket {formatMoney(debt)} · Ek borç {formatMoney(extraDebt)}</small>}</div>
       <div className="guardianPayActions">
-        {!management && !previewGuardian ? <Link className="guardianPayButton" href={`/veli-odemeler?child=${selectedId}#guvenli-odeme`}>Güvenli Ödeme Yap</Link> : null}
+        {!management && !previewGuardian ? <Link className="guardianPayButton" href={`/veli-odemeler?child=${selectedId}#guvenli-odeme`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg> Güvenli Ödeme Yap</Link> : null}
         <Link href={paymentUrl}>{management ? "Ödemeyi yönet" : "Ödeme detayları"}</Link>
       </div>
     </section> : null}
@@ -80,7 +80,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
       <div><span>Ödeme durumu</span><strong>{data.issues.some(issue => issue.startsWith("Ödeme") || issue.startsWith("Kayıt")) ? "Bilgi alınamadı" : !data.coursePackage && !data.paymentPlan ? "Paket tanımlanmadı" : "Borç bulunmuyor"}</strong></div>
       <div className="guardianPayActions"><Link href={paymentUrl}>{management ? "Ödemeyi yönet" : "Ödeme detayları"}</Link></div>
     </section> : null}
-    <section className="guardianGrid">
+    <section className="guardianGrid" id="kurs-bilgileri">
       <article className="guardianCard courseDetails">
         <div className="guardianCardHeader"><div><h2>Kurs Bilgileri</h2></div><Link href={management ? `${studentFile}#kurs-kaydi` : "#ders-takvimi"}><GuardianIcon name="calendar" size={16}/> {management ? "Kayıt ve programı yönet" : "Takvimi aç"}</Link></div>
         <dl className="courseFacts">
