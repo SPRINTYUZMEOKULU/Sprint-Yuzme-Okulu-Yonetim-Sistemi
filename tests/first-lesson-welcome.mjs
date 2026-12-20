@@ -25,4 +25,11 @@ assert.equal(await count({lesson_session_exceptions:[{lesson_date:date,schedule_
 assert.equal(await count({student_enrollments:[{...base,lesson_weekdays:[6]}]}),0);
 assert.match(welcomeText(true,"Deniz","Ece","Yarın","08:00","Havuz",""),/Velimiz \*Ece\*,[\s\S]*Yarın \*Deniz\*/);
 assert.match(welcomeText(false,"Deniz","","Bugün","19:00","Havuz",""),/Kursiyerimiz \*Deniz\*,[\s\S]*Bugün ilk yüzme dersiniz/);
-console.log("17 first lesson checks passed");
+for(const child of [true,false]){
+  const message=welcomeText(child,"Deniz","Ece","Bugün","19:00","Havuz","https://example.org");
+  assert.match(message,/SPRİNT yüzme bonesi hediyemiz/);
+  assert.doesNotMatch(message,/talep edebilirsiniz|Boneniz yoksa/i);
+  const gear=message.split("\n").find(line=>line.startsWith("🎒"));
+  assert.ok(gear && !/bone/i.test(gear) && /Mayo.*gözlüğü.*havlu.*terliğini/.test(gear));
+}
+console.log("23 first lesson checks passed");
