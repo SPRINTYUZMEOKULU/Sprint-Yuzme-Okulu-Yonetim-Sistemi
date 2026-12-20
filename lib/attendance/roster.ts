@@ -27,3 +27,12 @@ export function attendanceRoster<S extends Student,E extends Enrollment>(p:{stud
    const students=p.students.filter(s=>{const e=enrollmentByStudent.get(s.id);const priorCompensation=compensationIds.has(s.id)&&p.compensationLessons.some(c=>c.student_id===s.id&&c.enrollment_id&&c.enrollment_id!==e?.id&&["planned","completed"].includes(c.status)&&c.target_group_id===groupId&&c.lesson_date===date&&(!c.target_schedule_id||c.target_schedule_id===scheduleId));return priorCompensation||!e?.start_confirmation_required||Boolean(e.actual_started_at)}).filter(s=>ids.has(s.id)&&String(s.status||"active").toLocaleLowerCase("tr-TR")!=="passive").sort((a,b)=>`${a.first_name||""} ${a.last_name||""}`.trim().localeCompare(`${b.first_name||""} ${b.last_name||""}`.trim(),"tr"));
    return {students,enrollmentByStudent,compensationIds};
 }
+
+// Eligibility is evaluated only after roster, freeze, cancellation and coach filters.
+// The scheduled counter can consume today's last slot before attendance is entered.
+export function canMarkRegular(e: {status?:string|null; normal_end_date?:string|null; total_lessons?:number|null; used_lessons?:number|null} | undefined, date:string) {
+  if (!e || e.status !== "active") return false;
+  const total = Number(e.total_lessons || 0);
+  const used = Number(e.used_lessons || 0);
+  return total > 0 && (used < total || (used === total && e.normal_end_date === date));
+}
