@@ -54,6 +54,7 @@ export function GuardianHeader({ name, students, selectedId, issues = [], previe
   const child = students.find(student=>student.id===selectedId);
   const [menuOpen,setMenuOpen]=useState(false);
   const href=(path:string,child?:string)=>{const params=new URLSearchParams();if(child)params.set("child",child);if(previewGuardian)params.set("previewGuardian",previewGuardian);return path+(params.size?`${path.includes("?")?"&":"?"}${params}`:"");};
+  const tabs = [navItems[0],navItems[1],navItems[3],navItems[4]];
   return <>
     {previewGuardian?<div className="guardianPreviewBanner"><strong>Yönetici Önizlemesi · Velinin gördüğü güncel ekran</strong><span>Bu görünümde veli adına onay veya okundu işlemi yapılmaz.</span><Link href={`/veliler/${previewGuardian}`}>Veli Dosyasına Dön</Link><Link href="/veliler/icerik">Portal İçeriklerini Yönet</Link></div>:null}
     <header className="guardianTop">
@@ -69,6 +70,10 @@ export function GuardianHeader({ name, students, selectedId, issues = [], previe
         <Link prefetch={false} className="guardianLogout" href={previewGuardian?`/veliler/${previewGuardian}`:"/auth/signout"} aria-label={previewGuardian?"Yönetici dosyasına dön":"Çıkış yap"}><GuardianIcon name="logout" size={17}/><span>{previewGuardian?"Yöneticiye Dön":"Çıkış"}</span></Link>
       </div>
     </header>
+    <nav className="sprintDock" aria-label="Hızlı menü">
+      {tabs.map((item,index)=><Link key={item.href} prefetch={false} aria-current={pathname===item.href?"page":undefined} onClick={()=>setMenuOpen(false)} href={index===1?href("/veli-paneli",selectedId)+"#ders-takvimi":href(item.href,selectedId)}><GuardianIcon name={item.icon}/>{["Ana sayfa","Takvim","Ödeme","Mesajlar"][index]}</Link>)}
+      <button type="button" aria-expanded={menuOpen} aria-controls="guardian-navigation" onClick={()=>setMenuOpen(!menuOpen)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3H9V9H3ZM15 3H21V9H15ZM3 15H9V21H3ZM15 15H21V21H15Z"/></svg>{menuOpen?"Kapat":"Menü"}</button>
+    </nav>
     <div className="guardianNavWrap">
       <div className="guardianBreadcrumb">{pathname !== "/veli-paneli" ? <Link href={href("/veli-paneli",selectedId)} aria-label="Seçili kursiyerin genel bakışına dön"><UiIcon name="arrowLeft" size={16}/> Genel Bakışa Dön</Link> : <span>Veli / Kursiyer Portalı</span>}{child && <span className="portalStudentName">{child.first_name} {child.last_name} {pathname!=="/veli-paneli" && <span className="sprintAge">{sprintAgeLabel(child.birth_date)}</span>}</span>}</div>
       {issues.length ? <div className="guardianDataNotice" role="alert">{issues.map(issue=><p key={issue}>{issue}</p>)}</div> : null}
