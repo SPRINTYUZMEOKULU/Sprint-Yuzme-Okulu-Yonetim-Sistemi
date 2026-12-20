@@ -37,11 +37,11 @@ export function TeamHub({full=false}:{full?:boolean}){
  useEffect(()=>{let alive=true;async function load(){if(document.hidden)return;try{const r=await fetch("/api/ekip?view=team",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();if(alive){set(d.team);fail(false)}}catch{if(alive)fail(true)}}
  void load();const t=setInterval(load,60000);window.addEventListener("focus",load);return()=>{alive=false;clearInterval(t);window.removeEventListener("focus",load)}},[]);
  const present=team?.filter(m=>m.visits.length)||[];
- return <div className="cv3 hub"><details open={full}><summary>Havuzdaki personel <b>{error?"!":team?present.length:"…"}</b></summary>
- <small>Bugünkü girişler · Çıkış takibi yapılmaz.</small>
+ return <div className="cv3 hub"><details open={full}><summary>Bugünkü havuz girişleri <b>{error?"!":team?present.length:"…"}</b></summary>
+ <small>Çıkış takibi yapılmaz.</small>
  {error?<p role="alert">Liste güncellenemedi.</p>:team&&!present.length?<p>Bugün doğrulanmış giriş yok.</p>:null}
  {!error&&present.map(m=><Link className="hubPerson" key={m.id} href={"/personel-puantaj?personel="+m.id}>{m.name}{m.visits.map(v=><small key={v.time+v.pool}>{v.pool} · {clock(v.time)}</small>)}</Link>)}
  {!full&&<details><summary>Kendi girişimi yap</summary><Arrival/></details>}
  </details>
- {full?<div className="hubGrid">{team?.map(m=><Link className="hubPerson" key={m.id} href={"/personel-puantaj?personel="+m.id}><b>{m.name} ›</b><small>{m.role||"Personel"}{m.visits.length?" · ✓ "+clock(m.visits[0].time):""}</small></Link>)}</div>:<Link href="/personel-puantaj">Antrenörler ›</Link>}</div>
+ {full?<> <h2 style={{fontSize:18,margin:"22px 0 10px"}}>Ekip rehberi</h2><div className="hubGrid">{team?.map(m=><Link className="hubPerson" key={m.id} href={"/personel-puantaj?personel="+m.id}><b>{m.name} ›</b><small>{m.role||"Personel"}{m.visits.length?" · ✓ "+clock(m.visits[0].time):""}</small></Link>)}</div></>:<Link href="/personel-puantaj">Antrenörler ›</Link>}</div>
 }
