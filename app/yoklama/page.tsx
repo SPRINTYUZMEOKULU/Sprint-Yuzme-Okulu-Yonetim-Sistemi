@@ -106,6 +106,9 @@ const selectedGroupIds = [...new Set(selectedSchedules.map(schedule => schedule.
 const selectedCompensation = (compensation.data || []).filter(lesson => selectedSchedules.some(schedule =>
   schedule.group_id === lesson.target_group_id && (!lesson.target_schedule_id || lesson.target_schedule_id === schedule.id)));
 const selectedScheduleIds = selectedSchedules.map(schedule => schedule.id);
+const trialLookup=selectedSchedules.length && params.gorunum!=="gelisim" &&
+  (["owner","admin"].includes(profile.base_role)||coachStaff)
+  ? dayTrials(attendanceOperationsDb(),organizationId,attendanceDate).catch(()=>null) : undefined;
 const initialAttendance = selectedScheduleIds.length ? Promise.all([
   supabase.from("attendance_records").select("schedule_id,student_id,status").eq("organization_id",organizationId)
     .eq("lesson_date",attendanceDate).in("schedule_id",selectedScheduleIds),
@@ -282,11 +285,12 @@ const initialRows = initialRecords?.error || !initialRecords ? undefined : {
 };
 const trialsBySession:Record<string,{id:string;name:string;status:string}[]>={};
 let trialError=false;
-if(selectedSchedules.length && (["owner","admin"].includes(profile.base_role)||coachStaff)){
+if(trialLookup){
   try {
-    const list=await dayTrials(cancellationDb,organizationId,attendanceDate);
+    const list=await trialLookup;
+    if(!list)throw Error("Deneme kontrolü başarısız");
     const manager=["owner","admin"].includes(profile.base_role)&&!selectedStaff;
-    for(const slot of await loadPersonnelSessions(cancellationDb,organizationId,attendanceDate)){
+    if(list.hasMatches(selectedSchedules)) for(const slot of await loadPersonnelSessions(cancellationDb,organizationId,attendanceDate)){
       if(!selectedScheduleIds.includes(slot.id))continue;
       trialsBySession[slot.id]=list(slot,studentAssignments.data||[],manager?null:coachIds,
         [...coachIds].some(id=>slot.coaches.has(id))).map(r=>({id:r.id,name:r.name,status:r.new_value.status}));
