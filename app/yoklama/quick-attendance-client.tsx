@@ -371,7 +371,7 @@ export default function QuickAttendanceClient(p:Props){
        coaches.set(coach,students);
      }
      return <section id={`seans-${g.schedule.id}`} className="qaGroup" key={groupSaveKey(g.group.id,g.schedule.id)}>
-       {p.trials?.[g.schedule.id]?.map(t=><TrialRow key={t.id} trial={t} date={date} scheduleId={g.schedule.id} editable={!!p.markTrial}/>)}
+       {Boolean(p.trials?.[g.schedule.id]?.length) && <TrialList key={date+":"+g.schedule.id} rows={p.trials![g.schedule.id]} date={date} scheduleId={g.schedule.id} editable={!!p.markTrial}/>}
        {Array.from(coaches,([coach,students])=>{
          const display=p.coachDisplay[coach];
          const counts=groupCounts(g,students);
@@ -424,12 +424,20 @@ export default function QuickAttendanceClient(p:Props){
    <AttendanceReminderPanel key={draftKey} students={[...new Map(groups.flatMap(g=>g.students).map(s=>[s.id,s])).values()]} context={`${formatDisplayDate(date)} · ${p.branches.find(b=>b.id===branchId)?.name||"Havuz"} · ${time||"Seans yok"}`} draftKey={`${draftKey}:note`}/>
    {ready&&<p className="qaSyncRow" role="status">{syncing?"Senkronize ediliyor…":syncMessage|| (lastSyncedAt ? `Son senkronizasyon ${lastSyncedAt}` : "")}</p>}
    {message&&ready&&<div className="qaMessage" role="status" aria-live="polite">{message}</div>}
-   <div className="qaSticky"><div className="qaStickyInner"><div><b>{marked} / {total}</b><span>Yoklama Alındı</span></div><progress value={marked} max={total||1} aria-label="Yoklama ilerlemesi"/><strong>%{percent}</strong><button disabled={offline||syncing||controlsDisabled||!ready||!groups.length} onClick={saveAll}>✓ {pending?"Kaydediliyor…":"Yoklamayı Kaydet"}</button></div></div>
+   <div className="qaSticky"><div className="qaStickyInner"><div><b>{marked} / {total}</b><span>{groups.some(g=>p.trials?.[g.schedule.id]?.length)?"Deneme hariç":"Yoklama Alındı"}</span></div><progress value={marked} max={total||1} aria-label="Yoklama ilerlemesi"/><strong>%{percent}</strong><button disabled={offline||syncing||controlsDisabled||!ready||!groups.length} onClick={saveAll}>✓ {pending?"Kaydediliyor…":"Yoklamayı Kaydet"}</button></div></div>
  </main>
 }
 
-function TrialRow({trial,date,scheduleId,editable}:{trial:{id:string;name:string;status:string};date:string;scheduleId:string;editable:boolean}){
- const [status,setStatus]=useState(trial.status);
+function TrialList({rows,date,scheduleId,editable}:{rows:{id:string;name:string;status:string}[];date:string;scheduleId:string;editable:boolean}){
+ const [saved,setSaved]=useState<Record<string,string>>({});
+ const marked=rows.filter(t=>["attended","absent"].includes(saved[t.id]??t.status)).length;
+ return <section aria-label="Deneme yoklaması">
+   <p aria-live="polite"><b>Deneme yoklaması · {marked} / {rows.length}</b></p>
+   {rows.map(t=><TrialRow key={t.id} trial={{...t,status:saved[t.id]??t.status}} date={date} scheduleId={scheduleId} editable={editable} onSaved={next=>setSaved(prev=>({...prev,[t.id]:next}))}/>)}
+ </section>;
+}
+function TrialRow({trial,date,scheduleId,editable,onSaved}:{onSaved:(next:string)=>void;trial:{id:string;name:string;status:string};date:string;scheduleId:string;editable:boolean}){
+ const status=trial.status;
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  async function save(next:string){
@@ -439,7 +447,7 @@ function TrialRow({trial,date,scheduleId,editable}:{trial:{id:string;name:string
      const res=await fetch("/api/personel-puantaj",{method:"POST",headers:{"Content-Type":"application/json"},
        body:JSON.stringify({action:"trial",lessonDate:date,scheduleId,trialId:trial.id,status:next})});
      const result=await res.json();
-     if(res.ok&&result.ok)setStatus(next);
+     if(res.ok&&result.ok)onSaved(next);
      else setError(result.error||"Tekrar deneyin.");
    }catch{setError("Sonuç doğrulanamadı. Listeyi yenileyin.")}
    finally{setBusy(false)}
