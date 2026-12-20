@@ -9,7 +9,6 @@ import {
   formatMoney,
 } from "@/lib/guardian/data";
 import { EmptyGuardian, GuardianHeader, StatusPill } from "@/app/veli-paneli/guardian-ui";
-import PaymentReminder from "@/app/veli-paneli/payment-reminder";
 import { guardianCombinedReminder, guardianObligationSummary, paymentPresentation, installmentPresentation, guardianPaymentSummary } from "@/lib/guardian/payment-summary";
 import "@/app/veli-paneli/veli.css";
 export const dynamic = "force-dynamic";
@@ -27,6 +26,7 @@ export default async function Page({
   const {paid, price, debt, excess} = guardianPaymentSummary(data.enrollment, data.coursePackage, data.payments, data.paymentPlan);
   const extras=guardianObligationSummary(data.obligations||[]);
   const totalDebt=debt+extras.debt;
+  const due=financeReady ? guardianCombinedReminder(data.enrollment,debt,data.paymentInstallments,data.paymentPlan,data.obligations||[]) : null;
   const canPay = !previewGuardian && financeReady && (Boolean(data.enrollment?.id && debt > 0) || extras.open.length > 0);
   return (
     <main className="guardianShell">
@@ -38,10 +38,14 @@ export default async function Page({
       <div className="guardianContent">
         <GuardianSectionHeading icon="wallet" title="Ödemeler ve Paket" description="Paket ücreti, alınan ödemeler ve kalan ödeme bilgisi."/>
       {data.enrollment && <div className="sprintPeriod portalPeriod" role="group" aria-label="Kayıt dönemi"><span>Başlangıç <strong>{data.enrollment.start_date ? formatDate(data.enrollment.start_date) : "Belirlenmedi"}</strong></span><span>Planlanan bitiş <strong>{data.enrollment.planned_end_date ? formatDate(data.enrollment.planned_end_date) : "Belirlenmedi"}</strong></span></div>}
-      <PaymentReminder reminder={!financeReady ? null : guardianCombinedReminder(data.enrollment, debt, data.paymentInstallments, data.paymentPlan,data.obligations||[])} accountId={profile.id} enrollmentId={data.enrollment?.id} childId={data.selected.id} previewGuardian={previewGuardian}/>
-        <section className={'guardianFinanceTotal '+(financeReady ? (totalDebt>0?'hasDebt':'clear') : '')} aria-label="Toplam ödeme özeti"><div><span>TOPLAM KALAN BORÇ</span><strong>{financeReady?formatMoney(totalDebt):'Bilgi alınamadı'}</strong><p>Paket kalan borcu ve açık ek borçlarınız birlikte gösterilir.</p></div><div><span>Paket kalan: <b>{financeReady?formatMoney(debt):'—'}</b></span><span>Ek borç kalan: <b>{financeReady?formatMoney(extras.debt):'—'}</b></span></div></section>
+        <section className="guardianFinanceTotal sprintBalance" data-state={financeReady ? totalDebt>0 ? due?.state||"open" : "clear" : "unknown"} aria-label="Toplam ödeme özeti">
+          <div><b>{!financeReady ? "Ödeme bilgisi alınamadı" : totalDebt<=0 ? "Açık borcunuz yok" : due?.state==="overdue" ? "Ödemeniz gecikti" : due?.state==="today" ? "Son ödeme günü bugün" : "Kalan ödeme"}</b>
+          {financeReady && <strong>{formatMoney(totalDebt)}</strong>}
+          {totalDebt>0 && due?.dueDate && <span>Vade · {formatDate(due.dueDate)}{due.amount!==totalDebt && " · "+formatMoney(due.amount)}</span>}</div>
+          {financeReady && extras.debt>0 && <div><span>Paket · {formatMoney(debt)}</span><span>Ek borç · {formatMoney(extras.debt)}</span></div>}
+        </section>
         {canPay || query.paymentError ? <section id="guvenli-odeme" className="guardianCard guardianBankPayment">
-          <div><h2>Güvenli Ödeme</h2><p>Belge bilgilerinizi girin, ardından VakıfBank IBAN’ı veya QR koduyla bankanızdan havale yapın.</p></div>
+          <div><h2>Banka havalesi</h2><p>Belge bilgilerinizi girin, ardından VakıfBank IBAN’ı veya QR koduyla bankanızdan havale yapın.</p></div>
           {canPay ? <form action={openGuardianBankPayment.bind(null, data.selected.id)}>
             <label>Ödenecek kalem
               <select name="payment_target" required>
@@ -49,7 +53,7 @@ export default async function Page({
                 {extras.open.map(row => <option key={row.id} value={row.id}>{row.title} · {formatMoney(installmentPresentation(row).remaining)}</option>)}
               </select>
             </label>
-            <PendingSubmitButton className="guardianPayButton" pendingText="Ödeme hazırlanıyor…">Ödeme İşlemini Başlat</PendingSubmitButton>
+            <PendingSubmitButton className="guardianPayButton" pendingText="Ödeme hazırlanıyor…">Güvenli Ödeme Yap</PendingSubmitButton>
           </form> : null}
           {query.paymentError ? <p role="alert" className="guardianFinanceNotice">{query.paymentError}</p> : null}
         </section> : null}
@@ -67,10 +71,7 @@ export default async function Page({
             <span>Bu pakette ödenen</span>
             <strong>{financeReady?formatMoney(paid):"Bilgi alınamadı"}</strong>
           </article>
-          <article className="guardianStat">
-            <span>Kalan</span>
-            <strong>{financeReady?formatMoney(debt):"Bilgi alınamadı"}</strong>
-          </article>
+
         </section>
         {extras.rows.length>0?<section className="guardianCard guardianObligations" id="ek-borclar"><div className="guardianCardHeader"><div><small className="guardianCardEyebrow">EK BORÇLAR VE VADELER</small><h2>Paket dışı ödemeler</h2></div></div><div className="guardianObligationList">{extras.rows.map((item:any)=>{const state=installmentPresentation(item);return <article key={item.id}><div><strong>{item.title}</strong><small>Vade: {formatDate(item.due_date)}</small><StatusPill tone={state.tone}>{state.label}</StatusPill></div><dl><div><dt>Tutar</dt><dd>{formatMoney(Number(item.amount))}</dd></div><div><dt>Ödenen</dt><dd>{formatMoney(Number(item.paid_amount||0))}</dd></div><div><dt>Kalan</dt><dd>{formatMoney(state.remaining)}</dd></div></dl></article>;})}</div></section>:null}
         {financeReady && excess > 0 ? <p className="guardianCard">Paket tutarını aşan tahsilat: <strong>{formatMoney(excess)}</strong>. Çok dönemli ödemenizin kapsamı için kayıt açıklamanızı kontrol edebilirsiniz.</p> : null}
