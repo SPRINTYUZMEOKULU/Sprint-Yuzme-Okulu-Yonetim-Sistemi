@@ -1,3 +1,4 @@
+import { firstLessons } from "@/lib/enrollment/first-day";
 import { currentPaymentDues, paymentDueBody } from "@/lib/notifications/current-payment-dues";
 import { assistantReminderType, dueAssistantReminders } from "@/lib/assistant/reminder";
 import { completedApprovalEvents } from "@/lib/notifications/completed-approvals";
@@ -16,78 +17,37 @@ const ROLES = ["owner","admin","branch_manager","registration_staff","accounting
 export const dynamic = "force-dynamic";
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
-function trClock(){
-  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
-  const get=(type:string)=>parts.find((part)=>part.type===type)?.value||"";
-  return {date:`${get("year")}-${get("month")}-${get("day")}`,time:`${get("hour")}:${get("minute")}`};
-}
-function isoWeekday(date:string){ const n=new Date(`${date}T12:00:00+03:00`).getDay(); return n===0?7:n; }
 function trTimestamp(date:string,time:string){ return new Date(`${date}T${time}:00+03:00`).getTime(); }
 
 async function syncStartingStudentNotifications(supabase: SupabaseClient, organizationId: string) {
-  const clock=trClock();
-  const weekday=isoWeekday(clock.date);
-  const now=Date.now();
-  const [studentsResult,enrollmentsResult,attendanceResult,schedulesResult,groupsResult,existingResult]=await Promise.all([
-    supabase.from("students").select("id,first_name,last_name").eq("organization_id",organizationId).eq("status","active").eq("is_deleted",false),
-    supabase.from("student_enrollments").select("id,student_id,group_id,branch_id,start_date,created_at").eq("organization_id",organizationId).eq("status","active").order("created_at",{ascending:false}),
-    supabase.from("attendance_records").select("student_id").eq("organization_id",organizationId),
-    supabase.from("lesson_schedules").select("id,group_id,weekday,start_time,end_time").eq("organization_id",organizationId).eq("is_active",true).eq("weekday",weekday),
-    supabase.from("training_groups").select("id,name").eq("organization_id",organizationId),
-    supabase.from("system_notifications").select("id,entity_id,is_read,metadata").eq("organization_id",organizationId).eq("event_key","starting_students_one_hour"),
-  ]);
-  const error=studentsResult.error||enrollmentsResult.error||attendanceResult.error||schedulesResult.error||groupsResult.error||existingResult.error;
-  if(error){ console.error("starting student notification lookup error:",error); return; }
 
-  const activeStudents=new Map((studentsResult.data||[]).map((student:any)=>[String(student.id),student]));
-  const attended=new Set((attendanceResult.data||[]).map((row:any)=>String(row.student_id)).filter(Boolean));
-  const enrollmentMap=new Map<string,any>();
-  for(const row of enrollmentsResult.data||[]){
-    const studentId=String(row.student_id||"");
-    if(studentId&&!enrollmentMap.has(studentId)) enrollmentMap.set(studentId,row);
-  }
-  const groupMap=new Map((groupsResult.data||[]).map((group:any)=>[String(group.id),group.name||"Grup"]));
-  const schedulesByGroup=new Map<string,any[]>();
-  for(const row of schedulesResult.data||[]){
-    const groupId=String(row.group_id||"");
-    if(!groupId) continue;
-    const list=schedulesByGroup.get(groupId)||[];
-    list.push(row);
-    schedulesByGroup.set(groupId,list);
-  }
-
-  const slotMap=new Map<string,{time:string,count:number,names:string[],groups:Set<string>}>();
-  for(const [studentId,enrollment] of enrollmentMap.entries()){
-    if(!activeStudents.has(studentId)||attended.has(studentId)) continue;
-    if(enrollment.start_date&&String(enrollment.start_date)>clock.date) continue;
-    const groupId=String(enrollment.group_id||"");
-    const schedules=(schedulesByGroup.get(groupId)||[]).sort((a:any,b:any)=>String(a.start_time||"").localeCompare(String(b.start_time||"")));
-    if(!schedules.length) continue;
-    const schedule=schedules[0];
-    const time=String(schedule.start_time||"").slice(0,5);
-    if(!time) continue;
-    const lessonAt=trTimestamp(clock.date,time);
-    const reminderAt=lessonAt-60*60*1000;
-    if(now<reminderAt||now>=lessonAt) continue;
-    const student=activeStudents.get(studentId);
-    const name=`${student?.first_name||""} ${student?.last_name||""}`.trim();
-    const current=slotMap.get(time)||{time,count:0,names:[],groups:new Set<string>()};
-    current.count+=1;
-    if(name&&current.names.length<3) current.names.push(name);
-    if(groupMap.get(groupId)) current.groups.add(String(groupMap.get(groupId)));
-    slotMap.set(time,current);
+  const existingResult=await supabase.from("system_notifications").select("id,entity_id,is_read,metadata").eq("organization_id",organizationId).eq("event_key","starting_students_one_hour");
+  if(existingResult.error) return;
+  const due=await firstLessons(supabase,organizationId).catch(error=>{
+    console.error("İlk ders listesi alınamadı",error);return null;
+  });
+  if(!due) return;
+  const slotMap=new Map<string,{date:string,day:string,time:string,count:number,names:string[],groups:Set<string>}>();
+  for(const {student,row,lesson,day} of due){
+    const time=lesson.startTime;
+    const key=lesson.date+":"+time;
+    const current=slotMap.get(key)||{date:lesson.date,day,time,count:0,names:[] as string[],groups:new Set<string>()};
+    current.count++;
+    if(current.names.length<3) current.names.push([student.first_name,student.last_name].filter(Boolean).join(" "));
+    current.groups.add(row.group_id);
+    slotMap.set(key,current);
   }
 
   const existingRows=existingResult.data||[];
   const existingKeys=new Set(existingRows.map((row:any)=>String(row.entity_id||`${row.metadata?.lesson_date||""}:${row.metadata?.start_time||""}`)));
-  const activeKeys=new Set([...slotMap.keys()].map((time)=>`${clock.date}:${time}`));
+  const activeKeys=new Set(slotMap.keys());
   const staleIds=existingRows.filter((row:any)=>!row.is_read&&!activeKeys.has(String(row.entity_id||`${row.metadata?.lesson_date||""}:${row.metadata?.start_time||""}`))).map((row:any)=>row.id);
   if(staleIds.length) await supabase.from("system_notifications").update({is_read:true,read_at:new Date().toISOString()}).eq("organization_id",organizationId).in("id",staleIds);
 
   const inserts=[...slotMap.values()].flatMap((slot)=>{
-    const entityId=`${clock.date}:${slot.time}`;
+    const entityId=`${slot.date}:${slot.time}`;
     if(existingKeys.has(entityId)) return [];
-    const noun=slot.count===1?"kursiyer":"kursiyer";
+    const noun="kursiyer";
     const preview=slot.names.length?` ${slot.names.join(", ")}${slot.count>slot.names.length?" ve diğerleri":""}.`:"";
     return [{
       organization_id:organizationId,
@@ -96,9 +56,9 @@ async function syncStartingStudentNotifications(supabase: SupabaseClient, organi
       notification_type:"starting_students_one_hour",
       category:"students",
       event_key:"starting_students_one_hour",
-      title:`${slot.time} seansı · ${slot.count} ${noun} başlıyor`,
-      body:`Bugün ${slot.time} seansında ${slot.count} ${noun} ilk dersine başlayacak.${preview}`,
-      message:`Bugün ${slot.time} seansında ${slot.count} ${noun} ilk dersine başlayacak.${preview}`,
+      title:`İlk ders · ${slot.date.slice(5).split("-").reverse().join(".")} ${slot.time} · ${slot.count} ${noun} başlıyor`,
+      body:`${slot.date.split("-").reverse().join(".")} · ${slot.time} seansında ${slot.count} ${noun} ilk dersine başlayacak.${preview}`,
+      message:`${slot.date.split("-").reverse().join(".")} · ${slot.time} seansında ${slot.count} ${noun} ilk dersine başlayacak.${preview}`,
       priority:"high",
       severity:"info",
       student_id:null,
@@ -110,7 +70,7 @@ async function syncStartingStudentNotifications(supabase: SupabaseClient, organi
       is_read:false,
       push_required:false,
       push_requested:false,
-      metadata:{lesson_date:clock.date,start_time:slot.time,count:slot.count,names:slot.names,groups:[...slot.groups]},
+      metadata:{lesson_date:slot.date,start_time:slot.time,count:slot.count,names:slot.names,groups:[...slot.groups]},
     }];
   });
   if(inserts.length){
