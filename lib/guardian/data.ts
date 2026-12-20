@@ -27,7 +27,7 @@ export type GuardianContext = {
   coach: any | null;
   schedules: any[];
   cancelledSlots?: {date:string; scheduleId:string; target?:string; targetId?:string}[];
-  upcomingMakeups: {id: string; enrollment_id?:string|null; target_schedule_id?:string; target_group_id?:string; venue?:string; lesson_date: string; schedule: {start_time: string; end_time: string; is_active: boolean; makeup_date?: string | null; organization_id: string} | null}[];
+  upcomingMakeups: {id: string; enrollment_id?:string|null; target_schedule_id?:string; target_group_id?:string; venue?:string; venueUrl?:string; lesson_date: string; schedule: {start_time: string; end_time: string; is_active: boolean; makeup_date?: string | null; organization_id: string} | null}[];
   attendance: any[];
   progress: any[];
   announcements: any[];
@@ -252,15 +252,19 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
       : empty(),
   ]);
   const venues = new Map<string,string>();
+  const venueUrls = new Map<string,string>();
   if(plan.overview && makeupsRes.data?.length){
     const groups = await admin.from("training_groups").select("id,branch_id")
       .eq("organization_id",profile.organization_id).in("id",Array.from(new Set(makeupsRes.data.map((r:any)=>r.target_group_id).filter(Boolean))));
     const ids = (groups.data||[]).map(g=>g.branch_id).filter(Boolean);
     if(ids.length){
-      const venuesResult = await admin.from("branches").select("id,name").eq("organization_id",profile.organization_id).in("id",ids);
+      const venuesResult = await admin.from("branches").select("id,name,location_url").eq("organization_id",profile.organization_id).in("id",ids);
       for(const g of groups.data||[]){
-        const name = venuesResult.data?.find(b=>b.id===g.branch_id)?.name;
-        if(name) venues.set(g.id,name);
+        const branch = venuesResult.data?.find(b=>b.id===g.branch_id);
+        if(branch?.name) {
+          venues.set(g.id,branch.name);
+          if(branch.location_url) venueUrls.set(g.id,branch.location_url);
+        }
       }
     }
   }
@@ -278,7 +282,7 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
     coach:coachesRes.data?.length?{full_name:coachesRes.data.map((row:any)=>row.full_name).join(", ")}:null,
     schedules:visibleSchedules(group ? schedulesRes.data||[] : [],enrollment,currentAssignments),
     cancelledSlots:(cancelledRes.data||[]).map(row=>({date:row.old_value?.cancelled_lesson_date,scheduleId:row.old_value?.schedule_id,target:row.new_value?.compensation_date,targetId:row.new_value?.target_schedule_id})),
-    upcomingMakeups:(makeupsRes.data||[]).map(row=>({...row,venue:venues.get(row.target_group_id),schedule:(row.schedule?.is_active || row.schedule?.makeup_date===row.lesson_date) && row.schedule.organization_id===profile.organization_id ? row.schedule : null})),
+    upcomingMakeups:(makeupsRes.data||[]).map(row=>({...row,venue:venues.get(row.target_group_id),venueUrl:venueUrls.get(row.target_group_id),schedule:(row.schedule?.is_active || row.schedule?.makeup_date===row.lesson_date) && row.schedule.organization_id===profile.organization_id ? row.schedule : null})),
     attendance:plan.attendanceHistory?(attendanceRes.data||[]).slice(0,HISTORY_PAGE_SIZE):attendanceRes.data||[],
     progress:progress.filter((note:any)=>note.note_type==='coach'),
     announcements:(announcementsRes.data||[]).filter((a:any)=>a.group_id?a.group_id===group?.id:a.branch_id?a.branch_id===branchId:true),
