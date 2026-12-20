@@ -12,6 +12,16 @@ import {
 import { EmptyGuardian, GuardianHeader, StatusPill } from "@/app/veli-paneli/guardian-ui";
 import { guardianCombinedReminder, guardianObligationSummary, paymentPresentation, installmentPresentation, guardianPaymentSummary } from "@/lib/guardian/payment-summary";
 import "@/app/veli-paneli/veli.css";
+const knownErrors = new Set([
+  "Kursiyere erişim doğrulanamadı.",
+  "Ödeme bilgileri şu anda doğrulanamadı.",
+  "Güncel kayıtta açık borç bulunmuyor.",
+  "Mevcut ödeme işlemi kontrol edilemedi.",
+  "Önceki havale işleminizin durumu için Sprint yönetimiyle iletişime geçiniz.",
+  "Ödeme işlemi güncellenmiş. Lütfen tekrar deneyiniz.",
+  "Ödeme işlemi başlatılamadı. Lütfen tekrar deneyiniz.",
+  "Başka bir ödeme işlemi hazırlanmış. Lütfen sayfayı yenileyip tekrar deneyiniz."
+]);
 export const dynamic = "force-dynamic";
 export default async function Page({
   searchParams,
@@ -38,11 +48,16 @@ export default async function Page({
       />
       <div className="guardianContent">
         {query.step==="pay"||query.paymentError?<><h1>Güvenli ödeme</h1>
+        {query.paymentError && <section id="guvenli-odeme" role="alert" className="vCard vPayError">
+          <h2>İşlem başlatılamadı</h2>
+          <p>{knownErrors.has(query.paymentError) ? query.paymentError : "Ödeme durumunuzu kontrol edin."}</p>
+          <p>Havale yaptıysanız tekrar göndermeyin. <Link href={`/veli-paneli?view=destek&child=${data.selected.id}${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>Destek al ›</Link></p>
+        </section>}
         {canPay&&<section className="vHero"><small>SPRİNT YÜZME OKULU</small><h2>{formatMoney(totalDebt)}</h2>Toplam açık bakiye</section>}
         <section className="vCard"><h2>Ödeme özeti</h2><div className="vLine">Öğrenci<b>{data.selected.first_name} {data.selected.last_name}</b></div><div className="vLine">Paket<b>{data.coursePackage?.name||"—"}</b></div>      {data.enrollment && <div className="sprintPeriod portalPeriod" role="group" aria-label="Kayıt dönemi"><span>Başlangıç <strong>{data.enrollment.start_date ? formatDate(data.enrollment.start_date) : "Belirlenmedi"}</strong></span><span>Planlanan bitiş <strong>{data.enrollment.planned_end_date ? formatDate(data.enrollment.planned_end_date) : "Belirlenmedi"}</strong></span></div>}
 </section>
-        {!canPay&&<p className="vCard">{previewGuardian?"Yönetici önizlemesinde ödeme başlatılamaz.":!financeReady?"Bakiye doğrulanamadı.":"Ödenebilir açık kalem yok."}</p>}
-                {canPay || query.paymentError ? <section id="guvenli-odeme" className="guardianCard guardianBankPayment">
+        {!canPay&&!query.paymentError&&<p className="vCard">{previewGuardian?"Yönetici önizlemesinde ödeme başlatılamaz.":!financeReady?"Bakiye doğrulanamadı.":"Ödenebilir açık kalem yok."}</p>}
+                {canPay ? <section id={query.paymentError ? undefined : "guvenli-odeme"} className="guardianCard guardianBankPayment">
           <div><h2>Banka havalesi</h2><p>Belge bilgilerinizi girin, ardından VakıfBank IBAN’ı veya QR koduyla bankanızdan havale yapın.</p></div>
           {canPay ? <form action={openGuardianBankPayment.bind(null, data.selected.id)}>
             <label>Ödenecek kalem
@@ -53,7 +68,6 @@ export default async function Page({
             </label>
             <PendingSubmitButton className="guardianPayButton" pendingText="Ödeme hazırlanıyor…">Ödemeye devam et</PendingSubmitButton>
           </form> : null}
-          {query.paymentError ? <div role="alert" className="vCard"><h2>İşlem başlatılamadı</h2><p>{query.paymentError}</p>Ödeme yaptıysanız tekrar göndermeyin. <Link href={`/veli-paneli?view=destek&child=${data.selected.id}`}>Destek al ›</Link></div> : null}
         </section> : null}
 
         <Link href={`/veli-odemeler?child=${data.selected.id}${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>Ödemelere dön ›</Link></>:<>

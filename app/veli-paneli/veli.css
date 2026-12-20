@@ -132,13 +132,13 @@
 .guardianShell .guardianContent:not(.guardianOverview) h1{font-size:25px;letter-spacing:-1px;line-height:1.3;margin:0 0 16px}
 .guardianShell .guardianContent h2,.guardianShell .guardianAdminWrap h2{font-size:17px;letter-spacing:-.45px;line-height:1.4}
 .guardianShell .vBtn,.guardianShell .vCard,.guardianShell .vHero,.guardianShell .vTiles a,.guardianShell .vLine{box-sizing:border-box}
-.guardianShell :is(.vCard,.vHero,.guardianCard,.guardianPanel,.messageCard,.noticeCard,.guardianDocumentCard,.guardianRequestList article){min-width:0;background:white;padding:17px;border-radius:22px;box-shadow:0 8px 20px #17396109,0 1px 3px #17396108;margin:14px 0;border:0;overflow-wrap:anywhere}
+.guardianShell :is(.vCard,.vHero,.guardianCard,.guardianPanel,.messageCard,.noticeCard,.guardianDocumentCard,.guardianRequestList :where(article)){min-width:0;background:white;padding:17px;border-radius:22px;box-shadow:0 8px 20px #17396109,0 1px 3px #17396108;margin:14px 0;border:0;overflow-wrap:anywhere}
 .guardianShell .guardianCard:has(>.messageCard,>.noticeCard,>.guardianDocumentCard){padding:0;background:none;box-shadow:none}
 .guardianShell :is(.vHero,.vCard) h2{margin:0}
 .guardianShell .vCard p{margin:7px 0 0;color:#47617e;line-height:1.6}
 .guardianShell .vCard a,.guardianShell .guardianContent>a:not([class]){color:#075cc8;text-decoration:none;font-size:14px;font-weight:650}
-.guardianShell .vHero{background:linear-gradient(100deg,#031c48f7,#052c5bbb 49%,#01466310),var(--sprint-water) center 60%/cover;color:#fff;padding:21px;box-shadow:0 9px 22px #00448226}
-.guardianShell .vHero.vPool{padding-top:172px;background:linear-gradient(transparent,#041e49),var(--sprint-water) center/cover}
+.guardianShell .vHero{background:linear-gradient(100deg,#031c48f7,#052c5bbb 49%,#01466310),var(--sprint-water,none) center 60%/cover #052b56;color:#fff;padding:21px;box-shadow:0 9px 22px #00448226}
+.guardianShell .vHero.vPool{padding-top:172px;background:linear-gradient(transparent,#041e49),var(--sprint-water,none) center/cover #052b56}
 .guardianShell .vHero h2{font-size:25px;letter-spacing:-1px;color:white;margin:8px 0 3px}
 .guardianShell .vHero :is(p,small){color:#d0fbff;font-size:13px}
 .guardianShell .vLine{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #eaf0f7}
@@ -191,3 +191,22 @@
 .guardianShell .guardianTopRight .guardianRefreshButton{max-width:60px;overflow:hidden;font-size:10px;gap:0;padding:2px}
 }
 @media(max-width:380px){.guardianShell .guardianBrand small{display:none}.guardianShell .guardianBrand strong{font-size:15px}.guardianShell .vTiles a{padding:12px 8px;gap:6px;font-size:12px}.guardianShell .guardianTopRight .vAvatar{width:32px}}
+
+.guardianShell .guardianContent .portalPeriod{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:12px;padding:12px 0;color:#48617d;font-size:13px}
+.guardianShell .guardianContent .portalPeriod>span{display:grid;gap:3px}
+.guardianShell .guardianContent .portalPeriod strong{font-size:14px;color:#102a4c}
+.guardianShell .guardianAdminPage .guardianHero :is(small,p){color:#e3f5ff}
+.guardianShell .guardianContent .vPayError{border:1px solid #ffc6cc;background:#fff4f5;color:#941032;scroll-margin-top:88px}
+.guardianShell .guardianContent .vPayError p{color:#732134}
+.guardianShell .guardianBankPayment :is(form,label,select){min-width:0;max-width:100%}
+.guardianShell .guardianBankPayment select{width:100%;font-size:16px}
+@media(max-width:600px){.guardianShell .guardianBreadcrumb{flex-direction:row;align-items:center;justify-content:space-between}.guardianShell .guardianBreadcrumb .portalStudentName{min-width:0;flex:1;text-align:right}}
+
+@media(max-width:600px){
+ .guardianShell .guardianContent:has(.guardianBankPayment) .vHero{padding:14px 17px}
+ .guardianShell .guardianContent:has(.guardianBankPayment) .vLine{padding:8px 0}
+ .guardianShell .guardianContent:has(.guardianBankPayment) .portalPeriod{padding:9px 0 0}
+ .guardianShell .guardianContent:has(.guardianBankPayment) h1{margin:6px 0 12px}
+ .guardianShell .guardianContent .vPayError a{white-space:nowrap}
+ .guardianShell .guardianBankPayment button{scroll-margin-bottom:calc(92px + env(safe-area-inset-bottom))}
+}
