@@ -83,7 +83,7 @@ export default async function Page({
           {financeReady && extras.debt>0 && <div><span>Paket · {formatMoney(debt)}</span><span>Ek borç · {formatMoney(extras.debt)}</span></div>}
           {payable&&<Link className="vBtn" href={`/veli-odemeler?child=${data.selected.id}&step=pay${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Güvenli Ödeme Yap</Link>}
         </section>
-        <h2>Paket dökümü</h2>
+        <section className="vCard packageBreakdown"><h2>Paket dökümü</h2>
       {data.enrollment && <div className="sprintPeriod portalPeriod" role="group" aria-label="Kayıt dönemi"><span>Başlangıç <strong>{data.enrollment.start_date ? formatDate(data.enrollment.start_date) : "Belirlenmedi"}</strong></span><span>Planlanan bitiş <strong>{data.enrollment.planned_end_date ? formatDate(data.enrollment.planned_end_date) : "Belirlenmedi"}</strong></span></div>}
         {!data.coursePackage&&!data.paymentPlan?<p className="guardianFinanceNotice">Kurs paketi henüz tanımlanmamış. Aşağıdaki ek borçlar varsa paket bilgisinden bağımsız olarak geçerlidir.</p>:null}
         <section className="guardianStats">
@@ -100,6 +100,7 @@ export default async function Page({
             <strong>{financeReady?formatMoney(paid):"Bilgi alınamadı"}</strong>
           </article>
 
+        </section>
         </section>
         {extras.rows.length>0?<section className="guardianCard guardianObligations" id="ek-borclar"><div className="guardianCardHeader"><div><small className="guardianCardEyebrow">EK BORÇLAR VE VADELER</small><h2>Paket dışı ödemeler</h2></div></div><div className="guardianObligationList">{extras.rows.map((item:any)=>{const state=installmentPresentation(item);return <article key={item.id}><div><strong>{item.title}</strong><small>Vade: {formatDate(item.due_date)}</small><StatusPill tone={state.tone}>{state.label}</StatusPill></div><dl><div><dt>Tutar</dt><dd>{formatMoney(Number(item.amount))}</dd></div><div><dt>Ödenen</dt><dd>{formatMoney(Number(item.paid_amount||0))}</dd></div><div><dt>Kalan</dt><dd>{formatMoney(state.remaining)}</dd></div></dl></article>;})}</div></section>:null}
         {financeReady && excess > 0 ? <p className="guardianCard">Paket tutarını aşan tahsilat: <strong>{formatMoney(excess)}</strong>. Çok dönemli ödemenizin kapsamı için kayıt açıklamanızı kontrol edebilirsiniz.</p> : null}
@@ -134,8 +135,8 @@ export default async function Page({
           </section>
         ) : null}
         {!previewGuardian && profile.organization_id ? <GuardianInvoiceList org={profile.organization_id} guardianId={profile.id} studentId={data.selected.id}/> : null}
-        <section className="guardianCard" style={{ marginTop: 18 }}>
-          <h2>Ödeme Geçmişi</h2><p className="guardianSectionLead">Tüm kayıt dönemlerindeki tahsilatlar. Üstteki bakiye mevcut pakete aittir.</p><div className="guardianTableWrap"><table className="guardianTable">
+        <section className="guardianCard courseHistory">
+          <h2>Ödeme geçmişi</h2><p className="guardianSectionLead">Tüm dönemlerdeki tahsilatlarınız.</p>{history.length>0&&<div className="guardianTableWrap"><table className="guardianTable">
             <thead>
               <tr>
                 <th>Tarih</th>
@@ -168,7 +169,7 @@ export default async function Page({
                 </tr>
               ))}
             </tbody>
-          </table></div>
+          </table></div>}
           <HistoryPagination path="/veli-odemeler" page={data.historyPage||1} hasNext={data.historyHasNext||false} child={data.selected.id} previewGuardian={previewGuardian}/>
           {!history.length ? (
             <p className="guardianSectionLead">Henüz ödeme kaydı bulunmuyor.</p>
