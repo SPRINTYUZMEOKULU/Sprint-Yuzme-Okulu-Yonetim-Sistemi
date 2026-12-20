@@ -39,7 +39,7 @@ async function handle(req:NextRequest){
     db.from("staff").select("id,auth_user_id,first_name,last_name,title").eq("organization_id",org).eq("is_active",true).order("first_name"),
     db.from("pool_arrivals").select("staff_id,branch_id,arrived_at").eq("organization_id",org).eq("arrival_day",day).order("arrived_at",{ascending:false}),
     db.from("branches").select("id,name").eq("organization_id",org),
-    db.from("profiles").select("id").eq("organization_id",org).in("role",[...roles,"accounting"])
+    db.from("profiles").select("id").eq("organization_id",org).eq("is_active",true).in("role",[...roles,"accounting"])
   ]);
   if(teamProfiles.error||members.error||entries.error||pools.error)return fail("Ekip yüklenemedi",503);
   const allowedStaff=new Set(teamProfiles.data.map(g=>g.id));
