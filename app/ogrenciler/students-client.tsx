@@ -46,6 +46,7 @@ export type StudentListItem = {
   enrollment_start_date?: string | null;
   renewal_start_date?: string | null;
   renewal_end_date?: string | null;
+  renewal_days?: number | null;
   renewal_lessons?: number | null;
   start_confirmation_required?: boolean;
   actual_started_at?: string | null;
@@ -3238,7 +3239,13 @@ thead{display:table-header-group}tr{break-inside:avoid}
                 canManage={canManageStart}
               />}
 
-              {student.renewal_start_date ? <p role="status" style={{color:"#1d4ed8",fontWeight:700}}>Kayıt yenilendi · {formatDate(student.renewal_start_date)} – {formatDate(student.renewal_end_date)} · {student.renewal_lessons} yeni ders</p> : null}
+              {student.renewal_start_date && student.renewal_start_date > referenceDate && (
+                <div role="status" style={{display:"grid",gap:4,padding:"12px 14px",borderRadius:14,background:"#f3efff",border:"1px solid #ded4ff",color:"#493296",fontSize:14,lineHeight:1.45}}>
+                  <strong>Yeni dönem planlandı</strong>
+                  <span>{formatDate(student.renewal_start_date)}{student.renewal_end_date ? " – " + formatDate(student.renewal_end_date) : ""}</span>
+                  <span>{[student.renewal_lessons ? student.renewal_lessons + " ders" : "", student.renewal_days ? "Haftada " + student.renewal_days + " gün" : ""].filter(Boolean).join(" · ")}</span>
+                </div>
+              )}
               <div className="studentProgramLine">
                 <span><UiIcon name="location" size={16}/> {student.branch_name || "Şube yok"}</span>
                 <span>
