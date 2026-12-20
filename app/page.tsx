@@ -189,6 +189,10 @@ const menu: MenuItem[] = [
     moduleKey: "finance",
   },
   {
+    label: "Antrenörler", href: "/personel-puantaj", roles: staff,
+    icon: "users", group: "EKİP", moduleKey: "attendance",
+  },
+  {
     label: "Hazır Mesajlar",
     href: "/hazir-mesajlar",
     roles: staff,
