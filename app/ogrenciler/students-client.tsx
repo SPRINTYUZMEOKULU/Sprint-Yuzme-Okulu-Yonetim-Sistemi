@@ -954,14 +954,29 @@ export default function StudentsClient({
   const [referenceDate, setReferenceDate] = useState(istanbulToday);
 
   useEffect(() => {
-    const updateDate = () => setReferenceDate(istanbulToday());
+    // Renewal previews are selected on the server. Refresh them at Istanbul midnight.
+    let day = referenceDate;
+    const updateDate = () => {
+      const today = istanbulToday();
+      if (day === today) return;
+      day = today;
+      setReferenceDate(today);
+      router.refresh();
+    };
+    const midnight = Date.parse(referenceDate + "T00:00:00+03:00") + 86400000;
+    const timeout = window.setTimeout(updateDate, Math.max(0, midnight - Date.now() + 100));
     const timer = window.setInterval(updateDate, 60_000);
     window.addEventListener("focus", updateDate);
+    window.addEventListener("pageshow", updateDate);
+    document.addEventListener("visibilitychange", updateDate);
     return () => {
+      window.clearTimeout(timeout);
       window.clearInterval(timer);
       window.removeEventListener("focus", updateDate);
+      window.removeEventListener("pageshow", updateDate);
+      document.removeEventListener("visibilitychange", updateDate);
     };
-  }, []);
+  }, [referenceDate, router]);
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>(initialStatus);
