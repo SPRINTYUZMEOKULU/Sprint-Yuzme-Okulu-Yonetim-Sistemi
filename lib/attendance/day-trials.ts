@@ -1,7 +1,7 @@
 import {coachStudentScope} from "./coach-roster";
 import type {SupabaseClient} from "@supabase/supabase-js";
 
-type Slot={id:string;group_id:string;branch_id:string;start_time:string;makeup_date?:string|null};
+type Slot={id:string;group_id:string;branch_id:string;start_time:string;coaches?:ReadonlyMap<string,string>;makeup_date?:string|null};
 type Log={id:string;student_id:string;new_value:Record<string,string>};
 export function matchesTrial(v:Log["new_value"],slot:Slot,date:string){
   return !!v?.approved_at && !slot.makeup_date && v.group_id===slot.group_id &&
@@ -37,7 +37,10 @@ export async function dayTrials(db:SupabaseClient,org:string,date:string){
     }
   }
   return (slot:Slot,assignments:Parameters<typeof coachStudentScope>[0],coaches:Set<string>|null,broad:boolean)=>{
-    const allowed=coaches?coachStudentScope(assignments,slot.id,slot.group_id,coaches,broad,keys):undefined;
+    // Sessions without a lead can be staffed entirely through individual assignments.
+    const own=coaches?coachStudentScope(assignments,slot.id,slot.group_id,coaches,false,[]):undefined;
+    const shared=slot.coaches?.size===0 && Boolean(own?.length);
+    const allowed=coaches?coachStudentScope(assignments,slot.id,slot.group_id,coaches,broad||shared,keys):undefined;
     return [...latest.values()].filter(r=>matchesTrial(r.new_value,slot,date)&&(!allowed||allowed.includes(r.student_id)))
       .map(r=>({...r,name:names.get(r.student_id)!}));
   };
