@@ -92,3 +92,36 @@
   color:#16476f; font:inherit; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;
 }
 .guardianRefreshButton:disabled { opacity:.65; cursor:wait; }
+
+/* Sprint mobile portal */
+.guardianShell:has(.sprintDock){background:linear-gradient(#e1f4ff,#f3f7fc 680px);font-family:system-ui,sans-serif}
+.guardianShell .guardianContent{min-width:0;overflow-wrap:anywhere}
+.guardianShell :is(.guardianCard,.guardianEmpty,.guardianStat,.guardianFollowUps>a){border-radius:19px;box-shadow:0 6px 19px #17396109;border-color:#e6edf5}
+.guardianShell .portalSectionHeading{border:0;border-radius:20px;padding:20px;background:linear-gradient(110deg,#062551,#075883);box-shadow:0 8px 22px #00448222}
+.guardianShell .sprintBalance{border:none;gap:10px;box-shadow:0 8px 24px #10347118}
+.guardianShell .sprintBalance[data-state=clear]{background:#066b5a}
+.guardianShell .sprintBalance[data-state=overdue],.guardianShell.aquaPortal .guardianPaymentOverview[data-payment=overdue]{background:linear-gradient(120deg,#950d35,#d61e42)}
+.guardianShell .guardianBankPayment form{width:100%;min-width:0}
+.guardianShell .guardianBankPayment :is(select,button){min-width:0;max-width:100%;border-radius:13px;font-size:16px}
+.guardianShell .guardianBankPayment button{background:linear-gradient(115deg,#0065e6,#034bc0);color:white;min-height:48px;width:100%}
+.sprintDock{display:none}
+.guardianShell :is(#telafi,#kurs-bilgileri,#ders-takvimi){scroll-margin-top:110px}
+@media(max-width:800px){
+.guardianShell:has(.sprintDock){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.guardianShell .sprintDock{display:flex;position:fixed;inset:auto 0 0;z-index:80;padding:7px 3px calc(9px + env(safe-area-inset-bottom));background:#fffffff7;box-shadow:0 -6px 24px #10366112;backdrop-filter:blur(16px)}
+.guardianShell .sprintDock>*{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 11px system-ui;color:#526881;min-width:0;min-height:49px;background:none;border:0;padding:0;text-decoration:none}
+.guardianShell .sprintDock :is([aria-current=page],[aria-expanded=true]){color:#005ed5}
+.guardianShell .guardianMenuToggle{display:none}
+.guardianShell #guardian-navigation{display:none}
+.guardianShell #guardian-navigation.isOpen{position:fixed;inset:auto 10px calc(78px + env(safe-area-inset-bottom));z-index:81;background:white;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:6px;border-radius:22px;box-shadow:0 10px 60px #08264a44;max-height:65dvh;overflow:auto}
+.guardianShell #guardian-navigation a{padding:9px;white-space:normal;min-height:48px;min-width:0;font-size:12px;background:#f2f7fc;border-radius:12px}
+.guardianShell .guardianNavWrap{padding-top:4px}
+.guardianShell .guardianBreadcrumb{gap:6px;flex-wrap:wrap}
+.guardianShell .guardianTop{padding:10px 12px}
+.guardianShell .guardianTopRight{gap:5px}
+.guardianShell .guardianBrand small,.guardianShell .guardianLive,.guardianShell .guardianWelcome{display:none}
+.guardianShell .guardianStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.guardianShell .guardianStats>.guardianStat:only-child,.guardianShell .guardianStats>.guardianStat:first-child:nth-last-child(3){grid-column:1/-1}
+.guardianShell .portalSectionHeading h1{font-size:21px}
+.guardianShell .portalSectionHeading p{font-size:13px}
+}
