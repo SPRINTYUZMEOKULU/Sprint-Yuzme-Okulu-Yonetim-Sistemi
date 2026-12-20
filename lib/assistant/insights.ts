@@ -10,7 +10,7 @@ export function insightCommand(text: string): InsightKind | null {
   if (/\bgonder\b/.test(value)) return null;
   if (/\bvadesi gelen\w*\b/.test(value)) return "due";
   if (!/\bodeme\w*|\btahsilat\w*/.test(value)) return null;
-  if (/gereken|(?:vade\w*|tarih\w*)\s+gelen|bekleyen|odenmesi/.test(value)) return "due";
+  if (/gereken|gerekiyor|(?:vade\w*|tarih\w*)\s+gelen|bekleyen|odenmesi/.test(value)) return "due";
   if (/gelen|geldig|al[iı]nan|yapan|yapilan|odenen|tahsilat/.test(value)) return "received";
   return null;
 }
