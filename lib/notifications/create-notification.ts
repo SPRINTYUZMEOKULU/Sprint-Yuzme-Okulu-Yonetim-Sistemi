@@ -160,7 +160,7 @@ function defaultRule(role: string | null, category: NotificationCategory, explic
   }
   if (
     (["payment_due", "payment_received"].includes(eventKey || "") && ["accounting", "branch_manager", "registration_staff"].includes(role || "")) ||
-    (["renewal_decision_required", "student_registration_renewed"].includes(eventKey || "") && ["branch_manager", "registration_staff"].includes(role || ""))
+    (["renewal_decision_required", "student_registration_renewed", "starting_students_one_hour"].includes(eventKey || "") && ["branch_manager", "registration_staff"].includes(role || ""))
   ) {
     return { inAppEnabled: true, pushEnabled: true, scope: "branches" as NotificationScope };
   }
@@ -238,6 +238,7 @@ async function resolveRecipients(input: CreateNotificationInput): Promise<Recipi
   }
 
   return profiles.flatMap((profile) => {
+    if(input.eventKey==="starting_students_one_hour" && profile.role==="accounting") return [];
     const stored = preferences.get(profile.id);
     const rule = stored
       ? {
