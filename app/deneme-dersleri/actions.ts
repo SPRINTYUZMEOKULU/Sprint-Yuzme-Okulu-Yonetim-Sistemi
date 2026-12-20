@@ -94,6 +94,7 @@ export async function approvedTrialMessage(studentId: string) {
     `📅 *${date}*\n🕒 Ders başlangıcı *${clock(at)}*\nHazırlık için lütfen *${clock(new Date(at.getTime()-900000))}* saatinde tesiste olun.`,
     [pool && "📍 *"+pool+"*",group,venue?.address,pin && "Yol tarifi 👇",pin].filter(Boolean).join("\n"),
     "🎒 *Yanınızda getirmeniz gerekenler*\n• Mayo ve bone\n• Yüzücü gözlüğü\n• Havlu ve havuz terliği",
+    "Boneniz yoksa *okulumuzdan bone talep edebilirsiniz.*",
     "Deneme dersine kişi başına bir kez katılabilirsiniz. Gelemeyecekseniz lütfen bu mesaja yanıt vererek önceden haber verin.",
     "📞 *Bilgilendirme hattı*\n0551 896 83 19"
   ].filter(Boolean).join("\n\n");
