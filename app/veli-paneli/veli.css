@@ -210,3 +210,31 @@
  .guardianShell .guardianContent .vPayError a{white-space:nowrap}
  .guardianShell .guardianBankPayment button{scroll-margin-bottom:calc(92px + env(safe-area-inset-bottom))}
 }
+
+/* Veli paneli: ders, dönem ve ödeme özeti */
+.guardianShell.aquaPortal:has(.guardianOverview){background:linear-gradient(165deg,#e4f3ff,#f4f8fc 68%)}
+.guardianShell.aquaPortal .guardianOverview .periodWelcome .poolGlass{width:100%;max-width:100%;min-width:0;gap:5px}
+.guardianShell .guardianOverview .poolGlass strong,.guardianShell .makeupVisit>small{justify-self:start;display:inline-block;border:1px solid #adfff67a;background:#013451b0;color:#adfff6;border-radius:30px;padding:5px 10px;font-size:11px;letter-spacing:.05em;line-height:1.3}
+.guardianShell .guardianOverview .poolGlass b{font-size:26px;margin-top:5px}
+.guardianShell .guardianOverview .poolGlass a,.guardianShell .guardianContent .makeupVisit a{display:block;background:#061f44b8;backdrop-filter:blur(9px);border:1px solid #ffffff52;border-radius:13px;color:white;padding:10px 12px;margin-top:8px;line-height:1.45;font-size:14px;text-decoration:none;overflow-wrap:anywhere}
+.guardianShell .guardianOverview .guardianLessonCard .guardianLessonCounters{gap:14px}
+.guardianShell .guardianOverview .guardianLessonCard .guardianLessonCounters dd{font-weight:750;line-height:1.4}
+.guardianShell .guardianOverview .guardianLessonCard .guardianLessonCounters dd:after{font-weight:400;font-size:13px}
+.guardianShell .guardianOverview .guardianLessonCard .guardianLessonWarning{border-radius:12px;padding:10px 12px;line-height:1.5}
+.guardianShell .guardianOverview .guardianLessonWarning a{display:inline-block;margin-left:5px}
+.guardianShell .guardianOverview .guardianLessonCardHeader a{font-size:13px;font-weight:650;text-decoration:none;color:#075cb7}
+.guardianShell .guardianContent .sprintBalance[data-state=overdue],.guardianShell.aquaPortal .guardianOverview .guardianPaymentOverview[data-payment=overdue]{background:radial-gradient(ellipse 72% 130% at 107% -30%,transparent 64%,#ffffff15 65%,transparent 66%,transparent 74%,#ffffff17 75%,transparent 76%,transparent 85%,#ffffff12 86%,transparent 87%),linear-gradient(118deg,#850d30,#cf143a);border:0;border-radius:21px;padding:17px;box-shadow:0 9px 18px #9a123221}
+.guardianShell .guardianContent .sprintBalance[data-state=overdue]>div:first-child>strong,.guardianShell.aquaPortal .guardianOverview .guardianPaymentOverview[data-payment=overdue]>div:first-child>strong{font-size:27px;letter-spacing:-.7px}
+.guardianShell .guardianContent .packageBreakdown .guardianStats{padding:0;box-shadow:none;margin:0}
+.guardianShell .guardianContent .packageBreakdown .guardianStat{padding:11px 0;box-shadow:none;border-radius:0;min-height:0}
+.guardianShell .guardianContent .packageBreakdown .guardianStat span{font-size:13px;text-transform:none;letter-spacing:normal;color:#526989}
+.guardianShell .guardianContent .packageBreakdown .portalPeriod{padding:12px;background:#eff7ff;border-radius:13px;margin:12px 0 4px;grid-template-columns:1fr 1fr;gap:7px}
+.guardianShell .guardianContent .courseHistory{margin-top:0;padding:17px}
+.guardianShell .guardianContent .courseHistory .guardianSectionLead{font-size:14px;margin:5px 0}
+.guardianShell .courseAgenda .agendaEntry{display:grid;grid-template-columns:45px minmax(0,1fr) fit-content(44%);align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid #e8eff6;font-size:14px;font-weight:650;overflow-wrap:anywhere}
+.guardianShell .courseAgenda .agendaEntry:last-child{border:none;padding-bottom:0}
+.guardianShell .agendaEntry time{display:grid;place-items:center;background:#eef6ff;border-radius:12px;line-height:1.25;padding:5px 0;color:#175692;font-size:11px;text-transform:uppercase}
+.guardianShell .agendaEntry time strong{font-size:18px;color:#0b2b53}
+.guardianShell .agendaEntry small{display:block;font-size:12px;color:#536985;font-weight:450;margin-top:3px}
+.guardianShell .agendaEntry .vTag{text-align:center;line-height:1.35}
+@media(max-width:355px){.guardianShell .courseAgenda .agendaEntry{gap:6px;font-size:13px}.guardianShell .agendaEntry .vTag{font-size:11px;padding:5px 6px}}
