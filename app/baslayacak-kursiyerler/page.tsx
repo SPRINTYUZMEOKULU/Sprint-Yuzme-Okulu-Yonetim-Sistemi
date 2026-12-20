@@ -64,7 +64,7 @@ export default async function StartingStudentsPage({searchParams}:{searchParams?
   const starting:StartingStudent[]=((studentsResult.data||[]) as StudentRow[]).flatMap(student=>{const id=String(student.id);const enrollment=enrollmentMap.get(id);if(!enrollment||!awaitingEnrollmentStart(enrollment,today,(attendanceResult.data||[]).filter((row:any)=>row.student_id===id),transferStarted.has(id)))return[];const group=groupMap.get(String(enrollment.group_id||""))||null;const branchName=branchMap.get(String(group?.branch_id||enrollment.branch_id||""))||"Şube belirtilmemiş";return[{student,enrollment,group,branchName,nextLesson:nextRegisteredLesson(schedulesByGroup.get(String(enrollment!.group_id||""))||[],enrollment!.start_date,today,enrollment!.lesson_weekdays)}];}).sort((a,b)=>{const ad=a.nextLesson?.date||"9999-12-31";const bd=b.nextLesson?.date||"9999-12-31";if(ad!==bd)return ad.localeCompare(bd);return String(a.nextLesson?.startTime||"").localeCompare(String(b.nextLesson?.startTime||""));});
 
   const canWelcome=profile.is_active && ["owner","admin","branch_manager","registration_staff"].includes(profile.role);
-  const due=canWelcome ? await firstLessons(supabase,organizationId).catch(error=>{
+  const due=canWelcome && organizationId ? await firstLessons(supabase,organizationId).catch(error=>{
     console.error("İlk ders doğrulanamadı",error);return [];
   }) : [];
   const welcomeIds=new Set(due.map(x=>x.row.id));
