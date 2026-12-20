@@ -1,125 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+
 
 const STORAGE_KEY = "sprintos-sidebar-collapsed";
 
-const sidebarBranches: Record<string, Array<{ label: string; href: string }>> = {
-  "/on-kayitlar": [
-    { label: "Yeni Ön Kayıt", href: "/on-kayit" },
-    { label: "Ön Kayıt Merkezi", href: "/on-kayitlar" },
-    { label: "Deneme Dersleri", href: "/deneme-dersleri" },
-    { label: "Kesin Kayıt Merkezi", href: "/kesin-kayit-merkezi" },
-    { label: "Ön Kayıt Form Ayarları", href: "/ayarlar/on-kayit-formu" },
-  ],
-  "/ogrenciler": [
-    { label: "Öğrenci Merkezi", href: "/ogrenciler" },
-    { label: "Kesin Kayıt Merkezi", href: "/kesin-kayit-merkezi" },
-    { label: "Başlayacak Kursiyerler", href: "/baslayacak-kursiyerler" },
-    { label: "Kayıt Yenileme Merkezi", href: "/kayit-yenilemeleri" },
-    { label: "Aktif Öğrenciler", href: "/ogrenciler?durum=active" },
-    { label: "Pasif / Arşiv", href: "/ogrenciler/pasif-merkezi" },
-    { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-  ],
-  "/veliler": [
-    { label: "Veli Merkezi", href: "/veliler" },
-    { label: "Veli Talepleri", href: "/veli-talepleri" },
-  ],
-  "/subeler": [
-    { label: "Şube Merkezi", href: "/subeler" },
-    { label: "Gruplar", href: "/gruplar" },
-    { label: "Ders Programı", href: "/ders-programi" },
-  ],
-  "/gruplar": [
-    { label: "Grup Merkezi", href: "/gruplar" },
-    { label: "Seviye Yönetimi", href: "/ayarlar/seviyeler" },
-    { label: "Ders Programı", href: "/ders-programi" },
-    { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-  ],
-  "/ders-programi": [
-    { label: "Ders Programı", href: "/ders-programi" },
-    { label: "Operasyon Planı", href: "/operasyon-plani" },
-    { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-    { label: "Yoklama", href: "/yoklama" },
-  ],
-  "/operasyon-plani": [
-    { label: "Operasyon Planı", href: "/operasyon-plani" },
-    { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-    { label: "Ders Programı", href: "/ders-programi" },
-    { label: "Yoklama", href: "/yoklama" },
-  ],
-  "/yoklama": [
-    { label: "Yoklama Merkezi", href: "/yoklama" },
-    { label: "Ders Programı", href: "/ders-programi" },
-    { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-  ],
-  "/paketler": [
-    { label: "Paket Yönetimi", href: "/paketler" },
-    { label: "Ödemeler", href: "/odemeler" },
-    { label: "Kesin Kayıt Merkezi", href: "/kesin-kayit-merkezi" },
-  ],
-  "/kasa": [
-    { label: "Günlük Kasa", href: "/kasa" },
-    { label: "Ödeme Merkezi", href: "/odemeler" },
-  ],
-  "/fatura-merkezi": [
-    { label: "Fatura Merkezi", href: "/fatura-merkezi" },
-    { label: "Kesilen Faturalar", href: "/fatura-merkezi?tab=issued" },
-    { label: "VakıfBank Excel Yükle", href: "/fatura-merkezi/banka" },
-    { label: "Güvenli Ödeme Talepleri", href: "/fatura-merkezi/guvenli" },
-  ],
-  "/odemeler": [
-    { label: "Fatura Merkezi", href: "/fatura-merkezi" },
-    { label: "Ödeme Merkezi", href: "/odemeler" },
-    { label: "Günlük Kasa", href: "/kasa" },
-    { label: "Paketler", href: "/paketler" },
-    { label: "Kesin Kayıt Merkezi", href: "/kesin-kayit-merkezi" },
-  ],
-  "/hazir-mesajlar": [
-    { label: "Hazır Mesajlar", href: "/hazir-mesajlar" },
-    { label: "Bildirimler", href: "/bildirimler" },
-    { label: "Mesaj Ayarları", href: "/ayarlar/mesajlar" },
-  ],
-  "/bildirimler": [
-    { label: "Bildirim Merkezi", href: "/bildirimler" },
-    { label: "Uyarılar", href: "/uyarilar" },
-    { label: "Bildirim Ayarları", href: "/ayarlar/bildirimler" },
-  ],
-  "/uyarilar": [
-    { label: "Uyarı Merkezi", href: "/uyarilar" },
-    { label: "Bildirim Merkezi", href: "/bildirimler" },
-  ],
-  "/onay-merkezi": [
-    { label: "Onay Merkezi", href: "/onay-merkezi" },
-    { label: "Onay Kuralları", href: "/ayarlar/onay-merkezi" },
-    { label: "Değişiklik ve Denetim", href: "/denetim-merkezi" },
-  ],
-  "/kullanicilar-ve-yetkiler": [
-    { label: "Kullanıcılar ve Yetkiler", href: "/kullanicilar-ve-yetkiler" },
-    { label: "Değişiklik ve Denetim", href: "/denetim-merkezi" },
-  ],
-  "/raporlar": [
-    { label: "Rapor Merkezi", href: "/raporlar" },
-    { label: "Değişiklik ve Denetim", href: "/denetim-merkezi" },
-  ],
-  "/ayarlar": [
-    { label: "Ayarlar Merkezi", href: "/ayarlar" },
-    { label: "Ön Kayıt Formu", href: "/ayarlar/on-kayit-formu" },
-    { label: "Mesaj Ayarları", href: "/ayarlar/mesajlar" },
-    { label: "Bildirim Ayarları", href: "/ayarlar/bildirimler" },
-    { label: "Onay Kuralları", href: "/ayarlar/onay-merkezi" },
-  ],
-};
-
-export default function SidebarToggle() {
+import {getMenu,openMenu,type Access} from "./management-menu";
+export default function SidebarToggle({access,badges}:{access:Access;badges:Record<string,number>}) {
   const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -143,7 +31,7 @@ export default function SidebarToggle() {
     links.forEach((link) => {
       if (link.dataset.branchEnhanced === "1") return;
       const href = link.getAttribute("href") || "";
-      const children = sidebarBranches[href];
+      const children = getMenu(access).find(item=>item.href===href)?.children;
       if (!children?.length) return;
 
       link.dataset.branchEnhanced = "1";
@@ -192,27 +80,17 @@ export default function SidebarToggle() {
       cleanups.push(() => {
         toggle.removeEventListener("click", activate);
         toggle.removeEventListener("keydown", onKey);
+        childBox.remove(); toggle.remove(); delete link.dataset.branchEnhanced; link.classList.remove("hasBranchMenu");
       });
     });
 
     return () => cleanups.forEach((cleanup) => cleanup());
-  }, [mounted]);
-
-  function openMobileMenu() {
-    setMobileOpen(true);
-    document.documentElement.classList.add("sprintSidebarMobileOpen");
-  }
-
-  function closeMobileMenu() {
-    setMobileOpen(false);
-    document.documentElement.classList.remove("sprintSidebarMobileOpen");
-  }
+  }, [mounted,access]);
 
   function handleToggle() {
     const isMobile = window.matchMedia("(max-width: 820px)").matches;
     if (isMobile) {
-      if (mobileOpen) closeMobileMenu();
-      else openMobileMenu();
+      openMenu(access,badges);
       return;
     }
     const nextCollapsed = !collapsed;
@@ -226,10 +104,8 @@ export default function SidebarToggle() {
       <button type="button" className="sprintSidebarToggle" onClick={handleToggle} aria-label={collapsed ? "Sol menüyü aç" : "Sol menüyü daralt"} aria-expanded={!collapsed} title={collapsed ? "Menüyü Aç" : "Menüyü Daralt"}>
         <span /><span /><span />
       </button>
-      {mounted && mobileOpen && createPortal(<>
-        <button type="button" className="sprintMobileMenuOverlay" onClick={closeMobileMenu} aria-label="Menüyü kapat" />
-        <button type="button" className="sprintMobileMenuClose" onClick={closeMobileMenu} aria-label="Sol menüyü kapat" title="Menüyü Kapat"><span /><span /></button>
-      </>, document.body)}
+      <button className="sprintAllNav" type="button" onClick={()=>openMenu(access,badges)}>Tüm menü</button>
+
       <style jsx global>{`
         .sprintSidebarToggle{width:42px;height:42px;flex:0 0 42px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0;border:1px solid #dfe6f0;border-radius:12px;background:#fff;color:#13213b;cursor:pointer;box-shadow:0 7px 20px rgba(19,33,59,.08);transition:transform 160ms ease,background-color 160ms ease,border-color 160ms ease}
         .sprintSidebarToggle:hover{transform:translateY(-1px);border-color:#b9d3f8;background:#f3f8ff}.sprintSidebarToggle:focus-visible,.sprintMobileMenuClose:focus-visible{outline:3px solid rgba(23,105,232,.3);outline-offset:3px}.sprintSidebarToggle span{display:block;width:19px;height:2px;border-radius:999px;background:currentColor}.sprintMobileMenuOverlay,.sprintMobileMenuClose{display:none}
