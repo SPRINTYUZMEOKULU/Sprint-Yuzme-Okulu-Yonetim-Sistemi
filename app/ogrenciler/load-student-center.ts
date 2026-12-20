@@ -413,14 +413,10 @@ export async function loadStudentCenter(organizationId: string) {
     const match = /^SPRINT_NOTE_COMPLETED:([a-f0-9-]{36})\n/i.exec(row.description || "");
     if (match) completedNoteIds.add(match[1]);
   }
-  // Keep the history intact. Renewal notices belong only to their pending period.
-  const upcomingTargets = new Set((enrollmentsResult.data || [])
-    .filter((e: any) => e.status === "scheduled" && (!e.start_date || e.start_date > today))
-    .map((e: any) => e.student_id + ":renewal:" + e.id));
+  // Renewal events stay in history. The schedule owns their card display.
   const hiddenRenewalIds = new Set<string>();
   const noteRows = ((notesResult.data || []) as any[]).filter((row) => {
-    if (row.target?.startsWith("renewal:") && !enrollmentsResult.error &&
-        !upcomingTargets.has(row.student_id + ":" + row.target)) {
+    if (row.target?.startsWith("renewal:")) {
       hiddenRenewalIds.add(String(row.id));
       return false;
     }
@@ -617,6 +613,8 @@ export async function loadStudentCenter(organizationId: string) {
         freeze_request_pending: pendingFreezeEnrollments.has(enrollment?.id),
         renewal_start_date: scheduledMap.get(student.id)?.start_date || null,
         renewal_end_date: scheduledMap.get(student.id)?.planned_end_date || null,
+        renewal_days: Array.isArray(scheduledMap.get(student.id)?.lesson_weekdays)
+          ? new Set(scheduledMap.get(student.id)?.lesson_weekdays).size : null,
         renewal_lessons: scheduledMap.get(student.id)?.total_lessons || null,
         enrollment_id: enrollment?.id || null,
         enrollment_start_date: enrollment?.start_date || null,
