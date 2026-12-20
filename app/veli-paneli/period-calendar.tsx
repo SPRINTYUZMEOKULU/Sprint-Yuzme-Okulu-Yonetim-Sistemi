@@ -67,9 +67,9 @@ export default function PeriodCalendar({data,name,locationHref,compact=false}:{c
   const child=/çocuk|altyapı|alt yapı/i.test(data.coursePackage?.name||"")||Boolean(data.selected?.birth_date && data.selected.birth_date>String(Number(today.slice(0,4))-18)+today.slice(4));
   const greeting=child?(name && name.toLocaleLowerCase("tr-TR")!==student.toLocaleLowerCase("tr-TR")?name:"Değerli Velimiz"):student;
   return <div className="sprintPeriodView">
-    <div className="poolIntro">
+    <div className="poolIntro">{!child&&<strong>Kursiyer hesabı</strong>}
       <h1>Merhaba{greeting?", "+greeting:""}</h1>
-      {child?<span>Öğrenci · {student} / {data.coursePackage?.name||"Çocuk grubu"}</span>:<span>{data.coursePackage?.name||"Kursiyer hesabı"}</span>}</div><div className="periodWelcome"><div className="poolGlass">
+      {child?<span>Öğrenci · {student} / {data.coursePackage?.name||"Çocuk grubu"}</span>:data.coursePackage?.name?<span>{data.coursePackage.name}</span>:null}</div><div className="periodWelcome"><div className="poolGlass">
       <strong>{next?.kind==="makeup"?"SIRADAKİ DERS · TELAFİ":next?"Sıradaki ders":"Ders programı"}</strong>
       {next && <><b>{label(next.day,true)}</b><span>{next.hour}{next.end && " – "+next.end}</span><a href={locationHref}>{next.venue} ›</a></>}{!next&&<span>{paused?"Dönem donduruldu":failed?"Program yüklenemedi":"Planlanmış yeni ders yok."}</span>}</div>
     </div>
