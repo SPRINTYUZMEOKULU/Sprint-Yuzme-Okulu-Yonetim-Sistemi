@@ -1,3 +1,4 @@
+import {getMenu} from "./components/management-menu";
 import Arrival,{TeamHub} from "./personel-puantaj/arrival";
 import VoiceDesk from "./yapay-zeka/voice-desk";
 import { formatDisplayDate } from "@/lib/dates/display";
@@ -22,14 +23,7 @@ import "./dashboard-polish.css";
 
 export const dynamic = "force-dynamic";
 
-type MenuItem = {
-  label: string;
-  href: string;
-  roles: UserRole[];
-  icon: keyof typeof Icons;
-  group: string;
-  moduleKey: string;
-};
+
 
 type StatItem = {
   label: string;
@@ -50,16 +44,6 @@ type QuickItem = {
   badge?: number | null;
 };
 
-const allRoles: UserRole[] = [
-  "owner",
-  "admin",
-  "branch_manager",
-  "registration_staff",
-  "accounting",
-  "coach",
-  "guardian",
-];
-
 const management: UserRole[] = [
   "owner",
   "admin",
@@ -73,181 +57,6 @@ const staff: UserRole[] = [
   "registration_staff",
   "accounting",
   "coach",
-];
-
-const menu: MenuItem[] = [
-  { label: "Yapay Zekâ Asistanı", href: "/yapay-zeka", roles: allRoles, icon: "assistant", group: "GENEL", moduleKey: "dashboard" },
-  {
-    label: "Ana Sayfa",
-    href: "/",
-    roles: allRoles,
-    icon: "dashboard",
-    group: "GENEL",
-    moduleKey: "dashboard",
-  },
-  {
-    label: "Ön Kayıtlar",
-    href: "/on-kayitlar",
-    roles: ["owner", "admin", "branch_manager", "registration_staff"],
-    icon: "note",
-    group: "GENEL",
-    moduleKey: "preregistration",
-  },
-  {
-    label: "Öğrenciler",
-    href: "/ogrenciler",
-    roles: staff,
-    icon: "child",
-    group: "GENEL",
-    moduleKey: "students",
-  },
-  {
-    label: "Veliler",
-    href: "/veliler",
-    roles: ["owner", "admin", "branch_manager", "registration_staff"],
-    icon: "users",
-    group: "GENEL",
-    moduleKey: "students",
-  },
-  {
-    label: "Şubeler",
-    href: "/subeler",
-    roles: management,
-    icon: "branch",
-    group: "EĞİTİM",
-    moduleKey: "branches",
-  },
-  {
-    label: "Gruplar",
-    href: "/gruplar",
-    roles: staff,
-    icon: "group",
-    group: "EĞİTİM",
-    moduleKey: "groups",
-  },
-  {
-    label: "Ders Programı",
-    href: "/ders-programi",
-    roles: allRoles,
-    icon: "calendar",
-    group: "EĞİTİM",
-    moduleKey: "schedule",
-  },
-  {
-    label: "Operasyon Planı",
-    href: "/operasyon-plani",
-    roles: allRoles,
-    icon: "calendar",
-    group: "EĞİTİM",
-    moduleKey: "operations",
-  },
-  {
-    label: "Yoklama",
-    href: "/yoklama",
-    roles: ["owner", "admin", "branch_manager", "coach"],
-    icon: "check",
-    group: "EĞİTİM",
-    moduleKey: "attendance",
-  },
-  {
-    label: "Paketler",
-    href: "/paketler",
-    roles: [
-      "owner",
-      "admin",
-      "branch_manager",
-      "registration_staff",
-      "accounting",
-      "guardian",
-    ],
-    icon: "approval",
-    group: "FİNANS",
-    moduleKey: "finance",
-  },
-  {
-    label: "Günlük Kasa",
-    href: "/kasa",
-    roles: ["owner", "admin", "branch_manager", "accounting"],
-    icon: "wallet",
-    group: "FİNANS",
-    moduleKey: "finance",
-  },
-  {
-    label: "Fatura Merkezi",
-    href: "/fatura-merkezi",
-    roles: ["owner", "admin", "accounting"],
-    icon: "approval",
-    group: "FİNANS",
-    moduleKey: "finance",
-  },
-  {
-    label: "Ödemeler",
-    href: "/odemeler",
-    roles: ["owner", "admin", "branch_manager", "accounting", "guardian"],
-    icon: "wallet",
-    group: "FİNANS",
-    moduleKey: "finance",
-  },
-  {
-    label: "Antrenörler", href: "/personel-puantaj", roles: staff,
-    icon: "users", group: "EKİP", moduleKey: "attendance",
-  },
-  {
-    label: "Hazır Mesajlar",
-    href: "/hazir-mesajlar",
-    roles: staff,
-    icon: "message",
-    group: "İLETİŞİM",
-    moduleKey: "dashboard",
-  },
-  {
-  label: "Bildirimler",
-  href: "/bildirimler",
-  roles: staff,
-  icon: "bell",
-  group: "İLETİŞİM",
-  moduleKey: "dashboard",
-},
-{
-  label: "Uyarılar",
-  href: "/uyarilar",
-  roles: staff,
-  icon: "bell",
-  group: "YÖNETİM",
-  moduleKey: "dashboard",
-},
-  {
-    label: "Onay Merkezi",
-    href: "/onay-merkezi",
-    roles: management,
-    icon: "approval",
-    group: "YÖNETİM",
-    moduleKey: "permissions",
-  },
-  {
-    label: "Kullanıcılar ve Yetkiler",
-    href: "/kullanicilar-ve-yetkiler",
-    roles: ["owner", "admin"],
-    icon: "users",
-    group: "YÖNETİM",
-    moduleKey: "permissions",
-  },
-  {
-    label: "Raporlar",
-    href: "/raporlar",
-    roles: management,
-    icon: "chart",
-    group: "YÖNETİM",
-    moduleKey: "reports",
-  },
-  {
-    label: "Ayarlar",
-    href: "/ayarlar",
-    roles: ["owner", "admin"],
-    icon: "settings",
-    group: "YÖNETİM",
-    moduleKey: "permissions",
-  },
 ];
 
 const roleLabels: Record<UserRole, string> = {
@@ -463,11 +272,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     access.allowedModules.includes("*") ||
     access.allowedModules.includes(moduleKey);
 
-  const visibleMenu = menu.filter(
-    (item) =>
-      item.roles.includes(profile.role) &&
-      (item.href === "/yapay-zeka" || canAccessModule(item.moduleKey))
-  );
+  const navAccess = {role:profile.role,full:access.fullAccess,modules:access.allowedModules};
+  const visibleMenu = getMenu(navAccess);
 
   const isCoach =
     profile.role === "coach";
@@ -919,7 +725,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         =================================================== */}
 
         <header className="proTopbar sprintHomeTopbar">
-          <SidebarToggle />
+          <SidebarToggle access={navAccess} badges={{"/uyarilar":openAlerts??0,"/onay-merkezi":pendingApprovals??0}} />
           <div id="osMark" className="sprintHomeBrand"><div>
             <img className="sprintHomeTopbarLogo" src="/sprint-logo.png?v=6" width={64} height={64} alt="Sprint Yüzme Okulu" />
             </div><span aria-hidden="true">SPRINT<small>YÜZME OKULU</small></span>
