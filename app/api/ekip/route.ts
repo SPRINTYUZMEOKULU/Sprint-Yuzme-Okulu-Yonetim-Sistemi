@@ -32,6 +32,16 @@ async function handle(req:NextRequest){
  const body=write?await req.json():{};
  const mode=write?body.action:req.nextUrl.searchParams.get("view");
  const day=sessionClock().date;
+ if(!write&&mode==="team"){
+  if(!["owner","admin"].includes(profile.role))return fail("Yetkisiz",403);
+  const [members,entries,pools]=await Promise.all([
+    db.from("staff").select("id,first_name,last_name,title").eq("organization_id",org).eq("is_active",true).order("first_name"),
+    db.from("pool_arrivals").select("staff_id,branch_id,arrived_at").eq("organization_id",org).eq("arrival_day",day).order("arrived_at",{ascending:false}),
+    db.from("branches").select("id,name").eq("organization_id",org)
+  ]);
+  if(members.error||entries.error||pools.error)return fail("Ekip yüklenemedi",503);
+  return reply({team:members.data.map(m=>({id:m.id,name:[m.first_name,m.last_name].filter(Boolean).join(" "),role:m.title,visits:entries.data.filter(e=>e.staff_id===m.id).map(e=>({time:e.arrived_at,pool:pools.data.find(b=>b.id===e.branch_id)?.name||"Havuz"}))}))});
+ }
  if(mode==="arrival" || mode==="check" || mode==="home"){
   if(!staff)return reply({branches:[]});
   let branches=db.from("branches").select("id,name,latitude,longitude,checkin_radius_m").eq("organization_id",org).eq("is_active",true);
