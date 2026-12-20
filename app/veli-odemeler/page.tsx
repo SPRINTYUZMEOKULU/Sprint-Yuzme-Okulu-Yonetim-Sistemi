@@ -48,17 +48,19 @@ export default async function Page({
         selectedId={data.selected?.id}
       />
       <div className="guardianContent">
-        {query.step==="pay"||query.paymentError?<><h1>Güvenli ödeme</h1>
+        {query.paymentError?<><h1>İşlem durumu</h1>
         {query.paymentError && <section id="guvenli-odeme" role="alert" className="vCard vPayError">
           <h2>İşlem başlatılamadı</h2>
           <p>{knownErrors.has(query.paymentError) ? query.paymentError : "Ödeme durumunuzu kontrol edin."}</p>
           <p>Havale yaptıysanız tekrar göndermeyin. <Link href={`/veli-paneli?view=destek&child=${data.selected.id}${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>Destek al ›</Link></p>
         </section>}
+        {payable && <Link className="vBtn" href={`/veli-odemeler?child=${data.selected.id}&step=pay${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>Tekrar dene</Link>}
+        <Link href={`/veli-odemeler?child=${data.selected.id}${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>Ödemelere dön ›</Link></>:query.step==="pay"?<><h1>Güvenli ödeme</h1>
         {payable&&<section className="vHero"><small>SPRİNT YÜZME OKULU</small><h2>{formatMoney(totalDebt)}</h2>Toplam açık bakiye</section>}
         <section className="vCard"><h2>Ödeme özeti</h2><div className="vLine">Öğrenci<b>{data.selected.first_name} {data.selected.last_name}</b></div><div className="vLine">Paket<b>{data.coursePackage?.name||"—"}</b></div>      {data.enrollment && <div className="sprintPeriod portalPeriod" role="group" aria-label="Kayıt dönemi"><span>Başlangıç <strong>{data.enrollment.start_date ? formatDate(data.enrollment.start_date) : "Belirlenmedi"}</strong></span><span>Planlanan bitiş <strong>{data.enrollment.planned_end_date ? formatDate(data.enrollment.planned_end_date) : "Belirlenmedi"}</strong></span></div>}
 </section>
         {!canPay&&!query.paymentError&&<p className="vCard">{previewGuardian?"Yönetici önizlemesinde ödeme başlatılamaz.":!financeReady?"Bakiye doğrulanamadı.":"Ödenebilir açık kalem yok."}</p>}
-                {payable ? <section id={query.paymentError ? undefined : "guvenli-odeme"} className="guardianCard guardianBankPayment">
+                {payable ? <section id="guvenli-odeme" className="guardianCard guardianBankPayment">
           <div><h2>Banka havalesi</h2><p>{previewGuardian?"Veli, belge bilgilerini girdikten sonra VakıfBank IBAN’ı veya QR koduyla havale yapabilir.":"Belge bilgilerinizi girin, ardından VakıfBank IBAN’ı veya QR koduyla bankanızdan havale yapın."}</p></div>
           {canPay ? <form action={openGuardianBankPayment.bind(null, data.selected.id)}>
             <label>Ödenecek kalem
@@ -71,10 +73,11 @@ export default async function Page({
           </form> : null}
         </section> : null}
 
+        {canPay&&<section className="vCard"><h2>Tekrar ödeme yapmayın</h2><p>Havale yaptıysanız banka kontrolü tamamlanana kadar bekleyin. Onaylanan işlemi ödeme geçmişinde görebilirsiniz.</p></section>}
         <Link href={`/veli-odemeler?child=${data.selected.id}${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>Ödemelere dön ›</Link></>:<>
         <h1>Ödemeler</h1>
         <section className="guardianFinanceTotal sprintBalance" data-state={financeReady ? totalDebt>0 ? due?.state||"open" : "clear" : "unknown"} aria-label="Toplam ödeme özeti">
-          <div><b>{!financeReady ? "Ödeme bilgisi alınamadı" : totalDebt<=0 ? "Açık borcunuz yok" : due?.state==="overdue" ? "Ödemeniz gecikti" : due?.state==="today" ? "Son ödeme günü bugün" : "Kalan ödeme"}</b>
+          <div>{financeReady&&totalDebt<=0&&paid>0&&<small>✓ Ödendi</small>}<b>{!financeReady ? "Ödeme bilgisi alınamadı" : totalDebt<=0 ? "Açık borcunuz yok" : due?.state==="overdue" ? "Ödemeniz gecikti" : due?.state==="today" ? "Son ödeme günü bugün" : "Kalan ödeme"}</b>
           {financeReady && <strong>{formatMoney(totalDebt)}</strong>}
           {totalDebt>0 && due?.dueDate && <span>Vade · {formatDate(due.dueDate)}{due.amount!==totalDebt && " · "+formatMoney(due.amount)}</span>}</div>
           {financeReady && extras.debt>0 && <div><span>Paket · {formatMoney(debt)}</span><span>Ek borç · {formatMoney(extras.debt)}</span></div>}
@@ -170,7 +173,7 @@ export default async function Page({
           {!history.length ? (
             <p className="guardianSectionLead">Henüz ödeme kaydı bulunmuyor.</p>
           ) : null}
-        </section><Link href={`/veli-talepleri?child=${data.selected.id}${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>Ödeme bildiriminde bulun ›</Link></>}
+        </section>{financeReady&&totalDebt<=0?<Link className="vBtn" href={`/veli-paneli?child=${data.selected.id}${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>Ana sayfaya dön</Link>:<Link href={`/veli-talepleri?child=${data.selected.id}${previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""}`}>Ödeme bildiriminde bulun ›</Link>}</>}
       </div>
     </main>
   );
