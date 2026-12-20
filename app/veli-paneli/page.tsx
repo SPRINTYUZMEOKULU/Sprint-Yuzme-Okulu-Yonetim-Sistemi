@@ -53,7 +53,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
   const visits=makeups.map((m,i)=>{
     const mapUrl=safePortalUrl(m.venueUrl);
     const date=new Date(m.day+"T12:00:00Z").toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul",weekday:"long",day:"numeric",month:"long"});
-    return <section key={i} className="vHero">
+    return <section key={i} className="vHero makeupVisit">
       <small>TOPLU TELAFİ</small><h2>{date}</h2>
       {m.hour||"Saat bekleniyor"}{m.end&&" – "+m.end}<p>{m.venue}</p>
       {mapUrl?<a style={{color:"white",textDecoration:"underline"}} href={mapUrl} target="_blank" rel="noreferrer">Telafi havuzuna yol tarifi ↗</a>:
@@ -69,9 +69,18 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
     <GuardianHeader view={view} name={profile.full_name||"SPRİNT"} selectedId={selectedId} students={data.students} issues={data.issues} previewGuardian={previewGuardian}/>
     <div className="guardianContent"><h1>{titles[view]}</h1>
     {view==="menu"&&<>{grid(items.map((_,i)=>i))}<section className="vCard"><Link href={to("/portal-rehberi?from=portal")}>Kullanım rehberi ›</Link><br/><Link href={to("/yapay-zeka")}>SprintOS Rehberi ›</Link></section></>}
-    {view==="takvim"&&<>{visits}<section className="vCard"><div className="vLine"><h2>{total||"—"} ders</h2><Link href={sub("telafi")}>Telafi koşulları ›</Link></div>
+    {view==="takvim"&&<>{visits}<section className="vCard courseAgenda"><div className="vLine"><h2>{total||"—"} ders</h2><Link href={sub("telafi")}>Telafi koşulları ›</Link></div>
       {(failed||paused)&&<p>{paused?"Dönem yeniden başlatılmayı bekliyor.":"Programın bir bölümü yüklenemedi."}</p>}
-      {rows.filter(r=>r.kind!=="makeup").map((r,i)=><div className="vLine" key={i}><span>{new Date(r.day+"T12:00:00Z").toLocaleDateString("tr-TR",{weekday:"short",day:"numeric",month:"short"})} · {r.hour||"—"}</span><b className={"vTag "+r.kind}>{r.kind==="red"?"✕ ":r.kind==="green"?"✓ ":""}{r.status}</b></div>)}
+      {rows.filter(r=>r.kind!=="makeup").map((r,i)=>{
+        const date=new Date(r.day+"T12:00:00Z");
+        return <div className="agendaEntry" key={i}>
+          <time dateTime={r.day}><strong>{date.getUTCDate()}</strong>{date.toLocaleDateString("tr-TR",{month:"short",timeZone:"UTC"})}</time>
+          <div>{date.toLocaleDateString("tr-TR",{weekday:"long",timeZone:"UTC"})}
+            <small>{r.hour||"Saat bilgisi yok"}{r.hour&&r.end&&" – "+r.end}</small>
+          </div>
+          <b className={"vTag "+r.kind}>{r.kind==="red"?"✕ ":r.kind==="green"?"✓ ":""}{r.status}</b>
+        </div>;
+      })}
       {!rows.length&&<p>Henüz ders tarihi yok.</p>}</section>{schedule}</>}
     {view==="telafi"&&<>{visits}<section className="vCard"><h2>{data.enrollment?.lesson_rights?.compensation??"—"} telafi hakkı</h2>{!visits.length&&<p>{failed?"Program yüklenemedi.":"Planlanmış telafi görünmüyor."}</p>}<Link className="vBtn" href={sub("takvim")}>Takvimde gör</Link></section>{policy}</>}
     {view==="kurs"&&<div className="sprintCourse">
