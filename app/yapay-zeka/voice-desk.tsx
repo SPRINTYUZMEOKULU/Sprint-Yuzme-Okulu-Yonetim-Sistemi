@@ -1,6 +1,11 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {normalizeAssistantText as norm} from "@/lib/assistant/commands";
+import {registrationReview,deskNavigation} from "@/lib/assistant/commands";
+import {assistantRegistrations} from "./operations";
+import {insightCommand} from "@/lib/assistant/insights";
+import {getAssistantInsight} from "./insight-actions";
+import {askAssistant} from "./actions";
 import {voiceReport,voiceStudent} from "./voice-student";
 import AttendancePanel from "./attendance-panel";
 import {createPortal} from "react-dom";
@@ -39,12 +44,54 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
   if(lock.current)return;
   clear();setSent(input);if(feed.current)feed.current.scrollTop=0;const id=seq.current;setRaw(input);
   const phrase=norm(input).trim().replace(/[.!?]+$/,"").replace(/\s+/g," ");
-  const pay=phrase.match(/^(.+?)\s+(?:odeme\w*|borc\w*|ne kadar odedi|ne kadar borcu)(?:\s+.*)?$/);
-  const search=phrase.match(/^(?:ogrenci(?:yi)?|kursiyer)\s+(?:ara|bul)\s+(.+)$/)||phrase.match(/^(.+?)\s+(?:isimli ogrenciyi |ogrencisini )?(?:bul|ara)$/);
+  const review=registrationReview(input);
+  const navigation=deskNavigation(input);
+  if(review?.otherDay){
+   setAnswer({text:"Bu tarih için otomatik filtre uygulamadım. Başvuru tarihini listeden kontrol edin. Hiçbir kayıt değiştirilmedi.",rows:[{label:review.name,href:review.href}]});return;
+  }
+  if(review){
+   setBusy(true);
+   try{
+    const result=await assistantRegistrations(review.today);
+    if(seq.current!==id)return;
+    if("error" in result){setTip(result.error||"Ön kayıtlar yüklenemedi.");return}
+    const list=result.registrations||[];
+    const note=review.closure?"Hiçbir kayıt değiştirilmedi. Doğru başvuruyu açıp kapatma talebini yönetici onayına gönderebilirsiniz. ":"";
+    const trial=review.trial?"Deneme kaydını kesin olarak ayırt edemiyorum. ":"";
+    setAnswer({text:note+trial+review.name+(list.length?" · En yeni "+list.length+" başvuru":" · Kayıt bulunamadı"),
+      rows:[...list.map((r:{id:string;first_name?:string|null;last_name?:string|null;created_at?:string|null})=>({label:[r.first_name,r.last_name].filter(Boolean).join(" ")+(r.created_at?" · "+new Date(r.created_at).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"short",timeStyle:"short"}):""),
+       href:"/on-kayitlar?student="+encodeURIComponent(r.id)+"#pre-registration-center"})),{label:review.name+" ›",href:review.href}]});
+   }catch{if(seq.current===id)setTip("Ön kayıtlar yüklenemedi. Lütfen tekrar deneyin.")}
+   finally{setBusy(false)}
+   return;
+  }
+  if(navigation){
+   setAnswer({text:"İlgili ekranı açarak devam edebilirsiniz. Henüz işlem yapılmadı.",rows:[{label:navigation.name+" ›",href:navigation.href}]});return;
+  }
+  if(/\b(?:dun\w*|yarin\w*|gecen|onceki|gelecek|onumuzdeki)\b/.test(phrase)&&/\byoklama\w*\b/.test(phrase)){
+   setAnswer({text:"Bu özet yalnızca bugünü kapsıyor. İstediğiniz tarihi yoklama geçmişinden seçebilirsiniz.",rows:[{label:"Yoklama geçmişi",href:"/yoklama/gecmis"}]});return;
+  }
+  const report=insightCommand(input);
+  if(report && !/\b(?:dun|yarin|gecen|onceki|gelecek|onumuzdeki|bu ay|bu yil)\b/.test(phrase)
+    && (report==="starting" || report==="ended"&&!/bugun/.test(phrase) || /bu hafta|haftalik/.test(phrase))){
+   setBusy(true);
+   try{
+    const result=await getAssistantInsight(report);
+    if(seq.current!==id)return;
+    if("error" in result){setTip(result.error);return}
+    const title={starting:"Bugün ilk dersine başlayacaklar",ended:"Ders hakkı bitenler",received:"Bu hafta alınan ödemeler",due:"Bu hafta vadesi gelen ödemeler"}[report];
+    const names=result.rows.slice(0,6).map(row=>row.name).join(", ");
+    setAnswer({text:title+" · "+result.rows.length+" kayıt"+(names?" — "+names+(result.rows.length>6?"…":""):""),rows:[{label:"Listeyi aç ›",href:result.href}]});
+   }catch{if(seq.current===id)setTip("Liste yüklenemedi.")}
+   finally{setBusy(false)}
+   return;
+  }
+  const pay=phrase.match(/^(?:bana )?(.+?)\s+(?:ne kadar borclu|ne kadar odeme yapti|kalan borcu ne kadar|ne kadar borcu var)(?:\s+.*)?$/)||phrase.match(/^(.+?)\s+(?:odeme\w*|borc\w*|ne kadar odedi|ne kadar borcu)(?:\s+.*)?$/);
+  const search=phrase.match(/^(?:bana )?(.+?)\s+(?:isimli |adli )?(?:ogrenciyi|kursiyeri)\s+(?:bulabilir|gosterebilir|arar|bulur|getirir)\s+m[iu]s[iu]n$/)||phrase.match(/^(?:ogrenci(?:yi)?|kursiyer)\s+(?:ara|bul)\s+(.+)$/)||phrase.match(/^(.+?)\s+(?:isimli ogrenciyi |ogrencisini )?(?:bul|ara)$/);
   const statusQuery=/\byoklama\w*\b/.test(phrase)&&/\b(alindi\w*|alinmis\w*|kontrol|eksik\w*|durum\w*|tamam\w*|bekleyen\w*|yapildi\w*|alinmadi\w*|alinan|alinmayan|alindi|var mi)\b/.test(phrase);
-  if(statusQuery&&/\b(dun|yarin|gecen|onceki)\b/.test(phrase)){setTip("Yoklama özetini yalnızca bugün için gösterebilirim.");return}
   if(statusQuery&&!reports){setTip("Yoklama özetini görüntüleme yetkiniz yok.");return}
   const kind=statusQuery?"attendance":/\bbugun\w*\b/.test(phrase)&&/bit(?:iyor|ecek|en)/.test(phrase)&&/ders|paket|donem/.test(phrase)?"ending":/^(?:bugun\w*|gunluk|operasyon).*(?:ozet|operasyon|program)/.test(phrase)?"daily":pay?"payment":search?"search":null;
+  if(kind&&!reports){setTip("Bu sorguyu görüntüleme yetkiniz yok.");return}
   if(kind&&reports){
    setBusy(true);
    try{
@@ -54,9 +101,22 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
    finally{setBusy(false)}
    return;
   }
+  if(/\byoklama\w*\b/.test(phrase)&&/\b(nasil|nerede|yapilmis|bak|bakalim|bakar|kontrol|alinmis|durumu|yapildi|tutuldu)\w*\b/.test(phrase)){
+   setAnswer({text:"Yoklama kaydı değiştirilmedi. Seans ve tarih seçerek kontrol edebilirsiniz.",rows:[{label:"Yoklamayı aç",href:"/yoklama"}]});return;
+  }
   const p=parse(input);
   if(p?.kind==="attendance"&&p.text){setSession(p.text);return}
-  if(!p?.stem||!manage){setTip("Komut anlaşılmadı veya bu işlem için yetkiniz yok. Örneklere bakın.");return}
+  if(!p?.stem){
+   setBusy(true);
+   try{
+    const help=await askAssistant("guide",input,"");
+    if(seq.current===id)setAnswer({text:help.guide?[help.guide.title,...help.guide.steps].join(" "):help.text,
+     rows:help.guide?[{label:help.guide.action,href:help.guide.href}]:[]});
+   }catch{if(seq.current===id)setTip("Rehber yüklenemedi. Sorunuzu tekrar yazabilirsiniz.")}
+   finally{setBusy(false)}
+   return;
+  }
+  if(!manage){setTip("Bu öğrenci işlemi için yetkiniz yok.");return}
   setBusy(true);
   try{
    let found=await voiceStudent(p.stem);
@@ -173,11 +233,12 @@ dialog.saWindow[open]{position:fixed;inset:var(--sa-y,0px) 0 auto;margin:0 auto;
  {!sent&&!tip&&!listening&&<><div className="saHello">Merhaba,<br/><b>nasıl yardımcı olayım?</b></div>
  {reports&&prompts.map(([q,d])=><button type="button" key={q} className="saQuick" disabled={busy} onClick={()=>void run(q)}>{icon(d)}<span>{q}</span>{icon("M6 18L18 6H8m10 0v10",16)}</button>)}
  <details><summary style={{padding:"14px 0",cursor:"pointer",color:"#355b87"}}>Örnek komutlar ve sesli kullanım</summary>
- <p>Bugün saat 19 grubunda gelenler Ayşe Yılmaz ve Ali Kaya</p>
+ <p>Bugün gelen ön kayıtları göster · Bu hafta kimlerin ödemesi gerekiyor?</p><p>Bugün saat 19 grubunda gelenler Ayşe Yılmaz ve Ali Kaya</p>
  {reports&&<p>Öğrenci ara Ali · Ali Kaya ödeme durumu</p>}
  {manage&&<p>Ali Kaya ders haklarını söyle · Ali Kaya 2 telafi ekle gerekçe havuz iptali</p>}
  <p>Tarayıcı sesi tanıma hizmetine iletebilir. Sesli sorgularda ödeme bilgileri dahil yanıtlar okunabilir.</p></details></>}
- {sent&&<div className="saQuery">{sent}</div>}
+ {sent&&<><div className="saQuery">{sent}</div>
+ {!busy&&<button type="button" style={btn} onClick={()=>{const value=sent;clear();setRaw(value);entry.current?.focus()}}>Soruyu düzenle</button>}</>}
  <div role="status">{busy?"Kontrol ediyorum…":listening?"Dinliyorum…":tip}</div>
  {(answer||session||selected||hits.length>0)&&<div className="saReply">
  {answer&&<div aria-live="polite"><p>{answer.text}</p><button type="button" style={btn} onClick={()=>speak(answer.text)}>Tekrar dinle</button>
