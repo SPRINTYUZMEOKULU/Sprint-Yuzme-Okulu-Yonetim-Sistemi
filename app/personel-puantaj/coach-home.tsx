@@ -1,3 +1,4 @@
+import Arrival from "./arrival";
 import Link from "next/link";
 import NotificationSettingsClient from "@/app/ayarlar/bildirimler/notification-settings-client";
 import UstGezinme from "@/app/components/UstGezinme";
@@ -19,11 +20,12 @@ export default function CoachHome({ profile, preview, initialDate, initialSectio
         <div className="ppShell">
           <header className="ppHeader">
             <div>
-              <p className="ppEyebrow">{preview ? "Personel görünümü" : "Eğitmen paneli"}</p>
-              <h1>{preview?.name || (firstName || "Ders programı")}</h1>
+              <p className="ppEyebrow">{preview ? "Personel görünümü" : "Antrenör paneli"}</p>
+              <h1>{preview?.name || (firstName ? `Merhaba, ${firstName} Hoca` : "Ders programı")}</h1>
             </div>
             {preview ? <Link className="ppBack" href="/personel-puantaj">← Personel listesi</Link> : profile.is_super_user ? <Link href="/?yonetim=1" className="ppBack">Yönetim Ekranı</Link> : null}
           </header>
+          {!preview && <Arrival/>}
           {preview ? (
             <details className="ppCoachNotifications ppPreviewSettings">
               <summary>Personel ayarları</summary>
@@ -34,7 +36,7 @@ export default function CoachHome({ profile, preview, initialDate, initialSectio
             </details>
           ) : null}
           {!preview ? <nav className="ppHeaderActions" aria-label="Öğrenci takibi">
-            <Link className="ppBack" href="/personel-puantaj/ogrenci-takibi">Öğrenci Takibi ve Aylık Değerlendirme</Link>
+            <Link className="ppBack" href="/personel-puantaj/ogrenci-takibi">Gelişim dosyaları ve Sprint Asistan ›</Link>
           </nav> : null}
           <PersonelPuantajClient key={preview?.id} currentRole="coach" coachHome previewStaffId={preview?.id} initialDate={initialDate} initialSection={initialSection} />
           {!preview ? <details className="ppCoachNotifications">
