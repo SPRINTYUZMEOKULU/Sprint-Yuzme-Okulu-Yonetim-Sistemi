@@ -34,13 +34,13 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
   const paymentUrl = management ? `${studentFile}#odeme` : `/veli-odemeler?child=${selectedId}${previewQuery}`;
 
   return <>
-    <section className="courseIdentity">
+    {management && <section className="courseIdentity">
       <div className="courseMonogram" aria-hidden="true">{[data.selected.first_name, data.selected.last_name].map(part => part?.trim().slice(0,1).toLocaleUpperCase("tr-TR")).join("")}</div>
       <div><small>Kursiyer özeti</small>
         <StudentHeading>{data.selected.first_name} {data.selected.last_name} <span className="sprintAge">{sprintAgeLabel(data.selected.birth_date)}</span></StudentHeading>
         <p><GuardianIcon name="location" size={16}/>{data.branch?.name || "Şube belirlenmedi"}</p>
       </div>
-    </section>
+    </section>}
     {data.enrollment || data.issues.some(issue => issue.startsWith("Kayıt")) ? <LessonBalance
       normal={Math.max(0, rights?.normal ?? 0)}
       makeup={Math.max(0, rights?.compensation ?? 0)}
@@ -62,7 +62,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
     {latestAbsence ? <section className="guardianAttendanceAlert" style={{margin:"0 0 16px",padding:"15px 17px",border:"1px solid #f3c9c9",borderRadius:16,background:"#fff7f7",color:"#7f1d1d"}}>
       <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"flex-start",flexWrap:"wrap"}}>
         <div><small style={{display:"block",fontWeight:900,letterSpacing:".08em",color:"#b42318"}}>DEVAMSIZLIK BİLDİRİMİ</small><strong style={{display:"block",marginTop:4,fontSize:16}}>{absenceStreak >= 2 ? `${absenceStreak} ders üst üste katılım sağlanmadı` : "Son derse katılım sağlanmadı"}</strong><span style={{display:"block",marginTop:4,fontSize:12,color:"#8b4a4a"}}>{formatDate(latestAbsence.lesson_date)} tarihli yoklama kaydı. Yoklama güncellendiğinde bu bilgi otomatik yenilenir.</span></div>
-        <Link href={attendanceUrl} style={{padding:"8px 11px",border:"1px solid #efb4b4",borderRadius:10,background:"#fff",color:"#9f1d1d",fontWeight:900,textDecoration:"none",fontSize:12}}>{management ? "Yoklamayı aç" : "Yoklama Detayı"}</Link>
+        {management && <Link href={attendanceUrl} style={{padding:"8px 11px",border:"1px solid #efb4b4",borderRadius:10,background:"#fff",color:"#9f1d1d",fontWeight:900,textDecoration:"none",fontSize:12}}>{management ? "Yoklamayı aç" : "Yoklama Detayı"}</Link>}
       </div>
     </section> : null}
 
@@ -72,7 +72,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
       {!management&&due?.dueDate&&<span>Vade · {formatDate(due.dueDate)}{due.amount!==totalDebt && ` · ${formatMoney(due.amount)}`}</span>}{management&&<span>Kalan ödeme</span>}<strong>{formatMoney(totalDebt)}</strong>
         {(management||extraDebt>0)&&<small>Paket {formatMoney(debt)} · Ek borç {formatMoney(extraDebt)}</small>}</div>
       <div className="guardianPayActions">
-        {!management && !previewGuardian ? <Link className="guardianPayButton" href={`/veli-odemeler?child=${selectedId}&step=pay`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg> Güvenli Ödeme Yap</Link> : null}
+        {!management ? <Link className="guardianPayButton" href={`${paymentUrl}&step=pay`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 10H19V21H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg> Güvenli Ödeme Yap</Link> : null}
         <Link href={paymentUrl}>{management ? "Ödemeyi yönet" : "Detaylar ›"}</Link>
       </div>
     </section> : null}
@@ -80,7 +80,7 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
       <div><span>Ödeme durumu</span><strong>{data.issues.some(issue => issue.startsWith("Ödeme") || issue.startsWith("Kayıt")) ? "Bilgi alınamadı" : !data.coursePackage && !data.paymentPlan ? "Paket tanımlanmadı" : "Borç bulunmuyor"}</strong></div>
       <div className="guardianPayActions"><Link href={paymentUrl}>{management ? "Ödemeyi yönet" : "Ödeme detayları"}</Link></div>
     </section> : null}
-    <section className="guardianGrid" id="kurs-bilgileri">
+    {management && <section className="guardianGrid" id="kurs-bilgileri">
       <article className="guardianCard courseDetails">
         <div className="guardianCardHeader"><div><h2>Kurs Bilgileri</h2></div><Link href={management ? `${studentFile}#kurs-kaydi` : "#ders-takvimi"}><GuardianIcon name="calendar" size={16}/> {management ? "Kayıt ve programı yönet" : "Takvimi aç"}</Link></div>
         <dl className="courseFacts">
@@ -100,7 +100,6 @@ export default function GuardianOverviewCards({ data, accountId, previewGuardian
         <div className="timeline">{data.attendance.slice(0,5).map((item: any) => <div className="timelineItem" data-mark={item.status} key={item.id}><time>{formatDate(item.lesson_date)}</time><strong>{item.coach_note || "Ders kaydı"}</strong><StatusPill tone={attendancePresentation(item.status).tone}>{item.status==="absent"?"✕ ":item.status==="present"?"✓ ":""}{attendancePresentation(item.status).label}</StatusPill></div>)}</div>
         {!data.attendance.length ? <p className="guardianSectionLead">Henüz yoklama kaydı bulunmuyor.</p> : null}
       </article>
-    </section>
-
+    </section>}
   </>;
 }
