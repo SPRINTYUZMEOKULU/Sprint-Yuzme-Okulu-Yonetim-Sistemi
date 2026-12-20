@@ -31,7 +31,8 @@ for(const child of [true,false]){
   assert.doesNotMatch(message,/talep edebilirsiniz|Boneniz yoksa/i);
   assert.doesNotMatch(message,/\p{Extended_Pictographic}|heyecanla bekliyoruz/u);
   assert.match(message,/SPRİNT’e hoş geldiniz/);
+  assert.match(message,/Herhangi bir sorunuz olursa bizimle iletişime geçebilirsiniz\.\n\*SPRİNT Bilgilendirme Hattı\*\n0551 896 83 19/);
   const gear=message.split("\n").find(line=>line.startsWith("Mayo"));
   assert.ok(gear && !/bone/i.test(gear) && /Mayo.*gözlüğü.*havlu.*terliğini/.test(gear));
 }
-console.log("27 first lesson checks passed");
+console.log("29 first lesson checks passed");
