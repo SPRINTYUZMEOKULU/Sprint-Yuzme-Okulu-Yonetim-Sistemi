@@ -1,3 +1,5 @@
+import {dayTrials} from "@/lib/attendance/day-trials";
+import {createHash} from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
@@ -145,7 +147,8 @@ async function getDashboard(ctx: NonNullable<Awaited<ReturnType<typeof getContex
   // Use the same roster and saved records as the lesson completion check.
   if ((previewStaffId || role === "coach") && dateKey <= today && rows.length) {
     try {
-      const [eligibility, attendance] = await Promise.all([
+      const [trials, eligibility, attendance] = await Promise.all([
+        dayTrials(admin,organizationId,dateKey),
         loadAttendanceEligibility(admin, organizationId),
         admin.from("attendance_records").select("student_id, schedule_id, group_id, lesson_date")
           .eq("organization_id", organizationId).eq("lesson_date", dateKey)
@@ -169,7 +172,11 @@ async function getDashboard(ctx: NonNullable<Awaited<ReturnType<typeof getContex
         const roster = session.makeup_date ? { ...eligibility, memberships: [] } : eligibility;
         const missing = missingAttendanceStudents(roster, session, dateKey, records)
           .filter((student) => !scope || scope.has(student.id)).length;
-        row.attendanceState = missing ? (records.length ? "partial" : "pending") : records.length ? "saved" : "empty";
+        const trialRows=trials(session,studentAssignments,coachIds,row.assignmentRole!=="students");
+        row.trialCount=trialRows.length;
+        const pendingTrials=trialRows.filter(t=>t.new_value.status==="planned").length;
+        const done=records.length+trialRows.length-pendingTrials;
+        row.attendanceState = missing+pendingTrials ? (done ? "partial" : "pending") : done ? "saved" : "empty";
       }
     } catch {
       // A roster lookup failure should not prevent check-in or access to the schedule.
@@ -286,12 +293,36 @@ export async function POST(request: NextRequest) {
 
     const scheduleId = String(body?.scheduleId || "");
     const { date: today, minute: nowMinutes } = sessionClock();
-    const dateKey = action === "complete" && typeof body.lessonDate === "string" ? body.lessonDate : today;
+    const dateKey = (action === "complete" || action==="trial") && typeof body.lessonDate === "string" ? body.lessonDate : today;
     if (!isLessonDate(dateKey) || dateKey > today) {
       return NextResponse.json({ error: "Geçerli bir ders tarihi seçin." }, { status: 400 });
     }
     const schedule = (await loadPersonnelSessions(ctx.admin, ctx.organizationId, dateKey)).find((row) => row.id === scheduleId);
     if (!schedule) return NextResponse.json({ error: "Bu ders bugün için aktif değil." }, { status: 400 });
+    if(action==="trial" || action==="complete"){
+      const coaches=new Set<string>([ctx.staff.id,ctx.user.id]);
+      const links=await ctx.admin.from("lesson_student_assignments").select("student_id,coach_id,schedule_id,group_id")
+        .eq("organization_id",ctx.organizationId).eq("is_active",true)
+        .or(`schedule_id.eq.${schedule.id},and(schedule_id.is.null,group_id.eq.${schedule.group_id})`).limit(501);
+      if(links.error||links.data.length>500)throw Error("Atama kontrolü yapılamadı");
+      const trials=(await dayTrials(ctx.admin,ctx.organizationId,dateKey))(schedule,links.data,coaches,
+        [...coaches].some(id=>schedule.coaches.has(id)));
+      const pending=trials.filter(r=>r.new_value.status==="planned");
+      if(action==="trial"){
+        const row=pending.find(r=>r.id===body.trialId);
+        if(ctx.role!=="coach"||!row||!["attended","absent"].includes(body.status)||Date.parse(row.new_value.scheduled_at)>Date.now())
+          return NextResponse.json({error:"Ders başlamadı, atama veya deneme durumu değişti. Listeyi yenileyin."},{status:409});
+        const title=body.status==="attended"?"Deneme dersine katıldı":"Deneme dersine katılmadı";
+        const id=createHash("sha256").update("trial-attendance:"+row.id).digest("hex").slice(0,32);
+        const {error}=await ctx.admin.from("student_activity_logs").insert({id,organization_id:ctx.organizationId,
+          student_id:row.student_id,activity_type:"trial_lesson",title,description:title,
+          new_value:{...row.new_value,status:body.status,note:title},source_type:"pre_registration_center",
+          source_id:row.student_id,performed_by:ctx.user.id,performed_at:new Date().toISOString()});
+        if(error)return NextResponse.json({error:"Kayıt doğrulanamadı. Listeyi yenileyin."},{status:409});
+        return NextResponse.json({ok:true});
+      }
+      if(pending.length)return NextResponse.json({error:"Önce deneme yoklamasını kaydedin."},{status:409});
+    }
     if (!schedule.coaches.has(ctx.staff.id) && !schedule.coaches.has(ctx.user.id)) {
       const { data: students, error } = await ctx.admin.from("lesson_student_assignments")
         .select("student_id")
