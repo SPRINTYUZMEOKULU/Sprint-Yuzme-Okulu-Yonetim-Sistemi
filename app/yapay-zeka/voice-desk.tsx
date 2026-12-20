@@ -30,6 +30,7 @@ function parse(raw:string){
 }
 type Hit=Awaited<ReturnType<typeof voiceStudent>>[number];
 export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:boolean;reports?:boolean}){
+ const recent=useRef<{until:number;rows:{label:string;href:string}[]}|null>(null);
  const [answer,setAnswer]=useState<Awaited<ReturnType<typeof voiceReport>>>();
  const [raw,setRaw]=useState(""),[tip,setTip]=useState(""),[busy,setBusy]=useState(false),[listening,setListening]=useState(false);
  const [hits,setHits]=useState<Hit[]>([]),[selected,pick]=useState<Hit>(),[session,setSession]=useState("");
@@ -44,6 +45,22 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
   if(lock.current)return;
   clear();setSent(input);if(feed.current)feed.current.scrollTop=0;const id=seq.current;setRaw(input);
   const phrase=norm(input).trim().replace(/[.!?]+$/,"").replace(/\s+/g," ");
+  const previous=recent.current;
+  recent.current=null;
+  const ordinal=phrase.match(/^(?:listeden )?(ilk|birinci|ikinci|ucuncu|dorduncu|besinci|altinci|yedinci|sekizinci|[0-9]+)(?:sini|sunu|yi|yu|ini|unu|i|u|[.]| numara)?(?: ac| goster| sec| sil| kaydi ac)?$/);
+  if(ordinal){
+    const key=ordinal[1];
+    const n=key==="ilk"?1:Number(key)||["","birinci","ikinci","ucuncu","dorduncu","besinci","altinci","yedinci","sekizinci"].indexOf(key);
+    if(!previous||previous.until<=Date.now()){
+      setTip("Güncel bir seçim listesi yok. Ön kayıtları tekrar listeleyin.");return;
+    }
+    const row=previous.rows[n-1];
+    if(!row){
+      recent.current=previous;
+      setAnswer({text:"Bu sıra numarası listede yok. Aşağıdaki başvurulardan birini seçin.",rows:previous.rows});return;
+    }
+    setAnswer({text:"Seçilen ön kayıt aşağıda. Bilgileri kontrol etmek için başvuruyu açın. Hiçbir kayıt değiştirilmedi.",rows:[row]});return;
+  }
   const review=registrationReview(input);
   const navigation=deskNavigation(input);
   if(review?.otherDay){
@@ -58,9 +75,11 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
     const list=result.registrations||[];
     const note=review.closure?"Hiçbir kayıt değiştirilmedi. Doğru başvuruyu açıp kapatma talebini yönetici onayına gönderebilirsiniz. ":"";
     const trial=review.trial?"Deneme kaydını kesin olarak ayırt edemiyorum. ":"";
-    setAnswer({text:note+trial+review.name+(list.length?" · En yeni "+list.length+" başvuru":" · Kayıt bulunamadı"),
-      rows:[...list.map((r:{id:string;first_name?:string|null;last_name?:string|null;created_at?:string|null})=>({label:[r.first_name,r.last_name].filter(Boolean).join(" ")+(r.created_at?" · "+new Date(r.created_at).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"short",timeStyle:"short"}):""),
-       href:"/on-kayitlar?student="+encodeURIComponent(r.id)+"#pre-registration-center"})),{label:review.name+" ›",href:review.href}]});
+    const rows=list.map((r:{id:string;first_name?:string|null;last_name?:string|null;created_at?:string|null},i:number)=>({label:(i+1)+". "+[r.first_name,r.last_name].filter(Boolean).join(" ")+(r.created_at?" · "+new Date(r.created_at).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"short",timeStyle:"short"}):""),
+       href:"/on-kayitlar?student="+encodeURIComponent(r.id)+"#pre-registration-center"}));
+    if(rows.length)recent.current={until:Date.now()+120000,rows};
+    setAnswer({text:note+trial+review.name+(rows.length?" · En yeni "+rows.length+" başvuru. Sıra numarasıyla seçebilirsiniz.":" · Kayıt bulunamadı"),
+      rows:[...rows,{label:review.name+" ›",href:review.href}]});
    }catch{if(seq.current===id)setTip("Ön kayıtlar yüklenemedi. Lütfen tekrar deneyin.")}
    finally{setBusy(false)}
    return;
@@ -227,7 +246,7 @@ dialog.saWindow[open]{position:fixed;inset:var(--sa-y,0px) 0 auto;margin:0 auto;
 @media(max-height:480px){.saTop{padding:4px 10px}.saFoot{padding:4px 8px}.saFeed{padding:10px}.saFoot small{display:none}}
 `}</style>
  <div className="saTop"><div className="saTitle"><span className="saIcon">{icon(spark,26)}</span>Sprint Asistan</div>
- {sent&&<button type="button" aria-label="Yeni soru" disabled={busy} onClick={()=>{stop();clear();setRaw("");if(feed.current)feed.current.scrollTop=0}}>{icon("M12 5v14M5 12h14")}</button>}
+ {sent&&<button type="button" aria-label="Yeni soru" disabled={busy} onClick={()=>{stop();recent.current=null;clear();setRaw("");if(feed.current)feed.current.scrollTop=0}}>{icon("M12 5v14M5 12h14")}</button>}
  {home&&<button type="button" aria-label="Kapat" onClick={()=>box.current?.close()}>{icon("M6 6l12 12M18 6L6 18")}</button>}</div>
  <div className="saFeed" ref={feed}>
  {!sent&&!tip&&!listening&&<><div className="saHello">Merhaba,<br/><b>nasıl yardımcı olayım?</b></div>
@@ -262,9 +281,9 @@ dialog.saWindow[open]{position:fixed;inset:var(--sa-y,0px) 0 auto;margin:0 auto;
  <button type="button" aria-label="Gönder" disabled={busy||listening||!!sent||!raw.trim()} onClick={()=>void run(raw)}>{icon("M12 20V4M5 11l7-7 7 7")}</button></div>
  {sent||listening?<button type="button" style={{width:"100%",fontSize:13}} onClick={stop}>Sesi durdur</button>:<small>Mikrofon yalnızca dokunduğunuzda açılır.</small>}
  </div></div>;
- if(!home)return <details onToggle={e=>{if(!e.currentTarget.open)stop()}}><summary style={{cursor:"pointer",paddingBlock:12}}>Sprint Asistan · Sesli ve yazılı komutlar</summary><div className="saInline">{desk}</div></details>;
+ if(!home)return <details onToggle={e=>{if(!e.currentTarget.open){stop();recent.current=null;clear();setRaw("")}}}><summary style={{cursor:"pointer",paddingBlock:12}}>Sprint Asistan · Sesli ve yazılı komutlar</summary><div className="saInline">{desk}</div></details>;
  return <div style={{gridColumn:"1/-1",minWidth:0,marginBlock:10}}>
  <button type="button" aria-label="Sprint Asistan’ı aç" onClick={()=>open(true)} style={{...primary,display:"flex",alignItems:"center",justifyContent:"center",gap:10,width:"100%",padding:4,background:"linear-gradient(130deg,#08255d,#165ed6 65%,#04abc7)",borderRadius:15}}>
  {icon(spark,26)}<span>Sprint Asistan</span></button>
- {opened&&createPortal(<dialog className="saWindow" ref={box} aria-label="Sprint Asistan" onClose={()=>{stop();clear();setRaw("");open(false)}}>{desk}</dialog>,document.body)}</div>
+ {opened&&createPortal(<dialog className="saWindow" ref={box} aria-label="Sprint Asistan" onClose={()=>{stop();recent.current=null;clear();setRaw("");open(false)}}>{desk}</dialog>,document.body)}</div>
 }
