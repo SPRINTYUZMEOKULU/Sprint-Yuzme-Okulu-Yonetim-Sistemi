@@ -55,6 +55,7 @@ export function welcomeText(child:boolean,name:string,guardian:string,day:string
     "Mayo, yüzücü gözlüğü, havlu ve havuz terliğini yanınıza almayı unutmayın.",
     "*SPRİNT yüzme bonesi hediyemiz!* Ayrıca bone getirmenize gerek yok.",
     "Rahatça hazırlanabilmeniz için dersten *15 dakika önce* havuzda olmanızı rica ederiz.",
+    "Herhangi bir sorunuz olursa bizimle iletişime geçebilirsiniz.\n*SPRİNT Bilgilendirme Hattı*\n0551 896 83 19",
     "Havuzda görüşmek üzere."
   ].join("\n\n");
 }
