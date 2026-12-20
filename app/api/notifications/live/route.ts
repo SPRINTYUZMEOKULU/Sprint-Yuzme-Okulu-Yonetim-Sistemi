@@ -1,4 +1,3 @@
-import { firstLessons } from "@/lib/enrollment/first-day";
 import { currentPaymentDues, paymentDueBody } from "@/lib/notifications/current-payment-dues";
 import { assistantReminderType, dueAssistantReminders } from "@/lib/assistant/reminder";
 import { completedApprovalEvents } from "@/lib/notifications/completed-approvals";
@@ -15,69 +14,8 @@ import { createClient } from "@/lib/supabase/server";
 
 const ROLES = ["owner","admin","branch_manager","registration_staff","accounting","coach"] as const;
 export const dynamic = "force-dynamic";
-type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 
 function trTimestamp(date:string,time:string){ return new Date(`${date}T${time}:00+03:00`).getTime(); }
-
-async function syncStartingStudentNotifications(supabase: SupabaseClient, organizationId: string) {
-
-  const existingResult=await supabase.from("system_notifications").select("id,entity_id,is_read,metadata").eq("organization_id",organizationId).eq("event_key","starting_students_one_hour");
-  if(existingResult.error) return;
-  const due=await firstLessons(supabase,organizationId).catch(error=>{
-    console.error("İlk ders listesi alınamadı",error);return null;
-  });
-  if(!due) return;
-  const slotMap=new Map<string,{date:string,day:string,time:string,count:number,names:string[],groups:Set<string>}>();
-  for(const {student,row,lesson,day} of due){
-    const time=lesson.startTime;
-    const key=lesson.date+":"+time;
-    const current=slotMap.get(key)||{date:lesson.date,day,time,count:0,names:[] as string[],groups:new Set<string>()};
-    current.count++;
-    if(current.names.length<3) current.names.push([student.first_name,student.last_name].filter(Boolean).join(" "));
-    current.groups.add(row.group_id);
-    slotMap.set(key,current);
-  }
-
-  const existingRows=existingResult.data||[];
-  const existingKeys=new Set(existingRows.map((row:any)=>String(row.entity_id||`${row.metadata?.lesson_date||""}:${row.metadata?.start_time||""}`)));
-  const activeKeys=new Set(slotMap.keys());
-  const staleIds=existingRows.filter((row:any)=>!row.is_read&&!activeKeys.has(String(row.entity_id||`${row.metadata?.lesson_date||""}:${row.metadata?.start_time||""}`))).map((row:any)=>row.id);
-  if(staleIds.length) await supabase.from("system_notifications").update({is_read:true,read_at:new Date().toISOString()}).eq("organization_id",organizationId).in("id",staleIds);
-
-  const inserts=[...slotMap.values()].flatMap((slot)=>{
-    const entityId=`${slot.date}:${slot.time}`;
-    if(existingKeys.has(entityId)) return [];
-    const noun="kursiyer";
-    const preview=slot.names.length?` ${slot.names.join(", ")}${slot.count>slot.names.length?" ve diğerleri":""}.`:"";
-    return [{
-      organization_id:organizationId,
-      recipient_profile_id:null,
-      recipient_user_id:null,
-      notification_type:"starting_students_one_hour",
-      category:"students",
-      event_key:"starting_students_one_hour",
-      title:`İlk ders · ${slot.date.slice(5).split("-").reverse().join(".")} ${slot.time} · ${slot.count} ${noun} başlıyor`,
-      body:`${slot.date.split("-").reverse().join(".")} · ${slot.time} seansında ${slot.count} ${noun} ilk dersine başlayacak.${preview}`,
-      message:`${slot.date.split("-").reverse().join(".")} · ${slot.time} seansında ${slot.count} ${noun} ilk dersine başlayacak.${preview}`,
-      priority:"high",
-      severity:"info",
-      student_id:null,
-      source_type:"starting_students",
-      source_id:null,
-      entity_type:"starting_slot",
-      entity_id:entityId,
-      target_path:"/baslayacak-kursiyerler",
-      is_read:false,
-      push_required:false,
-      push_requested:false,
-      metadata:{lesson_date:slot.date,start_time:slot.time,count:slot.count,names:slot.names,groups:[...slot.groups]},
-    }];
-  });
-  if(inserts.length){
-    const {error:insertError}=await supabase.from("system_notifications").insert(inserts);
-    if(insertError) console.error("starting student notification insert error:",insertError);
-  }
-}
 
 // Only throttle periodic maintenance. Authentication and recipient reads always run.
 const lastMaintenance = new Map<string,number>();
@@ -98,7 +36,6 @@ export async function GET(request:Request){
     resolveStartedRenewalNotifications(supabase, profile.organization_id),
     ...(["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
       ? [runRegistrationBackground(supabase, profile.organization_id)] : []),
-    syncStartingStudentNotifications(supabase,profile.organization_id),
   ]);
   for (const result of backgroundResults) {
     if (result.status === "rejected") console.error("SprintOS live notification sync:", result.reason);
