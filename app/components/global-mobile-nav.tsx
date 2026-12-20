@@ -8,228 +8,8 @@ import { useEffect, useMemo, useState } from "react";
 import PanelBackButton from "./panel-back-button";
 import GlobalSearch from "@/app/components/global-search";
 
-type Child = { label: string; href: string };
-type NavItem = { label: string; href: string; children?: Child[] };
-type NavGroup = { title: string; items: NavItem[] };
-
-const groups: NavGroup[] = [
-  {
-    title: "GENEL",
-    items: [
-      { label: "Ana Sayfa", href: "/" },
-      { label: "Yapay Zekâ Asistanı", href: "/yapay-zeka" },
-      {
-        label: "Ön Kayıtlar",
-        href: "/on-kayitlar",
-        children: [
-          { label: "Yeni Ön Kayıt", href: "/on-kayit" },
-          { label: "Ön Kayıt Merkezi", href: "/on-kayitlar" },
-    { label: "Deneme Dersleri", href: "/deneme-dersleri" },
-          { label: "Kesin Kayıt Merkezi", href: "/kesin-kayit-merkezi" },
-          { label: "Ön Kayıt Form Ayarları", href: "/ayarlar/on-kayit-formu" },
-        ],
-      },
-      { label: "Kesin Kayıt Merkezi", href: "/kesin-kayit-merkezi" },
-      {
-        label: "Öğrenciler",
-        href: "/ogrenciler",
-        children: [
-          { label: "Öğrenci Merkezi", href: "/ogrenciler" },
-          { label: "Kesin Kayıt Merkezi", href: "/kesin-kayit-merkezi" },
-          { label: "Başlayacak Kursiyerler", href: "/baslayacak-kursiyerler" },
-          { label: "Kayıt Yenileme Merkezi", href: "/kayit-yenilemeleri" },
-          { label: "Aktif Öğrenciler", href: "/ogrenciler?durum=active" },
-          { label: "Pasif / Arşiv", href: "/ogrenciler/pasif-merkezi" },
-          { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-        ],
-      },
-      {
-        label: "Veliler",
-        href: "/veliler",
-        children: [
-          { label: "Veli Merkezi", href: "/veliler" },
-          { label: "Veli Talepleri", href: "/veli-talepleri" },
-          { label: "Portal İçerikleri", href: "/veliler/icerik" },
-        ],
-      },
-    ],
-  },
-  {
-    title: "EĞİTİM",
-    items: [
-      {
-        label: "Şubeler",
-        href: "/subeler",
-        children: [
-          { label: "Şube Merkezi", href: "/subeler" },
-          { label: "Gruplar", href: "/gruplar" },
-          { label: "Ders Programı", href: "/ders-programi" },
-        ],
-      },
-      {
-        label: "Gruplar",
-        href: "/gruplar",
-        children: [
-          { label: "Grup Merkezi", href: "/gruplar" },
-          { label: "Ders Programı", href: "/ders-programi" },
-          { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-        ],
-      },
-      {
-        label: "Ders Programı",
-        href: "/ders-programi",
-        children: [
-          { label: "Ders Programı", href: "/ders-programi" },
-          { label: "Operasyon Planı", href: "/operasyon-plani" },
-          { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-          { label: "Yoklama", href: "/yoklama" },
-        ],
-      },
-      {
-        label: "Operasyon Planı",
-        href: "/operasyon-plani",
-        children: [
-          { label: "Operasyon Planı", href: "/operasyon-plani" },
-          { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-          { label: "Ders Programı", href: "/ders-programi" },
-          { label: "Yoklama", href: "/yoklama" },
-        ],
-      },
-      {
-        label: "Yoklama",
-        href: "/yoklama",
-        children: [
-          { label: "Yoklama Merkezi", href: "/yoklama" },
-          { label: "Ders Programı", href: "/ders-programi" },
-          { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-        ],
-      },
-      { label: "Ders İptali / Telafi", href: "/ders-operasyonlari" },
-          { label: "İşlem Geçmişi / Sonuçlar", href: "/ders-operasyonlari/gecmis" },
-    ],
-  },
-  {
-    title: "FİNANS",
-    items: [
-      { label: "Fatura Merkezi", href: "/fatura-merkezi", children: [
-        { label: "Fatura Merkezi", href: "/fatura-merkezi" },
-        { label: "Kesilen Faturalar", href: "/fatura-merkezi?tab=issued" },
-        { label: "VakıfBank Excel Yükle", href: "/fatura-merkezi/banka" },
-        { label: "Güvenli Ödeme Talepleri", href: "/fatura-merkezi/guvenli" },
-      ] },
-      {
-        label: "Paketler",
-        href: "/paketler",
-        children: [
-          { label: "Paket Yönetimi", href: "/paketler" },
-          { label: "Ödemeler", href: "/odemeler" },
-          { label: "Kesin Kayıt Merkezi", href: "/kesin-kayit-merkezi" },
-        ],
-      },
-      {
-        label: "Ödemeler",
-        href: "/odemeler",
-        children: [
-          { label: "Ödeme Merkezi", href: "/odemeler" },
-          { label: "Günlük Kasa", href: "/kasa" },
-          { label: "Paketler", href: "/paketler" },
-          { label: "Kesin Kayıt Merkezi", href: "/kesin-kayit-merkezi" },
-        ],
-      },
-      {
-        label: "Günlük Kasa",
-        href: "/kasa",
-        children: [
-          { label: "Günlük Kasa", href: "/kasa" },
-          { label: "Ödeme Merkezi", href: "/odemeler" },
-        ],
-      },
-    ],
-  },
-  {
-    title: "EKİP",
-    items: [{ label: "Antrenörler", href: "/personel-puantaj" }],
-  },
-  {
-    title: "İLETİŞİM",
-    items: [
-      {
-        label: "Hazır Mesajlar",
-        href: "/hazir-mesajlar",
-        children: [
-          { label: "Hazır Mesajlar", href: "/hazir-mesajlar" },
-          { label: "Bildirimler", href: "/bildirimler" },
-          { label: "Mesaj Ayarları", href: "/ayarlar/mesajlar" },
-        ],
-      },
-      {
-        label: "Bildirimler",
-        href: "/bildirimler",
-        children: [
-          { label: "Bildirim Merkezi", href: "/bildirimler" },
-          { label: "Uyarılar", href: "/uyarilar" },
-          { label: "Bildirim Ayarları", href: "/ayarlar/bildirimler" },
-        ],
-      },
-    ],
-  },
-  {
-    title: "YÖNETİM",
-    items: [
-      {
-        label: "Uyarılar",
-        href: "/uyarilar",
-        children: [
-          { label: "Uyarı Merkezi", href: "/uyarilar" },
-          { label: "Bildirim Merkezi", href: "/bildirimler" },
-        ],
-      },
-      {
-        label: "Onay Merkezi",
-        href: "/onay-merkezi",
-        children: [
-          { label: "Onay Merkezi", href: "/onay-merkezi" },
-          { label: "Onay Kuralları", href: "/ayarlar/onay-merkezi" },
-          { label: "Değişiklik ve Denetim", href: "/denetim-merkezi" },
-        ],
-      },
-      {
-        label: "Kullanıcılar ve Yetkiler",
-        href: "/kullanicilar-ve-yetkiler",
-        children: [
-          { label: "Kullanıcılar ve Yetkiler", href: "/kullanicilar-ve-yetkiler" },
-          { label: "Değişiklik ve Denetim", href: "/denetim-merkezi" },
-        ],
-      },
-      {
-        label: "Raporlar",
-        href: "/raporlar",
-        children: [
-          { label: "Rapor Merkezi", href: "/raporlar" },
-          { label: "Değişiklik ve Denetim", href: "/denetim-merkezi" },
-        ],
-      },
-      {
-        label: "Ayarlar",
-        href: "/ayarlar",
-        children: [
-          { label: "Ayarlar Merkezi", href: "/ayarlar" },
-          { label: "Ön Kayıt Formu", href: "/ayarlar/on-kayit-formu" },
-          { label: "Mesaj Ayarları", href: "/ayarlar/mesajlar" },
-          { label: "Bildirim Ayarları", href: "/ayarlar/bildirimler" },
-          { label: "Onay Kuralları", href: "/ayarlar/onay-merkezi" },
-        ],
-      },
-    ],
-  },
-];
-
-const menuEntries = Array.from(new Map(groups.flatMap(group=>group.items.flatMap(item=>[...(item.children || []),item])).map(item=>[item.href,item] as const)).values());
+import {getMenu,type Access} from "./management-menu";
+import "./shared-menu.css";
 const menuKey = "sprintos:menu-favorites:v1";
 const normalizeMenu = (s:string)=>s.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").trim();
 
@@ -253,20 +33,54 @@ function isActive(pathname: string, href: string) {
 
 export default function GlobalMobileNav({ managementRequests = false }: { managementRequests?: boolean } = {}) {
   const pathname = usePathname() || "/";
+  const enabled=managementRequests ? pathname==="/veli-talepleri" : pathname==="/"||!shouldHide(pathname);
+  const [access,setAccess]=useState<Access|null>(null);
+  const [badges,setBadges]=useState<Record<string,number>>({});
+  const [failed,setFailed]=useState(false);
+  const groups=useMemo(()=>{
+    const rows=access?getMenu(access):[];
+    return Array.from(new Set(rows.map(r=>r.group))).map(title=>({title,items:rows.filter(r=>r.group===title)}));
+  },[access]);
+  const menuEntries = useMemo(()=>Array.from(new Map(groups.flatMap(group=>group.items.flatMap(item=>[...(item.children || []),item])).map(item=>[item.href,item] as const)).values()),[groups]);
   const initialBranch = useMemo(() => {
     const items = groups.flatMap(group => group.items);
     const owner = items.filter(item => isActive(pathname, item.href))
       .sort((a,b) => b.href.length - a.href.length)[0];
     return owner?.href ?? items.find(item => item.children?.some(child => isActive(pathname, child.href)))?.href ?? null;
-  }, [pathname]);
+  }, [pathname,groups]);
 
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(initialBranch);
 
   useEffect(() => {
     setOpen(false);
-    setExpanded(initialBranch);
-  }, [pathname, initialBranch]);
+    setAccess(null);
+    setBadges({});
+  }, [pathname]);
+  useEffect(()=>{ setExpanded(initialBranch) },[initialBranch,open]);
+  useEffect(()=>{
+    if(!enabled)return;
+    function show(event:Event){
+      const detail=(event as CustomEvent).detail;
+      setAccess(detail.access);setBadges(detail.badges||{});setOpen(true);
+    }
+    window.addEventListener("sprint:nav",show);
+    return ()=>window.removeEventListener("sprint:nav",show);
+  },[enabled]);
+  useEffect(()=>{
+    if(!open)return;
+    const before=document.documentElement.style.overflow;
+    document.documentElement.style.overflow="hidden";
+    const controller=new AbortController();
+    if(!access){
+      setFailed(false);
+      fetch("/api/auth/access",{cache:"no-store",signal:controller.signal}).then(r=>r.json()).then(data=>{
+        if(!data.ok)throw Error();
+        if(!controller.signal.aborted)setAccess({role:data.role,full:data.role==="owner"||!!data.is_super_user,modules:data.allowed_modules||[]});
+      }).catch(()=>{if(!controller.signal.aborted)setFailed(true)});
+    }
+    return ()=>{controller.abort();document.documentElement.style.overflow=before};
+  },[open,access]);
 
   const [locationSearch,setLocationSearch]=useState("");
   const [query,setQuery]=useState("");
@@ -282,18 +96,18 @@ export default function GlobalMobileNav({ managementRequests = false }: { manage
     const escape=(event:KeyboardEvent)=>{if(event.key==="Escape")setOpen(false)};
     document.addEventListener("keydown",escape);
     return ()=>document.removeEventListener("keydown",escape);
-  },[open]);
+  },[open,menuEntries]);
   function toggleFavorite(href:string) {
     const next=favorites.includes(href)?favorites.filter(h=>h!==href):[...favorites,href].slice(0,6);
     setFavorites(next);
     try { localStorage.setItem(menuKey,JSON.stringify(next)); } catch {}
   }
   const matches=menuEntries.filter(item=>normalizeMenu(item.label).includes(normalizeMenu(query)));
-  if (managementRequests ? pathname !== "/veli-talepleri" : shouldHide(pathname)) return null;
+  if (!enabled) return null;
 
   return (
     <>
-      <div className="globalMobileNavSpacer sprintNavSpace" />
+      {pathname!=="/"&&<><div className="globalMobileNavSpacer sprintNavSpace" />
       <header className="globalMobileNavBar sprintNav">
         <button type="button" className="globalMobileMenuButton" onClick={() => setOpen(true)} aria-label="Ana menüyü aç" aria-expanded={open}>
           <UiIcon name="menu" size={22}/>
@@ -303,7 +117,7 @@ export default function GlobalMobileNav({ managementRequests = false }: { manage
         </Link>
         <PanelBackButton className="globalMobileHomeButton"/>
         <div className="globalMobileSearch"><GlobalSearch /></div>
-      </header>
+      </header></>}
 
       {open ? (
         <div className="globalMobileDrawerRoot">
@@ -317,6 +131,7 @@ export default function GlobalMobileNav({ managementRequests = false }: { manage
               <button type="button" onClick={() => setOpen(false)} aria-label="Menüyü kapat"><UiIcon name="close" size={20}/></button>
             </div>
             <nav onClick={event=>{if((event.target as Element).closest("a"))setOpen(false)}}>
+              {!access&&<p role="status">{failed?"Menü yüklenemedi. Kapatıp tekrar açın.":"Menü hazırlanıyor…"}</p>}
               <div className="sprintMenuTools">
                 <input type="search" placeholder="İşlem ara" aria-label="Menüde işlem ara" value={query} onChange={event=>setQuery(event.target.value)} />
                 <div className="sprintMenuRow"><strong>Favoriler · {favorites.length}/6</strong>
@@ -336,6 +151,8 @@ export default function GlobalMobileNav({ managementRequests = false }: { manage
                 <section key={group.title}>
                   <p>{group.title}</p>
                   {group.items.map((item) => {
+                    const SymbolIcon=Icons[item.icon];
+                    const label=<span className="sharedMenuLabel"><SymbolIcon width={19} height={19}/>{item.label}{badges[item.href]>0&&<strong>{badges[item.href]}</strong>}</span>;
                     const hasChildren = Boolean(item.children?.length);
                     const active = item.href === initialBranch;
                     const selectedChild = active ? item.children?.filter(child => {
@@ -346,7 +163,7 @@ export default function GlobalMobileNav({ managementRequests = false }: { manage
 
                     if (!hasChildren) {
                       return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={active ? "active" : ""}>
-                        {item.href === "/yapay-zeka" ? <span className="globalMobileAssistantLabel"><Icons.assistant width={18} height={18}/>{item.label}</span> : item.label}
+                        {label}
                         <UiIcon name="chevronRight" size={16}/>
                       </Link>;
                     }
@@ -359,7 +176,7 @@ export default function GlobalMobileNav({ managementRequests = false }: { manage
                           onClick={() => setExpanded(isExpanded ? null : item.href)}
                           aria-expanded={isExpanded}
                         >
-                          <span>{item.label}</span><UiIcon name={isExpanded ? "chevronUp" : "chevronDown"} size={18}/>
+                          {label}<UiIcon name={isExpanded ? "chevronUp" : "chevronDown"} size={18}/>
                         </button>
                         {isExpanded ? (
                           <div className="globalMobileNavChildren">
