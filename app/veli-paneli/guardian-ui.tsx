@@ -49,11 +49,12 @@ function portalHref(href: string, selectedId?: string) {
   return selectedId ? `${href}?child=${encodeURIComponent(selectedId)}` : href;
 }
 
-export function GuardianHeader({ name, students, selectedId, issues = [], previewGuardian }: { name: string; students: GuardianStudent[]; selectedId?: string; issues?: string[]; previewGuardian?:string }) {
+export function GuardianHeader({ view, name, students, selectedId, issues = [], previewGuardian }: { view?:string; name: string; students: GuardianStudent[]; selectedId?: string; issues?: string[]; previewGuardian?:string }) {
   const pathname = usePathname();
   const child = students.find(student=>student.id===selectedId);
   const [menuOpen,setMenuOpen]=useState(false);
   const href=(path:string,child?:string)=>{const params=new URLSearchParams();if(child)params.set("child",child);if(previewGuardian)params.set("previewGuardian",previewGuardian);return path+(params.size?`${path.includes("?")?"&":"?"}${params}`:"");};
+  const active=view==="takvim"?1:view?4:pathname==="/veli-paneli"?0:pathname==="/veli-devam"?1:pathname==="/veli-odemeler"?2:pathname==="/veli-mesajlar"?3:4;
   const tabs = [navItems[0],navItems[1],navItems[3],navItems[4]];
   return <>
     {previewGuardian?<div className="guardianPreviewBanner"><strong>Yönetici Önizlemesi · Velinin gördüğü güncel ekran</strong><span>Bu görünümde veli adına onay veya okundu işlemi yapılmaz.</span><Link href={`/veliler/${previewGuardian}`}>Veli Dosyasına Dön</Link><Link href="/veliler/icerik">Portal İçeriklerini Yönet</Link></div>:null}
@@ -63,25 +64,25 @@ export function GuardianHeader({ name, students, selectedId, issues = [], previe
         <span><strong>SPRİNT</strong><small>Yüzme Okulu Portalı</small></span>
       </Link>
       <div className="guardianTopRight">
-        <GuardianAutoRefresh />
-        {!previewGuardian?<GuardianNotifications/>:null}
+        <GuardianAutoRefresh /><Link className="vAvatar" aria-label="Hesabım" href={href("/veli-hesabim",selectedId)}>{name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toLocaleUpperCase("tr-TR")}</Link>
+        {!previewGuardian&&view!=="bildirim"?<GuardianNotifications/>:null}
         <span className="guardianWelcome">Hoş geldiniz, <b>{name}</b></span>
         <span className="guardianLive"><i/> Veli / Kursiyer</span>
         <Link prefetch={false} className="guardianLogout" href={previewGuardian?`/veliler/${previewGuardian}`:"/auth/signout"} aria-label={previewGuardian?"Yönetici dosyasına dön":"Çıkış yap"}><GuardianIcon name="logout" size={17}/><span>{previewGuardian?"Yöneticiye Dön":"Çıkış"}</span></Link>
       </div>
     </header>
     <nav className="sprintDock" aria-label="Hızlı menü">
-      {tabs.map((item,index)=><Link key={item.href} prefetch={false} aria-current={pathname===item.href?"page":undefined} onClick={()=>setMenuOpen(false)} href={index===1?href("/veli-paneli",selectedId)+"#ders-takvimi":href(item.href,selectedId)}><GuardianIcon name={item.icon}/>{["Ana sayfa","Takvim","Ödeme","Mesajlar"][index]}</Link>)}
-      <button type="button" aria-expanded={menuOpen} aria-controls="guardian-navigation" onClick={()=>setMenuOpen(!menuOpen)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3H9V9H3ZM15 3H21V9H15ZM3 15H9V21H3ZM15 15H21V21H15Z"/></svg>{menuOpen?"Kapat":"Menü"}</button>
+      {tabs.map((item,index)=><Link key={item.href} prefetch={false} aria-current={active===index?"page":undefined} onClick={()=>setMenuOpen(false)} href={index===1?href("/veli-paneli?view=takvim",selectedId):href(item.href,selectedId)}><GuardianIcon name={item.icon}/>{["Ana sayfa","Takvim","Ödeme","Mesajlar"][index]}</Link>)}
+      <Link aria-current={active===4?"page":undefined} href={href("/veli-paneli?view=menu",selectedId)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3H9V9H3ZM15 3H21V9H15ZM3 15H9V21H3ZM15 15H21V21H15Z"/></svg>Menü</Link>
     </nav>
     <div className="guardianNavWrap">
-      <div className="guardianBreadcrumb">{pathname !== "/veli-paneli" ? <Link href={href("/veli-paneli",selectedId)} aria-label="Seçili kursiyerin genel bakışına dön"><UiIcon name="arrowLeft" size={16}/> Genel Bakışa Dön</Link> : <span>Veli / Kursiyer Portalı</span>}{child && <span className="portalStudentName">{child.first_name} {child.last_name} {pathname!=="/veli-paneli" && <span className="sprintAge">{sprintAgeLabel(child.birth_date)}</span>}</span>}</div>
+      <div className="guardianBreadcrumb">{pathname !== "/veli-paneli" || view ? <Link href={href("/veli-paneli",selectedId)} aria-label="Seçili kursiyerin genel bakışına dön"><UiIcon name="arrowLeft" size={16}/> Geri</Link> : <span>Veli / Kursiyer Portalı</span>}{child && <span className="portalStudentName">{child.first_name} {child.last_name} {pathname!=="/veli-paneli" && <span className="sprintAge">{sprintAgeLabel(child.birth_date)}</span>}</span>}</div>
       {issues.length ? <div className="guardianDataNotice" role="alert">{issues.map(issue=><p key={issue}>{issue}</p>)}</div> : null}
       <button type="button" className="guardianMenuToggle" aria-expanded={menuOpen} aria-controls="guardian-navigation" onClick={()=>setMenuOpen(!menuOpen)}><span><GuardianIcon name={navItems.find(i=>i.href===pathname)?.icon||'home'}/>{navItems.find(i=>i.href===pathname)?.label||'Portal Menüsü'}</span><span>{menuOpen?'Kapat':'Tüm Menü'}<UiIcon name={menuOpen?'chevronUp':'chevronDown'} size={16}/></span></button>
       <nav id="guardian-navigation" className={`guardianNav ${menuOpen?'isOpen':''}`} aria-label="Portal menüsü">
         {navItems.map((item) => <Link key={item.href} onClick={()=>setMenuOpen(false)} aria-current={pathname === item.href ? "page" : undefined} href={item.href==="/portal-rehberi"?href("/portal-rehberi?from=portal", selectedId):href(item.href, selectedId)}><GuardianIcon name={item.icon} size={18}/><span>{item.label}</span></Link>)}
       </nav>
-      {students.length > 1 ? <div className="childSwitch"><span>Öğrenci:</span>{students.map((student) => <Link prefetch={false} key={student.id} aria-current={student.id === selectedId ? "true" : undefined} className={student.id === selectedId ? "active" : ""} href={href(pathname, student.id)}>{student.first_name} {student.last_name} · {sprintAgeLabel(student.birth_date)}</Link>)}</div> : null}
+      {students.length > 1 ? <div className="childSwitch"><span>Öğrenci:</span>{students.map((student) => <Link prefetch={false} key={student.id} aria-current={student.id === selectedId ? "true" : undefined} className={student.id === selectedId ? "active" : ""} href={href(view?pathname+"?view="+encodeURIComponent(view):pathname, student.id)}>{student.first_name} {student.last_name} · {sprintAgeLabel(student.birth_date)}</Link>)}</div> : null}
     </div>
   </>;
 }
