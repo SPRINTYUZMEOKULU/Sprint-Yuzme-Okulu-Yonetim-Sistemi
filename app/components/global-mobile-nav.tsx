@@ -152,8 +152,8 @@ const groups: NavGroup[] = [
     ],
   },
   {
-    title: "PERSONEL",
-    items: [{ label: "Personel & Puantaj", href: "/personel-puantaj" }],
+    title: "EKİP",
+    items: [{ label: "Antrenörler", href: "/personel-puantaj" }],
   },
   {
     title: "İLETİŞİM / YÖNETİM",

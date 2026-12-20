@@ -1,3 +1,4 @@
+import {TeamHub} from "./arrival";
 import { cleanStaffName } from "@/lib/personnel/display";
 import { createClient } from "@supabase/supabase-js";
 import Link from "next/link";
@@ -50,7 +51,7 @@ export default async function PersonelPuantajPage({ searchParams }: { searchPara
         <section className="ppShell">
           <header className="ppHeader">
             <div>
-              <h1>Personel ve Puantaj</h1>
+              <h1>Antrenörler</h1>
             </div>
             <nav className="ppHeaderActions" aria-label="Personel işlemleri">
               {["owner", "admin", "branch_manager"].includes(profile.role) ? <Link href="/operasyon-plani" className="ppBack">Antrenör / Seans Düzenle</Link> : null}
@@ -61,20 +62,11 @@ export default async function PersonelPuantajPage({ searchParams }: { searchPara
           </header>
 
           {directoryError ? <p role="alert">Personel listesi yüklenemedi.</p> : null}
-          {directory.length ? (
-            <form className="ppPersonPicker" action="/personel-puantaj">
-              <label htmlFor="pp-person">Personel ekranı</label>
-              <div className="ppPersonPickerControls">
-                <select id="pp-person" name="personel" required defaultValue="">
-                  <option value="" disabled>Personel seçin</option>
-                  {directory.map((person) => <option key={person.id} value={person.id}>{[person.first_name, person.last_name].map(cleanStaffName).filter(Boolean).join(" ") || "Personel"}{person.title ? ` · ${person.title}` : ""}</option>)}
-                </select>
-                <button type="submit" className="ppPrimary">Paneli aç</button>
-              </div>
-            </form>
-          ) : null}
+          {directory.length?<TeamHub full/>:null}
+          <details open={!directory.length}><summary style={{cursor:"pointer",fontWeight:700,padding:"16px 0"}}>Seans planı, puantaj ve ödemeler</summary>
           <PersonelPuantajClient key={initialDate} currentRole={profile.role} initialDate={initialDate} />
           {canManagePay ? <div style={{ marginTop: 16 }}><PersonelOdemeleri /></div> : null}
+          </details>
         </section>
       </main>
     </>

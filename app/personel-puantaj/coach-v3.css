@@ -43,3 +43,13 @@ button.cvTeam{grid-column:1/-1;justify-self:start;background:#ecf5ff!important;c
 .ppCoachHome .ppTabs.cvTabs button.active{color:#084ac4!important;background:#e9f4ff!important;box-shadow:none!important;border:0!important}
 .ppCoachHome .ppTabs.cvTabs button{overflow-wrap:normal;white-space:normal}
 @media(max-width:380px){.ppCoachHome .ppCoachOverview:has(.cvMeter){grid-template-columns:1fr!important}.ppCoachHome .ppCoachOverview:has(.cvMeter) button{max-width:none}}
+
+.cv3.hub,.cv3 .hubLine{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;flex-wrap:wrap}
+.cv3.hub{background:white;border:1px solid #dfebfa;padding:4px 14px;border-radius:17px;margin:10px 0}
+.hub>details[open],.hubGrid{width:100%}
+.hub>details>summary{font-size:14px;color:#112f59;min-height:44px;line-height:26px}
+.hub summary b{background:#dbf7f2;color:#056453;padding:3px 7px;border-radius:14px}
+.hubGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:8px;padding:8px 0}
+.cv3 .hubPerson{display:block;padding:12px 14px;background:#f1f7ff;border-radius:14px;margin:4px 0}
+.cv3 .hubLine select{flex:1;width:0;padding:7px!important}
+.cv3 .hubLine button{width:auto;background:linear-gradient(120deg,#0749b6,#007e96)}

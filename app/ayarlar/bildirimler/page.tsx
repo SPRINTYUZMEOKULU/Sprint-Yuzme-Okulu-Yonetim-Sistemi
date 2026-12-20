@@ -1,3 +1,4 @@
+import Arrival from "../../personel-puantaj/arrival";
 import Link from "next/link";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { requireProfile } from "@/lib/auth/profile";
@@ -78,7 +79,7 @@ export default async function NotificationSettingsPage() {
             <div className="deviceGlyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="M18.5 7.5a3 3 0 0 1 0 5"/></svg></div>
             <div><span>BU CİHAZ</span><h2>Telefon Push Bildirimleri</h2><p>Bu bölümden yalnızca kullandığınız telefon veya tarayıcının push aboneliğini açıp kapatabilirsiniz.</p></div>
           </div>
-          <NotificationSettingsClient />
+          <Arrival settings/><NotificationSettingsClient />
         </section>
 
         <section className="notificationInfoGrid">

@@ -20,12 +20,12 @@ export default function CoachHome({ profile, preview, initialDate, initialSectio
         <div className="ppShell">
           <header className="ppHeader">
             <div>
-              <p className="ppEyebrow">{preview ? "Personel görünümü" : "Antrenör paneli"}</p>
+              <p className="ppEyebrow">{preview ? "Antrenör paneli · Yönetici görünümü" : "Antrenör paneli"}</p>
               <h1>{preview?.name || (firstName ? `Merhaba, ${firstName} Hoca` : "Ders programı")}</h1>
             </div>
-            {preview ? <Link className="ppBack" href="/personel-puantaj">← Personel listesi</Link> : profile.is_super_user ? <Link href="/?yonetim=1" className="ppBack">Yönetim Ekranı</Link> : null}
+            {preview ? <Link className="ppBack" href="/personel-puantaj">← Antrenörler</Link> : profile.is_super_user ? <Link href="/?yonetim=1" className="ppBack">Yönetim Ekranı</Link> : null}
           </header>
-          {!preview && <Arrival/>}
+          {!preview && <><Link className="ppBack" href="/ekip">Ekip mesajları ›</Link><Arrival/></>}
           {preview ? (
             <details className="ppCoachNotifications ppPreviewSettings">
               <summary>Personel ayarları</summary>
@@ -41,7 +41,7 @@ export default function CoachHome({ profile, preview, initialDate, initialSectio
           <PersonelPuantajClient key={preview?.id} currentRole="coach" coachHome previewStaffId={preview?.id} initialDate={initialDate} initialSection={initialSection} />
           {!preview ? <details className="ppCoachNotifications">
             <summary>Telefon bildirimlerini aç veya test et</summary>
-            <NotificationSettingsClient />
+            <Arrival settings/><NotificationSettingsClient />
           </details> : null}
         </div>
       </main>

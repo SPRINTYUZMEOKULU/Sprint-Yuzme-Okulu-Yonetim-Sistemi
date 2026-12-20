@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import Link from "next/link";
 import "./coach-v3.css";
 type Site={id:string;name:string;time?:string};
-export default function Arrival(){
+export default function Arrival({settings=false}:{settings?:boolean}){
  const [sites,set]=useState<Site[]>([]),[choice,pick]=useState(""),[busy,wait]=useState(false),[msg,say]=useState("");
  async function refresh(){
   const r=await fetch("/api/ekip?view=home",{cache:"no-store"});
@@ -23,11 +23,25 @@ export default function Arrival(){
    finally{wait(false)}
   },e=>{wait(false);say(e.code===1?"Telefonunuzda konum hizmetini ve bu site için konum iznini açın.":"Konum alınamadı. Tesisteyken tekrar deneyin.")},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
  }
- return <div className="cv3"><section>
- <div className="cvRow"><b>{site?"Havuz girişi":"Kurum içi"}</b><Link href="/ekip">Ekip mesajları ›</Link></div>
- {site&&<><select aria-label="Havuz" disabled={busy} value={site.id} onChange={e=>{pick(e.target.value);say("")}}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
- {site.time?<strong className="cvOK">✓ Havuz girişi doğrulandı · {new Date(site.time).toLocaleTimeString("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"})}</strong>:<button type="button" disabled={busy} onClick={()=>arrive()}>{busy?"Konum doğrulanıyor…":"Ben geldim"}</button>}
- <small>Konumunuz dokunduğunuzda bir kez kontrol edilir. Yönetim havuzu ve saati görür. Varsa puantaj girişini seans kartından yapın.</small></>}
- {site&&<details><summary>Konum ve bildirim testi</summary><p>Konum testi giriş oluşturmaz. Bildirim testi yalnız kendi hesabınıza kayıtlı cihazlara gider.</p><button type="button" disabled={busy} className="alt" onClick={()=>arrive(true)}>Konumu kontrol et</button><button type="button" disabled={busy} className="alt" onClick={async()=>{wait(true);try{const r=await fetch("/api/push/test",{method:"POST"});const d=await r.json();say(d.sent?"Bildirim servisi "+d.sent+" cihaz için testi kabul etti. Telefonunuzu kontrol edin.":"Bu hesaba bildirim iletilemedi. Telefonunuzdan bildirim iznini kontrol edin.")}catch{say("Test sonucu alınamadı.")}finally{wait(false)}}}>Kendime test bildirimi gönder</button><Link href="/ayarlar/bildirimler">Bildirim ayarları ›</Link></details>}
- {msg&&<p role="status">{msg}</p>}</section></div>
+ if(!site)return msg?<small>{msg}</small>:null;
+ return <div className="cv3"><div className="hubLine"><select aria-label="Havuz" disabled={busy} value={site.id} onChange={e=>{pick(e.target.value);say("")}}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+ {site.time?<strong className="cvOK">✓ {clock(site.time)}</strong>:!settings&&<button type="button" title="Konumunuz bir kez doğrulanır" disabled={busy} onClick={()=>arrive()}>{busy?"Kontrol…":"Ben geldim"}</button>}</div>
+ {settings&&<> {site&&<details><summary>Konum ve bildirim testi</summary><p>Konum testi giriş oluşturmaz. Bildirim testi yalnız kendi hesabınıza kayıtlı cihazlara gider.</p><button type="button" disabled={busy} className="alt" onClick={()=>arrive(true)}>Konumu kontrol et</button><button type="button" disabled={busy} className="alt" onClick={async()=>{wait(true);try{const r=await fetch("/api/push/test",{method:"POST"});const d=await r.json();say(d.sent?"Bildirim servisi "+d.sent+" cihaz için testi kabul etti. Telefonunuzu kontrol edin.":"Bu hesaba bildirim iletilemedi. Telefonunuzdan bildirim iznini kontrol edin.")}catch{say("Test sonucu alınamadı.")}finally{wait(false)}}}>Kendime test bildirimi gönder</button></details>}
+</>}
+ {msg&&<small role="status">{msg}</small>}</div>
+}
+function clock(t:string){return new Date(t).toLocaleTimeString("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"})}
+type Member={id:string;name:string;role:string;visits:{pool:string;time:string}[]};
+export function TeamHub({full=false}:{full?:boolean}){
+ const [team,set]=useState<Member[]|null>(null),[error,fail]=useState(false);
+ useEffect(()=>{let alive=true;async function load(){if(document.hidden)return;try{const r=await fetch("/api/ekip?view=team",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();if(alive){set(d.team);fail(false)}}catch{if(alive)fail(true)}}
+ void load();const t=setInterval(load,60000);window.addEventListener("focus",load);return()=>{alive=false;clearInterval(t);window.removeEventListener("focus",load)}},[]);
+ const present=team?.filter(m=>m.visits.length)||[];
+ return <div className="cv3 hub"><details open={full}><summary>Havuzdaki personel <b>{error?"!":team?present.length:"…"}</b></summary>
+ <small>Bugünkü girişler · Çıkış takibi yapılmaz.</small>
+ {error?<p role="alert">Liste güncellenemedi.</p>:team&&!present.length?<p>Bugün doğrulanmış giriş yok.</p>:null}
+ {!error&&present.map(m=><Link className="hubPerson" key={m.id} href={"/personel-puantaj?personel="+m.id}>{m.name}{m.visits.map(v=><small key={v.time+v.pool}>{v.pool} · {clock(v.time)}</small>)}</Link>)}
+ {!full&&<details><summary>Kendi girişimi yap</summary><Arrival/></details>}
+ </details>
+ {full?<div className="hubGrid">{team?.map(m=><Link className="hubPerson" key={m.id} href={"/personel-puantaj?personel="+m.id}><b>{m.name} ›</b><small>{m.role||"Personel"}{m.visits.length?" · ✓ "+clock(m.visits[0].time):""}</small></Link>)}</div>:<Link href="/personel-puantaj">Antrenörler ›</Link>}</div>
 }

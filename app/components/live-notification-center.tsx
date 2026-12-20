@@ -182,6 +182,16 @@ export default function LiveNotificationCenter() {
     };
   }, [check,portalRoute]);
 
+  const currentNotice=homeNotifications?.[0];
+  const transient=currentNotice&&/^Devamsızlık kaydedildi/i.test(currentNotice.title)&&homePriority(currentNotice)!==0?currentNotice.id:null;
+  const [hiddenNotice,hideNotice]=useState("");
+  useEffect(()=>{
+   if(!transient||pathname!=="/")return;
+   const key="sprintos-absence:"+transient;
+   try{if(sessionStorage.getItem(key)){hideNotice(transient);return}}catch{}
+   const timer=setTimeout(()=>{hideNotice(transient);try{sessionStorage.setItem(key,"1")}catch{}},5000);
+   return()=>clearTimeout(timer)
+  },[transient,pathname]);
   if (pathname === "/" && homeHost) {
     const [primary] = homeNotifications ?? [];
     const badgeHost = document.getElementById("sprint-home-notification-badge");
@@ -194,7 +204,7 @@ export default function LiveNotificationCenter() {
           <span className="sprintHomeBellCount" aria-label={`${count} bildirim`}>{count}</span>,
           badgeHost,
         )}
-        {primary && createPortal(
+        {primary && primary.id!==hiddenNotice && createPortal(
           <section className="sprintHomeNotices" aria-label="Öne çıkan bildirim">
             <Link className="sprintHomeNoticeRow" href={primary.targetPath || "/bildirimler"}
               onClick={() => {
