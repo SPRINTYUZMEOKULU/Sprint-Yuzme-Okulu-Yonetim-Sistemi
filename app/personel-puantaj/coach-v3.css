@@ -23,3 +23,23 @@ main.cv3{width:min(100%,630px);margin:auto;padding:16px 14px 110px;background:#f
 .ppCoachHome .cvTabs button{min-width:0!important;display:grid!important;place-items:center;padding:6px 1px!important;font-size:clamp(10px,2.8vw,13px)!important;min-height:56px;gap:5px}
 .ppCoachHome .cvTabs svg{width:21px;height:21px}
 .ppCoachHome .ppShell{padding-bottom:112px!important}
+.cv3.cvInbox{margin:auto;width:min(100%,600px);padding:16px;background:#f1f6fc;min-height:100dvh}
+dialog.cvDialog{padding:0;border:0;border-radius:22px;max-height:90dvh;width:min(94vw,540px);max-width:94vw;margin:auto;overscroll-behavior:contain;box-shadow:0 22px 90px #05183640;color:#102749}
+dialog.cvDialog::backdrop{background:#0417319c;backdrop-filter:blur(4px)}
+dialog.cvDialog .cvInbox{min-height:0;width:100%}
+.cv3 summary{cursor:pointer;font-weight:700;font-size:14px;color:#1156bc;padding:9px 0}
+.cv3 details button{margin:6px 0}
+.cv3 progress,.cvMeter progress{width:100%;accent-color:#087c86;display:block;height:12px}
+.cvCover{background:linear-gradient(100deg,#082654,#082654bf),url(/indoor-pool.svg) center/cover;color:white;padding:20px;border-radius:18px}
+.cvCover small{color:#8cf3ed}.cvCover h2{color:white;margin:10px 0}
+.cvRec{color:#b11a37;font-weight:700;padding:14px;background:#fff1f3;border-radius:14px}
+.cvRec progress{accent-color:#bf1e43}
+button.cvTeam{grid-column:1/-1;justify-self:start;background:#ecf5ff!important;color:#054fbc!important;border:0;border-radius:12px;font:600 14px system-ui;padding:10px 14px;min-height:42px;cursor:pointer}
+.ppCoachHome .ppCoachOverview:has(.cvMeter){display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center;gap:10px;padding:14px;border-radius:18px;background:white}
+.ppCoachHome .ppCoachOverview .cvMeter{display:grid;gap:5px;text-align:left;padding:4px}
+.ppCoachHome .ppCoachOverview .cvMeter strong{font-size:24px;color:#0b3669}
+.ppCoachHome .ppCoachOverview:has(.cvMeter) button{grid-column:auto!important;max-width:140px}
+.ppCoachHome .ppLessonRow{border-radius:18px!important;box-shadow:0 5px 15px #1242740b}
+.ppCoachHome .ppTabs.cvTabs button.active{color:#084ac4!important;background:#e9f4ff!important;box-shadow:none!important;border:0!important}
+.ppCoachHome .ppTabs.cvTabs button{overflow-wrap:normal;white-space:normal}
+@media(max-width:380px){.ppCoachHome .ppCoachOverview:has(.cvMeter){grid-template-columns:1fr!important}.ppCoachHome .ppCoachOverview:has(.cvMeter) button{max-width:none}}
