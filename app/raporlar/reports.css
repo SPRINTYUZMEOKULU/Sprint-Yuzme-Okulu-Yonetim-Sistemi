@@ -89,3 +89,34 @@ body{background:white!important}.reportsShell{padding:0!important;background:whi
 .reportPdfReady p {
   margin: 0 0 8px;
 }
+
+/* Keep long tables usable while retaining full print output. */
+@media screen {
+  .reportsShell .reportPanel { min-width: 0; }
+  .reportsShell .reportPanel .tableScroll {
+    max-height: min(62vh, 640px);
+    overflow: auto;
+    scrollbar-gutter: stable;
+    border-bottom: 1px solid #dae5ee;
+  }
+  .reportsShell .tableScroll:focus-visible {
+    outline: 3px solid #0679ad;
+    outline-offset: 2px;
+  }
+  .reportsShell .tableScroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #edf5fa;
+    color: #274660;
+    font-size: 12px;
+    box-shadow: inset 0 -1px #cddde9;
+  }
+  .reportsShell .tableScroll tbody tr:is(:hover,:focus-within) td {background: #eff9ff;}
+  @supports (content-visibility: auto) {
+    .reportsShell .reportsGrid .reportPanelWide {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto 520px;
+    }
+  }
+}

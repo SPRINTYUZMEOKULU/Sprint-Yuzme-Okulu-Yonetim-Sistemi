@@ -239,9 +239,22 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     return { id: coach.id, name: coach.full_name || "İsimsiz antrenör", lessons: uniqueLessons.size, students: p + a, attendance: p + a ? (p / (p + a)) * 100 : 0, groups: assignedGroups.size };
   }).filter((row) => row.lessons > 0 || row.groups > 0).sort((a, b) => b.lessons - a.lessons || a.name.localeCompare(b.name, "tr"));
 
+  function studentIndex<T extends {student_id?:string|null}>(rows:T[]) {
+    const index=new Map<string,T[]>();
+    for(const row of rows){
+      if(row.student_id==null)continue;
+      const bucket=index.get(row.student_id);
+      if(bucket)bucket.push(row);else index.set(row.student_id,[row]);
+    }
+    return index;
+  }
+  const visibleRecords=studentIndex(filteredAttendance);
+  const allRecords=studentIndex(attendance);
+  const studentPeriods=studentIndex(enrollments);
+  const assignmentIndex=studentIndex<any>(assignments);
   const studentRows = reportEnrollments.map((enrollment) => {
     const student = studentMap.get(enrollment.student_id)!;
-    const records = filteredAttendance.filter((a) => a.student_id === student.id);
+    const records = visibleRecords.get(student.id) ?? [];
     const p = records.filter((a) => statusIsPresent(a.status)).length;
     const a = records.filter((row) => statusIsAbsent(row.status)).length;
     return {
@@ -284,7 +297,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const student = studentMap.get(e.student_id)!;
     const name = `${student.first_name || ""} ${student.last_name || ""}`.trim();
     const rights = rightsByEnrollment.get(e.id)!;
-    const hasRenewal = enrollments.some(next => next.student_id === e.student_id && next.id !== e.id && ["active", "scheduled"].includes(next.status || "") && String(next.start_date || "") > String(e.start_date || ""));
+    const hasRenewal = (studentPeriods.get(e.student_id) ?? []).some(next => next.id !== e.id && ["active", "scheduled"].includes(next.status || "") && String(next.start_date || "") > String(e.start_date || ""));
     const activePlans = plans.filter(p => p.enrollment_id === e.id && !["cancelled","canceled"].includes(p.status));
     const rawPrice = activePlans.length === 1 ? (activePlans[0].total_amount == null ? NaN : Number(activePlans[0].total_amount)) : null;
     // Same package source as the Payment Center, scoped to this enrollment.
@@ -333,7 +346,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const student = studentMap.get(e.student_id)!;
     const name = `${student.first_name || ""} ${student.last_name || ""}`.trim();
     const days = new Set((e.lesson_weekdays || []).map(normalizeWeekday));
-    const studentAssignments = assignments.filter(a => a.student_id === e.student_id);
+    const studentAssignments = assignmentIndex.get(e.student_id) ?? [];
     const sessions = currentSchedules.filter(sc => days.has(normalizeWeekday(sc.weekday)) && (sc.group_id === e.group_id || studentAssignments.some(a => a.schedule_id === sc.id)));
     for (const day of days) if (!sessions.some(sc => normalizeWeekday(sc.weekday) === day)) addNote(name,`${dayNames[day]} günü için eşleşen aktif seans yok.`, `/ogrenciler/${student.id}`);
     if (!sessions.length) addNote(name,"Seçili kayıt günleriyle eşleşen aktif seans bulunamadı.",`/ogrenciler/${student.id}`);
@@ -357,7 +370,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   });
   const paymentRows = filteredPayments.map(p => ({id:p.id,name:studentMap.has(p.student_id || "") ? `${studentMap.get(p.student_id!)!.first_name || ""} ${studentMap.get(p.student_id!)!.last_name || ""}`.trim() : "Öğrenci bulunamadı",scope:scopeLabel(enrollmentMap.get(p.enrollment_id || "")),date:dateLabel(p.received_at),amount:Number(p.amount || 0),status:received(p) ? "Tahsil edildi" : p.cancelled_at ? "İptal" : p.payment_status || "Belirtilmedi",method:p.payment_method || "—",handover:p.cash_handover_status || "—"}));
   if (inconsistentActiveEnrollmentCount) addNote("Kayıt tutarlılığı",`${inconsistentStudents} pasif veya bulunamayan öğrenciye ait ${inconsistentActiveEnrollmentCount} açık dönem var. Aktif toplamlarına dahil edilmedi.`,"/ogrenciler/pasif-merkezi");
-  const duplicateIds = activeEnrollments.filter((e,i,arr) => arr.findIndex(other => other.student_id === e.student_id) !== i);
+  const seenStudents = new Set<string>();
+  const duplicateIds = activeEnrollments.filter(e=>{
+    if(seenStudents.has(e.student_id))return true;
+    seenStudents.add(e.student_id);
+    return false;
+  });
   duplicateIds.forEach(e => addNote(studentMap.get(e.student_id)?.first_name || "Öğrenci","Birden fazla aktif kayıt dönemi var; toplam ders hakkı kontrol edilmeli.",`/ogrenciler/${e.student_id}`));
   financeRows.forEach(r => {
     if (r.recordStatus === "Süresi doldu" || r.recordStatus === "Bugün bitiyor" || r.recordStatus.startsWith("Bitişi yaklaşıyor")) addNote(r.name,`${r.recordStatus}: kayıt yenilemesini görüşün veya dönem durumunu kontrol edin.`,`/ogrenciler/${r.studentId}`);
@@ -400,7 +418,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const approved=reviewSource?.data?done.filter(c=>approvedIds.has(c.id)).length:"Belirsiz";
     const early=done.filter(c=>c.lesson_date&&e.start_date&&forStudent(e.student_id).cancellations.some(l=>l.student_id===e.student_id&&l.old_value?.cancelled_lesson_date<e.start_date!&&l.new_value?.compensation_date===c.lesson_date)).length;
     const inRange=done.filter(c=>c.lesson_date>=from&&c.lesson_date<=to);
-    const available=attendance.filter(a=>a.student_id===e.student_id);
+    const available=[...(allRecords.get(e.student_id) ?? [])];
     const missing:string[]=[],unclear:string[]=[];
     let direct=0;
     for(const c of inRange){
@@ -538,30 +556,30 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <article className="reportPanel reportTasks">
           <div className="panelHead"><div><span className="panelKicker">YAPILMASI GEREKENLER</span><h2>Eksik işlemler ve kontrol listesi</h2></div><strong>{requiredActions.length} işlem</strong></div>
           <p className="reportScope">Seçilen şube ve kayıt kapsamındaki tespitler. Yüksek öncelikli işlemler önce gösterilir. Uyarılar kontrol gerektirir; kayıtlar düzeltildiğinde rapor yenilenerek güncel durum alınır. PDF için “Yapılacak işlemler” raporunu seçin.</p>
-          <div className="tableScroll"><table><thead><tr><th>Sıra</th><th>Öncelik</th><th>İlgili kayıt</th><th>Eksik / kontrol konusu</th><th>Yapılması gereken</th></tr></thead><tbody>{requiredActions.map((r,i)=><tr key={`${r.subject}:${r.detail}`}><td>{i+1}</td><td><span className={r.priority === "Yüksek" ? "reportTag reportDanger" : "reportTag reportWarning"}>{r.priority}</span></td><td><strong>{r.subject}</strong><br/><small>{r.category}</small></td><td>{r.detail}</td><td><Link className="detailLink" href={r.href}>{r.action} →</Link></td></tr>)}{!requiredActions.length && <tr><td colSpan={5}>Seçilen kapsamda eksik işlem tespit edilmedi.</td></tr>}</tbody></table></div>
+          <div className="tableScroll" tabIndex={0} role="group" aria-label="Rapor tablosu, ok tuşlarıyla kaydırabilirsiniz"><table><thead><tr><th>Sıra</th><th>Öncelik</th><th>İlgili kayıt</th><th>Eksik / kontrol konusu</th><th>Yapılması gereken</th></tr></thead><tbody>{requiredActions.map((r,i)=><tr key={`${r.subject}:${r.detail}`}><td>{i+1}</td><td><span className={r.priority === "Yüksek" ? "reportTag reportDanger" : "reportTag reportWarning"}>{r.priority}</span></td><td><strong>{r.subject}</strong><br/><small>{r.category}</small></td><td>{r.detail}</td><td><Link className="detailLink" href={r.href}>{r.action} →</Link></td></tr>)}{!requiredActions.length && <tr><td colSpan={5}>Seçilen kapsamda eksik işlem tespit edilmedi.</td></tr>}</tbody></table></div>
         </article>
         <section className="reportsGrid">
           <article className="reportPanel reportPanelWide">
             <div className="panelHead"><div><span className="panelKicker">KAYIT VE FİNANS</span><h2>Kayıt tarihleri ve ödeme durumu</h2></div></div>
             <p className="reportScope">Kayıt bitiş tarihi normal paketin sonudur. Telafi bitiş tarihi, aynı kayıt dönemine bağlı planlı telafiler dahil son tarihtir; telafi uzatması yoksa kayıt bitişiyle aynıdır. Sıralama ve kayıt uyarıları normal kayıt bitiş tarihine göredir; bitişi en yakın olan önce, aynı tarihte ad-soyad A–Z. Bitişe 7 gün kalanlar ayrıca işaretlenir. Her kayıt dönemi ayrı satırdır; kayıt kapsamı filtresi geçmiş kayıtları da gösterir. Ödenen ve kalan tutarlar kayıt döneminin tüm geçmişini kapsar. Ödeme planı yoksa Ödeme Merkezi ile aynı paket ücreti kullanılır; güncel paket ücreti geçmiş anlaşmadan farklı olabilir.</p>
-            <div className="tableScroll"><table><thead><tr><th>Sıra</th><th>Öğrenci</th><th>Kayıt dönemi</th><th>Kayıt uyarısı</th><th>Kayıt tarihi</th><th>Başlangıç</th><th>Kayıt bitiş tarihi</th><th>Telafi bitiş tarihi</th><th>Ücret</th><th>Ödenen</th><th>Kalan</th><th>Gecikmiş taksit</th><th>Ödeme durumu</th><th>Yapılacak işlemler</th></tr></thead><tbody>{financeRows.map((r,i)=><tr key={r.id}><td>{i+1}</td><td><Link href={`/ogrenciler/${r.studentId}`}>{r.name}</Link></td><td>{r.periodNumber}. kayıt dönemi<br/><small>{r.scope}</small></td><td><span className={r.recordStatus === "Süresi doldu" ? "reportTag reportDanger" : /yaklaşıyor|Bugün|telafi devam ediyor/.test(r.recordStatus) ? "reportTag reportWarning" : "reportTag"}>{r.recordStatus}</span>{r.periodInfo !== "—" && <><br/><small>{r.periodInfo}</small></>}</td><td>{r.registered}</td><td>{r.start}</td><td>{r.end}</td><td>{r.compensationEnd}</td><td>{r.price === null || !Number.isFinite(r.price) ? "Kontrol gerekli" : money(r.price)}</td><td>{money(r.paid)}</td><td>{r.balance === null ? "Bilinmiyor" : money(r.balance)}</td><td>{money(r.overdue)}</td><td><span className={r.balance === 0 ? "reportTag reportGood" : "reportTag reportDanger"}>{r.paid === 0 && (r.balance || 0)>0 ? `Ödeme yapılmadı${r.status === "Gecikmiş" ? " · Gecikmiş" : ""}` : r.status}</span></td><td><strong>{r.nextActions}</strong>{r.nextActions !== "İşlem gerekmiyor" && <><br/><Link href={`/ogrenciler/${r.studentId}`}>Öğrenci dosyasını aç →</Link></>}</td></tr>)}</tbody></table></div>
+            <div className="tableScroll" tabIndex={0} role="group" aria-label="Rapor tablosu, ok tuşlarıyla kaydırabilirsiniz"><table><thead><tr><th>Sıra</th><th>Öğrenci</th><th>Kayıt dönemi</th><th>Kayıt uyarısı</th><th>Kayıt tarihi</th><th>Başlangıç</th><th>Kayıt bitiş tarihi</th><th>Telafi bitiş tarihi</th><th>Ücret</th><th>Ödenen</th><th>Kalan</th><th>Gecikmiş taksit</th><th>Ödeme durumu</th><th>Yapılacak işlemler</th></tr></thead><tbody>{financeRows.map((r,i)=><tr key={r.id}><td>{i+1}</td><td><Link href={`/ogrenciler/${r.studentId}`}>{r.name}</Link></td><td>{r.periodNumber}. kayıt dönemi<br/><small>{r.scope}</small></td><td><span className={r.recordStatus === "Süresi doldu" ? "reportTag reportDanger" : /yaklaşıyor|Bugün|telafi devam ediyor/.test(r.recordStatus) ? "reportTag reportWarning" : "reportTag"}>{r.recordStatus}</span>{r.periodInfo !== "—" && <><br/><small>{r.periodInfo}</small></>}</td><td>{r.registered}</td><td>{r.start}</td><td>{r.end}</td><td>{r.compensationEnd}</td><td>{r.price === null || !Number.isFinite(r.price) ? "Kontrol gerekli" : money(r.price)}</td><td>{money(r.paid)}</td><td>{r.balance === null ? "Bilinmiyor" : money(r.balance)}</td><td>{money(r.overdue)}</td><td><span className={r.balance === 0 ? "reportTag reportGood" : "reportTag reportDanger"}>{r.paid === 0 && (r.balance || 0)>0 ? `Ödeme yapılmadı${r.status === "Gecikmiş" ? " · Gecikmiş" : ""}` : r.status}</span></td><td><strong>{r.nextActions}</strong>{r.nextActions !== "İşlem gerekmiyor" && <><br/><Link href={`/ogrenciler/${r.studentId}`}>Öğrenci dosyasını aç →</Link></>}</td></tr>)}</tbody></table></div>
           </article>
           <article className="reportPanel reportPanelWide">
             <div className="panelHead"><div><span className="panelKicker">GÜNCEL OPERASYON PLANI</span><h2>Öğrenci ve eğitmen atamaları</h2></div><Link href="/operasyon-plani">Atamaları düzenle →</Link></div>
-            <div className="tableScroll"><table><thead><tr><th>Öğrenci</th><th>Şube / grup</th><th>Seçili seans</th><th>Seans eğitmenleri</th><th>Öğrenci eğitmeni</th></tr></thead><tbody>{assignmentRows.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.branch}<br/>{r.group}</td><td>{r.session}</td><td>{r.planned}</td><td>{r.assigned}</td></tr>)}</tbody></table></div>
+            <div className="tableScroll" tabIndex={0} role="group" aria-label="Rapor tablosu, ok tuşlarıyla kaydırabilirsiniz"><table><thead><tr><th>Öğrenci</th><th>Şube / grup</th><th>Seçili seans</th><th>Seans eğitmenleri</th><th>Öğrenci eğitmeni</th></tr></thead><tbody>{assignmentRows.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.branch}<br/>{r.group}</td><td>{r.session}</td><td>{r.planned}</td><td>{r.assigned}</td></tr>)}</tbody></table></div>
           </article>
           <article className="reportPanel reportPanelWide">
             <div className="panelHead"><div><span className="panelKicker">DERS GEÇMİŞİ</span><h2>Hangi öğrencinin dersine kim girdi?</h2></div></div>
             <p className="reportScope">Gerçekleşen eğitmen yoklama kaydından okunur. Plan eğitmeni güncel atamadır; geçmiş atamayı kanıtlamaz.</p>
-            <div className="tableScroll"><table><thead><tr><th>Tarih / saat</th><th>Öğrenci / grup</th><th>Mevcut plan eğitmeni</th><th>Yoklamadaki eğitmen</th><th>Yoklama</th><th>Ders notu</th></tr></thead><tbody>{lessonRows.map(r=><tr key={r.id}><td>{r.date}<br/>{r.time}</td><td>{r.name}<br/>{r.group}<br/><small>{r.scope}</small></td><td>{r.planned}</td><td>{r.actual}</td><td>{r.status}</td><td>{r.note}</td></tr>)}</tbody></table></div>
+            <div className="tableScroll" tabIndex={0} role="group" aria-label="Rapor tablosu, ok tuşlarıyla kaydırabilirsiniz"><table><thead><tr><th>Tarih / saat</th><th>Öğrenci / grup</th><th>Mevcut plan eğitmeni</th><th>Yoklamadaki eğitmen</th><th>Yoklama</th><th>Ders notu</th></tr></thead><tbody>{lessonRows.map(r=><tr key={r.id}><td>{r.date}<br/>{r.time}</td><td>{r.name}<br/>{r.group}<br/><small>{r.scope}</small></td><td>{r.planned}</td><td>{r.actual}</td><td>{r.status}</td><td>{r.note}</td></tr>)}</tbody></table></div>
           </article>
           <article className="reportPanel reportPanelWide">
             <div className="panelHead"><div><span className="panelKicker">FİNANS HAREKETLERİ</span><h2>Tahsilat ve kasa teslimi</h2></div></div>
-            <div className="tableScroll"><table><thead><tr><th>Öğrenci</th><th>Tarih</th><th>Tutar</th><th>Ödeme durumu</th><th>Yöntem</th><th>Kasa teslimi</th></tr></thead><tbody>{paymentRows.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.date}</td><td>{money(r.amount)}</td><td>{r.status}<br/><small>{r.scope}</small></td><td>{r.method}</td><td>{r.handover}</td></tr>)}</tbody></table></div>
+            <div className="tableScroll" tabIndex={0} role="group" aria-label="Rapor tablosu, ok tuşlarıyla kaydırabilirsiniz"><table><thead><tr><th>Öğrenci</th><th>Tarih</th><th>Tutar</th><th>Ödeme durumu</th><th>Yöntem</th><th>Kasa teslimi</th></tr></thead><tbody>{paymentRows.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.date}</td><td>{money(r.amount)}</td><td>{r.status}<br/><small>{r.scope}</small></td><td>{r.method}</td><td>{r.handover}</td></tr>)}</tbody></table></div>
           </article>
           <article className="reportPanel reportPanelWide">
             <div className="panelHead"><div><span className="panelKicker">ŞUBE PERFORMANSI</span><h2>Şube karşılaştırması</h2></div><Link href="/gruplar">Gruplara git →</Link></div>
-            <div className="tableScroll"><table><thead><tr><th>Şube</th><th>Aktif öğrenci</th><th>Grup</th><th>Katılım</th><th>Tahsilat</th></tr></thead><tbody>{branchRows.length ? branchRows.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.students}</td><td>{row.groups}</td><td><span className={row.attendance >= 80 ? "metricGood" : row.attendance > 0 ? "metricWarn" : "metricMuted"}>{pct(row.attendance)}</span></td><td>{money(row.collection)}</td></tr>) : <tr><td colSpan={5} className="emptyCell">Şube verisi bulunamadı.</td></tr>}</tbody></table></div>
+            <div className="tableScroll" tabIndex={0} role="group" aria-label="Rapor tablosu, ok tuşlarıyla kaydırabilirsiniz"><table><thead><tr><th>Şube</th><th>Aktif öğrenci</th><th>Grup</th><th>Katılım</th><th>Tahsilat</th></tr></thead><tbody>{branchRows.length ? branchRows.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.students}</td><td>{row.groups}</td><td><span className={row.attendance >= 80 ? "metricGood" : row.attendance > 0 ? "metricWarn" : "metricMuted"}>{pct(row.attendance)}</span></td><td>{money(row.collection)}</td></tr>) : <tr><td colSpan={5} className="emptyCell">Şube verisi bulunamadı.</td></tr>}</tbody></table></div>
           </article>
 
           <article className="reportPanel">
@@ -576,12 +594,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
           <article className="reportPanel reportPanelWide">
             <div className="panelHead"><div><span className="panelKicker">ÖĞRENCİ RAPORU</span><h2>Kursiyer ve kayıt özeti</h2></div><Link href="/ogrenciler">Öğrenci merkezini aç →</Link></div>
-            <div className="tableScroll"><table><thead><tr><th>Öğrenci</th><th>Şube</th><th>Grup</th><th>Seçili günler</th><th>Ders kullanımı</th><th>Kalan ders</th><th>Telafi</th><th>Toplam kalan</th><th>Dönem katılımı</th><th></th></tr></thead><tbody>{studentRows.length ? studentRows.map((row) => <tr key={row.enrollmentId}><td><strong>{row.name || "İsimsiz öğrenci"}</strong></td><td>{row.branch}</td><td>{row.group}</td><td>{row.days}</td><td>{row.used}/{row.total || "—"}</td><td>{row.normalRemaining}</td><td>+{row.compensation}</td><td>{row.remaining}</td><td>{pct(row.attendance)}</td><td><Link className="detailLink" href={`/ogrenciler/${row.id}`}>Dosya →</Link></td></tr>) : <tr><td colSpan={10} className="emptyCell">Aktif öğrenci bulunamadı.</td></tr>}</tbody></table></div>
+            <div className="tableScroll" tabIndex={0} role="group" aria-label="Rapor tablosu, ok tuşlarıyla kaydırabilirsiniz"><table><thead><tr><th>Öğrenci</th><th>Şube</th><th>Grup</th><th>Seçili günler</th><th>Ders kullanımı</th><th>Kalan ders</th><th>Telafi</th><th>Toplam kalan</th><th>Dönem katılımı</th><th></th></tr></thead><tbody>{studentRows.length ? studentRows.map((row) => <tr key={row.enrollmentId}><td><strong>{row.name || "İsimsiz öğrenci"}</strong></td><td>{row.branch}</td><td>{row.group}</td><td>{row.days}</td><td>{row.used}/{row.total || "—"}</td><td>{row.normalRemaining}</td><td>+{row.compensation}</td><td>{row.remaining}</td><td>{pct(row.attendance)}</td><td><Link className="detailLink" href={`/ogrenciler/${row.id}`}>Dosya →</Link></td></tr>) : <tr><td colSpan={10} className="emptyCell">Aktif öğrenci bulunamadı.</td></tr>}</tbody></table></div>
           </article>
           <article className="reportPanel reportPanelWide">
             <div className="panelHead"><div><span className="panelKicker">YÖNETİCİ KONTROLÜ</span><h2>Eksik ve kontrol özeti</h2></div></div>
-            <div className="tableScroll"><table><thead><tr><th>Kayıt sayısı</th><th>Kontrol konusu</th></tr></thead><tbody>{noteGroups.slice(0,8).map((n,i)=><tr key={i}><td>{n.count}</td><td>{n.detail}</td></tr>)}</tbody></table></div>
-            <details className="reportNotesDetails"><summary>Tüm kontrol notlarını aç ({uniqueNotes.length})</summary><div className="tableScroll"><table><thead><tr><th>İlgili kayıt</th><th>Kontrol notu</th><th>İşlem</th></tr></thead><tbody>{uniqueNotes.map((n,i)=><tr key={i}><td>{n.subject}</td><td>{n.detail}</td><td><Link href={n.href}>Kontrol et →</Link></td></tr>)}{!uniqueNotes.length && <tr><td colSpan={3}>Eksik bulunmadı.</td></tr>}</tbody></table></div></details>
+            <div className="tableScroll" tabIndex={0} role="group" aria-label="Rapor tablosu, ok tuşlarıyla kaydırabilirsiniz"><table><thead><tr><th>Kayıt sayısı</th><th>Kontrol konusu</th></tr></thead><tbody>{noteGroups.slice(0,8).map((n,i)=><tr key={i}><td>{n.count}</td><td>{n.detail}</td></tr>)}</tbody></table></div>
+            <details className="reportNotesDetails"><summary>Tüm kontrol notlarını aç ({uniqueNotes.length})</summary><div className="tableScroll" tabIndex={0} role="group" aria-label="Rapor tablosu, ok tuşlarıyla kaydırabilirsiniz"><table><thead><tr><th>İlgili kayıt</th><th>Kontrol notu</th><th>İşlem</th></tr></thead><tbody>{uniqueNotes.map((n,i)=><tr key={i}><td>{n.subject}</td><td>{n.detail}</td><td><Link href={n.href}>Kontrol et →</Link></td></tr>)}{!uniqueNotes.length && <tr><td colSpan={3}>Eksik bulunmadı.</td></tr>}</tbody></table></div></details>
           </article>
         </section>
 

@@ -1,4 +1,5 @@
 "use client";
+import { useListWindow } from "../components/list-window";
 
 import { isCollectedPayment } from "@/lib/guardian/payment-summary";
 import { cashStatusLabel, paymentMethodLabel } from "@/lib/guardian/payment-display";
@@ -874,6 +875,7 @@ export default function PaymentsClient({
     showPassive,
     quickFilter,
   ]);
+  const listWindow = useListWindow(filteredStudents);
 
   function openMessage(
     student: PaymentStudent,
@@ -1347,7 +1349,7 @@ export default function PaymentsClient({
       </section>
 
       <section className="paymentStudentGrid">
-        {filteredStudents.map(
+        {listWindow.rows.map(
           (student) => {
             const suggested =
               suggestedMessage(
@@ -1574,7 +1576,12 @@ export default function PaymentsClient({
                     <strong>Planlanan dönem · {formatDate(student.renewal_start)}</strong>
                     <span>{student.renewal_balance.price > 0 ? `Ücret ${money(student.renewal_balance.price)} · Alınan ${money(student.renewal_balance.paid)} · Kalan ${money(student.renewal_balance.remaining)}` : "Ücret belirlenmedi"}</span>
                   </>}
-                  {student.extra_debt > 0 && <strong>Ek borç · {money(student.extra_debt)}</strong>}
+                  {student.package_price > 0 && Math.round(student.total_paid*100) > Math.round(student.package_price*100) && (
+                    <strong style={{color:"#854609",background:"#fff6de",padding:"8px 10px",borderRadius:8}}>
+                      Tahsilat paket tutarını {money(student.total_paid-student.package_price)} aşıyor. Yeni işlemden önce dönemleri ve ödeme açıklamalarını kontrol edin.
+                    </strong>
+                  )}
+                  {student.extra_debt > 0 && <strong>Paket dışı ek borç · {money(student.extra_debt)}</strong>}
                 </section>
 
                 <div className="paymentSuggestion">
@@ -1638,6 +1645,7 @@ export default function PaymentsClient({
           </div>
         ) : null}
       </section>
+      {listWindow.more}
 
       {selectedStudent ? (
         <div className="paymentModalBackdrop">

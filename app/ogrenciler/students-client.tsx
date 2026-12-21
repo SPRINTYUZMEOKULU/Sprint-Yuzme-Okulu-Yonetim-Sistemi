@@ -1,4 +1,5 @@
 "use client";
+import { useListWindow } from "../components/list-window";
 
 import { sprintAge } from "@/lib/sprint-age";
 import { lessonRightsEnded } from "@/lib/students/ended-lessons";
@@ -14,7 +15,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import EnrollmentStartControl from "./enrollment-start-control";
-import * as XLSX from "xlsx";
+
 
 import {
   bulkTransferStudents,
@@ -987,6 +988,19 @@ export default function StudentsClient({
   const [ageGroup, setAgeGroup] = useState("all");
   const [sort, setSort] = useState<SortType>("name_asc");
   const [dataPanelOpen, setDataPanelOpen] = useState(false);
+  const [XLSX, setWorkbook] = useState<typeof import("xlsx") | null>(null);
+  const [workbookFailed, setWorkbookFailed] = useState(false);
+  const [workbookAttempt, setWorkbookAttempt] = useState(0);
+  // Paylaşma işlemini iOS'ta doğrudan düğme dokunuşuyla başlatmak için önceden hazırla.
+  useEffect(() => {
+    if (!dataPanelOpen || XLSX) return;
+    let active = true;
+    setWorkbookFailed(false);
+    void import("xlsx").then(module => {
+      if (active) setWorkbook(module);
+    }).catch(() => { if (active) setWorkbookFailed(true); });
+    return () => { active = false; };
+  }, [dataPanelOpen, XLSX, workbookAttempt]);
 
   const [dayFilter, setDayFilter] = useState("all");
   const [timeFilter, setTimeFilter] = useState("all");
@@ -1936,6 +1950,7 @@ function closeLessonAction() {
     sort,
     referenceDate,
   ]);
+  const listWindow = useListWindow(filteredStudents);
 
 
   useEffect(() => {
@@ -2458,6 +2473,18 @@ function closeLessonAction() {
   }
 
   async function exportCSV() {
+    if (!XLSX) {
+      if (workbookFailed) setWorkbookAttempt(n=>n+1);
+      return;
+    }
+    try {
+      await exportWorkbook(XLSX);
+    } catch {
+      setImportResult("Excel dosyası hazırlanamadı. Lütfen tekrar deneyin.");
+    }
+  }
+
+  async function exportWorkbook(XLSX: typeof import("xlsx")) {
     const studentsToExport = exportStudents();
     if (!studentsToExport.length) {
       setImportResult("Excel için öğrenci bulunamadı.");
@@ -3045,9 +3072,9 @@ thead{display:table-header-group}tr{break-inside:avoid}
           </button>
           {dataPanelOpen && (
             <div className="dataActions">
-              <button className="dataAction primary" type="button" onClick={exportCSV}>
+              <button className="dataAction primary" type="button" disabled={!XLSX && !workbookFailed} onClick={exportCSV}>
                 <span className="dataActionIcon">XLSX</span>
-                <span><strong>{selectedStudentIds.length ? "Seçilenleri Excel’e Aktar" : "Excel’e Aktar"}</strong><small>Filtrelenen listeyi düzenli çalışma kitabı olarak indir</small></span>
+                <span><strong>{!XLSX ? (workbookFailed ? "Excel yüklenemedi · Tekrar dene" : "Excel hazırlanıyor…") : selectedStudentIds.length ? "Seçilenleri Excel’e Aktar" : "Excel’e Aktar"}</strong><small>Filtrelenen listeyi düzenli çalışma kitabı olarak indir</small></span>
               </button>
               <button className="dataAction" type="button" onClick={exportPDF}>
                 <span className="dataActionIcon">PDF</span>
@@ -3090,14 +3117,14 @@ thead{display:table-header-group}tr{break-inside:avoid}
             }
             onChange={selectAllFiltered}
           />
-          <span>Tümünü seç ({filteredStudents.length})</span>
+          <span>Filtredeki tüm kayıtları seç ({filteredStudents.length})</span>
         </label>
 
         <div>
           <span role="status"><strong>{selectedStudentIds.length}</strong> öğrenci seçili</span>
           {filteredStudents.length > 0 && (
             <span className="selectionScope">
-              {" "}· {filteredStudents.length} görünür
+              {" "}· {filteredStudents.length} eşleşme
             </span>
           )}
         </div>
@@ -3123,11 +3150,11 @@ thead{display:table-header-group}tr{break-inside:avoid}
       {noteSuccess && <div role="status" aria-live="polite" style={{margin:"12px 0",padding:16,borderRadius:12,background:"#eaf8ef",color:"#166534",display:"flex",justifyContent:"space-between",gap:12}}><strong>{noteSuccess}</strong><button type="button" aria-label="Tamamlanma bildirimini kapat" onClick={()=>setNoteSuccess("")}>✕</button></div>}
 
       <div className="resultInfo">
-        <strong>{filteredStudents.length}</strong> öğrenci gösteriliyor
+        <strong>{listWindow.end} / {filteredStudents.length}</strong> öğrenci gösteriliyor
       </div>
 
       <section className="studentGrid">
-        {filteredStudents.map((student, index) => {
+        {listWindow.rows.map((student, index) => {
           const normalLessons = numberValue(student.package_lesson_count);
           const compensation = numberValue(student.compensation_lessons);
           const used = numberValue(student.used_lessons);
@@ -4834,6 +4861,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
       )}
 
       </section>
+      {listWindow.more}
 
       <style>{`
 .operationPage:has(#studentDesk) > .operationHeader{display:none!important}

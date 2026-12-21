@@ -1,3 +1,4 @@
+import SectionSearch from "./section-search";
 import { formatDisplayDateTime } from "@/lib/dates/display";
 import Link from "next/link";
 import { Fragment, cloneElement, createElement, isValidElement, type ReactNode } from "react";
@@ -74,6 +75,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   }
   return <main className="centralSettings"><div className="centralWrap">
     <header className="centralHeader"><div><p className="centralEyebrow">SPRINTOS · YÖNETİM</p><h1>Ayarlar Merkezi</h1><p>Kurum tercihlerini düzenleyin; ilgili modüller aynı ayarlarla çalışsın.</p></div><div className="centralHeaderActions"><Link href="/ayarlar/sistem-kontrolu"><Icons.shield width={18} height={18}/>Sistem Kontrolü</Link><Link href="/"><Icons.dashboard width={18} height={18}/>Yönetim Paneli</Link><Link href="/on-kayit" target="_blank" rel="noopener noreferrer" className="centralPreview"><span className="centralPreviewIcon"><Icons.note width={19} height={19}/></span><span className="centralPreviewCopy">Ön Kayıt Önizlemesi<small>Kursiyerin göreceği form</small></span><Icons.arrow width={18} height={18}/></Link></div></header>
+    <SectionSearch key={current.key} items={sections.map(({key,title,description})=>({key,title,description}))}/>
     <div className="centralBody"><details className="centralMobileSections" key={current.key}><summary><Icons.settings width={20} height={20}/><span><small>Ayar bölümü</small>{current.title}</span><Icons.arrow width={18} height={18}/></summary><nav aria-label="Mobil ayar bölümleri">{sections.map(section=>{const MobileIcon=Icons[section.icon];return <Link key={section.key} href={`/ayarlar?bolum=${section.key}`} aria-current={current.key===section.key?"page":undefined}><MobileIcon width={18} height={18}/>{section.title}</Link>;})}</nav></details><nav className="centralMenu" aria-label="Ayar bölümleri">{sections.map(section=>{const MenuIcon=Icons[section.icon];return <Link key={section.key} href={`/ayarlar?bolum=${section.key}`} aria-current={current.key===section.key?"page":undefined}><MenuIcon/><span>{section.title}</span></Link>;})}</nav><section className="centralContent"><div className="centralPanel"><header className="centralPanelHead"><span className="centralPanelIcon"><Icon width={24} height={24}/></span><div><h2>{current.title}</h2><p>{current.description}</p></div></header>{content}</div></section></div>
   </div></main>;
 }

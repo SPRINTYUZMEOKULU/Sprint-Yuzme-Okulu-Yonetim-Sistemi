@@ -19,6 +19,8 @@ type AccessResponse = {
 export default function UstGezinme() {
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [failed,setFailed] = useState(false);
+  const [attempt,setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState("");
   const [superUser, setSuperUser] = useState(false);
@@ -28,26 +30,34 @@ export default function UstGezinme() {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
+    const timer = window.setTimeout(()=>controller.abort(),12000);
     async function load() {
       try {
         const response = await fetch("/api/auth/access", {
-          cache: "no-store",
+          cache: "no-store", signal: controller.signal,
           credentials: "same-origin",
         });
         const data = (await response.json()) as AccessResponse;
-        if (cancelled || !response.ok || !data.ok) return;
+        if (cancelled) return;
+        if (!response.ok || !data.ok || !data.role) throw new Error("Menü alınamadı");
         setRole(String(data.role || ""));
         setSuperUser(Boolean(data.is_super_user));
         setModules(Array.isArray(data.allowed_modules) ? data.allowed_modules : []);
+      } catch {
+        if(!cancelled) setFailed(true);
       } finally {
+        window.clearTimeout(timer);
         if (!cancelled) setLoading(false);
       }
     }
     void load();
     return () => {
       cancelled = true;
+      controller.abort();
+      window.clearTimeout(timer);
     };
-  }, []);
+  }, [attempt]);
 
   const fullAccess = role === "owner" || superUser || modules.includes("*");
   const visibleItems = useMemo(
@@ -110,16 +120,18 @@ export default function UstGezinme() {
           <nav ref={menuRef} className="desktopLinks" aria-label="Ana menü">
             {loading ? (
               <span className="navLoading">Menü hazırlanıyor…</span>
+            ) : failed ? (
+              <button type="button" onClick={()=>{setFailed(false);setLoading(true);setAttempt(n=>n+1)}}>Menü yüklenemedi · Tekrar dene</button>
             ) : (
               visibleItems.map((item) => (
-                <Link key={item.href} href={item.href} className={active(item.href) ? "active" : ""}>{item.label}</Link>
+                <Link key={item.href} href={item.href} aria-current={active(item.href) ? "page" : undefined} className={active(item.href) ? "active" : ""}>{item.label}</Link>
               ))
             )}
           </nav>
 
           <button className="navStep" disabled={!edges.right} type="button" onClick={()=>shiftMenu(1)} aria-label="Sonraki menü bağlantıları"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
           <div className="navActions">
-            <button className="sprintAllNav" type="button" disabled={loading} onClick={()=>openMenu({role,full:fullAccess,modules})}>Tüm menü</button>
+            <button className="sprintAllNav" type="button" disabled={loading || failed} onClick={()=>openMenu({role,full:fullAccess,modules})}>Tüm menü</button>
 
             <button type="button" className="logout" onClick={logout} disabled={loggingOut}>
               <b>↪</b>
