@@ -1,4 +1,6 @@
 "use server";
+import { verifiedTransfer } from "@/lib/payments/verified-transfer";
+
 
 import { canCompletePaidForm } from "@/lib/payments/paid-form";
 import { createClient } from "@supabase/supabase-js";
@@ -18,10 +20,11 @@ function clean(v: FormDataEntryValue | null, max = 300) {
 
 export async function saveCustomerDocumentInfo(token: string, formData: FormData) {
   const supabase = admin();
-  const { data: request } = await supabase.from("payment_document_requests").select("id,expires_at,status,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id").eq("public_token", token).maybeSingle();
+  const { data: request } = await supabase.from("payment_document_requests").select("organization_id,student_id,enrollment_id,expected_amount,id,expires_at,status,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id").eq("public_token", token).maybeSingle();
   const paid = request && canCompletePaidForm(request);
   if (!request || !paid && publicDocumentState(request.status,request.expires_at)!== "form" && publicDocumentState(request.status,request.expires_at)!=="bank") return { ok: false, message: "Bu bağlantı geçersiz veya süresi dolmuş." };
 
+  if(paid && !(await verifiedTransfer(supabase,request))) return {ok:false,message:"Tahsilat kaydı doğrulanamadı. Lütfen SPRİNT ile iletişime geçin."};
   const recipientType = clean(formData.get("recipient_type"), 20);
   const recipientName = clean(formData.get("recipient_name"), 200);
   const taxIdentityNumber = clean(formData.get("tax_identity_number"), 20).replace(/\D/g, "");
