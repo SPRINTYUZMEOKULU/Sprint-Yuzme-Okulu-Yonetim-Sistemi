@@ -83,7 +83,8 @@ export async function loadPaymentCenter(organizationId: string) {
   const supabase = await createClient();
 
   // Tüm ekranlar aynı merkezi normal ders bakiyesini okur.
-  await supabase.rpc("sync_scheduled_used_lessons");
+  const sync = Promise.resolve(supabase.rpc("sync_scheduled_used_lessons"));
+  // Ders bilgilerine bağlı olmayan okumalar eşzamanlı başlayabilir.
 
   const [
     studentsResult,
@@ -98,12 +99,13 @@ export async function loadPaymentCenter(organizationId: string) {
     extraReceiptsResult,
     completionResult,
     context,
+    {error:lessonSyncError},
   ] = await Promise.all([
     readAll((start, end) => supabase.from("students").select("id,first_name,last_name,student_number,birth_date,status,phone,guardian_name,guardian_phone,preferred_group_id,branch_id,preferred_package_id")
       .eq("organization_id", organizationId).eq("is_deleted", false).in("status", ["active", "passive"])
       .order("first_name").order("id").range(start, end)),
-    readAll((start, end) => supabase.from("student_enrollments").select("*")
-      .eq("organization_id", organizationId).order("created_at", { ascending: false }).order("id").range(start, end)),
+    sync.then(()=>readAll((start, end) => supabase.from("student_enrollments").select("*")
+      .eq("organization_id", organizationId).order("created_at", { ascending: false }).order("id").range(start, end))),
     readAll((start, end) => supabase.from("student_payments").select("*")
       .eq("organization_id", organizationId).order("received_at", { ascending: false, nullsFirst: false }).order("id").range(start, end)),
 
@@ -137,7 +139,8 @@ export async function loadPaymentCenter(organizationId: string) {
       .from("registration_completion_checklists")
       .select("student_id,draft_data,payment_due_date,payment_due_date_manual,payment_note,updated_at")
       .eq("organization_id", organizationId),
-    loadLessonRightsContext(supabase, organizationId),
+    sync.then(()=>loadLessonRightsContext(supabase, organizationId)),
+    sync,
   ]);
 
   const loadError =
@@ -405,5 +408,5 @@ export async function loadPaymentCenter(organizationId: string) {
     };
   });
 
-  return { preparedStudents, validPayments };
+  return { preparedStudents, validPayments, lessonSyncFailed: Boolean(lessonSyncError) };
 }
