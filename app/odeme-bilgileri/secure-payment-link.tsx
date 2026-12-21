@@ -78,15 +78,15 @@ export default function SecurePaymentLink({ requestId, studentId, studentName, p
       const greeting = name ? `Sayın ${name},` : contact?.role === "guardian" ? "Değerli velimiz," : "Merhaba,";
       const subject = student && contact?.role !== "student" ? `*${student}* için hazırlanan ödeme formuna aşağıdaki bağlantıdan ulaşabilirsiniz.` : "Size özel ödeme formuna aşağıdaki bağlantıdan ulaşabilirsiniz.";
       const message = [
-        "*SPRİNT YÜZME KURSU*",
+        "*SPRİNT YÜZME OKULU*",
         greeting,
         data.paid ? "Ödemeniz alındı. Lütfen yalnızca belge bilgilerinizi tamamlayın." : subject,
-        data.paid ? "Tekrar ödeme yapmayınız." : "Belge bilgilerinizi tamamladığınızda VakıfBank IBAN ve QR ödeme bilgileri açılacaktır.",
+        data.paid ? "Tekrar ödeme yapmayınız." : "Önce belge bilgilerinizi tamamlayın. IBAN ve QR kodu ardından açılır. Havale yaptıysanız tekrar ödeme yapmayın.",
         data.url,
         "Sorularınız için · 0551 896 83 19",
       ].join("\n\n");
       setPrepared({ url: data.url, requestId: data.requestId, message, recipient: phone, expiresAt: data.expiresAt });
-      setStatus("");
+      setStatus(data.paid ? "Ödeme alındı. Bu bağlantı yalnızca belge bilgilerini ister." : "");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Bağlantı oluşturulamadı.");
     } finally {
@@ -146,7 +146,7 @@ export default function SecurePaymentLink({ requestId, studentId, studentName, p
     <div style={{ fontSize: 11, fontWeight: 900, color: "#0a5da8", letterSpacing: ".08em" }}>GÜVENLİ IBAN ÖDEME AKIŞI</div>
     <h3 style={{ margin: "6px 0 5px", color: "#0c3159" }}>Ödeme bağlantısı hazırla</h3>
     <p style={{ fontSize: 12, color: "#58758f", lineHeight: 1.6 }}>
-      {requestId ? "Mevcut talep paylaşılacak. Yeni ödeme oluşturulmaz." : "Alıcıyı seçin. Tutarı isteğe bağlı olarak girin."}
+      {requestId ? "Mevcut talep paylaşılacak. Yeni ödeme oluşturulmaz." : "Alıcıyı seçin. Sistemde eşleşmiş bir ödeme varsa yalnızca belge bilgileri istenir."}
     </p>
     <div style={{ display: "grid", gap: 10 }}>
       <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 800, color: "#173a59" }}>
