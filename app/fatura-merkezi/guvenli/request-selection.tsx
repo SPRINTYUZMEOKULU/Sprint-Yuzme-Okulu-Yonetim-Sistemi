@@ -24,7 +24,7 @@ export default function RequestSelection({rows, children}: {rows: Entry[]; child
         <button type="button" aria-expanded={review} onClick={() => setReview(!review)}>Seçilenlere bağlantı hazırla</button>
         <button type="button" onClick={() => {setSelected([]); setReview(false)}}>Seçimi kaldır</button>
       </div>
-      {review && <ul>{chosen.map(row => <li key={row.id}><Link href={"/odeme-bilgileri?studentId=" + encodeURIComponent(row.studentId!)} target="_blank" rel="noopener noreferrer">{row.name} · Ödeme bağlantısını hazırla ↗</Link></li>)}</ul>}
+      {review && <ul>{chosen.map(row => <li key={row.id}><Link href={"/odeme-bilgileri?studentId=" + encodeURIComponent(row.studentId!)+"&requestId="+encodeURIComponent(row.id)} target="_blank" rel="noopener noreferrer">{row.name} · Mevcut bağlantıyı aç ↗</Link></li>)}</ul>}
     </aside>}
   </>;
 }
