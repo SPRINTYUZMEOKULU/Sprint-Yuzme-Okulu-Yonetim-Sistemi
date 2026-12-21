@@ -41,3 +41,22 @@
 .vBank .reviewPool h2{color:white;font-size:clamp(22px,5vw,30px);margin:8px 0}
 .vBank .reviewPool + .summary{background:#eff6ff}
 .vBank .reviewPool + .summary :is(strong,span){color:#14345c}
+
+.doc-page .doc-card .payment-brand-header{min-height:0;padding:12px 20px!important;gap:12px}
+.doc-card .payment-brand-header .payment-brand-logo{width:72px;height:72px}
+.doc-card .pay-title{background:#102e55;color:white;font-size:22px;font-weight:800;padding:14px 20px}
+.doc-card .pay-steps,.doc-card .pay-received,.doc-card .pay-info{margin:16px 20px;line-height:1.45}
+.doc-card .pay-steps{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0;list-style:none;color:#45566b;font-size:14px;font-weight:700}
+.pay-steps li{display:grid;place-items:center;text-align:center;border-radius:12px;background:#edf1f5;padding:10px 4px}
+.doc-card .pay-steps [aria-current=step],.doc-card .doc-form button:not(.secondary-action),.doc-card .doc-form .type-grid label.selected{background:#00756d;color:#fff;border-color:#00756d}
+.doc-card .pay-received,.doc-card .pay-info{border-radius:14px;padding:14px 16px;background:#eaf4ff;color:#13375b;font-size:15px}
+.doc-card .pay-received{background:#def8ed;color:#09533b;display:grid;gap:6px}
+.pay-received b{font-size:22px}
+.doc-card .summary{margin:16px 20px;grid-template-columns:auto minmax(0,1fr);padding:14px}
+.doc-card .summary strong{text-align:right;overflow-wrap:anywhere}
+.doc-card .doc-form,.doc-card .doc-form label,.doc-card .doc-form input,.doc-card .doc-form textarea{min-width:0;box-sizing:border-box}
+.doc-form input:not([type=checkbox]):not([type=radio]),.doc-form textarea{font-size:16px;width:100%}
+.doc-form .pay-extra summary{cursor:pointer;font-size:14px;color:#194775;font-weight:700;padding:10px 0}
+.doc-form .pay-extra label{margin-top:10px}
+.doc-form .type-grid label:focus-within{outline:3px solid #ed9636;outline-offset:2px}
+.doc-form button{min-height:48px;white-space:normal}
