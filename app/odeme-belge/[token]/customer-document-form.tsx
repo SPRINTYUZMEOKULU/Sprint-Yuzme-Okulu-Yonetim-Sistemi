@@ -36,11 +36,11 @@ export default function CustomerDocumentForm({ token, paid = false, editing = fa
       <label>İlçe<input name="district" required maxLength={100} autoComplete="address-level2" placeholder="Örn. Muratpaşa" /></label>
     </div>
     <label>Açık Adres<textarea name="address" required rows={3} maxLength={500} autoComplete="street-address" placeholder="Mahalle, cadde/sokak, bina ve kapı numarası" /></label>
-    <label>Posta Kodu <span>(isteğe bağlı)</span><input name="postal_code" inputMode="numeric" maxLength={5} pattern="[0-9]{5}" autoComplete="postal-code" /></label>
+    <details className="pay-extra"><summary>İletişim ve posta kodu (isteğe bağlı)</summary><label>Posta Kodu <span>(isteğe bağlı)</span><input name="postal_code" inputMode="numeric" maxLength={5} pattern="[0-9]{5}" autoComplete="postal-code" /></label>
     <label>E-posta <span>(isteğe bağlı)</span><input name="email" type="email" autoComplete="email" /></label>
     <label>Telefon <span>(isteğe bağlı)</span><input name="phone" type="tel" autoComplete="tel" /></label>
-    <label className="consent"><input name="consent" type="checkbox" required /> Girdiğim bilgilerin ödeme belgesinin düzenlenmesinde kullanılmasını onaylıyorum.</label>
-    <button disabled={pending || done}>{pending ? "Kaydediliyor…" : done ? "Bilgiler Kaydedildi ✓" : paid ? "Belge bilgilerini kaydet" : "Bilgileri Kaydet ve Ödemeye Geç"}</button>
+    </details><label className="consent"><input name="consent" type="checkbox" required /> Girdiğim bilgilerin ödeme belgesinin düzenlenmesinde kullanılmasını onaylıyorum.</label>
+    <button disabled={pending || done}>{pending ? "Kaydediliyor…" : done ? "Bilgiler Kaydedildi ✓" : paid || editing ? "Belge bilgilerini kaydet" : "Kaydet ve banka bilgilerini gör"}</button>
     {editing && <button type="button" className="secondary-action" onClick={onCancel}>Vazgeç ve Ödeme Bilgilerine Dön</button>}
     {message && <p role={done?"status":"alert"} className={done ? "success" : "error"}>{message}</p>}
   </form>;
