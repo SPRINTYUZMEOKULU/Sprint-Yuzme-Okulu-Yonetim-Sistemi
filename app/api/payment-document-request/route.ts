@@ -32,15 +32,41 @@ export async function POST(request: Request) {
 
   if (body.requestId) {
     const {data:existing,error:lookupError}=await admin.from("payment_document_requests")
-      .select("id,public_token,status,expires_at,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id").eq("id",body.requestId)
+      .select("id,enrollment_id,public_token,status,expires_at,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id").eq("id",body.requestId)
       .eq("student_id",studentId).eq("organization_id",profile.organization_id).maybeSingle();
     if(lookupError || !existing || !(canCompletePaidForm(existing) ||
       (existing.status==="waiting_customer" && !existing.payment_id && existing.document_status==="not_created" && Date.parse(existing.expires_at)>Date.now())))
       return NextResponse.json({message:"Talep kapalı veya süresi dolmuş. Fatura Merkezi’ni yenileyin."},{status:409});
+    if(!existing.payment_id){
+      if(!existing.enrollment_id) return NextResponse.json({message:"Kayıt dönemini kontrol edin."},{status:409});
+      const check=await admin.from("student_payments").select("id").eq("organization_id",profile.organization_id)
+        .eq("student_id",studentId).eq("enrollment_id",existing.enrollment_id).eq("payment_status","received")
+        .is("cancelled_at",null).is("payment_installment_id",null).gt("amount",0).limit(1);
+      if(check.error || check.data.length) return NextResponse.json({message:"Yeni ödeme istemeden önce Fatura Merkezi’nden tahsilatı doğrulayın."},{status:409});
+    }
     return NextResponse.json({url:publicPaymentOrigin+"/odeme-belge/"+existing.public_token,requestId:existing.id,expiresAt:existing.expires_at,paid:canCompletePaidForm(existing)});
   }
-  const { data: enrollment } = await admin.from("student_enrollments").select("id").eq("student_id", studentId).eq("organization_id", profile.organization_id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: enrollment, error: enrollmentError } = await admin.from("student_enrollments").select("id").eq("student_id", studentId).eq("organization_id", profile.organization_id).order("created_at", { ascending: false }).limit(1).maybeSingle();
 
+  if (enrollmentError || !enrollment) return NextResponse.json({message:"Önce kursiyerin kayıt dönemini doğrulayın."},{status:409});
+  // A received transfer takes priority over creating another payment request.
+  const payments = await admin.from("student_payments").select("id,amount")
+    .eq("organization_id",profile.organization_id).eq("student_id",studentId)
+    .eq("enrollment_id",enrollment.id).eq("payment_status","received").is("cancelled_at",null)
+    .in("payment_method",["bank_transfer","eft"]).eq("currency","TRY").gt("amount",0).limit(2);
+  const review = () => NextResponse.json({message:"Bu dönemde tahsilat var. Tekrar ödeme istemeyin. Fatura Merkezi’nde kaydı kontrol edin."},{status:409});
+  if(payments.error) return NextResponse.json({message:"Tahsilat kontrol edilemedi."},{status:503});
+  if(payments.data.length){
+    const payment=payments.data[0];
+    if(payments.data.length!==1 || (expectedAmount!==null && Number(payment.amount)!==expectedAmount)) return review();
+    const result=await admin.from("payment_document_requests")
+      .select("id,public_token,status,expires_at,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id")
+      .eq("organization_id",profile.organization_id).eq("student_id",studentId).eq("enrollment_id",enrollment.id)
+      .eq("payment_id",payment.id).is("guardian_target",null).maybeSingle();
+    const paid=result.data;
+    if(result.error || !paid || !canCompletePaidForm(paid)) return review();
+    return NextResponse.json({url:publicPaymentOrigin+"/odeme-belge/"+paid.public_token,requestId:paid.id,expiresAt:paid.expires_at,paid:true});
+  }
   // Repeated clicks must not create multiple active requests for the same
   // student and amount. This is a convenience safeguard; the UI also blocks
   // overlapping clicks. Never reuse a completed or linked request.
@@ -51,6 +77,7 @@ export async function POST(request: Request) {
     .select("id,public_token,expires_at,expected_amount")
     .eq("organization_id", profile.organization_id)
     .eq("student_id", studentId)
+    .eq("enrollment_id", enrollment.id).is("guardian_target",null)
     .eq("status", "waiting_customer")
     .eq("document_status", "not_created")
     .is("payment_id", null)

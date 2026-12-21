@@ -255,6 +255,10 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   const missingPhoneCount = Math.max(0,recipients.length-sendableCount);
 
   function chooseTemplate(key:SprintMessageKey){
+    if (key==="bank_info" && selected.length===1 && activeStudents.length===1 && activeStudents[0].id===selected[0]) {
+      window.location.assign("/odeme-bilgileri?studentId="+encodeURIComponent(selected[0])+"&mode=secure");
+      return;
+    }
     const t=templates.find(x=>x.key===key); if(!t)return;
     setTemplateKey(key); setMessage(t.body); setTab("compose"); setQueue([]); setApiResult("");
   }
