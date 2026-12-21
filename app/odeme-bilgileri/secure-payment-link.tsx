@@ -31,8 +31,8 @@ function parseAmount(raw: string): number | null {
     ? Math.round(value * 100) / 100 : NaN;
 }
 
-export default function SecurePaymentLink({ studentId, studentName, phoneCandidates = [] }: {
-  studentId: string; studentName?: string; phoneCandidates?: PhoneCandidate[];
+export default function SecurePaymentLink({ requestId, studentId, studentName, phoneCandidates = [] }: {
+  requestId?: string; studentId: string; studentName?: string; phoneCandidates?: PhoneCandidate[];
 }) {
   const phones = useMemo(() => {
     const seen = new Set<string>();
@@ -66,7 +66,7 @@ export default function SecurePaymentLink({ studentId, studentName, phoneCandida
       const response = await fetch("/api/payment-document-request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId, expectedAmount: parsedAmount }),
+        body: JSON.stringify({ studentId, requestId, expectedAmount: parsedAmount }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || typeof data?.url !== "string" || !data.url.startsWith("https://") || typeof data?.requestId !== "string")
@@ -80,8 +80,8 @@ export default function SecurePaymentLink({ studentId, studentName, phoneCandida
       const message = [
         "*SPRİNT YÜZME KURSU*",
         greeting,
-        subject,
-        "Belge bilgilerinizi tamamladığınızda VakıfBank IBAN ve QR ödeme bilgileri açılacaktır.",
+        data.paid ? "Ödemeniz alındı. Lütfen yalnızca belge bilgilerinizi tamamlayın." : subject,
+        data.paid ? "Tekrar ödeme yapmayınız." : "Belge bilgilerinizi tamamladığınızda VakıfBank IBAN ve QR ödeme bilgileri açılacaktır.",
         data.url,
         "Sorularınız için · 0551 896 83 19",
       ].join("\n\n");
@@ -142,11 +142,11 @@ export default function SecurePaymentLink({ studentId, studentName, phoneCandida
     ? `https://wa.me/${prepared.recipient}?text=${encodeURIComponent(prepared.message)}`
     : "";
 
-  return <section style={{ marginTop: 16, padding: 18, border: "1px solid #b9d8ef", borderRadius: 16, background: "#f4faff" }}>
+  return <section id="secure-payment" style={{ marginTop: 16, padding: 18, border: "1px solid #b9d8ef", borderRadius: 16, background: "#f4faff" }}>
     <div style={{ fontSize: 11, fontWeight: 900, color: "#0a5da8", letterSpacing: ".08em" }}>GÜVENLİ IBAN ÖDEME AKIŞI</div>
     <h3 style={{ margin: "6px 0 5px", color: "#0c3159" }}>Ödeme bağlantısı hazırla</h3>
     <p style={{ fontSize: 12, color: "#58758f", lineHeight: 1.6 }}>
-      Alıcıyı seçin. Belirli bir tutar paylaşacaksanız aşağıya girin.
+      {requestId ? "Mevcut talep paylaşılacak. Yeni ödeme oluşturulmaz." : "Alıcıyı seçin. Tutarı isteğe bağlı olarak girin."}
     </p>
     <div style={{ display: "grid", gap: 10 }}>
       <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 800, color: "#173a59" }}>
@@ -156,11 +156,11 @@ export default function SecurePaymentLink({ studentId, studentName, phoneCandida
         </select> : <span style={{ color: "#a53b35" }}>Kayıtlı geçerli telefon yok. Bağlantıyı oluşturup manuel kopyalayabilirsiniz.</span>}
       </label>
       <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 800, color: "#173a59" }}>
-        Ödenecek tutar (isteğe bağlı)
-        <input value={amount} disabled={busy || confirming} onChange={e => { setManualCopy(""); setStatus(""); setAmount(e.target.value); setPrepared(null); setConfirmed(false); }} inputMode="decimal" placeholder="Örn. 4.000,00" style={{ padding: 12, borderRadius: 11, border: "1px solid #cbdbe8" }} />
+        {requestId ? "Tutar mevcut talepten alınır" : "Ödenecek tutar (isteğe bağlı)"}
+        <input value={amount} disabled={!!requestId || busy || confirming} onChange={e => { setManualCopy(""); setStatus(""); setAmount(e.target.value); setPrepared(null); setConfirmed(false); }} inputMode="decimal" placeholder="Örn. 4.000,00" style={{ padding: 12, borderRadius: 11, border: "1px solid #cbdbe8" }} />
       </label>
       <button type="button" onClick={prepare} disabled={busy || confirming} style={{ minHeight: 48, padding: 14, border: 0, borderRadius: 12, background: "#0a5da8", color: "#fff", fontWeight: 900, cursor: busy ? "wait" : "pointer" }}>
-        {busy ? "Bağlantı hazırlanıyor…" : "Güvenli Ödeme Bağlantısı Oluştur"}
+        {busy ? "Bağlantı hazırlanıyor…" : requestId ? "Mevcut bağlantıyı hazırla" : "Güvenli Ödeme Bağlantısı Oluştur"}
       </button>
     </div>
     {status ? <p role="status" aria-live="polite" style={{ marginTop: 12, fontSize: 12, fontWeight: 700, color: "#244e74" }}>{status}</p> : null}

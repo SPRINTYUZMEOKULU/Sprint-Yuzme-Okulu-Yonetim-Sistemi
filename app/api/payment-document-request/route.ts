@@ -1,3 +1,4 @@
+import { canCompletePaidForm } from "@/lib/payments/paid-form";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
@@ -29,6 +30,15 @@ export async function POST(request: Request) {
   const { data: student } = await admin.from("students").select("id").eq("id", studentId).eq("organization_id", profile.organization_id).maybeSingle();
   if (!student) return NextResponse.json({ message: "Kursiyer bulunamadı." }, { status: 404 });
 
+  if (body.requestId) {
+    const {data:existing,error:lookupError}=await admin.from("payment_document_requests")
+      .select("id,public_token,status,expires_at,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id").eq("id",body.requestId)
+      .eq("student_id",studentId).eq("organization_id",profile.organization_id).maybeSingle();
+    if(lookupError || !existing || !(canCompletePaidForm(existing) ||
+      (existing.status==="waiting_customer" && !existing.payment_id && existing.document_status==="not_created" && Date.parse(existing.expires_at)>Date.now())))
+      return NextResponse.json({message:"Talep kapalı veya süresi dolmuş. Fatura Merkezi’ni yenileyin."},{status:409});
+    return NextResponse.json({url:publicPaymentOrigin+"/odeme-belge/"+existing.public_token,requestId:existing.id,expiresAt:existing.expires_at,paid:canCompletePaidForm(existing)});
+  }
   const { data: enrollment } = await admin.from("student_enrollments").select("id").eq("student_id", studentId).eq("organization_id", profile.organization_id).order("created_at", { ascending: false }).limit(1).maybeSingle();
 
   // Repeated clicks must not create multiple active requests for the same

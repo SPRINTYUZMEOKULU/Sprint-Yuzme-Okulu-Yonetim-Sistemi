@@ -1,11 +1,22 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveCustomerDocumentInfo } from "./actions";
+import { markFormOpened, saveCustomerDocumentInfo } from "./actions";
 
-export default function CustomerDocumentForm({ token, editing = false, onCancel }: { token: string; editing?: boolean; onCancel?: () => void }) {
+export default function CustomerDocumentForm({ token, paid = false, editing = false, onCancel }: { token: string; paid?: boolean; editing?: boolean; onCancel?: () => void }) {
   const router = useRouter();
+  useEffect(()=>{
+    if(editing) return;
+    const opened=()=>{
+      if(document.visibilityState!=="visible") return;
+      document.removeEventListener("visibilitychange",opened);
+      void markFormOpened(token).catch(()=>{});
+    };
+    document.addEventListener("visibilitychange",opened);
+    opened();
+    return ()=>document.removeEventListener("visibilitychange",opened);
+  },[token,editing]);
   const [type, setType] = useState("individual");
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
@@ -29,7 +40,7 @@ export default function CustomerDocumentForm({ token, editing = false, onCancel 
     <label>E-posta <span>(isteğe bağlı)</span><input name="email" type="email" autoComplete="email" /></label>
     <label>Telefon <span>(isteğe bağlı)</span><input name="phone" type="tel" autoComplete="tel" /></label>
     <label className="consent"><input name="consent" type="checkbox" required /> Girdiğim bilgilerin ödeme belgesinin düzenlenmesinde kullanılmasını onaylıyorum.</label>
-    <button disabled={pending || done}>{pending ? "Kaydediliyor…" : done ? "Bilgiler Kaydedildi ✓" : "Bilgileri Kaydet ve Ödemeye Geç"}</button>
+    <button disabled={pending || done}>{pending ? "Kaydediliyor…" : done ? "Bilgiler Kaydedildi ✓" : paid ? "Belge bilgilerini kaydet" : "Bilgileri Kaydet ve Ödemeye Geç"}</button>
     {editing && <button type="button" className="secondary-action" onClick={onCancel}>Vazgeç ve Ödeme Bilgilerine Dön</button>}
     {message && <p role={done?"status":"alert"} className={done ? "success" : "error"}>{message}</p>}
   </form>;
