@@ -16,7 +16,7 @@ export async function paymentForms(archive = false) {
   const branchNames = new Map(branches.data.map(branch => [branch.id, String(branch.name)] as const));
   async function batch(offset: number) {
     let query = db.from("payment_document_requests")
-      .select("id,status,document_number,document_status,payment_id,form_opened_at,expires_at,created_at,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
+      .select("id,expected_amount,payment_method,status,document_number,document_status,payment_id,form_opened_at,expires_at,created_at,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
       .eq("organization_id", profile.organization_id!).neq("status","cancelled");
     if(archive && !period.data) return [];
     if(period.data) query=archive ? query.lt("created_at",period.data.visible_from) : query.gte("created_at",period.data.visible_from);
@@ -37,6 +37,60 @@ export function matchesForm(complete:boolean, filter:string) {
 }
 
 export function matchesContact(row: {name: string; guardian: string; branchId: string}, query: string, branch: string) {
-  const search = query.trim().toLocaleLowerCase("tr-TR");
-  return (!branch || row.branchId === branch) && [row.name, row.guardian].some(name => name.toLocaleLowerCase("tr-TR").includes(search));
+  const normalize=(s:string)=>s.trim().toLocaleLowerCase("tr-TR").replace(/ı/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ");
+  const search = normalize(query);
+  return (!branch || row.branchId === branch) && [row.name, row.guardian].some(name => normalize(name).includes(search));
+}
+
+export type Gap = {id:string; student:string; name:string; guardian:string; branchId:string; branch:string; date:string; amount:number|null; method:string; hasForm:boolean; iban:boolean};
+export async function paymentGaps(rows:Awaited<ReturnType<typeof paymentForms>>):Promise<Gap[]> {
+  const profile=await requireProfile(["owner","admin","accounting"]);
+  const org=profile.organization_id;
+  if(!org) throw new Error("Kurum bulunamadı");
+  const db=documentAdmin();
+  const [period,branches]=await Promise.all([
+    db.from("secure_payment_periods").select("visible_from").eq("organization_id",org).maybeSingle(),
+    db.from("branches").select("id,name").eq("organization_id",org)
+  ]);
+  if(period.error || branches.error) throw new Error("Dönem veya şubeler yüklenemedi.");
+  const from=period.data?.visible_from || "1970-01-01T00:00:00Z";
+  const names=new Map<string,string>(branches.data.map(b=>[b.id,String(b.name)] as [string,string]));
+  const gaps:Gap[]=[];
+  const known=new Set(rows.map(r=>r.student_id));
+  const paid=new Set<string>();
+  const messages=new Map<string,Gap>();
+  function contact(row:any) {
+    const s=Array.isArray(row.students)?row.students[0]:row.students;
+    return {student:String(row.student_id),name:[s?.first_name,s?.last_name].filter(Boolean).join(" "),guardian:String(s?.guardian_name||""),branchId:String(s?.branch_id||""),branch:names.get(s?.branch_id)||""};
+  }
+  for(let start=0;;start+=300){
+    const result=await db.from("message_logs").select("id,student_id,prepared_at,students(first_name,last_name,guardian_name,branch_id)")
+      .eq("organization_id",org).eq("template_key","bank_info").eq("status","sent").not("student_id","is",null)
+      .gte("prepared_at",from).order("prepared_at",{ascending:false}).order("id").range(start,start+299);
+    if(result.error) throw new Error("IBAN geçmişi yüklenemedi.");
+    for(const m of result.data)if(m.student_id && !messages.has(m.student_id))
+      messages.set(m.student_id,{...contact(m),id:m.id,date:m.prepared_at,amount:null,method:"iban",hasForm:false,iban:true});
+    if(result.data.length<300)break;
+  }
+  for(let start=0;;start+=300){
+    const result=await db.from("student_payments").select("id,student_id,amount,received_at,payment_method,students(first_name,last_name,guardian_name,branch_id)")
+      .eq("organization_id",org).in("payment_method",["bank_transfer","eft"]).eq("payment_status","received").is("cancelled_at",null)
+      .eq("currency","TRY").gt("amount",0).gte("received_at",from).order("received_at",{ascending:false}).order("id").range(start,start+299);
+    if(result.error) throw new Error("Tahsilatlar yüklenemedi.");
+    if(!result.data.length)break;
+    const ids=result.data.map(p=>p.id);
+    const [links,manual]=await Promise.all([
+      db.from("payment_document_requests").select("payment_id").eq("organization_id",org).in("payment_id",ids),
+      db.from("manual_esmm_reconciliation").select("payment_id").eq("organization_id",org).in("payment_id",ids)
+    ]);
+    if(links.error || manual.error)throw new Error("Eşleşmeler doğrulanamadı.");
+    const linked=new Set([...links.data,...manual.data].map(x=>x.payment_id));
+    for(const p of result.data){
+      paid.add(p.student_id);
+      if(!linked.has(p.id))gaps.push({...contact(p),id:p.id,date:p.received_at,amount:Number(p.amount),method:p.payment_method,hasForm:known.has(p.student_id),iban:messages.has(p.student_id)});
+    }
+    if(result.data.length<300)break;
+  }
+  for(const [id,m] of messages)if(!paid.has(id)&&!known.has(id))gaps.push(m);
+  return gaps;
 }
