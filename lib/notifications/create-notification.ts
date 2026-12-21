@@ -266,6 +266,11 @@ async function resolveRecipients(input: CreateNotificationInput): Promise<Recipi
   });
 }
 
+function remainingSeconds(deadline?: number) {
+  if (deadline == null) return undefined;
+  return Math.max(0, Math.floor((deadline - Date.now()) / 1000));
+}
+
 function buildPushPayload(input: {
   title: string;
   body: string;
@@ -307,6 +312,7 @@ type NotificationPushTarget = {
   severity: string;
   targetPath: string | null;
   urgency?: "high";
+  deliveryDeadline?: number;
   foregroundCard?: boolean;
 };
 
@@ -333,10 +339,13 @@ async function sendPushToProfile(params: NotificationPushTarget) {
 
   for (const subscription of subscriptions) {
     try {
+      const ttl = remainingSeconds(params.deliveryDeadline);
+      if (ttl === 0) break;
       await webpush.sendNotification(
         { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth_key } },
         payload,
-        params.urgency ? { urgency: params.urgency, timeout: 5000 } : { timeout: 6000 }
+        { ...(params.urgency ? { urgency: params.urgency, timeout: 5000 } : { timeout: 6000 }),
+          ...(ttl == null ? {} : { TTL: ttl }) }
       );
       sent += 1;
     } catch (error: unknown) {
@@ -505,16 +514,33 @@ export async function createNotification(input: CreateNotificationInput): Promis
   }
 
   // The inbox write above stays synchronous. Only device delivery can be deferred.
+  const deadline = Date.now() + 120_000;
   const deliverDevices=async ():Promise<CreateNotificationResult>=>{
   let totalPushSent = 0;
   let totalPushFailed = 0;
+  // Expire routine task reminders in transit, preserving urgent and informational pushes.
+  const timeSensitive = severity !== "critical" && priority !== "critical" &&
+    ["attendance_missing","payment_due","renewal_decision_required","registration_completion_required","new_pre_registration","student_status_requested"].includes(notificationType);
+  const pending = new Set<string>();
+  if (timeSensitive) {
+    const {data,error} = await admin.from("system_notifications").select("id")
+      .eq("organization_id",input.organizationId).in("id",pushTargets.map(row=>row.id)).eq("is_read",false);
+    if (error || !data) return {
+      ok:true,notificationIds:notifications.map(row=>row.id),recipientCount:routes.length,
+      push:{requested:true,sent:0,failed:pushTargets.length},
+      message:"Bildirim kaydedildi. Açık görevler doğrulanamadığı için cihazlara gönderilmedi."
+    };
+    for (const row of data) pending.add(row.id);
+  }
   for (const notification of pushTargets) {
+    if (timeSensitive && (!pending.has(notification.id) || Date.now()>=deadline)) continue;
     const profileId = notification.recipient_profile_id;
     if (!profileId) continue;
     const result = await sendPushToProfile({
       organizationId: input.organizationId,
       profileId,
       notificationId: notification.id,
+      ...(timeSensitive ? {deliveryDeadline: deadline} : {}),
       title: input.title.trim(),
       body: input.pushPreview?.trim() || (["payment_due", "payment_received", "renewal_decision_required", "student_registration_renewed", "shared_notification_task_completed"].includes(input.eventKey || "")
         ? "Ayrıntıları SprintOS’ta görüntüleyin."
