@@ -496,3 +496,9 @@
 .dashboardContent .proStats .proStat > div:last-child {min-width:0;overflow-wrap:anywhere;}
 .dashboardContent .proStats .proStat :is(span,small) {white-space:normal;}
 .dashboardContent .proStats .proStat:focus-visible {outline:3px solid #108bc3;outline-offset:3px;}
+/* Keep the decorative arc inside each card's measured bounds. */
+.dashboardContent .proStats .proStat::after {
+  right:0;bottom:0;width:70px;height:60px;
+  background:radial-gradient(circle 46px at 46px 46px,currentColor 98%,transparent 100%);
+  border-radius:0;pointer-events:none;
+}
