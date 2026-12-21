@@ -27,7 +27,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
   const visible = scoped.filter(row => matchesForm(row.complete,filter));
   return <main className="sprint-forms">
     <header><img src="/sprint-logo.png" alt="Sprint Yüzme Okulu"/><h1>Fatura Merkezi</h1></header>
-    <nav aria-label="Fatura Merkezi bölümleri"><Link aria-current="page" href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/banka">Tahsilat Eşleştirme</Link><Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Makbuzlar</Link></nav>
+    <nav aria-label="Fatura Merkezi bölümleri" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,135px),1fr))",textAlign:"center"}}><Link aria-current="page" href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/banka">Tahsilat Eşleştirme</Link><Link href="/fatura-merkezi?tab=created">Kesilen belgeler</Link><Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Makbuzlar</Link></nav>
     <Link href={"?"+new URLSearchParams({arsiv:archive?"0":"1",q,sube,durum:filter})}>{archive?"Güncel döneme dön":"Geçmiş talepleri göster"}</Link>
     <div className="form-counts">{[["","Tümü",scoped.length+matching.length],["eksik","Form bekliyor",scoped.length+matching.length-complete],["tam","Form tamam",complete]].map(([value,label,count])=><Link key={value} aria-current={filter===value?"page":undefined} href={"?"+params(String(value))}>{label}<strong>{count}</strong></Link>)}</div>
     <form className="form-search" action="/fatura-merkezi/guvenli">
