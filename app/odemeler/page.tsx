@@ -51,7 +51,7 @@ export default async function PaymentsPage({
     loadPaymentCenter(organizationId).catch(() => null),
     loadEditedMessageBodies(profile.is_active ? settingsAdmin() : await createClient(), organizationId, ["payment", "renewal"]),
   ]);
-  if (!result) return <main className="operationPage"><h1>Ödeme Merkezi</h1><p role="alert">Ödeme Merkezi yüklenemedi.</p></main>;
+  if (!result) return <main className="operationPage"><h1>Ödeme Merkezi</h1><p role="alert">Ödeme Merkezi yüklenemedi. <a href="/odemeler">Tekrar dene</a></p></main>;
   const { preparedStudents, validPayments } = result;
 
   const week = istanbulWeek();
@@ -75,6 +75,9 @@ export default async function PaymentsPage({
       </header>
 
       <FinanceQuickNav />
+      {result.lessonSyncFailed && <section className="operationCard" role="alert">
+        Ders bakiyeleri güncellenemedi. Ders sayılarını kullanmadan önce <a href="/odemeler">ödemeleri yeniden yükleyin</a>.
+      </section>}
 
       {receivedView ? <section className="operationCard">
         <h2>Bu hafta gelen ödemeler</h2>
