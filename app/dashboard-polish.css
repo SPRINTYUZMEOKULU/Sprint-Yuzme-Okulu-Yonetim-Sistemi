@@ -487,3 +487,12 @@
   .sprintHomeTopbar + .dashboardContent{padding-top:8px}
   .sprintHomeQuickHead{align-items:center;gap:8px}
 }
+
+.dashboardContent .proStats .proStat {
+  min-width:0;
+  box-sizing:border-box;
+  overflow:clip;
+}
+.dashboardContent .proStats .proStat > div:last-child {min-width:0;overflow-wrap:anywhere;}
+.dashboardContent .proStats .proStat :is(span,small) {white-space:normal;}
+.dashboardContent .proStats .proStat:focus-visible {outline:3px solid #108bc3;outline-offset:3px;}
