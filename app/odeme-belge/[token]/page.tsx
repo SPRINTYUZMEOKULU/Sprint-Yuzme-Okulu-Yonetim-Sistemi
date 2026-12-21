@@ -5,7 +5,7 @@ import CopyIban, { CopyAccountOwner } from "./copy-iban";
 import CustomerDocumentForm from "./customer-document-form";
 import { DocumentDetailsToggle } from "./document-details-toggle";
 import "./style.css";
-import { publicDocumentState } from "@/lib/payments/document-state";
+import { hasDocumentDetails, publicDocumentState } from "@/lib/payments/document-state";
 
 export const metadata = {
   title: { absolute: "SPRİNT Yüzme Kursu · Güvenli Ödeme" },
@@ -43,7 +43,7 @@ export default async function PaymentDocumentPage({ params, searchParams }: {
   const [{ token }, { kaynak }] = await Promise.all([params, searchParams]);
   const backLink = <PaymentBackLink fromGuardianPortal={kaynak === "veli"} />;
   const supabase = admin();
-  const { data: req, error: requestError } = await supabase.from("payment_document_requests").select("student_id,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id,expected_amount,status,expires_at,recipient_type,recipient_name,tax_identity_number,tax_office,address,city,district,postal_code,email,phone").eq("public_token", token).maybeSingle();
+  const { data: req, error: requestError } = await supabase.from("payment_document_requests").select("organization_id,enrollment_id,student_id,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id,expected_amount,status,expires_at,recipient_type,recipient_name,tax_identity_number,tax_office,address,city,district,postal_code,email,phone").eq("public_token", token).maybeSingle();
   if (requestError) {
     return <main className={kaynak==="veli"?"doc-page vBank":"doc-page"}><section className="doc-card">
       {backLink}
@@ -54,8 +54,15 @@ export default async function PaymentDocumentPage({ params, searchParams }: {
     </section></main>;
   }
   if (!req) notFound();
-  const state = publicDocumentState(req.status, req.expires_at);
+  const phase = publicDocumentState(req.status, req.expires_at);
+  let state = phase === "bank" && (req.payment_id || !hasDocumentDetails(req) || !req.city?.trim() || !req.district?.trim()) ? "review" : phase;
   if (["cancelled", "expired"].includes(state)) return <main className={kaynak==="veli"?"doc-page vBank":"doc-page"}><section className="doc-card">{backLink}<h1>İşlem başlatılamadı</h1><p>Bu bağlantı iptal edilmiş veya süresi dolmuş. Sprint Yüzme Okulu ile iletişime geçiniz.</p></section></main>;
+  if (state==="bank" && req.enrollment_id) {
+    const prior=await supabase.from("student_payments").select("id").eq("organization_id",req.organization_id)
+      .eq("student_id",req.student_id).eq("enrollment_id",req.enrollment_id).eq("payment_status","received")
+      .is("cancelled_at",null).is("payment_installment_id",null).gt("amount",0).limit(1);
+    if(prior.error || prior.data.length) state="review";
+  }
   const { data: student } = await supabase.from("students").select("first_name,last_name").eq("id", req.student_id).maybeSingle();
 
 
