@@ -331,7 +331,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     {
       label: "Aktif Öğrenci",
       value: activeStudents,
-      note: "Tüm şubeler",
+      note: "Derse başlayanlar",
       icon: "child",
       tone: "blue",
       href: "/ogrenciler?durum=active",
