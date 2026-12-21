@@ -60,3 +60,8 @@
 .doc-form .pay-extra label{margin-top:10px}
 .doc-form .type-grid label:focus-within{outline:3px solid #ed9636;outline-offset:2px}
 .doc-form button{min-height:48px;white-space:normal}
+
+.doc-page .doc-card .pay-title{display:flex;align-items:center;gap:14px;margin:12px 16px 18px;padding:12px 16px;border-radius:19px;border-left:5px solid #ff8a27;background:linear-gradient(108deg,#09214d,#115491);font-size:21px;letter-spacing:-.4px}
+.pay-title img{background:white;object-fit:contain;border-radius:12px;flex:none}
+.doc-card .pay-received span:first-of-type{font-size:14px;font-weight:700}
+@media(max-width:360px){.doc-page .doc-card .pay-title{font-size:18px;padding:10px;gap:10px}.doc-card .pay-steps{font-size:12px}}
