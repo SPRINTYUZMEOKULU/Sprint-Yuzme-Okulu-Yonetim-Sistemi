@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import EnrollmentStartControl from "./enrollment-start-control";
-import * as XLSX from "xlsx";
+
 
 import {
   bulkTransferStudents,
@@ -988,6 +988,19 @@ export default function StudentsClient({
   const [ageGroup, setAgeGroup] = useState("all");
   const [sort, setSort] = useState<SortType>("name_asc");
   const [dataPanelOpen, setDataPanelOpen] = useState(false);
+  const [XLSX, setWorkbook] = useState<typeof import("xlsx") | null>(null);
+  const [workbookFailed, setWorkbookFailed] = useState(false);
+  const [workbookAttempt, setWorkbookAttempt] = useState(0);
+  // Paylaşma işlemini iOS'ta doğrudan düğme dokunuşuyla başlatmak için önceden hazırla.
+  useEffect(() => {
+    if (!dataPanelOpen || XLSX) return;
+    let active = true;
+    setWorkbookFailed(false);
+    void import("xlsx").then(module => {
+      if (active) setWorkbook(module);
+    }).catch(() => { if (active) setWorkbookFailed(true); });
+    return () => { active = false; };
+  }, [dataPanelOpen, XLSX, workbookAttempt]);
 
   const [dayFilter, setDayFilter] = useState("all");
   const [timeFilter, setTimeFilter] = useState("all");
@@ -2460,6 +2473,18 @@ function closeLessonAction() {
   }
 
   async function exportCSV() {
+    if (!XLSX) {
+      if (workbookFailed) setWorkbookAttempt(n=>n+1);
+      return;
+    }
+    try {
+      await exportWorkbook(XLSX);
+    } catch {
+      setImportResult("Excel dosyası hazırlanamadı. Lütfen tekrar deneyin.");
+    }
+  }
+
+  async function exportWorkbook(XLSX: typeof import("xlsx")) {
     const studentsToExport = exportStudents();
     if (!studentsToExport.length) {
       setImportResult("Excel için öğrenci bulunamadı.");
@@ -3047,9 +3072,9 @@ thead{display:table-header-group}tr{break-inside:avoid}
           </button>
           {dataPanelOpen && (
             <div className="dataActions">
-              <button className="dataAction primary" type="button" onClick={exportCSV}>
+              <button className="dataAction primary" type="button" disabled={!XLSX && !workbookFailed} onClick={exportCSV}>
                 <span className="dataActionIcon">XLSX</span>
-                <span><strong>{selectedStudentIds.length ? "Seçilenleri Excel’e Aktar" : "Excel’e Aktar"}</strong><small>Filtrelenen listeyi düzenli çalışma kitabı olarak indir</small></span>
+                <span><strong>{!XLSX ? (workbookFailed ? "Excel yüklenemedi · Tekrar dene" : "Excel hazırlanıyor…") : selectedStudentIds.length ? "Seçilenleri Excel’e Aktar" : "Excel’e Aktar"}</strong><small>Filtrelenen listeyi düzenli çalışma kitabı olarak indir</small></span>
               </button>
               <button className="dataAction" type="button" onClick={exportPDF}>
                 <span className="dataActionIcon">PDF</span>
