@@ -38,7 +38,7 @@ export default async function PersonelPuantajPage({ searchParams }: { searchPara
     directoryError = Boolean(result.error);
     const selected = directory.find((person) => person.id === personel);
     if (selected?.auth_user_id) {
-      const linked=await db.from("profiles").select("role").eq("organization_id",profile.organization_id).eq("id",selected.auth_user_id).maybeSingle();
+      const linked=await db.from("profiles").select("role").eq("is_active",true).eq("organization_id",profile.organization_id).eq("id",selected.auth_user_id).maybeSingle();
       if(linked.error || !linked.data || !inTeam(selected.title,linked.data.role)) return <main><p>Bu hesap için ekip önizlemesi kullanılamıyor.</p><Link href="/personel-puantaj">Antrenörlere dön</Link></main>;
     }
     if (selected) return <CoachHome key={`${selected.id}:${initialDate || ""}:${initialSection || ""}`} profile={profile} initialDate={initialDate} initialSection={initialSection} preview={{

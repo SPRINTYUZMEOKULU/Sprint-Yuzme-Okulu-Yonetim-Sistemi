@@ -35,7 +35,7 @@ export default async function PermissionsSettingsContent({ embedded = false, ini
 
   const [profilesResult, staffResult, branchesResult, permissionDefinitionsResult, staffBranchesResult, staffPermissionsResult, auditLogsResult] = await Promise.all([
     admin.from("profiles").select("id, full_name, email, phone, role, is_active, last_sign_in_at").eq("organization_id", organizationId).order("full_name"),
-    admin.from("staff").select("id, auth_user_id, login_enabled, is_super_user, must_change_password, all_branches").eq("organization_id", organizationId),
+    admin.from("staff").select("id, auth_user_id, account_archived_at, login_enabled, is_super_user, must_change_password, all_branches").eq("organization_id", organizationId),
     admin.from("branches").select("id, name, short_name").eq("organization_id", organizationId).eq("is_active", true).order("name"),
     admin.from("permission_definitions").select("permission_key, module_key, label, description, sort_order").eq("is_active", true).order("sort_order"),
     admin.from("staff_branches").select("staff_id, branch_id").eq("organization_id", organizationId),
@@ -59,7 +59,7 @@ export default async function PermissionsSettingsContent({ embedded = false, ini
             <p style={{ margin: "7px 0 0", color: "#64748b", fontSize: 13 }}>Personel ve portal hesaplarını, şube erişimlerini ve güvenliği tek merkezden yönetin.</p>
           </div>
         </header>
-        <YetkiPaneliClient key={initialProfileId} initialProfileId={initialProfileId} profiles={profiles} staffRows={staffResult.data ?? []} branches={branchesResult.data ?? []} permissionDefinitions={permissionDefinitionsResult.data ?? []} staffBranches={staffBranchesResult.data ?? []} staffPermissions={staffPermissionsResult.data ?? []} auditLogs={auditLogsResult.data ?? []} />
+        <YetkiPaneliClient viewerId={currentProfile.id} owner={currentProfile.role==="owner"} key={initialProfileId} initialProfileId={initialProfileId} profiles={profiles} staffRows={staffResult.data ?? []} branches={branchesResult.data ?? []} permissionDefinitions={permissionDefinitionsResult.data ?? []} staffBranches={staffBranchesResult.data ?? []} staffPermissions={staffPermissionsResult.data ?? []} auditLogs={auditLogsResult.data ?? []} />
         <PasswordWhatsAppBridge profiles={profiles.map((profile) => ({ id: profile.id, full_name: profile.full_name, phone: profile.phone }))} />
       </div>
     </main>

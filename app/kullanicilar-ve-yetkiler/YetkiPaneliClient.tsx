@@ -5,6 +5,7 @@ import { Fragment, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import PasswordField from "./password-field";
 import {
+  archiveAccountAction,
   changeStaffPasswordAction,
   createStaffAction,
   setAccountingPermissionsAction,
@@ -33,6 +34,7 @@ type Profile = {
 type Staff = {
   id: string;
   auth_user_id: string | null;
+  account_archived_at?: string|null;
   login_enabled: boolean;
   is_super_user: boolean;
   must_change_password: boolean;
@@ -205,7 +207,7 @@ function Toast({
   );
 }
 
-export default function YetkiPaneliClient({
+export default function YetkiPaneliClient({viewerId,owner,
   profiles,
   initialProfileId,
   staffRows,
@@ -214,9 +216,10 @@ export default function YetkiPaneliClient({
   staffBranches,
   staffPermissions,
   auditLogs,
-}: YetkiPaneliClientProps & { initialProfileId?: string }) {
+}: YetkiPaneliClientProps & {viewerId:string;owner:boolean; initialProfileId?: string }) {
   const router = useRouter();
-  const linkedProfile = profiles.find((profile) => profile.id === initialProfileId);
+  const initialRows=profiles.filter(p=>!staffRows.some(s=>s.auth_user_id===p.id&&s.account_archived_at));
+  const linkedProfile = initialRows.find((profile) => profile.id === initialProfileId);
   const [mobileDetail, setMobileDetail] = useState(Boolean(linkedProfile));
   const detailRef = useRef<HTMLElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
@@ -237,10 +240,11 @@ export default function YetkiPaneliClient({
   }
   const [isPending, startTransition] = useTransition();
 
-  const [selectedId, setSelectedId] = useState(linkedProfile?.id || profiles[0]?.id || "");
+  const [selectedId, setSelectedId] = useState(linkedProfile?.id || initialRows[0]?.id || "");
   const [activeTab, setActiveTab] = useState<
     "genel" | "subeler" | "yetkiler" | "guvenlik" | "gecmis"
   >("genel");
+  const [deleted,setDeleted]=useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [summaryFilter, setSummaryFilter] = useState<
@@ -274,6 +278,7 @@ export default function YetkiPaneliClient({
         (row) => row.auth_user_id === profile.id
       );
 
+      if(Boolean(staff?.account_archived_at)!==deleted)return false;
       if (summaryFilter === "active" && !profile.is_active) return false;
       if (
         summaryFilter === "super" &&
@@ -309,7 +314,7 @@ export default function YetkiPaneliClient({
     localBranches,
     search,
     roleFilter,
-    summaryFilter,
+    summaryFilter,deleted,
   ]);
 
   const selectedBranchIds = useMemo(() => {
@@ -367,14 +372,19 @@ export default function YetkiPaneliClient({
     action: () => Promise<ActionResult>,
     onOptimistic?: () => void,
     onRollback?: () => void,
-    onSuccess?: (result: ActionResult) => void
+    onSuccess?: (result: ActionResult) => void, skipRefresh=false
   ) {
     if (isPending) return;
 
     onOptimistic?.();
 
     startTransition(async () => {
-      const result = await action();
+      let result:ActionResult;
+      try {result=await action()} catch {
+        onRollback?.();
+        showResult({ok:false,message:"Sonuç doğrulanamadı. Tekrar işlem yapmadan önce listeyi yenileyin."});
+        return;
+      }
 
       if (!result.ok) {
         onRollback?.();
@@ -384,7 +394,7 @@ export default function YetkiPaneliClient({
 
       if (result.ok) {
         onSuccess?.(result);
-        router.refresh();
+        if(!skipRefresh)router.refresh();
       }
     });
   }
@@ -432,33 +442,33 @@ export default function YetkiPaneliClient({
       <section className="personnelStats" style={statsGridStyle}>
         <Stat
           title="Toplam Kullanıcı"
-          value={localProfiles.length}
+          value={localProfiles.filter(p=>!localStaff.some(s=>s.auth_user_id===p.id&&s.account_archived_at)).length}
           note="Personel ve portal hesapları"
           active={summaryFilter === "all"}
-          onClick={() => setSummaryFilter("all")}
+          onClick={() => (setDeleted(false),setSummaryFilter("all"))}
         />
         <Stat
           title="Aktif Kullanıcı"
           value={localProfiles.filter((x) => x.is_active).length}
           note="Aktif kullanıcı profili"
           active={summaryFilter === "active"}
-          onClick={() => setSummaryFilter("active")}
+          onClick={() => (setDeleted(false),setSummaryFilter("active"))}
         />
         <Stat
           title="Süper Kullanıcı"
           value={
-            localProfiles.filter((profile) => profile.role === "owner" || localStaff.some((staff) => staff.auth_user_id === profile.id && staff.is_super_user)).length
+            localProfiles.filter((profile) => profile.role === "owner" || localStaff.some((staff) => staff.auth_user_id === profile.id && !staff.account_archived_at && staff.is_super_user)).length
           }
           note="Tam erişim"
           active={summaryFilter === "super"}
-          onClick={() => setSummaryFilter("super")}
+          onClick={() => (setDeleted(false),setSummaryFilter("super"))}
         />
         <Stat
           title="Aktif Şube"
           value={branches.length}
           note="Atanan personeli göster"
           active={summaryFilter === "assigned"}
-          onClick={() => setSummaryFilter("assigned")}
+          onClick={() => (setDeleted(false),setSummaryFilter("assigned"))}
         />
       </section>
 
@@ -479,6 +489,7 @@ export default function YetkiPaneliClient({
             </button>
           </div>
 
+          {owner&&<button type="button" style={primaryButton} onClick={()=>{setDeleted(!deleted);setSummaryFilter("all");setSearch("");setRoleFilter("");setSelectedId("");setShowCreate(false)}}>{deleted?"Kullanıcılara dön":"Silinenler ("+localStaff.filter(s=>s.account_archived_at).length+")"}</button>}
           <div style={filtersStyle}>
             <input
               value={search}
@@ -552,7 +563,7 @@ export default function YetkiPaneliClient({
                           profile.is_active ? activeBadgeStyle : passiveBadgeStyle
                         }
                       >
-                        {profile.is_active ? "Aktif" : "Pasif"}
+                        {deleted?"Silindi":profile.is_active ? "Aktif" : "Pasif"}
                       </span>
                     </div>
 
@@ -618,6 +629,9 @@ export default function YetkiPaneliClient({
                 )
               }
             />
+          ) : selectedProfile && selectedStaff?.account_archived_at ? (
+            <div style={{padding:24}}><h2>{selectedProfile.full_name}</h2><p>Silinen hesap · Giriş kapalı</p>
+            {owner&&<button type="button" style={primaryButton} disabled={isPending} onClick={()=>runAction(()=>archiveAccountAction(selectedProfile.id,true),undefined,undefined,()=>{updateSelectedStaff({account_archived_at:null,login_enabled:false});setDeleted(false);setActiveTab("guvenlik")},true)}>Pasif olarak geri al</button>}</div>
           ) : selectedProfile?.role==="guardian" ? (
             <div className="personnelPortalNotice">
               <div style={eyebrowStyle}>VELİ / KURSİYER PORTALI</div>
@@ -862,26 +876,19 @@ export default function YetkiPaneliClient({
                 ) : null}
 
                 {activeTab === "guvenlik" ? (
-                  <SecurityTab
+                  <SecurityTab key={selectedProfile.id} locked={viewerId===selectedProfile.id||!selectedStaff||(!owner&&(selectedProfile.role==="admin"||!!selectedStaff.is_super_user))}
                     profile={selectedProfile}
                     staff={selectedStaff}
                     pending={isPending}
                     onLoginEnabled={(enabled) => {
-                      const old = selectedStaff?.login_enabled ?? true;
-                      runAction(
-                        () =>
-                          setLoginEnabledAction(selectedProfile.id, enabled),
-                        () => updateSelectedStaff({ login_enabled: enabled }),
-                        () => updateSelectedStaff({ login_enabled: old })
-                      );
+                      runAction(()=>setLoginEnabledAction(selectedProfile.id,enabled),undefined,undefined,()=>updateSelectedStaff({login_enabled:enabled}),true);
                     }}
                     onActive={(active) => {
-                      const old = selectedProfile.is_active;
-                      runAction(
-                        () => setStaffActiveAction(selectedProfile.id, active),
-                        () => updateSelectedProfile({ is_active: active }),
-                        () => updateSelectedProfile({ is_active: old })
-                      );
+                      if(!active&&!window.confirm(selectedProfile.full_name+" pasife alınsın mı? Sisteme giriş kapanacak."))return;
+                      runAction(()=>setStaffActiveAction(selectedProfile.id,active),undefined,undefined,()=>{
+                        updateSelectedStaff({login_enabled:false});
+                        updateSelectedProfile({is_active:active});
+                      },true);
                     }}
                     onPassword={(password) =>
                       runAction(
@@ -897,6 +904,11 @@ export default function YetkiPaneliClient({
                   />
                 ) : null}
 
+                {activeTab==="guvenlik"&&owner&&selectedStaff&&selectedProfile.id!==viewerId&&selectedProfile.role!=="owner"&&<div style={{padding:16,background:"#fff3f3",borderRadius:16}}>
+                  <strong>Hesabı sil</strong><p>{selectedProfile.is_active?"Önce hesabı pasife alın. ":""}Geçmiş kayıtlar korunur. Silinenler’den geri alabilirsiniz.</p>
+                  <button type="button" style={{...primaryButton,background:"#b42330",opacity:selectedProfile.is_active ? 0.55 : 1}} disabled={isPending||selectedProfile.is_active} onClick={()=>{
+                    if(window.confirm(selectedProfile.full_name+" Silinenler’e taşınsın mı?"))runAction(()=>archiveAccountAction(selectedProfile.id,false),undefined,undefined,()=>{updateSelectedStaff({account_archived_at:new Date().toISOString(),login_enabled:false});setSelectedId("");backToList()},true)
+                  }}>Hesabı sil</button></div>}
                 {activeTab === "gecmis" ? (
                   <HistoryTab logs={selectedLogs} />
                 ) : null}
@@ -1305,20 +1317,21 @@ function SecurityTab({
   profile,
   staff,
   pending,
-  onLoginEnabled,
+  locked,onLoginEnabled,
   onActive,
   onPassword,
 }: {
   profile: Profile;
   staff: Staff | null;
   pending: boolean;
+  locked:boolean;
   onLoginEnabled: (enabled: boolean) => void;
   onActive: (active: boolean) => void;
   onPassword: (password: string) => void;
 }) {
   const [password, setPassword] = useState("");
   const isOwner = profile.role === "owner";
-  const loginEnabled = isOwner ? true : staff?.login_enabled !== false;
+  const loginEnabled = profile.is_active && (isOwner || !!staff?.login_enabled);
 
   return (
     <>
@@ -1336,7 +1349,7 @@ function SecurityTab({
 
           <button
             type="button"
-            disabled={pending || isOwner}
+            aria-label="Sisteme giriş" aria-pressed={loginEnabled} disabled={pending || isOwner || locked || !profile.is_active}
             onClick={() => onLoginEnabled(!loginEnabled)}
             style={cleanButtonStyle}
           >
@@ -1351,13 +1364,13 @@ function SecurityTab({
               {profile.is_active ? "Aktif" : "Pasif"}
             </strong>
             <p style={securityTextStyle}>
-              Hesabı tamamen aktif veya pasif duruma getirir.
+              Pasife alınca giriş kapanır. Yeniden etkinleştirince giriş iznini ayrıca açın.
             </p>
           </div>
 
           <button
             type="button"
-            disabled={pending || isOwner}
+            aria-label="Hesap durumu" aria-pressed={profile.is_active} disabled={pending || isOwner || locked}
             onClick={() => onActive(!profile.is_active)}
             style={cleanButtonStyle}
           >
