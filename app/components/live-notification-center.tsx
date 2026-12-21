@@ -63,6 +63,25 @@ function homePriority(item: LiveNotification) {
   return 3;
 }
 
+async function displayedNotifications():Promise<Notification[]> {
+  try {
+    if(!("serviceWorker" in navigator) || typeof Notification==="undefined" || Notification.permission!=="granted")return [];
+    const registration=await navigator.serviceWorker.getRegistration();
+    if(!registration?.getNotifications)return [];
+    return (await registration.getNotifications()).filter(n=>
+      typeof n.data?.notificationId==="string" && n.tag==="sprintos-"+n.data.notificationId &&
+      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(n.data.notificationId)
+    ).slice(0,40);
+  } catch {return [];}
+}
+
+function closeConfirmed(displayed: Notification[], closed: Set<string>) {
+  for (const notice of displayed) {
+    if (!closed.has(notice.data.notificationId)) continue;
+    try { notice.close(); } catch { /* OS may have already dismissed it. */ }
+  }
+}
+
 export default function LiveNotificationCenter() {
   const pathname=usePathname();
   const portalRoute=pathname.startsWith("/veli-")||["/login","/on-kayit","/portal-rehberi"].includes(pathname);
@@ -75,6 +94,8 @@ export default function LiveNotificationCenter() {
   const seenRef = useRef<Set<string>>(new Set());
   const checkingRef = useRef(false);
   const nextPoll=useRef(0);
+  const refreshPending=useRef(false);
+  const idlePoll=useRef(false);
   const failureCount=useRef(0);
 
   useEffect(() => {
@@ -102,15 +123,26 @@ export default function LiveNotificationCenter() {
   }, []);
 
   const check = useCallback(async (periodic=false) => {
-    if (checkingRef.current || document.visibilityState !== "visible") return;
+    if(document.visibilityState!=="visible")return;
+    if(checkingRef.current){
+      if(!periodic)refreshPending.current=true;
+      return;
+    }
 
     if(periodic && (!document.hasFocus() || Date.now()<nextPoll.current))return;
     checkingRef.current = true;
     let loaded=false;
     try {
+      const displayed = await Promise.race([
+        displayedNotifications(),
+        new Promise<Notification[]>(resolve => window.setTimeout(() => resolve([]), 500)),
+      ]);
+      const headers:Record<string,string>={};
+      if(periodic)headers["X-Sprint-Poll"]="1";
+      if(displayed.length)headers["X-Sprint-Displayed"]=displayed.map(n=>n.data.notificationId).join(",");
       const response = await fetch("/api/notifications/live", {
         signal: AbortSignal.timeout(10000),
-        headers:periodic?{"X-Sprint-Poll":"1"}:undefined,
+        headers,
         cache: "no-store",
         credentials: "same-origin",
       });
@@ -118,7 +150,11 @@ export default function LiveNotificationCenter() {
       if (!response.ok || !data?.ok || !Array.isArray(data.notifications)) return;
 
       loaded=true;
-      const notifications: LiveNotification[] = data.notifications;
+      const closed=new Set<string>(Array.isArray(data.closedIds)?data.closedIds:[]);
+      closeConfirmed(displayed, closed);
+      idlePoll.current=data.notifications.length===0 && displayed.length===0;
+      if(refreshPending.current || document.visibilityState!=="visible")return;
+      const notifications: LiveNotification[] = data.notifications.filter((item: LiveNotification) => !closed.has(item.id));
       const unique = new Map<string, LiveNotification>();
       for (const item of notifications) {
         const key = logicalKey(item);
@@ -146,8 +182,12 @@ export default function LiveNotificationCenter() {
     } catch {
     } finally {
       failureCount.current=loaded?0:Math.min(3,failureCount.current+1);
-      nextPoll.current=Date.now()+(loaded?10000:12000*2**failureCount.current);
+      nextPoll.current=Date.now()+(loaded?(idlePoll.current?29000:10000):12000*2**failureCount.current);
       checkingRef.current = false;
+      if(refreshPending.current){
+        refreshPending.current=false;
+        window.dispatchEvent(new Event("sprintos-notification-recheck"));
+      }
     }
   }, [rememberHandled]);
 
@@ -159,13 +199,19 @@ export default function LiveNotificationCenter() {
     seenRef.current = readSeen();
     void check(true);
     const timer = window.setInterval(() => void check(true), 12000);
-    const onVisibility = () => void check(true);
-    const onFocus = () => void check(true);
+    let focusTimer:number|undefined;
+    const onVisibility = () => {
+      if(document.visibilityState!=="visible")return;
+      window.clearTimeout(focusTimer);
+      focusTimer=window.setTimeout(()=>{nextPoll.current=0;void check(true)},120);
+    };
+    const onFocus = onVisibility;
     const onCompleted=()=>void check();
     const onPush = (event: MessageEvent) => {
       if (event.data?.type === "sprintos-notification-refresh") void check();
     };
     navigator.serviceWorker?.addEventListener("message", onPush);
+    window.addEventListener("sprintos-notification-recheck",onCompleted);
     window.addEventListener("sprintos-note-completed",onCompleted);
     window.addEventListener("sprintos-attendance-saved",onCompleted);
     document.addEventListener("visibilitychange", onVisibility);
@@ -174,6 +220,8 @@ export default function LiveNotificationCenter() {
       document.removeEventListener("pointerdown",unlock);
       document.removeEventListener("keydown",unlock);
       window.clearInterval(timer);
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("sprintos-notification-recheck",onCompleted);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
       navigator.serviceWorker?.removeEventListener("message", onPush);
