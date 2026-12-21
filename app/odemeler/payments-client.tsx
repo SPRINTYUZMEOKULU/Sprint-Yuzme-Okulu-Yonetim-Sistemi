@@ -1576,6 +1576,11 @@ export default function PaymentsClient({
                     <strong>Planlanan dönem · {formatDate(student.renewal_start)}</strong>
                     <span>{student.renewal_balance.price > 0 ? `Ücret ${money(student.renewal_balance.price)} · Alınan ${money(student.renewal_balance.paid)} · Kalan ${money(student.renewal_balance.remaining)}` : "Ücret belirlenmedi"}</span>
                   </>}
+                  {student.package_price > 0 && Math.round(student.total_paid*100) > Math.round(student.package_price*100) && (
+                    <strong style={{color:"#854609",background:"#fff6de",padding:"8px 10px",borderRadius:8}}>
+                      Tahsilat paket tutarını {money(student.total_paid-student.package_price)} aşıyor. Yeni işlemden önce dönemleri ve ödeme açıklamalarını kontrol edin.
+                    </strong>
+                  )}
                   {student.extra_debt > 0 && <strong>Paket dışı ek borç · {money(student.extra_debt)}</strong>}
                 </section>
 
