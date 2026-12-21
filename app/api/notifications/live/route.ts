@@ -75,7 +75,11 @@ export async function GET(request:Request){
     return NextResponse.json({ok:false,error:error.message},{status:500});
   }
   let rows=await decorateNoteReminders(supabase,profile.organization_id,data||[]);
-  rows=rows.filter((row:any)=>!row.reminderCompleted);
+  const settledIds = new Set<string>();
+  rows = rows.filter((row:any) => {
+    if (row.reminderCompleted) settledIds.add(row.id);
+    return !row.reminderCompleted;
+  });
   const paymentRows = rows.filter(row => row.notification_type === "payment_due");
   if (paymentRows.length) {
     const today = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Istanbul"}).format(new Date());
@@ -84,7 +88,7 @@ export async function GET(request:Request){
     rows = rows.filter(row => {
       if (row.notification_type !== "payment_due") return true;
       const due = dues.get(String(row.entity_id));
-      if (!due || due.studentId !== row.student_id || due.dueDate !== row.metadata?.payment_due_date) return false;
+      if (!due || due.studentId !== row.student_id || due.dueDate !== row.metadata?.payment_due_date) { settledIds.add(row.id); return false; }
       row.body = paymentDueBody(due.name,due.amount);
       return true;
     });
@@ -102,7 +106,9 @@ export async function GET(request:Request){
     const obsolete=new Set<string>();
     for(const row of attendanceWarnings){const schedule=(schedules.data||[]).find(s=>s.id===row.entity_id);const date=row.metadata?.lesson_date;
       if(!attendanceSettings.missing_alert_enabled || (schedule&&date&&(Date.now()<trTimestamp(date,String(schedule.start_time).slice(0,5))+Number(attendanceSettings.missing_alert_minutes)*60000 || !missingAttendanceStudents(eligibility,schedule,date,records.data||[]).length))){obsolete.add(row.id);await supabase.from("system_notifications").update({is_read:true,read_at:nowIso,metadata:{...(row.metadata||{}),resolved_reason:"cancelled_or_no_pending_attendance"}}).eq("organization_id",profile.organization_id).eq("id",row.id);}
-    }rows=rows.filter(row=>!obsolete.has(row.id));
+    }
+    for(const id of obsolete) settledIds.add(id);
+    rows=rows.filter(row=>!obsolete.has(row.id));
   }
   const renewalApprovalIds=rows.filter((row:any)=>row.event_key==="registration_custom_lesson_count_approved"&&row.entity_id).map((row:any)=>row.entity_id as string);
   const approvalSource=new Map<string,string>();
@@ -122,7 +128,17 @@ export async function GET(request:Request){
   for(const handled of handledResult.data||[]){if(handled.source_id)scheduledSourceIds.add(String(handled.source_id));if(handled.entity_id)scheduledSourceIds.add(String(handled.entity_id));}
   const fallbackReminders=(dueReminderResult.data||[]).filter((item:any)=>!item.new_value?.reminder_dismissed_profiles?.includes(profile.id)).filter((item:any)=>!scheduledSourceIds.has(String(item.id))&&!(item.source_type==="student_note"&&scheduledSourceIds.has(String(item.source_id)))).map((item:any)=>({id:`reminder:${item.id}`,dedupeKey:`registration_note_reminder:${item.id}`,title:item.title||"Öğrenci notu hatırlatması",body:item.description||"Takip zamanı gelen bir öğrenci notunuz var.",severity:"warning",priority:"normal",eventKey:"registration_note_reminder",targetPath:`/ogrenciler/${item.student_id}#${item.source_type==="approval_request"?"kayit-dondurma":"notlar"}`,createdAt:item.reminder_at,notification_type:item.activity_type==="registration_note"?"registration_note_reminder":"student_note_reminder",student_id:item.student_id,source_id:item.id,entity_id:item.source_type==="student_note"?item.source_id:null}));
   const fallback=await decorateNoteReminders(supabase,profile.organization_id,fallbackReminders);
-  return NextResponse.json({ok:true,notifications:[...supportNotifications,...fallback.filter((row:any)=>!row.reminderCompleted),...scheduledNotifications].slice(0,12)});
+  // Never infer closure from pagination or missing/inaccessible notifications.
+  const displayed = [...new Set((request.headers.get("X-Sprint-Displayed")||"").split(",")
+    .filter(id=>/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)))].slice(0,40);
+  const closedIds:string[]=[];
+  if(displayed.length){
+    const {data:shown,error:shownError}=await supabase.from("system_notifications")
+      .select("id,is_read").eq("organization_id",profile.organization_id)
+      .eq("recipient_profile_id",profile.id).in("id",displayed);
+    if(!shownError)for(const row of shown||[])if(row.is_read || settledIds.has(row.id))closedIds.push(row.id);
+  }
+  return NextResponse.json({ok:true,closedIds,notifications:[...supportNotifications,...fallback.filter((row:any)=>!row.reminderCompleted),...scheduledNotifications].slice(0,12)});
  }catch(error){ return NextResponse.json({ok:false,error:error instanceof Error?error.message:"Bildirimler alınamadı."},{status:500}); }
 }
 
