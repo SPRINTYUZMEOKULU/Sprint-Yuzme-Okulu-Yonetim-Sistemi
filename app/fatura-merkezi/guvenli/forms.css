@@ -23,3 +23,5 @@
 .form-selected button{min-height:44px;border:1px solid #abc7cf;background:white;color:#18445a;border-radius:8px;padding:8px 12px;cursor:pointer}
 .form-selected button:first-of-type{background:#086f69;color:white}
 .form-selected li{padding:6px 0}
+
+.sprint-forms .form-tools button{color:#173953!important;-webkit-text-fill-color:#173953}.sprint-forms .paid-request{border:0;border-radius:10px;padding:12px 14px;min-height:44px;background:#006e68;color:white;cursor:pointer;font:inherit;font-weight:650}.sprint-forms article small{overflow-wrap:anywhere;line-height:1.5}
