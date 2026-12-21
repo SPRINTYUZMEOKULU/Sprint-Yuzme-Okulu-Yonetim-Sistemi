@@ -104,19 +104,10 @@ export const SPRINT_MESSAGE_TEMPLATES: SprintMessageTemplate[] = [
   },
   {
     key: "bank_info",
-    title: "IBAN / Ödeme Bilgileri",
+    title: "Güvenli ödeme ve belge bilgileri",
     icon: "🏦",
     category: "payment",
-    body:
-      "*SPRİNT YÜZME OKULU | ÖDEME BİLGİLERİ*\n\n" +
-      "Değerli Kursiyerimiz,\n\n" +
-      "Ödemenizi gerçekleştirebilmeniz için banka hesap bilgilerimizi aşağıda paylaşıyoruz.\n\n" +
-      "🏦 *Banka:* VakıfBank\n" +
-      "👤 *Hesap Sahibi:* Nuran Uçar\n" +
-      "💳 *IBAN:* TR14 0001 5001 5800 7357 4815 06\n\n" +
-      "Ödemenizi tamamladıktan sonra ayrıca bir işlem yapmanız gerekmemektedir. Dilerseniz ödeme dekontunuzu bu WhatsApp hattı üzerinden bizimle paylaşabilirsiniz.\n\n" +
-      "Sorularınız için bize her zaman ulaşabilirsiniz.\n\n" +
-      "*SPRİNT YÜZME OKULU*\nBilgilendirme Hattı: 0551 896 83 19",
+    body: "*SPRİNT YÜZME OKULU | GÜVENLİ ÖDEME*\n\nMerhaba, veli panelinden ilgili kursiyeri seçip Ödemeler bölümünü açabilirsiniz.\n\nhttps://panel.larayuzmekursu.com/veli-odemeler\n\nÖdeme yapacaksanız belge bilgilerinizi tamamlayın. IBAN ve QR kodu formdan sonra açılır.\n\nHavale veya EFT yaptıysanız tekrar ödeme yapmayın. Belge bilgilerinizi henüz iletmediyseniz bu mesaja “Belge bağlantısı” yazarak kişisel formunuzu isteyin.\n\nPanele erişemiyorsanız bu mesaja yanıt verebilirsiniz.",
   },
   {
     key: "lesson_ending",
