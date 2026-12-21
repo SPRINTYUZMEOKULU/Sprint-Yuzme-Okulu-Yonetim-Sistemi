@@ -239,9 +239,22 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     return { id: coach.id, name: coach.full_name || "İsimsiz antrenör", lessons: uniqueLessons.size, students: p + a, attendance: p + a ? (p / (p + a)) * 100 : 0, groups: assignedGroups.size };
   }).filter((row) => row.lessons > 0 || row.groups > 0).sort((a, b) => b.lessons - a.lessons || a.name.localeCompare(b.name, "tr"));
 
+  function studentIndex<T extends {student_id?:string|null}>(rows:T[]) {
+    const index=new Map<string,T[]>();
+    for(const row of rows){
+      if(row.student_id==null)continue;
+      const bucket=index.get(row.student_id);
+      if(bucket)bucket.push(row);else index.set(row.student_id,[row]);
+    }
+    return index;
+  }
+  const visibleRecords=studentIndex(filteredAttendance);
+  const allRecords=studentIndex(attendance);
+  const studentPeriods=studentIndex(enrollments);
+  const assignmentIndex=studentIndex<any>(assignments);
   const studentRows = reportEnrollments.map((enrollment) => {
     const student = studentMap.get(enrollment.student_id)!;
-    const records = filteredAttendance.filter((a) => a.student_id === student.id);
+    const records = visibleRecords.get(student.id) ?? [];
     const p = records.filter((a) => statusIsPresent(a.status)).length;
     const a = records.filter((row) => statusIsAbsent(row.status)).length;
     return {
@@ -284,7 +297,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const student = studentMap.get(e.student_id)!;
     const name = `${student.first_name || ""} ${student.last_name || ""}`.trim();
     const rights = rightsByEnrollment.get(e.id)!;
-    const hasRenewal = enrollments.some(next => next.student_id === e.student_id && next.id !== e.id && ["active", "scheduled"].includes(next.status || "") && String(next.start_date || "") > String(e.start_date || ""));
+    const hasRenewal = (studentPeriods.get(e.student_id) ?? []).some(next => next.id !== e.id && ["active", "scheduled"].includes(next.status || "") && String(next.start_date || "") > String(e.start_date || ""));
     const activePlans = plans.filter(p => p.enrollment_id === e.id && !["cancelled","canceled"].includes(p.status));
     const rawPrice = activePlans.length === 1 ? (activePlans[0].total_amount == null ? NaN : Number(activePlans[0].total_amount)) : null;
     // Same package source as the Payment Center, scoped to this enrollment.
@@ -333,7 +346,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const student = studentMap.get(e.student_id)!;
     const name = `${student.first_name || ""} ${student.last_name || ""}`.trim();
     const days = new Set((e.lesson_weekdays || []).map(normalizeWeekday));
-    const studentAssignments = assignments.filter(a => a.student_id === e.student_id);
+    const studentAssignments = assignmentIndex.get(e.student_id) ?? [];
     const sessions = currentSchedules.filter(sc => days.has(normalizeWeekday(sc.weekday)) && (sc.group_id === e.group_id || studentAssignments.some(a => a.schedule_id === sc.id)));
     for (const day of days) if (!sessions.some(sc => normalizeWeekday(sc.weekday) === day)) addNote(name,`${dayNames[day]} günü için eşleşen aktif seans yok.`, `/ogrenciler/${student.id}`);
     if (!sessions.length) addNote(name,"Seçili kayıt günleriyle eşleşen aktif seans bulunamadı.",`/ogrenciler/${student.id}`);
@@ -357,7 +370,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   });
   const paymentRows = filteredPayments.map(p => ({id:p.id,name:studentMap.has(p.student_id || "") ? `${studentMap.get(p.student_id!)!.first_name || ""} ${studentMap.get(p.student_id!)!.last_name || ""}`.trim() : "Öğrenci bulunamadı",scope:scopeLabel(enrollmentMap.get(p.enrollment_id || "")),date:dateLabel(p.received_at),amount:Number(p.amount || 0),status:received(p) ? "Tahsil edildi" : p.cancelled_at ? "İptal" : p.payment_status || "Belirtilmedi",method:p.payment_method || "—",handover:p.cash_handover_status || "—"}));
   if (inconsistentActiveEnrollmentCount) addNote("Kayıt tutarlılığı",`${inconsistentStudents} pasif veya bulunamayan öğrenciye ait ${inconsistentActiveEnrollmentCount} açık dönem var. Aktif toplamlarına dahil edilmedi.`,"/ogrenciler/pasif-merkezi");
-  const duplicateIds = activeEnrollments.filter((e,i,arr) => arr.findIndex(other => other.student_id === e.student_id) !== i);
+  const seenStudents = new Set<string>();
+  const duplicateIds = activeEnrollments.filter(e=>{
+    if(seenStudents.has(e.student_id))return true;
+    seenStudents.add(e.student_id);
+    return false;
+  });
   duplicateIds.forEach(e => addNote(studentMap.get(e.student_id)?.first_name || "Öğrenci","Birden fazla aktif kayıt dönemi var; toplam ders hakkı kontrol edilmeli.",`/ogrenciler/${e.student_id}`));
   financeRows.forEach(r => {
     if (r.recordStatus === "Süresi doldu" || r.recordStatus === "Bugün bitiyor" || r.recordStatus.startsWith("Bitişi yaklaşıyor")) addNote(r.name,`${r.recordStatus}: kayıt yenilemesini görüşün veya dönem durumunu kontrol edin.`,`/ogrenciler/${r.studentId}`);
@@ -400,7 +418,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     const approved=reviewSource?.data?done.filter(c=>approvedIds.has(c.id)).length:"Belirsiz";
     const early=done.filter(c=>c.lesson_date&&e.start_date&&forStudent(e.student_id).cancellations.some(l=>l.student_id===e.student_id&&l.old_value?.cancelled_lesson_date<e.start_date!&&l.new_value?.compensation_date===c.lesson_date)).length;
     const inRange=done.filter(c=>c.lesson_date>=from&&c.lesson_date<=to);
-    const available=attendance.filter(a=>a.student_id===e.student_id);
+    const available=[...(allRecords.get(e.student_id) ?? [])];
     const missing:string[]=[],unclear:string[]=[];
     let direct=0;
     for(const c of inRange){
