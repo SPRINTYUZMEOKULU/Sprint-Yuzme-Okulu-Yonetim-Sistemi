@@ -1,5 +1,6 @@
 "use server";
 
+import { canCompletePaidForm } from "@/lib/payments/paid-form";
 import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { publicDocumentState } from "@/lib/payments/document-state";
@@ -17,8 +18,9 @@ function clean(v: FormDataEntryValue | null, max = 300) {
 
 export async function saveCustomerDocumentInfo(token: string, formData: FormData) {
   const supabase = admin();
-  const { data: request } = await supabase.from("payment_document_requests").select("id,expires_at,status").eq("public_token", token).maybeSingle();
-  if (!request || publicDocumentState(request.status,request.expires_at)!== "form" && publicDocumentState(request.status,request.expires_at)!=="bank") return { ok: false, message: "Bu bağlantı geçersiz veya süresi dolmuş." };
+  const { data: request } = await supabase.from("payment_document_requests").select("id,expires_at,status,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id").eq("public_token", token).maybeSingle();
+  const paid = request && canCompletePaidForm(request);
+  if (!request || !paid && publicDocumentState(request.status,request.expires_at)!== "form" && publicDocumentState(request.status,request.expires_at)!=="bank") return { ok: false, message: "Bu bağlantı geçersiz veya süresi dolmuş." };
 
   const recipientType = clean(formData.get("recipient_type"), 20);
   const recipientName = clean(formData.get("recipient_name"), 200);
@@ -41,8 +43,23 @@ export async function saveCustomerDocumentInfo(token: string, formData: FormData
   if(postalCode&&!/^\d{5}$/.test(postalCode))return {ok:false,message:"Posta kodu 5 haneli olmalıdır veya boş bırakılmalıdır."};
   if(email&&!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))return {ok:false,message:"Geçerli bir e-posta adresi yazınız veya alanı boş bırakınız."};
   const now = new Date().toISOString();
-  const { data: saved, error } = await supabase.from("payment_document_requests").update({ recipient_type: recipientType, recipient_name: recipientName, tax_identity_number: taxIdentityNumber, tax_office: taxOffice || null, address, city, district, postal_code:postalCode||null, email: email || null, phone: phone || null, customer_consent_at: now, customer_completed_at: now, status: "waiting_payment", updated_at: now }).eq("id", request.id).in("status", ["waiting_customer", "customer_completed", "waiting_payment"]).gt("expires_at", now).select("id").maybeSingle();
+  let write = supabase.from("payment_document_requests").update({ recipient_type: recipientType, recipient_name: recipientName, tax_identity_number: taxIdentityNumber, tax_office: taxOffice || null, address, city, district, postal_code:postalCode||null, email: email || null, phone: phone || null, customer_consent_at: now, customer_completed_at: now, status: paid ? "payment_received" : "waiting_payment", updated_at: now })
+    .eq("id", request.id).eq("public_token",token).eq("status",request.status).gt("expires_at", now)
+    .eq("document_status","not_created").is("document_number",null).is("provider_document_id",null);
+  write = paid ? write.eq("payment_id",request.payment_id).is("customer_completed_at",null).is("customer_consent_at",null)
+               : write.is("payment_id",null);
+  const { data: saved, error } = await write.select("id").maybeSingle();
   if (error || !saved) return { ok: false, message: "Bilgiler kaydedilemedi. Lütfen tekrar deneyiniz." };
   revalidatePath(`/odeme-belge/${token}`);
+  revalidatePath("/fatura-merkezi/guvenli");
+  if(paid) return {ok:true,message:"Bilgileriniz kaydedildi. Tekrar ödeme yapmayınız."};
   return { ok: true, message: "Bilgileriniz kaydedildi. Ödeme bilgilerine geçebilirsiniz." };
+}
+
+export async function markFormOpened(token:string) {
+  if(typeof token!=="string" || !token || token.length>256) return;
+  const now = new Date().toISOString();
+  await admin().from("payment_document_requests").update({form_opened_at:now})
+    .eq("public_token",token).is("form_opened_at",null).is("customer_completed_at",null)
+    .in("status",["waiting_customer","payment_received"]).gt("expires_at",now);
 }

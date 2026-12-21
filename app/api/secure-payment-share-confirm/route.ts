@@ -1,3 +1,4 @@
+import { canCompletePaidForm } from "@/lib/payments/paid-form";
 import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth/profile";
 import { documentAdmin } from "@/lib/payments/document-admin";
@@ -25,11 +26,11 @@ export async function POST(request: Request) {
 
   const db = documentAdmin();
   const { data: doc, error: docError } = await db.from("payment_document_requests")
-    .select("id,student_id,public_token,status,expires_at")
+    .select("id,student_id,public_token,status,expires_at,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id")
     .eq("id", requestId)
     .eq("organization_id", profile.organization_id)
     .maybeSingle();
-  if (docError || !doc || !["waiting_customer", "waiting_payment"].includes(doc.status))
+  if (docError || !doc || !canCompletePaidForm(doc) && !["waiting_customer", "waiting_payment"].includes(doc.status))
     return NextResponse.json({ message: "Aktif belge talebi bulunamadı." }, { status: 404 });
 
   if (new Date(doc.expires_at).getTime() <= Date.now())

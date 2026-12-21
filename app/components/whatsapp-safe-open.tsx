@@ -78,7 +78,7 @@ function logWhatsAppInteraction(input: string | URL, studentId = extractStudentI
   if (window.location.pathname === "/hazir-mesajlar") return;
 
   const payload = extractWhatsAppPayload(input);
-  if (!payload.message) return;
+  if (!payload.message || payload.message.includes("/odeme-belge/")) return;
 
   const key = JSON.stringify([studentId, payload.recipient, payload.message, approval?.id, approval?.source]);
   const now = Date.now();

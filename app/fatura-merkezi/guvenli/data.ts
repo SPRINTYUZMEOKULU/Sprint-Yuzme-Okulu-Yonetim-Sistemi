@@ -3,7 +3,7 @@ import { requireProfile } from "@/lib/auth/profile";
 import { documentAdmin } from "@/lib/payments/document-admin";
 import { hasDocumentDetails } from "@/lib/payments/document-state";
 
-export async function paymentForms() {
+export async function paymentForms(archive = false) {
   const profile = await requireProfile(["owner", "admin", "accounting"]);
   if (!profile.organization_id) throw new Error("Kurum bulunamadı");
   const db = documentAdmin();
@@ -16,9 +16,10 @@ export async function paymentForms() {
   const branchNames = new Map(branches.data.map(branch => [branch.id, String(branch.name)] as const));
   async function batch(offset: number) {
     let query = db.from("payment_document_requests")
-      .select("id,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
+      .select("id,status,document_number,document_status,payment_id,form_opened_at,expires_at,created_at,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
       .eq("organization_id", profile.organization_id!).neq("status","cancelled");
-    if(period.data) query=query.gte("created_at",period.data.visible_from);
+    if(archive && !period.data) return [];
+    if(period.data) query=archive ? query.lt("created_at",period.data.visible_from) : query.gte("created_at",period.data.visible_from);
     const result=await query
       .order("created_at",{ascending:false}).order("id").range(offset,offset+499);
     if (result.error) throw new Error("Formlar yüklenemedi");
