@@ -1,3 +1,4 @@
+import { verifiedTransfer } from "@/lib/payments/verified-transfer";
 import { canCompletePaidForm } from "@/lib/payments/paid-form";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
@@ -32,11 +33,12 @@ export async function POST(request: Request) {
 
   if (body.requestId) {
     const {data:existing,error:lookupError}=await admin.from("payment_document_requests")
-      .select("id,enrollment_id,public_token,status,expires_at,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id").eq("id",body.requestId)
+      .select("organization_id,student_id,expected_amount,id,enrollment_id,public_token,status,expires_at,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id").eq("id",body.requestId)
       .eq("student_id",studentId).eq("organization_id",profile.organization_id).maybeSingle();
     if(lookupError || !existing || !(canCompletePaidForm(existing) ||
       (existing.status==="waiting_customer" && !existing.payment_id && existing.document_status==="not_created" && Date.parse(existing.expires_at)>Date.now())))
       return NextResponse.json({message:"Talep kapalı veya süresi dolmuş. Fatura Merkezi’ni yenileyin."},{status:409});
+    if(existing.payment_id && !(await verifiedTransfer(admin,existing))) return NextResponse.json({message:"Tahsilat kaydını kontrol edin."},{status:409});
     if(!existing.payment_id){
       if(!existing.enrollment_id) return NextResponse.json({message:"Kayıt dönemini kontrol edin."},{status:409});
       const check=await admin.from("student_payments").select("id").eq("organization_id",profile.organization_id)
@@ -60,11 +62,11 @@ export async function POST(request: Request) {
     const payment=payments.data[0];
     if(payments.data.length!==1 || (expectedAmount!==null && Number(payment.amount)!==expectedAmount)) return review();
     const result=await admin.from("payment_document_requests")
-      .select("id,public_token,status,expires_at,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id")
+      .select("id,expected_amount,public_token,status,expires_at,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id")
       .eq("organization_id",profile.organization_id).eq("student_id",studentId).eq("enrollment_id",enrollment.id)
       .eq("payment_id",payment.id).is("guardian_target",null).maybeSingle();
     const paid=result.data;
-    if(result.error || !paid || !canCompletePaidForm(paid)) return review();
+    if(result.error || !paid || !canCompletePaidForm(paid) || (paid.expected_amount!=null && Number(paid.expected_amount)!==Number(payment.amount))) return review();
     return NextResponse.json({url:publicPaymentOrigin+"/odeme-belge/"+paid.public_token,requestId:paid.id,expiresAt:paid.expires_at,paid:true});
   }
   // Repeated clicks must not create multiple active requests for the same
