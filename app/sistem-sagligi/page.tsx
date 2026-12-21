@@ -14,7 +14,18 @@ export default async function Health(){
  const p=await requireProfile();
  if(p.role!=="owner"||!p.organization_id) notFound();
  const db=await createClient();
- const {data,error}=await db.rpc("sprint_owner_health_v1");
+ const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+ const [{data,error},unlinked,waiting,overdue]=await Promise.all([
+   db.rpc("sprint_owner_health_v1"),
+   db.from("attendance_records").select("id",{count:"exact",head:true}).eq("organization_id",p.organization_id).is("enrollment_id",null),
+   db.from("students").select("id",{count:"exact",head:true}).eq("organization_id",p.organization_id).eq("status","pre_registration").eq("is_deleted",false),
+   db.from("student_compensation_lessons").select("id",{count:"exact",head:true}).eq("organization_id",p.organization_id).eq("status","planned").lt("lesson_date",today)
+ ]);
+ const checks=[
+   {label:"Paket bağlantısı olmayan yoklama",result:unlinked,href:"/raporlar#telafi-kontrol"},
+   {label:"Bekleyen ön kayıt · tüm tarihler",result:waiting,href:"/on-kayitlar"},
+   {label:"Tarihi geçen planlı telafi",result:overdue,href:"/telafi-yonetimi"}
+ ];
  const report=data as Report|null;
  const disk=await statfs(process.cwd()).catch(()=>null);
  const card={background:"#fff",border:"1px solid #dbe6ef",padding:18,borderRadius:16};
@@ -32,6 +43,11 @@ export default async function Health(){
  <small>Son taramada {prior==null?"—":fmt(prior)}</small></article>})}</div>
  <p>Benzer tahsilatlar son 30 günde aynı dakika, öğrenci, dönem, tutar ve yöntemle kaydedilen gruplardır. Bankayla karşılaştırın. Ödeme formları son 30 günü kapsar. Bitiş kontrolü, daha yeni dönemi veya planlı telafisi olanları dışarıda tutar.</p>
  <p><Link href="/kasa">Kasayı aç</Link> · <Link href="/ogrenciler">Öğrenciler</Link> · <Link href="/onay-merkezi">Onay merkezi</Link></p>
+ <h2>Kayıt kontrolleri</h2>
+ <p>Geçmiş dönemler dahildir. Paket bağlantısı olmayan bir yoklama telafiye ait olabilir. Düzenleme öncesinde ilgili dönemi kontrol edin.</p>
+ <div style={grid}>{checks.map(({label,result,href})=><Link key={label} href={href} prefetch={false} style={{...card,color:"#144c78"}}>
+   {label}<strong style={{display:"block",fontSize:22}}>{result.error||result.count==null?"Alınamadı":fmt(result.count)}</strong>
+ </Link>)}</div>
  <h2>Son görev sonuçları</h2><div style={grid}>{Object.entries(jobs).map(([key,name])=><article key={key} style={card}>{name}<br/><b>{report.jobs?.[key]==="succeeded"?"Başarılı":report.jobs?.[key]==="failed"?"Hata":report.jobs?.[key]==="running"?"Çalışıyor":"Sonuç bekleniyor"}</b></article>)}</div></>}
  <h2>Uygulama ortamı</h2><div style={grid}>
  <div style={card}>RAM kullanımı<br/>{Math.round(100*(1-freemem()/totalmem()))}%</div>
