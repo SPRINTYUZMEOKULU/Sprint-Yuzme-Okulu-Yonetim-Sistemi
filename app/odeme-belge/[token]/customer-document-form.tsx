@@ -22,7 +22,8 @@ export default function CustomerDocumentForm({ token, preview = false, paid = fa
   const [done, setDone] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  return <form className="doc-form" action={(fd) => preview ? undefined : startTransition(async () => { try { const r = await saveCustomerDocumentInfo(token, fd); setMessage(r.message); setDone(r.ok); if (r.ok) router.refresh(); } catch { setDone(false); setMessage("Bağlantı kontrol edilemedi. Tekrar deneyiniz."); } })}>
+  return <form className="doc-form" onSubmit={preview ? e => e.preventDefault() : undefined} action={(fd) => preview ? undefined : startTransition(async () => { try { const r = await saveCustomerDocumentInfo(token, fd); setMessage(r.message); setDone(r.ok); if (r.ok) router.refresh(); } catch { setDone(false); setMessage("Bağlantı kontrol edilemedi. Tekrar deneyiniz."); } })}>
+    <fieldset disabled={preview} style={{display:"contents"}}>
     {editing && <p className="intro">Güvenliğiniz için belge bilgilerini yeniden giriniz. Kaydedince önceki bilgileriniz güncellenir.</p>}
     <div className="type-grid">
       <label className={type === "individual" ? "selected" : ""}><input type="radio" name="recipient_type" value="individual" checked={type === "individual"} onChange={() => setType("individual")} /> Bireysel</label>
@@ -43,5 +44,5 @@ export default function CustomerDocumentForm({ token, preview = false, paid = fa
     <button disabled={preview || pending || done}>{pending ? "Kaydediliyor…" : done ? "Bilgiler Kaydedildi ✓" : paid || editing ? "Belge bilgilerini kaydet" : "Kaydet ve banka bilgilerini gör"}</button>
     {editing && <button type="button" className="secondary-action" onClick={onCancel}>Vazgeç ve Ödeme Bilgilerine Dön</button>}
     {message && <p role={done?"status":"alert"} className={done ? "success" : "error"}>{message}</p>}
-  </form>;
+  </fieldset></form>;
 }
