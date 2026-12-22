@@ -35,3 +35,23 @@ test('mounted UI plans two independent cancellations in consecutive makeup slots
  await React.act(async()=>button('Ders İptalini Uygula').click());assert.equal(calls.length,2);
  await React.act(async()=>app.unmount());dom.window.close();
 });
+
+test('dispatch isolates shared numbers, skipped people and confirmed messages without opening WhatsApp',async()=>{
+ const dom=new JSDOM('<div id="root"></div>');
+ Object.assign(global,{window:dom.window,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});
+ const {Dispatch,FirstDesk}=load('app/ders-operasyonlari/dispatch.tsx',{'./dispatch.css':{},'@/lib/messaging/current-recipient':{}});
+ const app=require('react-dom/client').createRoot(document.getElementById('root'));
+ const rows=['A','B','C'].map((studentName,i)=>({studentName,studentId:studentName,recipient:i===1?'05550000000':'905550000000',message:'draft '+i,sent:i===2,opened:i===0}));
+ const props={rows,sent:[],opened:[],busy:false,open:()=>assert.fail(),confirm:()=>assert.fail(),feedback:'',groups:[],starts:0,reload:()=>assert.fail()};
+ await React.act(async()=>app.render(React.createElement(Dispatch,props)));
+ assert.equal(document.querySelectorAll('.soList button').length,2);
+ assert.match(document.body.textContent,/Ortak numara/);
+ const click=async s=>React.act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes(s)).click());
+ await click('Sonra bak');assert.equal(document.querySelector('.soBody').textContent,'draft 1');
+ await click('Atlananlar');assert.equal(document.querySelector('.soBody').textContent,'draft 0');
+ await click('Onaylı');assert.equal(document.querySelector('.soBody').textContent,'draft 2');
+ assert.doesNotMatch(document.body.textContent,/Gönderdim/);
+ await React.act(async()=>app.render(React.createElement(FirstDesk,{items:[{studentName:'A',enrollmentId:'a',days:[2,4],total:8}],date:'2026-12-22'})));
+ assert.equal(document.querySelector('select').value,'2026-12-24');assert.match(document.body.textContent,/19.01.2027/);
+ await React.act(async()=>app.unmount());dom.window.close();
+});
