@@ -16,7 +16,7 @@ export async function paymentForms(archive = false) {
   const branchNames = new Map(branches.data.map(branch => [branch.id, String(branch.name)] as const));
   async function batch(offset: number) {
     let query = db.from("payment_document_requests")
-      .select("id,provider_document_id,expected_amount,payment_method,status,document_number,document_status,payment_id,form_opened_at,expires_at,created_at,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
+      .select("id,enrollment_id,provider_document_id,expected_amount,payment_method,status,document_number,document_status,payment_id,form_opened_at,expires_at,created_at,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
       .eq("organization_id", profile.organization_id!).neq("status","cancelled");
     if(archive && !period.data) return [];
     if(period.data) query=archive ? query.lt("created_at",period.data.visible_from) : query.gte("created_at",period.data.visible_from);
@@ -31,7 +31,7 @@ export async function paymentForms(archive = false) {
   const rows = await batch(0);
   for (let offset=500; rows.length===offset; offset+=500) rows.push(...await batch(offset));
   const sends=new Map<string,string>(), manual=new Set<string>(), approvals=new Map<string,string>();
-  const payments=new Map<string,{received_at:string;amount:number;payment_method:string;payment_status:string;cancelled_at:string|null;student_id:string}>();
+  const payments=new Map<string,{enrollment_id:string|null;currency:string;received_at:string;amount:number;payment_method:string;payment_status:string;cancelled_at:string|null;student_id:string}>();
   const org=profile.organization_id;
   for(let start=0;start<rows.length;start+=100){
     const part=rows.slice(start,start+100);
@@ -40,7 +40,7 @@ export async function paymentForms(archive = false) {
     const [refs,pre,pay]=await Promise.all([
       db.from("manual_esmm_reconciliation").select("request_id").eq("organization_id",org).in("request_id",ids),
       db.from("esmm_issue_approvals").select("request_id,issue_state").eq("organization_id",org).in("request_id",ids).order("approved_at"),
-      paidIds.length?db.from("student_payments").select("id,student_id,received_at,amount,payment_method,payment_status,cancelled_at").eq("organization_id",org).in("id",paidIds):Promise.resolve({data:[],error:null})
+      paidIds.length?db.from("student_payments").select("id,student_id,enrollment_id,currency,received_at,amount,payment_method,payment_status,cancelled_at").eq("organization_id",org).in("id",paidIds):Promise.resolve({data:[],error:null})
     ]);
     if(refs.error||pre.error||pay.error) throw new Error("Belge durumu kontrol edilemedi.");
     for(const m of refs.data||[]) manual.add(m.request_id);
@@ -61,7 +61,11 @@ export async function paymentForms(archive = false) {
   return rows.map(r=>{
     const p=payments.get(r.payment_id);
     const paid=Boolean(p && p.student_id===r.student_id && p.payment_status==="received" && !p.cancelled_at);
-    return {...r, paid, paymentDate:paid?p?.received_at:null, sentAt:sends.get(r.id), manual:manual.has(r.id),
+    const mismatch=!r.payment_id ? "" : !p || !paid ? "Tahsilat doğrulanamadı." :
+      !["bank_transfer","eft"].includes(p.payment_method) ? (p.payment_method==="cash"?"Kasada nakit, talepte banka ödemesi görünüyor.":"Ödeme yöntemi banka transferi değil.") :
+      !r.enrollment_id || r.enrollment_id!==p.enrollment_id ? "Kayıt dönemi eşleşmiyor." :
+      p.currency!=="TRY" || !(Number(p.amount)>0) || (r.expected_amount!=null && Number(r.expected_amount)!==Number(p.amount)) ? "Tutar veya para birimi uyuşmuyor." : "";
+    return {...r, mismatch, paid, paymentDate:paid?p?.received_at:null, sentAt:sends.get(r.id), manual:manual.has(r.id),
       approval:approvals.get(r.id),expected_amount:paid?p?.amount:r.expected_amount,payment_method:paid?p?.payment_method:r.payment_method};
   });
 }
