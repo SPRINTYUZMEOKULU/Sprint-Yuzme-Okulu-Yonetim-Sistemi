@@ -107,7 +107,7 @@ export default async function InvoiceCenter({searchParams}:{
 
     {!archive && <section className="invoice-notice" aria-labelledby="integration-status">
       <h2 id="integration-status">İşNet / NetteFatura bağlantı durumu</h2>
-      <p><strong>Gerçek e-SMM kesimi henüz açık değil.</strong> 13 Kasım tarihli İşNet testinde SearchESMM ile belge bulundu ve PDF/XML çıktıları doğrulandı. İşNet 19 Kasım'da test e-SMM'nin <strong>tevkifat kodu XML şema doğrulaması nedeniyle hata aldığını</strong> bildirdi (kod <code>0</code> yerine üç rakamlı biçim gerekli). İstemci artık sıfır tevkifatta kod göndermiyor; yeni testin GİB kabulü ayrıca doğrulanmalıdır. Canlı geçiş için GİB kabulü alan test makbuzunun dosyaları ve canlı firma / sabit çıkış IP yetkisi doğrulanmalıdır. Daha önce e-SMM düzenlenmiş olması canlı web servis yetkisi yerine geçmez.</p>
+      <p><strong>{process.env.ISNET_LIVE_ORGANIZATION_ID === profile.organization_id && process.env.ISNET_LIVE_ISSUER_TAX_CODE?.trim() ? "Bu kurumun canlı servis ayarları tanımlı. İşNet yetkisi ayrıca doğrulanmalı." : "Canlı servis için kurum veya mükellef ayarı eksik."}</strong> Makbuzlar ekranında alıcı bilgileri tamamlanmış, ödemesi doğrulanmış e-SMM talepleri yönetici ön onayına sunulur. Önce İşNet’te daha önce kesim yapılmadığını kontrol edin.</p>
       <p>Banka Excel dosyası ve gönderildi işaretleri kesin tahsilat ya da GİB kabulü anlamına gelmez. İlk gerçek belge için mali müşavir tarafından hizmet ve vergi profili, yönetici tarafından tahsilat ve alıcı bilgileri doğrulanmalıdır. <Link href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/esmm-hazirlik">e-SMM hazırlık ve kontrol ekranı</Link></p>
     </section>}
 
