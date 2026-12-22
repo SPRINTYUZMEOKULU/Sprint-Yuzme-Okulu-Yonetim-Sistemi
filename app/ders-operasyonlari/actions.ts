@@ -1,5 +1,6 @@
 "use server";
 
+import { dayTrials } from "@/lib/attendance/day-trials";
 import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
 import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
 import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
@@ -188,7 +189,46 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
       ? allMembershipStudentIds.filter((id: string) => selectedStudentIds.includes(id))
       : allMembershipStudentIds;
 
+
+    const addClosureNotices=async()=>{
+      if(!input.prepareMessages || !sourceSchedule || !group || !organizationId)return;
+      const slot={id:input.scheduleId,group_id:input.groupId,branch_id:group.branch_id||"",start_time:String(sourceSchedule.start_time)};
+      const date=input.cancelledDate;
+      const lookup=await dayTrials(supabase,organizationId,date);
+      const people=new Map<string,{trial?:string;makeup?:string}>();
+      for(const trial of lookup(slot,[],null,true))if(trial.new_value.status==="planned")people.set(trial.student_id,{trial:trial.id});
+      const lessons=await supabase.from("student_compensation_lessons").select("id,student_id")
+        .eq("organization_id",organizationId).eq("target_schedule_id",slot.id).eq("lesson_date",date).eq("status","planned");
+      if(lessons.error)throw lessons.error;
+      for(const lesson of lessons.data||[])people.set(lesson.student_id,{makeup:lesson.id});
+      const ids=[...people.keys()].filter(id=>(!selectedStudentIds.length||selectedStudentIds.includes(id))&&!preparedMessages.some(m=>m.studentId===id));
+      if(!ids.length)return;
+      const students=await supabase.from("students").select("id,first_name,last_name,phone,guardian_phone")
+        .eq("organization_id",organizationId).eq("is_deleted",false).in("id",ids);
+      if(students.error)throw students.error;
+      for(const student of students.data||[]){
+        const previous=await supabase.from("message_logs").select("id").eq("organization_id",organizationId)
+          .eq("student_id",student.id).eq("template_key","lesson_cancellation_compensation")
+          .eq("metadata->>source_schedule_id",slot.id).eq("metadata->>cancelled_date",date).neq("status","cancelled").limit(1);
+        if(previous.error)throw previous.error;
+        if(previous.data?.length)continue;
+        const info=people.get(student.id)!;
+        const adult=isAdultCourse(group.course_type);
+        const recipient=adult?cleanPhone(student.phone)||cleanPhone(student.guardian_phone)||null:cleanPhone(student.guardian_phone)||cleanPhone(student.phone)||null;
+        const studentName=[student.first_name,student.last_name].filter(Boolean).join(" ");
+        const message=`*SPRİNT YÜZME OKULU | DERS BİLGİLENDİRMESİ*\n\nDeğerli ${adult?"Kursiyerimiz":"Velimiz"},\n\n*${studentName}* için ${formatDateTR(date)} tarihinde saat ${slot.start_time.slice(0,5)} itibarıyla planlanan ${info.trial?"deneme":"telafi"} dersi *${input.reason.trim()}* nedeniyle gerçekleştirilemeyecektir.\n\n${info.trial?"Deneme dersi paketinizden düşülmez.":"Mevcut telafi hakkınız saklıdır."} Yeni tarih planlandığında size bilgi vereceğiz.\n\n*Sprint Yüzme Okulu Yönetimi*`;
+        const saved=await supabase.from("message_logs").insert({organization_id:organizationId,student_id:student.id,template_key:"lesson_cancellation_compensation",
+          channel:"whatsapp",recipient,subject:"Ders iptali bilgilendirmesi",message_body:message,status:"prepared",prepared_by:profile.id,
+          metadata:{group_id:slot.group_id,source_schedule_id:slot.id,source_start_time:slot.start_time,cancelled_date:date,reason:input.reason.trim(),
+            notice_type:info.trial?"trial_closure":"planned_makeup_closure",source_compensation_id:info.makeup,trial_id:info.trial}});
+        if(saved.error)throw saved.error;
+        preparedMessages.push({studentId:student.id,studentName,recipient,message,oldNormalEndDate:null,newCompensationEndDate:null,compensationDate:null});
+      }
+    }
+
     if (!membershipStudentIds.length) {
+      await addClosureNotices();
+      if(preparedMessages.length)return {ok:false as const,message:"Normal grup üyesi yok. Deneme / telafi bilgilendirmesi hazır. Mevcut hakları ayrıca planlayın.",preparedMessages,outcomes};
       return {
         ok: false as const,
         message: selectedStudentIds.length
@@ -549,6 +589,8 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
     const conflictNotices = input.prepareMessages && !skippedHistory.error && conflictedIds.length
       ? await supabase.rpc("prepare_conflicted_cancellation_notices",{p_source:input.scheduleId,p_date:input.cancelledDate,p_students:conflictedIds})
       : null;
+    let noticeWarning="";
+    try { await addClosureNotices(); } catch { noticeWarning+=" Deneme ve telafi mesajlarını kontrol edin. Liste tamamlanamadı."; }
     revalidatePath("/ders-operasyonlari/gecmis");
     revalidatePath("/yoklama");
     revalidatePath("/ders-operasyonlari");
@@ -557,7 +599,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
 
     return {
       ok: processed > 0 || already > 0,
-      message:
+      message: noticeWarning +
         `${processed} ${selectedStudentIds.length ? "seçili " : ""}kursiyer için ders iptali işlendi. ` +
         (input.compensationMode === "reserve"
           ? "Telafi hakları planlama bekliyor."
@@ -655,7 +697,7 @@ export async function startingCancellationMessages(input: {
     const time = [...new Set(groupSessions.map((s) => String(s.start_time).slice(0,5)))].join(" / ");
     const message = `*SPRİNT YÜZME OKULU | BAŞLANGIÇ DERSİ BİLGİLENDİRMESİ*\n\nDeğerli ${adult ? "Kursiyerimiz" : "Velimiz"},\n\n*${studentName}* için ${formatDateTR(input.date)} tarihinde saat ${time} itibarıyla başlaması planlanan ilk yüzme dersimiz *${input.reason.trim() || "ders iptali"}* nedeniyle gerçekleştirilemeyecektir.\n\nİlk dersiniz henüz başlamamıştır; bu iptal nedeniyle paketinizden ders hakkı düşülmez. Yeni başlangıç tarihiniz planlandığında ayrıca bilgilendirme yapılacaktır.\n\nAnlayışınız için teşekkür ederiz.\n*Sprint Yüzme Okulu Yönetimi*`;
     if (input.prepare) {
-      const existing = await supabase.from("message_logs").select("id,status")
+      const existing = await supabase.from("message_logs").select("id,status,metadata")
         .eq("organization_id", organizationId).eq("student_id", student.id)
         .eq("template_key", "starting_lesson_cancellation")
         .contains("metadata", {cancelled_date: input.date, group_id: group.id}).limit(1);
@@ -663,7 +705,7 @@ export async function startingCancellationMessages(input: {
       const row = existing.data?.[0];
       const payload = {recipient, message_body: message};
       const saved = row
-        ? row.status === "prepared" ? await supabase.from("message_logs").update(payload).eq("id", row.id).eq("organization_id", organizationId) : {error:null}
+        ? row.status === "prepared" ? await supabase.from("message_logs").update({...payload,metadata:{...row.metadata,reason:input.reason}}).eq("status","prepared").eq("id", row.id).eq("organization_id", organizationId) : {error:null}
         : await supabase.from("message_logs").insert({organization_id: organizationId,student_id: student.id,
           template_key:"starting_lesson_cancellation",channel:"whatsapp",...payload,
           subject:"Başlangıç dersiniz iptal edildi",status:"prepared",prepared_by:profile.id,
@@ -709,6 +751,20 @@ export async function verifyCancellationMessage(input: {studentId: string; messa
     .eq("organization_id",profile.organization_id).eq("student_id",input.studentId)
     .eq("activity_type","lesson_cancellation_compensation").eq("source_id",details.source_schedule_id)
     .eq("old_value->>cancelled_lesson_date",details.cancelled_date).maybeSingle();
+  if(details.notice_type==="planned_makeup_closure" || details.notice_type==="trial_closure"){
+    if(activity.error||activity.data)return stale;
+    const slot=await db.from("lesson_schedules").select("id,group_id,branch_id,start_time").eq("organization_id",profile.organization_id)
+      .eq("id",details.source_schedule_id).eq("group_id",details.group_id).maybeSingle();
+    if(slot.error||!slot.data||slot.data.start_time!==details.source_start_time)return stale;
+    if(details.notice_type==="trial_closure"){
+      const trials=await dayTrials(db,profile.organization_id,details.cancelled_date);
+      return trials(slot.data,[],null,true).some(t=>t.id===details.trial_id&&t.student_id===input.studentId&&t.new_value.status==="planned")?{ok:true,message:""}:stale;
+    }
+    const check=await db.from("student_compensation_lessons").select("id").eq("organization_id",profile.organization_id)
+      .eq("student_id",input.studentId).eq("id",details.source_compensation_id).eq("target_schedule_id",details.source_schedule_id)
+      .eq("lesson_date",details.cancelled_date).eq("status","planned").maybeSingle();
+    return !check.error&&check.data?{ok:true,message:""}:stale;
+  }
   if(details.notice_type==="makeup_conflict_cancellation"){
     if(activity.error||activity.data) return stale;
     const [skipped,source]=await Promise.all([
@@ -760,7 +816,7 @@ export async function confirmCancellationMessageSent(input: {studentId:string;me
   const now=new Date().toISOString();
   const {data:updated,error:updateError}=await supabase.from("message_logs").update({status:"sent",sent_at:now,sent_by:profile.id,
     metadata:{...(row.metadata||{}),delivery_confirmation:"user_confirmed",confirmed_at:now,confirmed_by:profile.id}})
-    .eq("organization_id",profile.organization_id).eq("id",row.id).eq("status","prepared").select("id");
+    .eq("organization_id",profile.organization_id).eq("id",row.id).eq("message_body",input.message).eq("status","prepared").select("id");
   if(updateError||!updated?.length)return {ok:false,message:"Gönderim kaydı güncellenemedi. Sayfayı yenileyip kontrol edin."};
   revalidatePath("/");revalidatePath("/ders-operasyonlari");revalidatePath("/ders-operasyonlari/gecmis");revalidatePath("/hazir-mesajlar");revalidatePath("/operasyon-plani");revalidatePath(`/ogrenciler/${input.studentId}`);
   return {ok:true,message:"Mesaj gönderildi olarak kaydedildi."};
@@ -776,7 +832,47 @@ export async function recordCancellationMessageOpened(input: {studentId:string;m
     .order("prepared_at",{ascending:false}).limit(1).maybeSingle();
   if(error||!row)return {ok:false};
   const result=await supabase.from("message_logs").update({metadata:{...row.metadata,delivery_confirmation:"whatsapp_opened",opened_at:new Date().toISOString()}})
-    .eq("organization_id",profile.organization_id).eq("id",row.id).eq("status","prepared");
+    .eq("organization_id",profile.organization_id).eq("id",row.id).eq("message_body",input.message).eq("status","prepared");
   revalidatePath("/");
   return {ok:!result.error};
+}
+
+// Re-read only the selected sessions. Never replay a cancellation to edit a draft.
+export async function refreshClosureDrafts(date:string, sessions:string[], reason:string) {
+  const profile=await requireProfile([...ALLOWED_ROLES]);
+  const org=profile.organization_id;
+  if(!org || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !sessions.length || sessions.length>100 ||
+    !sessions.every(id=>UUID_RE.test(id)) || !["Havuz / tesis kaynaklı kapanış","Hijyen tedbiri / tesis kararı","Olumsuz hava koşulları","Teknik arıza","Resmî tatil","Yönetim kararı","Diğer"].includes(reason)) throw Error("Geçersiz seçim");
+  const db=await createClient();
+  const selected=selectedStudentIdsFromCookie((await cookies()).get("sprintos-lesson-operation-students")?.value);
+  const result=await db.from("message_logs").select("id,student_id,message_body,metadata,recipient")
+    .eq("organization_id",org).eq("template_key","lesson_cancellation_compensation").eq("channel","whatsapp")
+    .eq("status","prepared").is("sent_at",null).eq("metadata->>cancelled_date",date).in("metadata->>source_schedule_id",sessions);
+  if(result.error) throw Error("Mesajlar okunamadı");
+  const rows=(result.data||[]).filter(row=>!selected.length||selected.includes(row.student_id));
+  const messages:PreparedCancellationMessage[]=[];
+  if(!rows.length)return {messages,blocked:0};
+  const names=await db.from("students").select("id,first_name,last_name").eq("organization_id",org)
+    .eq("is_deleted",false).in("id",rows.map(r=>r.student_id));
+  if(names.error)throw Error("İsimler okunamadı");
+  const label=reason==="Hijyen tedbiri / tesis kararı"?"havuz yönetiminin aldığı hijyen tedbiri":reason;
+  await Promise.all(rows.map(async row=>{
+    const student=names.data?.find(s=>s.id===row.student_id);
+    const meta=row.metadata;
+    if(!student||!meta?.reason||meta.opened_at||!row.message_body)return;
+    const old=meta.reason==="Hijyen tedbiri / tesis kararı" && row.message_body.includes("*havuz yönetiminin aldığı hijyen tedbiri* nedeniyle")?"havuz yönetiminin aldığı hijyen tedbiri":meta.reason;
+    const marker="*"+old+"* nedeniyle";
+    if(!row.message_body.includes(marker))return;
+    const message=row.message_body.replace(marker,"*"+label+"* nedeniyle");
+    if(message!==row.message_body){
+      const saved=await db.from("message_logs").update({message_body:message,metadata:{...meta,reason}})
+        .eq("organization_id",org).eq("id",row.id).eq("status","prepared").is("sent_at",null)
+        .is("metadata->>opened_at",null).eq("message_body",row.message_body).select("id").maybeSingle();
+      if(saved.error||!saved.data)return;
+    }
+    messages.push({studentId:student.id,studentName:student.first_name+" "+student.last_name,recipient:row.recipient,message,
+      oldNormalEndDate:meta.old_normal_end_date||null,newCompensationEndDate:meta.new_compensation_end_date||null,compensationDate:meta.compensation_date||null});
+  }));
+  revalidatePath("/ders-operasyonlari/gecmis");
+  return {messages:messages.sort((a,b)=>a.studentName.localeCompare(b.studentName,"tr")),blocked:rows.length-messages.length};
 }

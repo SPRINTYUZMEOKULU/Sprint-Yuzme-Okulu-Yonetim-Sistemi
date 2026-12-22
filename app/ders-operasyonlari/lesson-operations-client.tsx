@@ -5,7 +5,7 @@ import { compatibleMakeupGroups } from "@/lib/lesson-operations/course";
 import { participationDays, participationWeekday } from "@/lib/lesson-operations/participation";
 import type { CancellationOutcome } from "@/lib/lesson-operations/outcomes";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { applyLessonCancellation, verifyCancellationMessage, recordCancellationMessageOpened, confirmCancellationMessageSent, startingCancellationMessages, type StartingCancellationMessage, type PreparedCancellationMessage } from "./actions";
+import { refreshClosureDrafts, applyLessonCancellation, verifyCancellationMessage, recordCancellationMessageOpened, confirmCancellationMessageSent, startingCancellationMessages, type StartingCancellationMessage, type PreparedCancellationMessage } from "./actions";
 
 type Branch = { id: string; name: string };
 type Group = { id: string; name: string; branch_id: string | null; course_type?: string | null };
@@ -160,6 +160,27 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
         ? schedules.find((s) => s.group_id === id && participationWeekday(s.weekday) === dateWeekday) : undefined : undefined);
   }
 
+  const [draftStatus,setDraftStatus]=useState("");
+  async function updateDrafts(){
+    if(operationLock.current||confirmationLock.current)return;
+    const sessions=selectedIds.map(id=>sourceFor(id)?.id||"");
+    if(!cancelledDate||!sessions.length||sessions.some(id=>!id)){setDraftStatus("Tarih, grup ve seans seçin.");return;}
+    if(!window.confirm(formatDate(cancelledDate)+" için seçili seansların açılmamış mesajları güncellensin mi? Ders ve telafi kayıtları değişmez."))return;
+    operationLock.current=true;
+    setSubmitting(true);
+    setDraftStatus("Mesajlar kontrol ediliyor…");
+    try{
+      const response=await refreshClosureDrafts(cancelledDate,sessions,reason);
+      setPreparedMessages(response.messages);
+      setQueueIndex(0);
+      setMessageFilter("all");
+      setMessageFeedback("");
+      setDraftStatus(response.messages.length+" güncel mesaj listelendi. "+(response.blocked?response.blocked+" mesaj açıktı veya güncellenemedi. Geçmişten kontrol edin. ":"")+"İptal tekrarlanmadı.");
+      if(startingMessages.length)await prepareStarting();
+    }catch{setDraftStatus("Güncelleme doğrulanamadı. İşlem geçmişini kontrol edin.");}
+    finally{operationLock.current=false;setSubmitting(false);}
+  }
+
   function scheduleText(schedule?: Schedule | null) {
     if (!schedule) return "—";
     return `${DAY_NAMES[participationWeekday(schedule.weekday)] || "Ders"} · ${String(schedule.start_time || "").slice(0, 5)}-${String(schedule.end_time || "").slice(0, 5)}`;
@@ -207,7 +228,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
     }
 
     if(jobs.every(job=>completedOperations.current.has(JSON.stringify({...job,mode})))){
-      setResult("Seçilen derslerin işlemleri zaten tamamlandı. Mesajları aşağıdan açabilirsiniz.");return;
+      setResult("İptal zaten kayıtlı. Gerekçeyi değiştirdiyseniz “Bekleyen mesajları güncelle” düğmesine basın.");return;
     }
 
     const modeText =
@@ -438,7 +459,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
           <div className="fieldGrid">
             <label>
               <span>Gerekçe</span>
-              <select value={reason} onChange={(event) => setReason(event.target.value)}>
+              <select disabled={submitting} value={reason} onChange={(event) => setReason(event.target.value)}>
                 <option value="Havuz / tesis kaynaklı kapanış">Havuz / tesis kaynaklı kapanış</option>
                 <option value="Hijyen tedbiri / tesis kararı">Hijyen tedbiri / tesis kararı</option>
                 <option value="Olumsuz hava koşulları">Olumsuz hava koşulları</option>
@@ -568,6 +589,8 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
             </p>
           </div>
 
+          <button type="button" className="applyButton" disabled={submitting} onClick={()=>void updateDrafts()}>Bekleyen mesajları güncelle</button>
+          <p role="status">{draftStatus||"Gerekçeyi değiştirdiğinizde yalnızca mesajları güncelleyin. İptali tekrar uygulamanız gerekmez."}</p>
           <button type="button" className="applyButton" aria-busy={submitting} disabled={submitting} onClick={() => void submitOperation()}>
             {submitting ? "İşlem uygulanıyor…" : "Ders İptalini Uygula + Telafiyi İşle"}
           </button>
