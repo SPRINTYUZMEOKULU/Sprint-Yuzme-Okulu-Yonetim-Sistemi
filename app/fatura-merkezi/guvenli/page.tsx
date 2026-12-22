@@ -1,5 +1,5 @@
 import { progress, stamp } from "./progress";
-import { preparePaidRequest } from "./paid-request";
+import { preparePaidRequest, renewExpiredForm } from "./paid-request";
 import RecipientInfo from "@/app/fatura-merkezi/guvenli/recipient-info";
 import {recipientFields} from "@/app/fatura-merkezi/guvenli/recipient-fields";
 import Link from "next/link";
@@ -19,24 +19,35 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
   const gaps = archive ? [] : await paymentGaps(rows);
   const branches = new Map([...rows,...gaps].filter(r=>r.branchId && r.branch).map(r=>[r.branchId,r.branch] as const));
   const matching=gaps.filter(g=>matchesContact(g,q,sube));
-  const unlinked=filter==="tam"?[]:matching;
+  const unlinked=filter===""||filter==="eksik"?matching:[];
   const scoped = rows.filter(r=>matchesContact(r,q,sube));
   const params = (durum: string) => new URLSearchParams({q,sube,durum,arsiv:archive?"1":"0"}).toString();
   const complete = scoped.filter(row => row.complete).length;
   const now=Date.now();
-  const visible = scoped.filter(row => matchesForm(row.complete,filter));
+  const groups = [
+    ["gonderim","Gönderim bekliyor",scoped.filter(r=>progress(r,now).share && !r.sentAt && !r.form_opened_at)],
+    ["yanit","Yanıt bekliyor",scoped.filter(r=>progress(r,now).share && (r.sentAt || r.form_opened_at))],
+    ["sure","Süresi doldu",scoped.filter(r=>!r.complete && progress(r,now).expired && !progress(r,now).issued)],
+    ["kontrol","Tahsilat kontrolü",scoped.filter(r=>r.mismatch)],
+    ["makbuz","Makbuz kontrolü",scoped.filter(r=>r.complete && r.paid && !r.mismatch && !r.manual && !r.approval && !r.provider_document_id && r.document_status==="not_created" && r.status==="payment_received" && !r.document_number)]
+  ] as const;
+  const visible = groups.find(g=>g[0]===filter)?.[2] ?? scoped.filter(row => matchesForm(row.complete,filter));
   return <main className="sprint-forms">
     <header><img src="/sprint-logo.png" alt="Sprint Yüzme Okulu"/><h1>Fatura Merkezi</h1></header>
     <nav aria-label="Fatura Merkezi bölümleri" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,135px),1fr))",textAlign:"center"}}><Link aria-current="page" href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/banka">Tahsilat Eşleştirme</Link><Link href="/fatura-merkezi?tab=created">Kesilen belgeler</Link><Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Makbuzlar</Link></nav>
     <Link href={"?"+new URLSearchParams({arsiv:archive?"0":"1",q,sube,durum:filter})}>{archive?"Güncel döneme dön":"Geçmiş talepleri göster"}</Link>
     <div className="form-counts">{[["","Tümü",scoped.length+matching.length],["eksik","Form bekliyor",scoped.length+matching.length-complete],["tam","Form tamam",complete]].map(([value,label,count])=><Link key={value} aria-current={filter===value?"page":undefined} href={"?"+params(String(value))}>{label}<strong>{count}</strong></Link>)}</div>
+    <nav aria-label="Takip durumu" style={{display:"flex",flexWrap:"wrap",gap:8}}>
+      {groups.map(([value,label,list])=><Link key={value} href={"?"+params(value)} aria-current={filter===value?"page":undefined} style={{padding:"10px 12px",background:filter===value?"#114f92":"#eff5fc",color:filter===value?"white":"#164678",borderRadius:10,fontWeight:600,fontSize:14}}>{label} · {list.length}</Link>)}
+    </nav>
+    {filter==="makbuz" && <Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Makbuzlar ve yönetici onayı</Link>}
     <form className="form-search" action="/fatura-merkezi/guvenli">
       <input type="hidden" name="arsiv" value={archive?"1":"0"}/><input type="hidden" name="durum" value={filter}/>
       <input type="search" aria-label="Kursiyer veya veli ara" placeholder="Kursiyer veya veli ara" name="q" defaultValue={q}/>
       <select name="sube" aria-label="Şube" defaultValue={sube}><option value="">Tüm şubeler</option>{Array.from(branches).sort((a,b)=>a[1].localeCompare(b[1],"tr")).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
       <button type="submit">Ara</button>{(q || sube) && <Link href={"?arsiv="+(archive?"1":"0")+"&durum="+encodeURIComponent(filter)}>Aramayı sıfırla</Link>}
     </form>
-    <div className="form-tools"><Link className="form-send" href="/ogrenciler">Bağlantı için kursiyer seç</Link>{!archive && <details><summary>Excel’e aktar</summary><a href={"/fatura-merkezi/guvenli/excel?"+params(filter)}>Filtrelenen kayıtlar</a><a href="/fatura-merkezi/guvenli/excel">Tüm kayıtlar</a></details>}{!archive && ["owner","admin"].includes(profile.role) && <ClearPeriod/>}</div>
+    <div className="form-tools"><Link className="form-send" href="/ogrenciler">Bağlantı için kursiyer seç</Link>{!archive && !groups.some(g=>g[0]===filter) && <details><summary>Excel’e aktar</summary><a href={"/fatura-merkezi/guvenli/excel?"+params(filter)}>Filtrelenen kayıtlar</a><a href="/fatura-merkezi/guvenli/excel">Tüm kayıtlar</a></details>}{!archive && ["owner","admin"].includes(profile.role) && <ClearPeriod/>}</div>
     {(await searchParams).kontrol==="1" && <p role="alert">Yeni form açılmadı. Mevcut talebi ve tahsilat durumunu kontrol edin.</p>}
     <section className="tracking" hidden={!visible.length && !!unlinked.length}><h2>Güvenli ödeme talepleri</h2>{!visible.length && <p>{q || sube || filter ? "Bu filtrelere uygun talep bulunamadı." : "Bu listede güncel talep bulunmuyor."}</p>}
     <RequestSelection key={params(filter)} rows={visible.map(row=>({id:row.id, studentId:!archive && progress(row,now).share?row.student_id:null, name:row.name}))}>{visible.map(row=>{
@@ -56,6 +67,11 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
       {row.paymentDate && <span>{stamp(row.paymentDate)}</span>}</div>
       <div className={state.issued?"money paid":"todo"}><b>{state.label}</b>{state.note}</div></div>
       <ol aria-label="Belge adımları">{steps.map(([title,info,done],i)=><li key={title} className={done?"done":i===next?"next":""}><i aria-hidden="true">{done?"✓":i+1}</i><div><b>{title}</b><small>{info}</small></div></li>)}</ol>
+      {state.expired && row.enrollment_id && !row.sentAt && ["owner","admin"].includes(profile.role) && progress({...row,expires_at:new Date(now+60000).toISOString()},now).share && <form action={renewExpiredForm}>
+        <input type="hidden" name="requestId" value={row.id}/><input type="hidden" name="archive" value={archive?"1":"0"}/>
+        <button className="form-send" type="submit">Kontrol et ve 7 günlük yeni bağlantı oluştur</button>
+      </form>}
+      {!state.expired && state.share && Date.parse(row.expires_at)-now<86400000 && <p role="note">Son 24 saat · {stamp(row.expires_at)} tarihinde sona eriyor.</p>}
       <div className="actions"><Link href={"/odeme-bilgileri/belgeler?requestId="+row.id}>Talebi incele</Link>{!archive && state.share && <Link className="primary" href={"/odeme-bilgileri?studentId="+row.student_id+"&requestId="+row.id}>{row.sentAt||row.form_opened_at?"Bağlantıyı incele":row.paid?"Belge bilgisi iste":"Bağlantıyı paylaş"}</Link>}</div>
       {(row.complete||row.customer_completed_at||row.recipient_name||row.address) && <RecipientInfo fields={recipientFields(row)}/>}</article>;
     })}</RequestSelection></section>
