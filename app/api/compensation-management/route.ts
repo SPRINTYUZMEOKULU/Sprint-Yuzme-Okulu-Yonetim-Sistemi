@@ -129,9 +129,10 @@ export async function PATCH(request:NextRequest){
     if(!id) return NextResponse.json({ok:false,error:"Telafi kaydı seçilmedi."},{status:400});
     const {data:current}=await ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,status,lesson_date,target_group_id,target_schedule_id,updated_at").eq("id",id).eq("organization_id",ctx.organizationId).maybeSingle();
     if(!current) return NextResponse.json({ok:false,error:"Telafi kaydı bulunamadı."},{status:404});
-    if(current.status!=="planned") return NextResponse.json({ok:false,error:"Yalnızca bekleyen telafi iptal edilebilir."},{status:409});
-    const moving=body.action === "reschedule";
-    if(body.action && !["reschedule","cancel"].includes(body.action)) return NextResponse.json({ok:false,error:"Geçersiz işlem."},{status:400});
+    const restoring=body.action==="restore";
+    if(restoring?current.status!=="cancelled":current.status!=="planned") return NextResponse.json({ok:false,error:"Yalnızca bekleyen telafi iptal edilebilir."},{status:409});
+    const moving=body.action === "reschedule" || restoring;
+    if(body.action && !["reschedule","cancel","restore"].includes(body.action)) return NextResponse.json({ok:false,error:"Geçersiz işlem."},{status:400});
     const now=new Date().toISOString();
     let changes: Record<string, unknown>={status:"cancelled",updated_at:now};
     if(moving){
@@ -150,15 +151,26 @@ export async function PATCH(request:NextRequest){
       const {data:attendance,error:attendanceError}=await ctx.admin.from("attendance_records").select("id").eq("organization_id",ctx.organizationId).eq("student_id",current.student_id).eq("lesson_date",date).eq("schedule_id",scheduleId).limit(1);
       if(attendanceError) throw attendanceError;
       if(attendance?.length) return NextResponse.json({ok:false,error:"Bu seansta yoklama kaydı var. Önce yoklamayı kontrol edin."},{status:409});
-      changes={lesson_date:date,target_schedule_id:scheduleId,target_group_id:schedule.group_id,updated_at:now};
+      if(restoring){
+        const org=ctx.organizationId;
+        const [prior,period,closed,used]=await Promise.all([
+          ctx.admin.from("student_activity_logs").select("id").eq("organization_id",org).eq("student_id",current.student_id).eq("source_id",id).eq("activity_type","compensation_cancelled").limit(1),
+          ctx.admin.from("student_enrollments").select("id,start_date").eq("organization_id",org).eq("id",current.enrollment_id).eq("student_id",current.student_id).in("status",["active","completed"]).maybeSingle(),
+          ctx.admin.from("student_activity_logs").select("id").eq("organization_id",org).eq("source_id",scheduleId).eq("activity_type","lesson_cancellation_compensation").eq("old_value->>cancelled_lesson_date",date).limit(1),
+          ctx.admin.from("attendance_records").select("id").eq("organization_id",org).eq("student_id",current.student_id).eq("schedule_id",current.target_schedule_id).eq("lesson_date",current.lesson_date).limit(1)
+        ]);
+        if(prior.error||period.error||closed.error||used.error||!prior.data?.length||!period.data||period.data.start_date>date||closed.data?.length||used.data?.length)
+          return NextResponse.json({ok:false,error:"İptal geçmişini, kayıt dönemini, yoklamayı ve seans kapanışını kontrol edin."},{status:409});
+      }
+      changes={...(restoring?{status:"planned"}:{}),lesson_date:date,target_schedule_id:scheduleId,target_group_id:schedule.group_id,updated_at:now};
     }
     // One row update keeps the source right and bulk peers intact; no extra credit is created.
-    let mutation=ctx.admin.from("student_compensation_lessons").update(changes).eq("id",id).eq("organization_id",ctx.organizationId).eq("status","planned");
+    let mutation=ctx.admin.from("student_compensation_lessons").update(changes).eq("id",id).eq("organization_id",ctx.organizationId).eq("status",restoring?"cancelled":"planned");
     if(current.updated_at) mutation=mutation.eq("updated_at",current.updated_at);
     const {data:changed,error}=await mutation.select("id").maybeSingle();
     if(error) return NextResponse.json({ok:false,error:error.message},{status:error.code==="P0001"?409:500});
     if(!changed) return NextResponse.json({ok:false,error:"Kayıt değişmiş. Sayfayı yenileyin."},{status:409});
-    const {error:logError}=await ctx.admin.from("student_activity_logs").insert({organization_id:ctx.organizationId,student_id:current.student_id,activity_type:moving?"compensation_rescheduled":"compensation_cancelled",title:moving?"Bireysel telafi planı değiştirildi":"Telafi iptal edildi",description:moving?`${current.lesson_date} tarihli telafi ${changes.lesson_date} tarihine taşındı.`:`${current.lesson_date} tarihli telafi iptal edildi.`,old_value:current,new_value:changes,source_type:"student_compensation_lessons",source_id:id,performed_by:ctx.userId,performed_at:now});
+    const {error:logError}=await ctx.admin.from("student_activity_logs").insert({organization_id:ctx.organizationId,student_id:current.student_id,activity_type:moving?"compensation_rescheduled":"compensation_cancelled",title:restoring?"İptal edilen telafi geri alındı":moving?"Bireysel telafi planı değiştirildi":"Telafi iptal edildi",description:restoring?`İptal edilen telafi ${changes.lesson_date} için yeniden planlandı.`:moving?`${current.lesson_date} tarihli telafi ${changes.lesson_date} tarihine taşındı.`:`${current.lesson_date} tarihli telafi iptal edildi.`,old_value:current,new_value:changes,source_type:"student_compensation_lessons",source_id:id,performed_by:ctx.userId,performed_at:now});
     // Supersede unsent change notices, so old plans cannot be confirmed as current.
     const {error:supersedeError}=await ctx.admin.from("message_logs").update({status:"cancelled"}).eq("organization_id",ctx.organizationId).eq("student_id",current.student_id).eq("template_key","compensation_plan_change").eq("metadata->>compensation_id",id).eq("status","prepared");
     let notification=null, messageWarning=supersedeError?" Önceki mesaj durumu güncellenemedi; eski mesajı göndermeyin.":"";
@@ -166,7 +178,8 @@ export async function PATCH(request:NextRequest){
       try{notification=await prepareChangeMessage(ctx,current,changes);}catch{messageWarning=" Telafi kaydedildi; mesaj hazırlanamadı. Mesajı tekrar hazırlayabilirsiniz.";}
     }
     revalidateStudentSurfaces(current.student_id);
-    return NextResponse.json({ok:true,notification,messageWarning,message:logError?"Telafi güncellendi; işlem geçmişi kaydedilemedi.":moving?"Telafi planı değiştirildi. Eski seanstan çıkarıldı; yeni seansa taşındı.":"Telafi iptal edildi."});
+    for(const path of ["/ders-operasyonlari","/ders-operasyonlari/gecmis","/telafi-yonetimi","/yoklama","/veli-paneli"])revalidatePath(path);
+    return NextResponse.json({ok:true,notification,messageWarning,message:logError?"Telafi güncellendi; işlem geçmişi kaydedilemedi.":restoring?"Aynı telafi hakkı yeniden planlandı.":moving?"Telafi planı değiştirildi. Eski seanstan çıkarıldı; yeni seansa taşındı.":"Telafi iptal edildi."});
   }catch(e){return NextResponse.json({ok:false,error:e instanceof Error?e.message:"İptal işlemi başarısız."},{status:500});}
 }
 

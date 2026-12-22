@@ -39,6 +39,7 @@ export type LessonCancellationInput = {
 };
 
 export type PreparedCancellationMessage = {
+  opened?:boolean; sent?:boolean; groupLabel?:string; typeLabel?:string;
   studentId: string;
   studentName: string;
   recipient: string | null;
@@ -562,6 +563,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
         else preparedMessages.push({
           studentId: student.id,
           studentName,
+          groupLabel:input.groupId,
           recipient,
           message,
           oldNormalEndDate,
@@ -635,6 +637,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
 }
 
 export type StartingCancellationMessage = {
+  enrollmentId:string; days:number[]; total:number; end:string|null; groupId:string;
   studentId: string;
   studentName: string;
   groupName: string;
@@ -658,7 +661,7 @@ export async function startingCancellationMessages(input: {
   const supabase = await createClient();
   const [enrollments, groups, schedules] = await Promise.all([
     supabase.from("student_enrollments")
-      .select("id,student_id,group_id,lesson_weekdays")
+      .select("id,student_id,group_id,lesson_weekdays,total_lessons,planned_end_date")
       .eq("organization_id", organizationId).eq("status", "active")
       .eq("start_date", input.date).eq("start_confirmation_required", true)
       .is("actual_started_at", null).in("group_id", groupIds),
@@ -712,7 +715,7 @@ export async function startingCancellationMessages(input: {
           metadata:{cancelled_date:input.date,group_id:group.id,enrollment_id:enrollment.id,reason:input.reason,starting_student:true}});
       if (saved.error) return { ok: false, message: saved.error.message, messages };
     }
-    messages.push({studentId:student.id,studentName,groupName:group.name,recipient,message});
+    messages.push({studentId:student.id,studentName,groupName:group.name,recipient,message,enrollmentId:enrollment.id,groupId:group.id,total:Number(enrollment.total_lessons),end:enrollment.planned_end_date,days:participationDays(null,days,(schedules.data||[]).filter(s=>s.group_id===group.id).map(s=>s.weekday))});
   }
   return {ok:true,message:input.prepare ? `${messages.length} başlangıç bilgilendirme mesajı hazırlandı.` : "",messages};
 }
@@ -838,16 +841,16 @@ export async function recordCancellationMessageOpened(input: {studentId:string;m
 }
 
 // Re-read only the selected sessions. Never replay a cancellation to edit a draft.
-export async function refreshClosureDrafts(date:string, sessions:string[], reason:string) {
+export async function refreshClosureDrafts(date:string, sessions:string[], reason:string, readOnly=false) {
   const profile=await requireProfile([...ALLOWED_ROLES]);
   const org=profile.organization_id;
   if(!org || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !sessions.length || sessions.length>100 ||
     !sessions.every(id=>UUID_RE.test(id)) || !["Havuz / tesis kaynaklı kapanış","Hijyen tedbiri / tesis kararı","Olumsuz hava koşulları","Teknik arıza","Resmî tatil","Yönetim kararı","Diğer"].includes(reason)) throw Error("Geçersiz seçim");
   const db=await createClient();
   const selected=selectedStudentIdsFromCookie((await cookies()).get("sprintos-lesson-operation-students")?.value);
-  const result=await db.from("message_logs").select("id,student_id,message_body,metadata,recipient")
+  const result=await db.from("message_logs").select("id,student_id,message_body,metadata,recipient,status,sent_at")
     .eq("organization_id",org).eq("template_key","lesson_cancellation_compensation").eq("channel","whatsapp")
-    .eq("status","prepared").is("sent_at",null).eq("metadata->>cancelled_date",date).in("metadata->>source_schedule_id",sessions);
+    .in("status",["prepared","sent","delivered","read"]).eq("metadata->>cancelled_date",date).in("metadata->>source_schedule_id",sessions);
   if(result.error) throw Error("Mesajlar okunamadı");
   const rows=(result.data||[]).filter(row=>!selected.length||selected.includes(row.student_id));
   const messages:PreparedCancellationMessage[]=[];
@@ -859,10 +862,15 @@ export async function refreshClosureDrafts(date:string, sessions:string[], reaso
   await Promise.all(rows.map(async row=>{
     const student=names.data?.find(s=>s.id===row.student_id);
     const meta=row.metadata;
-    if(!student||!meta?.reason||meta.opened_at||!row.message_body)return;
+    if(!student||!meta||!row.message_body)return;
+    const sent=row.status!=="prepared"||Boolean(row.sent_at);
+    const push=(message:string)=>messages.push({studentId:student.id,studentName:student.first_name+" "+student.last_name,recipient:row.recipient,message,
+      sent,opened:Boolean(meta.opened_at),groupLabel:meta.group_id,typeLabel:meta.notice_type==="planned_makeup_closure"?"Telafi":meta.notice_type==="trial_closure"?"Deneme":"Ders",
+      oldNormalEndDate:meta.old_normal_end_date||null,newCompensationEndDate:meta.new_compensation_end_date||null,compensationDate:meta.compensation_date||null});
+    if(readOnly||sent||meta.opened_at||!meta.reason){push(row.message_body);return;}
     const old=meta.reason==="Hijyen tedbiri / tesis kararı" && row.message_body.includes("*havuz yönetiminin aldığı hijyen tedbiri* nedeniyle")?"havuz yönetiminin aldığı hijyen tedbiri":meta.reason;
     const marker="*"+old+"* nedeniyle";
-    if(!row.message_body.includes(marker))return;
+    if(!row.message_body.includes(marker)){push(row.message_body);return;}
     const message=row.message_body.replace(marker,"*"+label+"* nedeniyle");
     if(message!==row.message_body){
       const saved=await db.from("message_logs").update({message_body:message,metadata:{...meta,reason}})
@@ -870,9 +878,8 @@ export async function refreshClosureDrafts(date:string, sessions:string[], reaso
         .is("metadata->>opened_at",null).eq("message_body",row.message_body).select("id").maybeSingle();
       if(saved.error||!saved.data)return;
     }
-    messages.push({studentId:student.id,studentName:student.first_name+" "+student.last_name,recipient:row.recipient,message,
-      oldNormalEndDate:meta.old_normal_end_date||null,newCompensationEndDate:meta.new_compensation_end_date||null,compensationDate:meta.compensation_date||null});
+    push(message);
   }));
-  revalidatePath("/ders-operasyonlari/gecmis");
+  if(!readOnly)revalidatePath("/ders-operasyonlari/gecmis");
   return {messages:messages.sort((a,b)=>a.studentName.localeCompare(b.studentName,"tr")),blocked:rows.length-messages.length};
 }

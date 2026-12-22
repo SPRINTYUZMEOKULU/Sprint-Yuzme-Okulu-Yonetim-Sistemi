@@ -1,0 +1,72 @@
+"use client";
+import {useState,useMemo,useRef} from "react";
+import type {PreparedCancellationMessage as Row,StartingCancellationMessage as Start} from "./actions";
+import {openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
+import "./dispatch.css";
+const fmt=(d?:string|null)=>d?d.split("-").reverse().join("."):"—";
+const key=(r:Row)=>r.studentId+r.message;
+const phone=(r:Row)=>r.recipient?.replace(/\D/g,"").slice(-10);
+export function Dispatch({rows,sent,opened,busy,open,confirm,feedback,starts,groups,reload}:{rows:Row[];sent:string[];opened:string[];busy:boolean;open:(r:Row)=>Promise<unknown>;confirm:(r:Row)=>Promise<unknown>;feedback:string;starts:number;groups:{id:string;name:string}[];reload:()=>void}){
+ const [tab,setTab]=useState("pending"),[query,setQuery]=useState(""),[filter,setFilter]=useState(""),[selected,setSelected]=useState(""),[skips,skip]=useState<string[]>([]),[opening,setOpening]=useState(false);
+ const done=(r:Row)=>sent.includes(key(r))||r.sent;
+ const wait=rows.filter(r=>!done(r)),flag=(r:Row)=>skips.includes(key(r))&&!done(r);
+ const shared=(r:Row)=>phone(r)?rows.filter(i=>phone(i)===phone(r)):[];
+ const visible=rows.filter(r=>(tab==="all"|| (tab==="sent"?done(r):tab==="skip"?flag(r):tab==="missing"?!r.recipient:!done(r)))&&(!filter||filter===r.groupLabel||filter==="shared"&&shared(r).length>1)&&(r.studentName+" "+r.recipient).toLocaleLowerCase("tr").includes(query.trim().toLocaleLowerCase("tr"))).sort((a,b)=>Number(flag(a))-Number(flag(b)));
+ const r=visible.find(i=>key(i)===selected)||visible[0];
+ const count=wait.filter(flag).length;
+ const locked=busy||opening;
+ function next(){const n=visible.find(v=>!done(v)&&!flag(v)&&v!==r);setSelected(n?key(n):"");if(!n&&tab==="pending"&&count)setTab("skip")}
+ const state=(i:Row)=>done(i)?"Onaylı":!i.recipient?"Telefon eksik":flag(i)?"Atlandı":i.opened||opened.includes(key(i))?"Onay bekliyor":"Hazır";
+ const active=(k:string)=>tab===k?"chosen":"";
+ return <section id="iptal-mesajlari" className="soPanel">
+ <div className="soHead"><div><small>03　/　VELİ BİLGİLENDİRME</small><h2>Mesaj gönderim merkezi</h2></div><button disabled={locked} onClick={reload}>Listeyi yenile</button></div>
+ <div className="soMetrics">{[["pending",wait.length,"Kontrol bekliyor"],["sent",rows.length-wait.length,"Onaylı"],["start",starts,"İlk ders"],["all",rows.length,"Tüm bildirimler"]].map(([k,n,label])=><button key={k} className={active(String(k))} onClick={()=>{if(k==="start"){document.getElementById("ilk-ders")?.scrollIntoView();return}setTab(String(k));setFilter("");setQuery("");setSelected("")}}><b>{n}</b>{label}</button>)}</div>
+ <div className="soGrid"><div className="soBlock"><div className="soBar"><input aria-label="Kursiyer ara" placeholder="İsim veya telefon ara" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Grup" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Tüm gruplar</option><option value="shared">Ortak telefon</option>{groups.filter(g=>rows.some(i=>i.groupLabel===g.id)).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
+ <div className="soBar"><button className={active("skip")} onClick={()=>setTab("skip")}>Atlananlar · {count}</button><button className={active("missing")} onClick={()=>setTab("missing")}>Telefon eksik · {rows.filter(i=>!i.recipient).length}</button></div>
+ <div className="soList">{visible.map(i=><button key={key(i)} className={i===r?"picked":""} onClick={()=>setSelected(key(i))}><b>{i.studentName}<small>{i.typeLabel||"Ders"} · {i.recipient||"Numara yok"}</small></b><span className={done(i)?"soGreen":"soBadge"}>{state(i)}</span></button>)}</div>
+ <small>{visible.length} kayıt · Atlananlar bu ekran açıkken tutulur.</small></div>
+ <div className="soBlock">{r?<><div className="soHead"><h3>{r.studentName}</h3><a href={"/ogrenciler/"+r.studentId} target="_blank" rel="noreferrer">Dosya ↗</a></div><small>{groups.find(g=>g.id===r.groupLabel)?.name}</small>
+ {shared(r).length>1&&<p className="soWarn">Ortak numara · {shared(r).map(i=>i.studentName).join(" / ")}</p>}
+ <small>Normal bitiş {fmt(r.oldNormalEndDate)} · Güncel bitiş {fmt(r.newCompensationEndDate)} · Telafi {fmt(r.compensationDate)}</small>
+ <div className="soBody">{r.message}</div>
+ {done(r)?<p className="soGreen">Gönderim kullanıcı tarafından onaylandı.</p>:<>
+ <small>WhatsApp açma isteği gönderim onayı değildir. Sohbeti kontrol edin.</small>
+ <div className="soBar"><button disabled={locked} onClick={()=>{skip(prev=>[...new Set([...prev,key(r)])]);next()}}>Sonra bak</button>
+ <button className="soBlue" disabled={locked||!r.recipient} onClick={async()=>{if(await confirm(r))next()}}>Gönderdim, sıradaki →</button></div>
+ <button className="soGreen" disabled={locked||!r.recipient} onClick={async()=>{setOpening(true);try{await open(r)}finally{setOpening(false)}}}>{r.opened||opened.includes(key(r))?"Gönderilmediyse tekrar aç":"WhatsApp’ta aç"}</button></>}
+ </>:<p>Bu filtrede kayıt yok. Diğer mesajlar için Tüm bildirimler’i seçin.</p>}
+ <p role="status">{feedback}</p><a href="/telafi-yonetimi" target="_blank" rel="noreferrer">Telafi planla, düzenle veya geri al ↗</a></div></div></section>
+}
+function dates(start:string,days:number[],limit:number){
+ const out:string[]=[];const d=new Date(start+"T12:00:00Z");
+ if(!days.length||!Number.isFinite(+d))return out;
+ for(let i=0;i<730&&out.length<limit;i++){d.setUTCDate(d.getUTCDate()+1);if(days.includes(d.getUTCDay()||7))out.push(d.toISOString().slice(0,10))}
+ return out
+}
+export function FirstDesk({items,date,reason,prepared,prepare,disabled,status}:{items:Start[];date:string;reason:string;prepared:boolean;prepare:()=>void;disabled:boolean;status:string}){
+ const [id,pick]=useState(""),[choices,set]=useState<Record<string,string>>({}),[saved,save]=useState<Record<string,{message:string;recipient:string;end:string;start:string}>>({}),[hint,say]=useState(""),[busy,lock]=useState(false);
+ const gate=useRef(false);
+ const item=items.find(i=>i.enrollmentId===id)||items[0];
+ const days=useMemo(()=>item?dates(date,item.days,Math.max(12,item.total+10)):[],[item,date]);
+ if(!item)return <div id="ilk-ders" className="soPanel"><small>{status||"Seçili derslerde başlangıç bekleyen kayıt yok."}</small></div>;
+ const k=item.enrollmentId,done=saved[k],value=choices[k]||days[0],end=days[days.indexOf(value)+item.total-1];
+ async function apply(){
+ if(gate.current||!value||!window.confirm(item.studentName+" için ilk ders "+fmt(value)+" olarak değiştirilsin mi? Paket ve bitiş tarihi yeniden hesaplanacak. Mesaj gönderilmez."))return;
+ gate.current=true;lock(true);say("");
+ try{const res=await fetch("/api/starting-students/reschedule",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({studentId:item.studentId,startDate:value,expectedEnrollment:k,expectedDate:date,reason})});
+ const j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||"Başlangıç doğrulanamadı.");
+ save(old=>({...old,[k]:{message:j.whatsapp.message,recipient:j.whatsapp.primaryRecipient,end:j.plannedEndDate,start:j.startDate}}));say("Başlangıç kaydedildi. Yeni mesajı kontrol edin.");
+ }catch(e){say(e instanceof Error?e.message:"Kayıt durumunu kontrol edin.")}finally{gate.current=false;lock(false)}
+ }
+ return <section id="ilk-ders" className="soPanel"><small>04　/　İLK DERSLER</small><h2>İlk ders planlaması · {items.length}</h2>
+ <div className="soGrid"><div className="soBlock"><div className="soList">{items.map(i=><button disabled={busy} key={i.enrollmentId} className={item===i?"picked":""} onClick={()=>{pick(i.enrollmentId);say("")}}><b>{i.studentName}<small>{i.groupName}</small></b><span className="soBadge">{saved[i.enrollmentId]?"Güncellendi":fmt(choices[i.enrollmentId]||dates(date,i.days,1)[0])}</span></button>)}</div><p>{status}</p>
+ {!done&&<button disabled={disabled||busy} onClick={prepare}>Başlangıç iptal mesajlarını hazırla</button>}</div>
+ <div className="soBlock"><h3>{item.studentName} · {item.total} ders</h3><small>{item.groupName}</small>
+ {!done&&<><label>Yeni başlangıç önerisi<select value={value||""} disabled={busy} onChange={e=>set({...choices,[k]:e.target.value})}>{days.slice(0,10).map(d=><option key={d} value={d}>{fmt(d)}</option>)}</select></label>
+ <small>Mevcut bitiş {fmt(item.end)} · Tahmini bitiş {fmt(end)}. Seans uygunluğunu kontrol edin.</small>
+ <button className="soBlue" disabled={!value||disabled||busy} onClick={apply}>Tarihi kaydet ve mesajı yenile</button></>}
+ <div className="soBody">{done?.message||item.message}</div>
+ <small>{done?"Güncel başlangıç bildirimi":"Mevcut iptal taslağı · Yeni tarih kaydedilince mesaj yenilenir."}</small>
+ <button className="soGreen" disabled={busy||disabled||!(done?done.recipient:prepared&&item.recipient)} onClick={()=>void openCurrentWhatsapp(item.studentId,done?done.recipient:item.recipient,done?done.message:item.message,{rejectChangedRecipient:true}).catch(e=>say(e.message))}>WhatsApp’ta aç</button>
+ <p role="status">{hint}</p></div></div></section>
+}

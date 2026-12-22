@@ -1,5 +1,6 @@
 "use client";
 
+import { Dispatch,FirstDesk } from "./dispatch";
 import { openCurrentWhatsapp } from "@/lib/messaging/current-recipient";
 import { compatibleMakeupGroups } from "@/lib/lesson-operations/course";
 import { participationDays, participationWeekday } from "@/lib/lesson-operations/participation";
@@ -87,7 +88,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
     const key=item.studentId+item.message;setConfirmingMessage(key);
     try{const response=await confirmCancellationMessageSent({studentId:item.studentId,message:item.message});
       if(response.ok)setSentMessageKeys(keys=>keys.includes(key)?keys:[...keys,key]);
-      setMessageFeedback(`${item.studentName}: ${response.message}`);
+      setMessageFeedback(`${item.studentName}: ${response.message}`);return response.ok;
     }catch{setMessageFeedback(`${item.studentName}: Gönderim durumu kaydedilemedi. Tekrar deneyin.`);}
     finally{confirmationLock.current=false;setConfirmingMessage(null);}
   }
@@ -161,26 +162,36 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
   }
 
   const [draftStatus,setDraftStatus]=useState("");
-  async function updateDrafts(){
+  async function updateDrafts(readOnly=false){
     if(operationLock.current||confirmationLock.current)return;
     const sessions=selectedIds.map(id=>sourceFor(id)?.id||"");
     if(!cancelledDate||!sessions.length||sessions.some(id=>!id)){setDraftStatus("Tarih, grup ve seans seçin.");return;}
-    if(!window.confirm(formatDate(cancelledDate)+" için seçili seansların açılmamış mesajları güncellensin mi? Ders ve telafi kayıtları değişmez."))return;
+    if(!readOnly&&!window.confirm(formatDate(cancelledDate)+" için seçili seansların açılmamış mesajları güncellensin mi? Ders ve telafi kayıtları değişmez."))return;
     operationLock.current=true;
     setSubmitting(true);
     setDraftStatus("Mesajlar kontrol ediliyor…");
     try{
-      const response=await refreshClosureDrafts(cancelledDate,sessions,reason);
+      const response=await refreshClosureDrafts(cancelledDate,sessions,reason,readOnly);
+      setSentMessageKeys(response.messages.filter(m=>m.sent).map(m=>m.studentId+m.message));
+      setOpenedStudentIds(response.messages.filter(m=>m.opened).map(m=>m.studentId+m.message));
       setPreparedMessages(response.messages);
       setQueueIndex(0);
       setMessageFilter("all");
       setMessageFeedback("");
       setDraftStatus(response.messages.length+" güncel mesaj listelendi. "+(response.blocked?response.blocked+" mesaj açıktı veya güncellenemedi. Geçmişten kontrol edin. ":"")+"İptal tekrarlanmadı.");
-      if(startingMessages.length)await prepareStarting();
+      if(!readOnly&&startingMessages.length)await prepareStarting();
+      if(response.messages.length) document.getElementById("iptal-mesajlari")?.scrollIntoView({behavior:"smooth"});
     }catch{setDraftStatus("Güncelleme doğrulanamadı. İşlem geçmişini kontrol edin.");}
     finally{operationLock.current=false;setSubmitting(false);}
   }
 
+  useEffect(()=>{
+    if(!multiple&&groupId&&cancelledDate){
+      const options=schedules.filter(s=>s.group_id===groupId&&participationWeekday(s.weekday)===dateWeekday);
+      if(options.length===1)setScheduleId(options[0].id);
+    }
+  },[groupId,multiple,cancelledDate,dateWeekday,schedules]);
+  useEffect(()=>{setPreparedMessages([]);setMessageFeedback("");setDraftStatus("");setResult("");setOutcomes([])},[startingGroupKey,cancelledDate,branchId,scheduleId,sourceSchedules]);
   function scheduleText(schedule?: Schedule | null) {
     if (!schedule) return "—";
     return `${DAY_NAMES[participationWeekday(schedule.weekday)] || "Ders"} · ${String(schedule.start_time || "").slice(0, 5)}-${String(schedule.end_time || "").slice(0, 5)}`;
@@ -251,7 +262,6 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
     setMessageFeedback("");
     setMessageFilter("all");
     setQueueIndex(0);
-
 
     try {
       const messages: PreparedCancellationMessage[] = [];
@@ -340,20 +350,21 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
     <div className="lessonOpsShell">
       <section className="lessonOpsHero">
         <div>
-          <span>SPRİNTOS · DERS OPERASYON MERKEZİ</span>
-          <h1>Ders İptali + Telafi + Veli Bilgilendirme</h1>
+          <img src="/sprint-logo.png?v=6" alt="Sprint Yüzme Okulu" width={52} height={52} style={{objectFit:"contain",background:"white",borderRadius:13,padding:3}}/><span> SPRİNTOS · DERS OPERASYON MERKEZİ</span>
+          <h1>Ders iptali ve telafi</h1>
           <p>
             Havuz/tesis kaynaklı iptali tek işlemle kaydet, telafiyi kayıt sonuna ekle veya farklı planla,
             eski ve güncellenen bitiş tarihini koru ve velilere gerçek işleme göre mesaj hazırla.
           </p>
         </div>
         <div className="heroRule">
-          <strong>Varsayılan Sprint kuralı</strong>
+          <strong>{branches.find(b=>b.id===branchId)?.name||"Sprint Yüzme Okulu"}</strong>
           <span>Telafi mevcut programın sonuna, aynı gün/saat düzenine göre eklenir.</span>
         </div>
       </section>
 
-      <section className="lessonOpsGrid">
+      <nav className="soSteps"><a href="#soGroups">01　Şube ve gruplar</a><a href="#soMethod">02　Telafi yöntemi</a><a href="#iptal-mesajlari">03　Mesajlar</a><a href="#ilk-ders">04　İlk dersler</a></nav>
+      <section className="lessonOpsGrid" id="soGroups">
         <div className="lessonOpsCard">
           <h2>1 · İptal edilen ders</h2>
           <div className="fieldGrid">
@@ -376,6 +387,10 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
               </select>
             </label>
 
+            <label>
+              <span>İptal Tarihi</span>
+              <input type="date" disabled={submitting} value={cancelledDate} onChange={(event) => {setCancelledDate(event.target.value); setScheduleId(""); setSourceSchedules({});}} />
+            </label>
             <div className="groupField">
               <span>Gruplar · birden fazla seçebilirsiniz</span>
               <select
@@ -400,12 +415,12 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
               </select>
               <div className="groupChoices">
                 <button type="button" disabled={!branchId || submitting} onClick={() => {
-                  const ids = visibleGroups.map((g) => g.id);
-                  setGroupIds(selectedIds.length === ids.length ? [] : ids);
-                  setGroupId(selectedIds.length === ids.length ? "" : ids[0] || "");
+                  const ids = visibleGroups.filter(g=>!dateWeekday||schedules.some(s=>s.group_id===g.id&&participationWeekday(s.weekday)===dateWeekday)).map(g=>g.id);
+                  setGroupIds(selectedIds.length === ids.length && ids.every(id=>selectedIds.includes(id)) ? [] : ids);
+                  setGroupId(selectedIds.length === ids.length && ids.every(id=>selectedIds.includes(id)) ? "" : ids[0] || "");
                   setScheduleId(""); setSourceSchedules({});
 
-                }}>Tüm grupları seç / kaldır</button>
+                }}>{dateWeekday?"Güne uygun grupları seç / kaldır":"Tüm grupları seç / kaldır"}</button>
                 {branchId && visibleGroups.map((group) => (
                   <div key={group.id}>
                   <label className="groupChoice">
@@ -439,10 +454,6 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
               </select>
             </label>}
 
-            <label>
-              <span>İptal Tarihi</span>
-              <input type="date" value={cancelledDate} onChange={(event) => {setCancelledDate(event.target.value); setScheduleId(""); setSourceSchedules({});}} />
-            </label>
           </div>
 
           {multiple && <div className="sourcePreview">
@@ -486,21 +497,9 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
         </div>
 
         <div className="lessonOpsCard">
-          {(startingMessages.length > 0 || startingStatus) && <aside className="startingWarning" role="status">
-            {startingMessages.length > 0 && <>
-              <strong>⚠ {startingMessages.length} kursiyerin ilk dersi iptal tarihine denk geliyor</strong>
-              <p>Bu kursiyerler henüz başlamadı. Ayrı başlangıç mesajı hazırlanır; başlangıç ve ders hakları değiştirilmez.</p>
-              {startingMessages.map((item) => <div key={item.studentId} className="startingPerson">
-                <b>{item.studentName}</b><span>{item.groupName}</span>
-                {!item.recipient && <span>Telefon bilgisi eksik</span>}
-                {startingPrepared && item.recipient && <button type="button" onClick={()=>{void openCurrentWhatsapp(item.studentId,item.recipient,item.message).catch(error=>setStartingStatus(error.message));}}>Başlangıç mesajını WhatsApp’ta aç</button>}
-              </div>)}
-              <button type="button" disabled={preparingStarting || submitting} onClick={() => void prepareStarting()}>{preparingStarting ? "Mesaj hazırlanıyor…" : "Ayrı başlangıç mesajlarını hazırla"}</button>
-              <small>WhatsApp açıldığında mesajı göndermek için Gönder’e basın.</small>
-            </>}
-            {startingStatus && <p>{startingStatus}</p>}
-          </aside>}
-          <h2>2 · Telafi yöntemi</h2>
+          {startingMessages.length>0&&<a className="soJump" href="#ilk-ders">{startingMessages.length} ilk ders için başlangıç planla →</a>}
+
+          <h2 id="soMethod">2 · Telafi yöntemi</h2>
           <div className="modeCards">
             <button type="button" className={mode === "append_end" ? "active" : ""} disabled={submitting} aria-pressed={mode === "append_end"} onClick={() => setMode("append_end")}>
               <strong>Kayıt sonuna otomatik ekle</strong>
@@ -589,7 +588,8 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
             </p>
           </div>
 
-          <button type="button" className="applyButton" disabled={submitting} onClick={()=>void updateDrafts()}>Bekleyen mesajları güncelle</button>
+          <button type="button" className="applyButton" disabled={submitting} onClick={()=>void updateDrafts(true)}>Kayıtlı mesajları aç · İptali tekrarlama</button>
+          <button type="button" className="soJump" disabled={submitting} onClick={()=>void updateDrafts()}>Bekleyen mesajları güncelle</button>
           <p role="status">{draftStatus||"Gerekçeyi değiştirdiğinizde yalnızca mesajları güncelleyin. İptali tekrar uygulamanız gerekmez."}</p>
           <button type="button" className="applyButton" aria-busy={submitting} disabled={submitting} onClick={() => void submitOperation()}>
             {submitting ? "İşlem uygulanıyor…" : "Ders İptalini Uygula + Telafiyi İşle"}
@@ -618,54 +618,8 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
         </div>
       </section>
 
-      {preparedMessages.length > 0 && (
-        <section id="iptal-mesajlari" className="lessonOpsCard messageSection">
-          <div className="messageHead">
-            <div>
-              <span>3 · VELİ BİLGİLENDİRME</span>
-              <h2>{preparedMessages.length} mesaj · {sentCount} gönderildi</h2>
-              <p>WhatsApp’ta mesajı gönderdikten sonra “Gönderildi olarak kaydet” ile onaylayın. WhatsApp’ın açılması gönderim onayı değildir.</p>
-              <p>Her mesaj gerçek öğrenci tarihlerini kullanır. Önce iptal bilgisi, sonra telafi ve iki bitiş tarihi gösterilir.</p>
-            </div>
-            <button type="button" className="whatsappButton" disabled={!pendingCount || submitting} onClick={openNextWhatsapp}>
-              {openedStudentIds.length
-                ? `Sıradaki mesajı aç · ${pendingCount} onay bekliyor`
-                : `WhatsApp mesajlarını aç (${pendingCount})`}
-            </button>
-          </div>
-
-          <div className="messageToolbar" aria-label="Mesaj durum filtresi">
-            {([['all',`Tümü (${preparedMessages.length})`],['pending',`Gönderim onayı bekleyen (${pendingCount})`],['sent',`Gönderildi (${sentCount})`],['missing',`Telefon eksik (${missingPhoneCount})`]] as const).map(([value,label]) => <button type="button" key={value} aria-pressed={messageFilter===value} onClick={() => setMessageFilter(value)}>{label}</button>)}
-          </div>
-          {messageFeedback && <p className="messageFeedback" role="status">{messageFeedback}</p>}
-          <div className="messageList">
-            {!visibleMessages.length && <p className="messageFeedback">Bu durumda mesaj bulunmuyor.</p>}
-            {visibleMessages.map((item) => (
-              <article key={item.studentId+item.message}>
-                <div>
-                  <strong>{item.studentName}</strong>
-                  <span>{item.recipient || "Telefon bilgisi yok · Kursiyer dosyasından güncelleyin"}</span>
-                  <details className="messagePreview"><summary>Mesaj içeriğini göster</summary><p>{item.message}</p></details>
-                </div>
-                <div className="dateCompare">
-                  <span>Normal bitiş <b>{formatDate(item.oldNormalEndDate)}</b></span>
-                  <span>Güncellenen bitiş <b>{formatDate(item.newCompensationEndDate)}</b></span>
-                  <span>Telafi <b>{formatDate(item.compensationDate)}</b></span>
-                </div>
-                <div className="messageSendState">
-                  <span className={sentMessageKeys.includes(item.studentId+item.message) ? "sentFlag opened" : "sentFlag"}>
-                    {sentMessageKeys.includes(item.studentId+item.message) ? "Gönderildi · Kullanıcı onaylı" : openedStudentIds.includes(item.studentId+item.message) ? "WhatsApp açma isteği · Onay bekliyor" : item.recipient ? "Mesaj hazır" : "Telefon eksik"}
-                  </span>
-                  {item.recipient && !sentMessageKeys.includes(item.studentId+item.message) && <button type="button" disabled={submitting} className="openMessage" onClick={() => openWhatsapp(item)}>WhatsApp’ta aç</button>}
-                  {item.recipient && !sentMessageKeys.includes(item.studentId+item.message) && <button type="button" disabled={submitting || Boolean(confirmingMessage)} onClick={()=>void confirmSent(item)}>
-                    {confirmingMessage===item.studentId+item.message ? "Kaydediliyor…" : "Gönderildi olarak kaydet"}
-                  </button>}
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
+      <Dispatch rows={preparedMessages} sent={sentMessageKeys} opened={openedStudentIds} busy={submitting||!!confirmingMessage} open={openWhatsapp} confirm={confirmSent} feedback={messageFeedback} starts={startingMessages.length} groups={groups} reload={()=>void updateDrafts(true)}/>
+      <FirstDesk key={cancelledDate+startingGroupKey} items={startingMessages} date={cancelledDate} reason={reason} prepared={startingPrepared} prepare={()=>void prepareStarting()} disabled={preparingStarting||submitting} status={startingStatus}/>
 
       <style jsx>{`
         .operationResults{display:grid;gap:10px;margin-top:12px}.outcomeStats{display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px;background:#f3f7fc;border-radius:12px;font-size:13px}.outcomeStats span{color:#8a5713}.outcomeDetails{border:1px solid #d8e3ef;border-radius:12px;padding:12px;background:#fff}.outcomeDetails summary{cursor:pointer;font-size:13px;font-weight:800}.outcomeDetails p{font-size:12px;line-height:1.5;color:#705b3c}.outcomeDetails ul{list-style:none;padding:0;margin:8px 0 0;max-height:360px;overflow:auto}.outcomeDetails li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #e5ebf2}.outcomeDetails li div{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.outcomeDetails small{color:#64748b;font-size:11px}.outcomeDetails li span{font-size:12px;line-height:1.5}.outcomeDetails a{flex-shrink:0;padding:9px;border:1px solid #cadbee;border-radius:9px;text-decoration:none;color:#1268d6;font-size:12px;font-weight:800}.skippedDetails{border-color:#ebd1a0;background:#fffbf3}.messageToolbar{display:flex;gap:8px;flex-wrap:wrap;padding:16px 20px;background:#f8fafd;border-bottom:1px solid #e3ebf4}.messageToolbar button{padding:9px 12px;border:1px solid #d8e2ee;border-radius:10px;background:#fff;color:#526980;cursor:pointer;font:inherit;font-size:12px;font-weight:700}.messageToolbar button[aria-pressed=true]{background:#eaf3ff;border-color:#1268d6;color:#1260b6}.messageFeedback{padding:12px 20px;margin:0;border-bottom:1px solid #dce7f4;background:#f0f6ff;color:#214f7a;font-size:13px;line-height:1.5}.messageSendState{display:grid;gap:8px;justify-items:start}.messageSendState button{min-height:40px;border:1px solid #1268d6;border-radius:10px;padding:9px 12px;background:#1268d6;color:#fff;font-weight:700;cursor:pointer}.messageSendState .openMessage{background:#edf9f1;border-color:#bce1c9;color:#17643c}.messageSendState button:disabled,.whatsappButton:disabled{opacity:.5;cursor:default}.messagePreview{margin-top:7px;font-size:12px;color:#1260b6}.messagePreview summary{cursor:pointer}.messagePreview p{white-space:pre-wrap;overflow-wrap:anywhere;color:#314966;line-height:1.6;padding:10px;background:#f5f8fc;border-radius:10px;max-height:260px;overflow:auto}.sentFlag{line-height:1.5}.messageList article{grid-template-columns:minmax(160px,1fr) minmax(170px,1fr) minmax(160px,.9fr)}@media(max-width:900px){.messageList article{grid-template-columns:1fr}.messageSendState{justify-items:stretch}.messageSendState button{width:100%}.outcomeDetails li{align-items:flex-start}}
