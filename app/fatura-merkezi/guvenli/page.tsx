@@ -42,7 +42,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
     <RequestSelection key={params(filter)} rows={visible.map(row=>({id:row.id, studentId:!archive && progress(row,now).share?row.student_id:null, name:row.name}))}>{visible.map(row=>{
       const state=progress(row,now);
       const steps=[
-        ["Bağlantı",state.expired?"Süre doldu · "+stamp(row.expires_at):"Hazır · "+stamp(row.created_at),true],
+        ["Bağlantı",row.mismatch?"Kontrol gerekli":state.expired?"Süre doldu · "+stamp(row.expires_at):"Hazır · "+stamp(row.created_at),true],
         ["Gönderim",row.sentAt?"Personel kaydı · "+stamp(row.sentAt):"Gönderim kaydı yok",!!row.sentAt],
         ["Form açılışı",row.form_opened_at?stamp(row.form_opened_at):"Açılış kaydı yok",!!row.form_opened_at],
         ["Belge bilgileri",row.complete?"Onaylandı · "+stamp(row.customer_completed_at):row.customer_completed_at?"Bilgileri kontrol edin":"Onaylı yanıt yok",row.complete],
@@ -52,7 +52,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
       return <article className="flow wide" key={row.id}>
       <div><div className="who"><b>{row.name}</b></div><div className="meta">{row.guardian && <>Veli · {row.guardian}<br/></>}{row.branch}</div>
       <div className={"money"+(row.paid?" paid":"")}><b>{row.paid?"✓ Ödeme alındı":row.payment_id?"Ödemeyi kontrol edin":"Ödeme eşleşmedi"}</b>
-      <span>{row.expected_amount!=null && <>{Number(row.expected_amount).toLocaleString("tr-TR")} TL · </>}{row.payment_method==="eft"?"EFT":"Havale"}</span>
+      <span>{row.expected_amount!=null && <>{Number(row.expected_amount).toLocaleString("tr-TR")} TL · </>}{row.payment_method==="eft"?"EFT":row.payment_method==="cash"?"Nakit":row.payment_method==="bank_transfer"?"Havale":"Yöntemi kontrol edin"}</span>
       {row.paymentDate && <span>{stamp(row.paymentDate)}</span>}</div>
       <div className={state.issued?"money paid":"todo"}><b>{state.label}</b>{state.note}</div></div>
       <ol aria-label="Belge adımları">{steps.map(([title,info,done],i)=><li key={title} className={done?"done":i===next?"next":""}><i aria-hidden="true">{done?"✓":i+1}</i><div><b>{title}</b><small>{info}</small></div></li>)}</ol>

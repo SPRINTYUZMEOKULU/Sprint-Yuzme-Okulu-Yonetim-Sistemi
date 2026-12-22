@@ -73,6 +73,9 @@ test("A direct payment link and a guardian portal payment each render a working 
     maybeSingle: async () => ({ data: { status: "cancelled" } }),
   };
   const imports = {
+    "@/lib/payments/verified-transfer": {verifiedTransfer:async()=>{throw Error("cancelled request must not verify")}},
+    "@/lib/payments/paid-form": {canCompletePaidForm:()=>false},
+    "next/navigation": {notFound:()=>{throw Error("unexpected missing request")}},
     "@supabase/supabase-js": { createClient: () => ({ from: () => query }) },
     "@/lib/payments/document-state": { publicDocumentState: () => "cancelled" },
     "./copy-iban": {},
