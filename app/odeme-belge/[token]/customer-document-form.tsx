@@ -4,10 +4,10 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { markFormOpened, saveCustomerDocumentInfo } from "./actions";
 
-export default function CustomerDocumentForm({ token, paid = false, editing = false, onCancel }: { token: string; paid?: boolean; editing?: boolean; onCancel?: () => void }) {
+export default function CustomerDocumentForm({ token, preview = false, paid = false, editing = false, onCancel }: { token: string; preview?: boolean; paid?: boolean; editing?: boolean; onCancel?: () => void }) {
   const router = useRouter();
   useEffect(()=>{
-    if(editing) return;
+    if(preview || editing) return;
     const opened=()=>{
       if(document.visibilityState!=="visible") return;
       document.removeEventListener("visibilitychange",opened);
@@ -16,13 +16,13 @@ export default function CustomerDocumentForm({ token, paid = false, editing = fa
     document.addEventListener("visibilitychange",opened);
     opened();
     return ()=>document.removeEventListener("visibilitychange",opened);
-  },[token,editing]);
+  },[token,editing,preview]);
   const [type, setType] = useState("individual");
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  return <form className="doc-form" action={(fd) => startTransition(async () => { try { const r = await saveCustomerDocumentInfo(token, fd); setMessage(r.message); setDone(r.ok); if (r.ok) router.refresh(); } catch { setDone(false); setMessage("Bağlantı kontrol edilemedi. Tekrar deneyiniz."); } })}>
+  return <form className="doc-form" action={(fd) => preview ? undefined : startTransition(async () => { try { const r = await saveCustomerDocumentInfo(token, fd); setMessage(r.message); setDone(r.ok); if (r.ok) router.refresh(); } catch { setDone(false); setMessage("Bağlantı kontrol edilemedi. Tekrar deneyiniz."); } })}>
     {editing && <p className="intro">Güvenliğiniz için belge bilgilerini yeniden giriniz. Kaydedince önceki bilgileriniz güncellenir.</p>}
     <div className="type-grid">
       <label className={type === "individual" ? "selected" : ""}><input type="radio" name="recipient_type" value="individual" checked={type === "individual"} onChange={() => setType("individual")} /> Bireysel</label>
@@ -40,7 +40,7 @@ export default function CustomerDocumentForm({ token, paid = false, editing = fa
     <label>E-posta <span>(isteğe bağlı)</span><input name="email" type="email" autoComplete="email" /></label>
     <label>Telefon <span>(isteğe bağlı)</span><input name="phone" type="tel" autoComplete="tel" /></label>
     </details><label className="consent"><input name="consent" type="checkbox" required /> Girdiğim bilgilerin ödeme belgesinin düzenlenmesinde kullanılmasını onaylıyorum.</label>
-    <button disabled={pending || done}>{pending ? "Kaydediliyor…" : done ? "Bilgiler Kaydedildi ✓" : paid || editing ? "Belge bilgilerini kaydet" : "Kaydet ve banka bilgilerini gör"}</button>
+    <button disabled={preview || pending || done}>{pending ? "Kaydediliyor…" : done ? "Bilgiler Kaydedildi ✓" : paid || editing ? "Belge bilgilerini kaydet" : "Kaydet ve banka bilgilerini gör"}</button>
     {editing && <button type="button" className="secondary-action" onClick={onCancel}>Vazgeç ve Ödeme Bilgilerine Dön</button>}
     {message && <p role={done?"status":"alert"} className={done ? "success" : "error"}>{message}</p>}
   </form>;
