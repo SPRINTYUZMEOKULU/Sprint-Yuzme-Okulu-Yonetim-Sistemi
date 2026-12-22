@@ -102,6 +102,14 @@ const menu: MenuItem[] = [
     moduleKey: "operations",
   },
   {
+    label: "Telafi Merkezi",
+    href: "/telafi-yonetimi",
+    roles: management,
+    icon: "calendar",
+    group: "EĞİTİM",
+    moduleKey: "operations",
+  },
+  {
     label: "Yoklama",
     href: "/yoklama",
     roles: ["owner", "admin", "branch_manager", "coach"],
