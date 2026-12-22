@@ -25,6 +25,7 @@ function setup(targetBranch='b',targetCourse='adult',sundayDay=0,failureTable=nu
   if(name==='@/lib/enrollment/dates')return {istanbulDate:()=> '2026-10-10'};
   if(name==='@/lib/lesson-operations/course')return load('lib/lesson-operations/course.ts');
   if(name==='@/lib/lesson-operations/participation')return load('lib/lesson-operations/participation.ts');
+  if(name==='@/lib/attendance/day-trials')return {dayTrials:async()=>()=>[]};
   if(name==='@/lib/lesson-operations/outcomes')return load('lib/lesson-operations/outcomes.ts');
   throw Error(name);
  });
