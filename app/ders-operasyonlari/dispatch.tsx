@@ -45,7 +45,7 @@ export function Dispatch({rows,sent,opened,busy,open,confirm,feedback,starts,gro
  <button className="soBlue" disabled={locked||!r.recipient} onClick={async()=>{if(await confirm(r)){defer(r,false);next()}}}>Gönderdim, sıradaki →</button></div>
  <button className="soGreen" disabled={locked||!r.recipient} onClick={async()=>{setOpening(true);try{await open(r)}finally{setOpening(false)}}}>{r.opened||opened.includes(key(r))?"Gönderilmediyse tekrar aç":"WhatsApp’ta aç"}</button></>}
  </>:<p>Bu filtrede kayıt yok. Diğer mesajlar için Tüm bildirimler’i seçin.</p>}
- <p role="status">{feedback}</p><a href="/telafi-yonetimi" target="_blank" rel="noreferrer">Telafi planla, düzenle veya geri al ↗</a></div></div></section>
+ <p role="status">{feedback}</p><a href="/telafi-yonetimi" style={{display:"inline-flex",alignItems:"center",gap:9,padding:"12px 16px",borderRadius:12,background:"#105dc4",color:"white",textDecoration:"none"}}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-11 5h6m-3-3v6"/></svg>Toplu telafi planla</a></div></div></section>
 }
 function dates(start:string,days:number[],limit:number){
  const out:string[]=[];const d=new Date(start+"T12:00:00Z");
