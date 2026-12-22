@@ -4,7 +4,7 @@ test('central UI preserves partial bulk results, supports rescheduling and clear
  const dom=new JSDOM('<div id="root"></div>',{url:'https://sprint.test/telafi-yonetimi'});
  Object.assign(global,{window:dom.window,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});window.confirm=()=>true;global.confirm=window.confirm;
  const React=require('react'),{createRoot}=require('react-dom/client');
- const shared={'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)},'next/navigation':{useRouter:()=>({refresh(){}})}};
+ const shared={'@/app/components/dashboard-icons':{Icons:{calendar:()=>null,branch:()=>null,note:()=>null}},'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)},'next/navigation':{useRouter:()=>({refresh(){}})}};
  const editor=load('app/ogrenciler/[id]/compensation-plan-editor.tsx',{...shared,'@/lib/messaging/current-recipient':{openCurrentWhatsapp:async()=>{throw Error('No WhatsApp send should occur in this test');}}});
  const Component=load('app/telafi-yonetimi/compensation-management-client.tsx',{...shared,'@/lib/dates/display':{formatDisplayDate:d=>d.toISOString().slice(0,10)},'../ogrenciler/[id]/compensation-plan-editor':editor,'@/lib/students/compensation-management':load('lib/students/compensation-management.ts')}).default;
  let items=['one','two'].map((id,i)=>({id,student_id:id,status:'reserved',lesson_date:null,target_group_id:'g',student:{first_name:i?'Ali':'İrem',last_name:'Örnek'}}));

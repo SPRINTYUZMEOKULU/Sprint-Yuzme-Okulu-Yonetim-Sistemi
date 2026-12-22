@@ -10,6 +10,7 @@ test('mounted UI plans two independent cancellations in consecutive makeup slots
   '@/lib/messaging/current-recipient':{},
   '@/lib/lesson-operations/course':load('lib/lesson-operations/course.ts'),
   '@/lib/lesson-operations/participation':load('lib/lesson-operations/participation.ts'),
+  './dispatch':load('app/ders-operasyonlari/dispatch.tsx',{'./dispatch.css':{},'@/lib/messaging/current-recipient':{}}),
   './actions':{startingCancellationMessages:async()=>({ok:true,messages:[]}),applyLessonCancellation:async input=>{calls.push(input);return {ok:true,message:'Saved',preparedMessages:[],outcomes:[]};}},
  }).default;
  const app=createRoot(document.getElementById('root'));
