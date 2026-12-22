@@ -25,15 +25,15 @@ test('central UI preserves partial bulk results, supports rescheduling and clear
   assert.match(document.body.textContent,/İrem Örnek/);
   await React.act(async()=>document.querySelector('.cmSelectAll input').click());
   await change('.cmPlanFields input','2099-01-04');await change('.cmPlanFields select','schedule');
-  await click('Seçilen Hakları Planla');
+  await click('Seçilen hakları planla');
   assert.equal(document.querySelectorAll('.cmResults .success').length,1);assert.equal(document.querySelectorAll('.cmResults .failure').length,1);
   assert.equal(document.querySelectorAll('.cmCard').length,1);assert.equal(document.querySelector('.cmCard input').checked,true,'failed row remains selected');
-  await click('Bilgilendirme Bekleyen');
+  await click('Mesajlar');
   assert.equal(document.querySelectorAll('.cmCard').length,1);assert.match(document.querySelector('textarea').value,/Güncel telafi planı/);
   await click('Telafiyi Düzenle');await change('.makeupFields input[type=date]','2099-01-11');await change('.makeupFields select','schedule');await click('Yeni Planı Kaydet');
   assert.match(document.querySelector('textarea').value,/2099-01-11/);
   assert.equal(calls.filter(c=>c?.action==='confirm_sent').length,0,'saving never claims message delivery');
   await click('Gönderdim, Kaydet');assert.equal(document.querySelectorAll('.cmCard').length,0,'confirmed notice leaves pending queue');
-  await click('Planlanan');assert.match(document.body.textContent,/Gönderildi olarak kaydedildi/);
+  await click('Planlı');assert.match(document.body.textContent,/Gönderildi olarak kaydedildi/);
  }finally{await React.act(async()=>root.unmount());dom.window.close();}
 });
