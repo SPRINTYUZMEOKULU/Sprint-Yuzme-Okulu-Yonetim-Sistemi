@@ -44,7 +44,7 @@ export async function renewExpiredForm(form:FormData){
   const blocked=base+"?kontrol=1&arsiv="+(archive?"1":"0");
   if(!org || !/^[a-f0-9-]{36}$/i.test(id)) redirect(blocked);
   const row=(await paymentForms(archive)).find(r=>r.id===id);
-  if(!row || !row.enrollment_id || !progress(row).expired ||
+  if(!row || row.sentAt || !row.enrollment_id || !progress(row).expired ||
      !progress({...row,expires_at:new Date(Date.now()+60000).toISOString()}).share) redirect(blocked);
   const db=documentAdmin();
   if(!row.payment_id){
