@@ -560,7 +560,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
         });
 
         if (messageInsert.error) messageWarning = " Mesaj hazırlanamadı; kursiyer dosyasından kontrol edin.";
-        else preparedMessages.push({queueId:[input.cancelledDate,input.scheduleId,student.id].join("/"),groupLabel:input.groupId,
+        else preparedMessages.push({queueId:[input.cancelledDate,input.scheduleId,student.id].join("/"),
           studentId: student.id,
           studentName,
           groupLabel:input.groupId,
