@@ -29,12 +29,12 @@ export default async function EsmmPreparationPage() {
       <p>Bu sayılar SprintOS veritabanındaki kayıtlardır; İşNet portalında daha önce düzenlenmiş makbuzları kapsamaz.</p>
       {countsError ? <p role="alert" className="invoice-error">Bazı e-SMM kayıtları okunamadı. Eksik sonucu sıfır kabul etmeyiniz.</p> :
         <div className="esmm-readiness-grid">
-          <div><span>Ödeme eşleşmiş e-SMM talebi</span><strong>{readyRequests.count??0}</strong></div>
+          <div><span>Ödeme kaydı olan e-SMM talebi</span><strong>{readyRequests.count??0}</strong></div>
           <div><span>Yönetici ön onayı</span><strong>{approvals.count??0}</strong></div>
           <div><span>Sağlayıcı işlem kaydı</span><strong>{ledger.count??0}</strong></div>
           <div><span>GİB kabulü kayıtlı</span><strong>{gibAccepted.count??0}</strong></div>
         </div>}
-      <p><strong>Canlı gönderim kapalı.</strong> İşNet 27 Kasım'da doğruladı: hatalı test için yeni ETTN gerekli; yeni testte GİB raporu “GİB raporu kabul edildi” durumuna ulaşmalı ve kabul edilen makbuzun XML'si sağlayıcıya gönderilmeli. Şahıs işletmesinde firma VKN alanı 11 haneli TCKN olarak kullanılır. Test ortamında sabit IP gerekmiyor; canlı SOAP erişiminde sabit IP zorunlu. Güncel test durumunu e-SMM test ekranından takip edin. Canlı firma/seri erişimi ve çıkış IP yetkisi ayrıca doğrulanmalıdır. Sağlayıcı işlem defteri yalnızca gelecekteki tekil ETTN, durum ve özel arşiv izini tutmak için hazırlandı; henüz herhangi bir makbuz oluşturmaz.</p>
+      <p><strong>{process.env.ISNET_LIVE_ORGANIZATION_ID === profile.organization_id && process.env.ISNET_LIVE_ISSUER_TAX_CODE?.trim() ? "Bu kurumun canlı servis ayarları tanımlı. İşNet yetkisi ayrıca doğrulanmalı." : "Canlı servis için kurum veya mükellef ayarı eksik."}</strong> İşNet 27 Kasım'da doğruladı: hatalı test için yeni ETTN gerekli; yeni testte GİB raporu “GİB raporu kabul edildi” durumuna ulaşmalı ve kabul edilen makbuzun XML'si sağlayıcıya gönderilmeli. Şahıs işletmesinde firma VKN alanı 11 haneli TCKN olarak kullanılır. Test ortamında sabit IP gerekmiyor; canlı SOAP erişiminde sabit IP zorunlu. Güncel test durumunu e-SMM test ekranından takip edin. Canlı firma/seri erişimi ve çıkış IP yetkisi ayrıca doğrulanmalıdır. Sağlayıcı işlem defteri yalnızca gelecekteki tekil ETTN, durum ve özel arşiv izini tutmak için hazırlandı; henüz herhangi bir makbuz oluşturmaz.</p>
       <Link href="/odeme-bilgileri/belgeler">Belge taleplerini ve ön onayları incele</Link>
       <p><Link href="/fatura-merkezi/esmm-test">İşNet test ortamı · sentetik tek gönderim ve GİB rapor sorgusu (yalnız yönetici)</Link></p>
     </section>
