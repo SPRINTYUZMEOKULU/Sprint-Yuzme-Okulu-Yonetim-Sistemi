@@ -39,7 +39,7 @@ export type LessonCancellationInput = {
 };
 
 export type PreparedCancellationMessage = {
-  opened?:boolean; sent?:boolean; groupLabel?:string; typeLabel?:string;
+  queueId?:string; delivery?:string; opened?:boolean; sent?:boolean; groupLabel?:string; typeLabel?:string;
   studentId: string;
   studentName: string;
   recipient: string | null;
@@ -223,7 +223,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
           metadata:{group_id:slot.group_id,source_schedule_id:slot.id,source_start_time:slot.start_time,cancelled_date:date,reason:input.reason.trim(),
             notice_type:info.trial?"trial_closure":"planned_makeup_closure",source_compensation_id:info.makeup,trial_id:info.trial}});
         if(saved.error)throw saved.error;
-        preparedMessages.push({studentId:student.id,studentName,recipient,message,oldNormalEndDate:null,newCompensationEndDate:null,compensationDate:null});
+        preparedMessages.push({queueId:[date,slot.id,student.id].join("/"),groupLabel:slot.group_id,studentId:student.id,studentName,recipient,message,oldNormalEndDate:null,newCompensationEndDate:null,compensationDate:null});
       }
     }
 
@@ -560,7 +560,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
         });
 
         if (messageInsert.error) messageWarning = " Mesaj hazırlanamadı; kursiyer dosyasından kontrol edin.";
-        else preparedMessages.push({
+        else preparedMessages.push({queueId:[input.cancelledDate,input.scheduleId,student.id].join("/"),groupLabel:input.groupId,
           studentId: student.id,
           studentName,
           groupLabel:input.groupId,
@@ -864,7 +864,7 @@ export async function refreshClosureDrafts(date:string, sessions:string[], reaso
     const meta=row.metadata;
     if(!student||!meta||!row.message_body)return;
     const sent=row.status!=="prepared"||Boolean(row.sent_at);
-    const push=(message:string)=>messages.push({studentId:student.id,studentName:student.first_name+" "+student.last_name,recipient:row.recipient,message,
+    const push=(message:string)=>messages.push({queueId:[meta.cancelled_date,meta.source_schedule_id,student.id].join("/"),delivery:row.status==="read"?"Okundu":row.status==="delivered"?"Teslim edildi":meta.delivery_confirmation==="user_confirmed"?"Kullanıcı onayı":"",studentId:student.id,studentName:student.first_name+" "+student.last_name,recipient:row.recipient,message,
       sent,opened:Boolean(meta.opened_at),groupLabel:meta.group_id,typeLabel:meta.notice_type==="planned_makeup_closure"?"Telafi":meta.notice_type==="trial_closure"?"Deneme":"Ders",
       oldNormalEndDate:meta.old_normal_end_date||null,newCompensationEndDate:meta.new_compensation_end_date||null,compensationDate:meta.compensation_date||null});
     if(readOnly||sent||meta.opened_at||!meta.reason){push(row.message_body);return;}

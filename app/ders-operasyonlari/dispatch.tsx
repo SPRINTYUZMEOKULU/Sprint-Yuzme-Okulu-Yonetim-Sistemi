@@ -1,5 +1,5 @@
 "use client";
-import {useState,useMemo,useRef} from "react";
+import {useEffect,useState,useMemo,useRef} from "react";
 import type {PreparedCancellationMessage as Row,StartingCancellationMessage as Start} from "./actions";
 import {openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
 import "./dispatch.css";
@@ -8,6 +8,16 @@ const key=(r:Row)=>r.studentId+r.message;
 const phone=(r:Row)=>r.recipient?.replace(/\D/g,"").slice(-10);
 export function Dispatch({rows,sent,opened,busy,open,confirm,feedback,starts,groups,reload}:{rows:Row[];sent:string[];opened:string[];busy:boolean;open:(r:Row)=>Promise<unknown>;confirm:(r:Row)=>Promise<unknown>;feedback:string;starts:number;groups:{id:string;name:string}[];reload:()=>void}){
  const [tab,setTab]=useState("pending"),[query,setQuery]=useState(""),[filter,setFilter]=useState(""),[selected,setSelected]=useState(""),[skips,skip]=useState<string[]>([]),[opening,setOpening]=useState(false);
+ const [temporary,temp]=useState(false);
+ const slot=(i:Row)=>"sprintos:later:"+i.queueId;
+ useEffect(()=>{
+ function restore(){try{const saved=rows.filter(i=>i.queueId&&window.localStorage.getItem(slot(i))==="1").map(key);skip(saved)}catch{temp(true)}}
+ restore();window.addEventListener("storage",restore);return ()=>window.removeEventListener("storage",restore)
+ },[rows]);
+ function defer(i:Row,on:boolean){
+ skip(prev=>on?Array.from(new Set([...prev,key(i)])):prev.filter(k=>k!==key(i)));
+ try{if(!i.queueId)throw Error();if(on)window.localStorage.setItem(slot(i),"1");else window.localStorage.removeItem(slot(i))}catch{temp(true)}
+ }
  const done=(r:Row)=>sent.includes(key(r))||r.sent;
  const wait=rows.filter(r=>!done(r)),flag=(r:Row)=>skips.includes(key(r))&&!done(r);
  const shared=(r:Row)=>phone(r)?rows.filter(i=>phone(i)===phone(r)):[];
@@ -16,7 +26,7 @@ export function Dispatch({rows,sent,opened,busy,open,confirm,feedback,starts,gro
  const count=wait.filter(flag).length;
  const locked=busy||opening;
  function next(){const n=visible.find(v=>!done(v)&&!flag(v)&&v!==r);setSelected(n?key(n):"");if(!n&&tab==="pending"&&count)setTab("skip")}
- const state=(i:Row)=>done(i)?"Onaylı":!i.recipient?"Telefon eksik":flag(i)?"Atlandı":i.opened||opened.includes(key(i))?"Onay bekliyor":"Hazır";
+ const state=(i:Row)=>done(i)?i.delivery||"Onaylı":!i.recipient?"Telefon eksik":flag(i)?"Atlandı":i.opened||opened.includes(key(i))?"Onay bekliyor":"Hazır";
  const active=(k:string)=>tab===k?"chosen":"";
  return <section id="iptal-mesajlari" className="soPanel">
  <div className="soHead"><div><small>03　/　VELİ BİLGİLENDİRME</small><h2>Mesaj gönderim merkezi</h2></div><button disabled={locked} onClick={reload}>Listeyi yenile</button></div>
@@ -24,15 +34,15 @@ export function Dispatch({rows,sent,opened,busy,open,confirm,feedback,starts,gro
  <div className="soGrid"><div className="soBlock"><div className="soBar"><input aria-label="Kursiyer ara" placeholder="İsim veya telefon ara" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Grup" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Tüm gruplar</option><option value="shared">Ortak telefon</option>{groups.filter(g=>rows.some(i=>i.groupLabel===g.id)).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
  <div className="soBar"><button className={active("skip")} onClick={()=>setTab("skip")}>Atlananlar · {count}</button><button className={active("missing")} onClick={()=>setTab("missing")}>Telefon eksik · {rows.filter(i=>!i.recipient).length}</button></div>
  <div className="soList">{visible.map(i=><button key={key(i)} className={i===r?"picked":""} onClick={()=>setSelected(key(i))}><b>{i.studentName}<small>{i.typeLabel||"Ders"} · {i.recipient||"Numara yok"}</small></b><span className={done(i)?"soGreen":"soBadge"}>{state(i)}</span></button>)}</div>
- <small>{visible.length} kayıt · Atlananlar bu ekran açıkken tutulur.</small></div>
+ <small>{visible.length} kayıt · {temporary?"Kalıcı saklama kapalı. Atlananlar kaybolabilir.":"Atlananlar bu cihazın tarayıcısında saklanır."}</small></div>
  <div className="soBlock">{r?<><div className="soHead"><h3>{r.studentName}</h3><a href={"/ogrenciler/"+r.studentId} target="_blank" rel="noreferrer">Dosya ↗</a></div><small>{groups.find(g=>g.id===r.groupLabel)?.name}</small>
  {shared(r).length>1&&<p className="soWarn">Ortak numara · {shared(r).map(i=>i.studentName).join(" / ")}</p>}
  <small>Normal bitiş {fmt(r.oldNormalEndDate)} · Güncel bitiş {fmt(r.newCompensationEndDate)} · Telafi {fmt(r.compensationDate)}</small>
  <div className="soBody">{r.message}</div>
- {done(r)?<p className="soGreen">Gönderim kullanıcı tarafından onaylandı.</p>:<>
+ {done(r)?<p className="soGreen">{r.delivery==="Okundu"||r.delivery==="Teslim edildi"?r.delivery:"Gönderim onaylı · Teslim doğrulanmadı"}</p>:<>
  <small>WhatsApp açma isteği gönderim onayı değildir. Sohbeti kontrol edin.</small>
- <div className="soBar"><button disabled={locked} onClick={()=>{skip(prev=>[...new Set([...prev,key(r)])]);next()}}>Sonra bak</button>
- <button className="soBlue" disabled={locked||!r.recipient} onClick={async()=>{if(await confirm(r))next()}}>Gönderdim, sıradaki →</button></div>
+ <div className="soBar"><button disabled={locked} onClick={()=>{if(flag(r)){defer(r,false);setTab("pending");setSelected(key(r))}else{defer(r,true);next()}}}>{flag(r)?"Sıraya geri al":"Sonra bak"}</button>
+ <button className="soBlue" disabled={locked||!r.recipient} onClick={async()=>{if(await confirm(r)){defer(r,false);next()}}}>Gönderdim, sıradaki →</button></div>
  <button className="soGreen" disabled={locked||!r.recipient} onClick={async()=>{setOpening(true);try{await open(r)}finally{setOpening(false)}}}>{r.opened||opened.includes(key(r))?"Gönderilmediyse tekrar aç":"WhatsApp’ta aç"}</button></>}
  </>:<p>Bu filtrede kayıt yok. Diğer mesajlar için Tüm bildirimler’i seçin.</p>}
  <p role="status">{feedback}</p><a href="/telafi-yonetimi" target="_blank" rel="noreferrer">Telafi planla, düzenle veya geri al ↗</a></div></div></section>
