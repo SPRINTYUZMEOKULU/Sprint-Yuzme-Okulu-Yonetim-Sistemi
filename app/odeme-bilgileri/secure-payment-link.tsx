@@ -50,6 +50,7 @@ export default function SecurePaymentLink({ requestId, studentId, studentName, p
   const [status, setStatus] = useState("");
   const [prepared, setPrepared] = useState<PreparedLink | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [draftOpened,setDraftOpened] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
 
   async function prepare() {
@@ -61,7 +62,7 @@ export default function SecurePaymentLink({ requestId, studentId, studentName, p
     setBusy(true);
     setStatus("Güvenli bağlantı oluşturuluyor…");
     setPrepared(null);
-    setConfirmed(false);
+    setConfirmed(false); setDraftOpened(false);
     try {
       const response = await fetch("/api/payment-document-request", {
         method: "POST",
@@ -151,13 +152,13 @@ export default function SecurePaymentLink({ requestId, studentId, studentName, p
     <div style={{ display: "grid", gap: 10 }}>
       <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 800, color: "#173a59" }}>
         WhatsApp alıcısı
-        {phones.length > 0 ? <select value={phone} disabled={busy || confirming} onChange={e => { setManualCopy(""); setStatus(""); setPhone(e.target.value); setPrepared(null); setConfirmed(false); }} style={{ padding: 12, borderRadius: 11, border: "1px solid #cbdbe8" }}>
+        {phones.length > 0 ? <select value={phone} disabled={busy || confirming} onChange={e => { setManualCopy(""); setStatus(""); setPhone(e.target.value); setPrepared(null); setConfirmed(false); setDraftOpened(false); }} style={{ padding: 12, borderRadius: 11, border: "1px solid #cbdbe8" }}>
           {phones.map(x => <option key={normalizePhone(x.phone)} value={normalizePhone(x.phone)}>{x.label} · {x.phone}</option>)}
         </select> : <span style={{ color: "#a53b35" }}>Kayıtlı geçerli telefon yok. Bağlantıyı oluşturup manuel kopyalayabilirsiniz.</span>}
       </label>
       <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 800, color: "#173a59" }}>
         {requestId ? "Tutar mevcut talepten alınır" : "Ödenecek tutar (isteğe bağlı)"}
-        <input value={amount} disabled={!!requestId || busy || confirming} onChange={e => { setManualCopy(""); setStatus(""); setAmount(e.target.value); setPrepared(null); setConfirmed(false); }} inputMode="decimal" placeholder="Örn. 4.000,00" style={{ padding: 12, borderRadius: 11, border: "1px solid #cbdbe8" }} />
+        <input value={amount} disabled={!!requestId || busy || confirming} onChange={e => { setManualCopy(""); setStatus(""); setAmount(e.target.value); setPrepared(null); setConfirmed(false); setDraftOpened(false); }} inputMode="decimal" placeholder="Örn. 4.000,00" style={{ padding: 12, borderRadius: 11, border: "1px solid #cbdbe8" }} />
       </label>
       <button type="button" onClick={prepare} disabled={busy || confirming} style={{ minHeight: 48, padding: 14, border: 0, borderRadius: 12, background: "#0a5da8", color: "#fff", fontWeight: 900, cursor: busy ? "wait" : "pointer" }}>
         {busy ? "Bağlantı hazırlanıyor…" : requestId ? "Mevcut bağlantıyı hazırla" : "Güvenli Ödeme Bağlantısı Oluştur"}
@@ -167,15 +168,16 @@ export default function SecurePaymentLink({ requestId, studentId, studentName, p
     {prepared ? <div style={{ marginTop: 12, display: "grid", gap: 10, padding: 14, borderRadius: 12, background: "#fff", border: "1px solid #c8e1d4" }}>
       <b style={{ color: "#22613a" }}>{confirmed ? "Gönderim onayı kaydedildi" : "Bağlantı hazır"}</b>
       <input readOnly aria-label="Güvenli ödeme bağlantısı" value={prepared.url} onFocus={e => e.currentTarget.select()} style={{ minWidth: 0, padding: 10, border: "1px solid #d9e5ed", borderRadius: 8 }} />
-      <a style={{ display: "inline-flex", alignItems: "center", minHeight: 44, color: "#10557b", fontWeight: 700 }} href={prepared.url} target="_blank" rel="noopener noreferrer">Ödeme formunu aç</a>
+      <a style={{ display: "inline-flex", alignItems: "center", minHeight: 44, color: "#10557b", fontWeight: 700 }} href={prepared.url+"?onizleme=1"} target="_blank" rel="noopener noreferrer">Veli formunu önizle · Açılış kaydedilmez</a>
       {manualCopy && <textarea readOnly aria-label="Kopyalanacak metin" value={manualCopy} onFocus={event => event.currentTarget.select()} rows={4} />}
       {prepared.expiresAt ? <small style={{ color: "#61788d" }}>Son geçerlilik: {new Date(prepared.expiresAt).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul" })}</small> : null}
       <details style={{ borderBlock: "1px solid #dae5eb", paddingBlock: 8 }}><summary style={{ cursor: "pointer", fontWeight: 700, color: "#173a59" }}>Mesaj önizlemesi</summary><p style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", lineHeight: 1.5 }}>{prepared.message}</p></details>
-      {whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" style={{ padding: 14, borderRadius: 10, background: "#16743d", color: "white", fontWeight: 900, textAlign: "center", textDecoration: "none" }}>WhatsApp'ta Aç ve Gönder</a> : null}
+      {whatsappUrl ? <a href={whatsappUrl} onClick={()=>setDraftOpened(true)} target="_blank" rel="noopener noreferrer" style={{ padding: 14, borderRadius: 10, background: "#16743d", color: "white", fontWeight: 900, textAlign: "center", textDecoration: "none" }}>WhatsApp’ta taslağı aç</a> : null}
+      {draftOpened && !confirmed && <strong role="status">Gönderim bekliyor · Mesajı gönderdiyseniz aşağıdan kaydedin.</strong>}
       {whatsappUrl ? <button type="button" onClick={confirmSent} disabled={confirming || confirmed} style={{ padding: 12, borderRadius: 10, border: "1px solid #a0c3ab", color: "#216a3f", background: confirmed ? "#eaf7ed" : "#fff", fontWeight: 800 }}>{confirming ? "Kaydediliyor…" : confirmed ? "✓ Gönderim kayda alındı" : "WhatsApp'ta Gönderdim · Kayda Al"}</button> : null}
       <button type="button" onClick={() => copy(prepared.url, "Bağlantı")} style={{ padding: 12, borderRadius: 10, border: "1px solid #a7c4d9", color: "#17456b", background: "#fff", fontWeight: 800 }}>Bağlantıyı Kopyala</button>
       <button type="button" onClick={() => copy(prepared.message, "Hazır mesaj")} style={{ padding: 12, borderRadius: 10, border: "1px solid #a7c4d9", color: "#17456b", background: "#fff", fontWeight: 800 }}>Mesaj Metnini Kopyala</button>
-      <small style={{ color: "#63778a" }}>Mesajı WhatsApp’ta gönderdikten sonra gönderimi kayda alın.</small>
+      <small style={{ color: "#63778a" }}>Taslağı açmak mesaj göndermez. WhatsApp’ta gönderin, sonra buraya dönerek gönderimi kayda alın. Bu kayıt teslimat onayı değildir.</small>
     </div> : null}
   </section>;
 }
