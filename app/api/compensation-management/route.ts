@@ -192,7 +192,8 @@ export async function DELETE(request:NextRequest){
     const {data:current}=await ctx.admin.from("student_compensation_lessons").select("id,student_id,status,lesson_date").eq("id",id).eq("organization_id",ctx.organizationId).maybeSingle();
     if(!current) return NextResponse.json({ok:false,error:"Telafi kaydı bulunamadı."},{status:404});
     if(current.status!=="cancelled") return NextResponse.json({ok:false,error:"Kalıcı silme için önce telafiyi iptal edin."},{status:409});
-    const {error}=await ctx.admin.from("student_compensation_lessons").delete().eq("id",id).eq("organization_id",ctx.organizationId).eq("status","cancelled");
+    const {data:deleted,error}=await ctx.admin.from("student_compensation_lessons").delete().eq("id",id).eq("organization_id",ctx.organizationId).eq("status","cancelled").select("id").maybeSingle();
+    if(!error&&!deleted)return NextResponse.json({ok:false,error:"Kayıt değişti. Listeyi yenileyin."},{status:409});
     if(error) return NextResponse.json({ok:false,error:error.message},{status:500});
     await ctx.admin.from("student_activity_logs").insert({organization_id:ctx.organizationId,student_id:current.student_id,activity_type:"compensation_deleted",title:"İptal edilmiş telafi kalıcı silindi",description:`${current.lesson_date||"Tarihsiz"} tarihli iptal edilmiş telafi kalıcı olarak silindi.`,source_type:"student_compensation_lessons",source_id:id,performed_by:ctx.userId,performed_at:new Date().toISOString()});
     return NextResponse.json({ok:true,message:"İptal edilmiş telafi kalıcı olarak silindi."});
@@ -241,15 +242,18 @@ export async function POST(request:NextRequest){
     revalidatePath(`/ogrenciler/${current.student_id}`);
     return NextResponse.json({ok:true,notification});
   }
-  if(body.action!=="confirm_sent")return NextResponse.json({ok:false,error:"Geçersiz mesaj işlemi."},{status:400});
+  const verifyOnly=body.action==="verify_message";
+  if(!verifyOnly&&body.action!=="confirm_sent")return NextResponse.json({ok:false,error:"Geçersiz mesaj işlemi."},{status:400});
   const {data:log}=await ctx.admin.from("message_logs").select("id,student_id,status,metadata").eq("organization_id",ctx.organizationId).eq("id",String(body.message_id||"")).eq("template_key","compensation_plan_change").maybeSingle();
   if(!log)return NextResponse.json({ok:false,error:"Mesaj bulunamadı."},{status:404});
+  if(verifyOnly&&(log.status!=="prepared"||log.student_id!==body.student_id||log.metadata?.compensation_id!==body.id))return NextResponse.json({ok:false,error:"Mesaj değişti. Listeyi yenileyin."},{status:409});
   if(log.status==="sent")return NextResponse.json({ok:true,message:"Mesaj zaten gönderildi olarak kayıtlı."});
   if(log.status!=="prepared")return NextResponse.json({ok:false,error:"Mesaj durumu değişmiş. Sayfayı yenileyin."},{status:409});
   const {data:currentPlan}=await ctx.admin.from("student_compensation_lessons").select("lesson_date,target_schedule_id,status").eq("organization_id",ctx.organizationId).eq("id",String(log.metadata?.compensation_id||"")).maybeSingle();
   const expected=log.metadata?.current_plan;
   if(!currentPlan||!expected||Boolean(expected.cancelled)!==(currentPlan.status==="cancelled")||currentPlan.lesson_date!==expected.date||currentPlan.target_schedule_id!==expected.schedule_id)
     return NextResponse.json({ok:false,error:"Telafi planı yeniden değişmiş. Güncel mesajı hazırlayıp kontrol edin."},{status:409});
+  if(verifyOnly)return NextResponse.json({ok:true});
   const {data:changed,error}=await ctx.admin.from("message_logs").update({status:"sent",sent_by:ctx.userId,sent_at:new Date().toISOString(),metadata:{...log.metadata,delivery_confirmation:"staff_confirmed"}}).eq("organization_id",ctx.organizationId).eq("id",log.id).eq("status","prepared").select("id").maybeSingle();
   if(error||!changed)return NextResponse.json({ok:false,error:"Mesaj durumu kaydedilemedi. Kontrol edip tekrar deneyin."},{status:409});
   for(const path of [`/ogrenciler/${log.student_id}`,"/veli-mesajlar"])revalidatePath(path);
