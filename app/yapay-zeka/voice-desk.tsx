@@ -28,8 +28,64 @@ function parse(raw:string){
  }
  return null;
 }
+type Peer={id:string;full_name:string;role:string};
+type Preview={text:string;people:Peer[];until:number};
+function listIntent(s:string){
+ const ends=/\b(?:kayit\w*|kayd\w*|kayip|paket\w*|donem\w*|ders hak\w*|uyeli\w*|kurs\w*)\b/.test(s)&&/\b(?:bit(?:en|iyor|ecek|ti)|sona er|dol(?:an|uyor|acak)|tukenen)/.test(s);
+ const start=/\b(?:baslayacak|baslayan|basliyor|ilk ders)/.test(s);
+ if(/\bon\s*kay(?:it|d)/.test(s)||!ends&&!start)return null;
+ if(/\b(?:gonderme\w*|yollama\w*|iletme\w*|paylasma\w*|vazgec\w*|iptal\w*|sil\w*|haric|disinda|degil|yenile\b|ekle\b|kaydet\b)/.test(s))return "stop";
+ if(/\b(?:dun\w*|yarin\w*|gecen|gelecek|hafta\w*|aylik|bu ay|pazartesi|sali|carsamba|persembe|cuma\w*|pazar|ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik|meltem\w*|muratpasa\w*|lara\w*|konyaalti\w*|sube\w*|grup\w*|sadece|yalniz\w*|cocuk\w*|yetiskin\w*|takim\w*|havuz\w*|yenileme\w*|[0-9]+)\b/.test(s)||start&&ends)return "scope";
+ if(!/\bbugun\w*/.test(s))return null;
+ return ends?"ending":"starting";
+}
+function matchPeers(people:Peer[],s:string){
+ const head=s.match(/\b([a-z]+(?: +[a-z]+)?) +(?:hoca|bey|hanim)\w*/)?.[1];
+ const tokens=(" "+s.replace(/[^a-z]+/g," ")+" ");
+ const matches=people.filter(p=>{
+  const name=norm(p.full_name||"").trim();
+  const first=name.split(" ")[0];
+  return first&& (head?head.split(" ").at(-1)===first||head===name:tokens.includes(" "+first+" ")||tokens.includes(" "+first+"ye ")||tokens.includes(" "+first+"a ")||tokens.includes(" "+first+"e "));
+ });
+ return matches;
+}
 type Hit=Awaited<ReturnType<typeof voiceStudent>>[number];
 export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:boolean;reports?:boolean}){
+ const [preview,showPreview]=useState<Preview>(),[recipient,selectPeer]=useState("");
+ async function dailyList(kind:"ending"|"starting"){
+  if(kind==="ending")return voiceReport("ending","");
+  const r=await getAssistantInsight("starting");
+  if("error" in r)return {text:r.error,rows:[]};
+  return {text:"Bugün ilk dersine başlayacak "+r.rows.length+" öğrenci var.",rows:r.rows.map(row=>({label:[row.name,row.branch,row.time].filter(Boolean).join(" · "),href:"/ogrenciler/"+row.id}))};
+ }
+ async function prepare(result:Awaited<ReturnType<typeof voiceReport>>,phrase:string,id:number){
+  const date=new Date().toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul"});
+  const title=result.text.startsWith("Bugün ilk")?"İlk dersine başlayacaklar":"Bugün bitişi planlanan dönemler";
+  const text=[date+" · "+title+" ("+result.rows.length+")",...result.rows.map((row,i)=>(i+1)+". "+row.label.split(" · ")[0])].join("\n");
+  if(text.length>2000){setTip("Liste mesaj sınırını aşıyor. Eksik liste göndermedim.");return}
+  const res=await fetch("/api/ekip",{cache:"no-store"});
+  if(!res.ok)throw Error();
+  const people:Peer[]=(await res.json()).contacts;
+  if(seq.current!==id)return;
+  const matches=matchPeers(people,phrase);
+  if(!people.length){setTip("Erişilebilir ekip üyesi bulunamadı.");return}
+  selectPeer(matches.length===1?matches[0].id:"");
+  showPreview({text,people:matches.length?matches:people,until:Date.now()+120000});
+  setTip(matches.length===1?"Alıcıyı ve listeyi kontrol edin.":matches.length?"Birden fazla eşleşme var. Alıcıyı seçin.":"Alıcıyı doğrulayamadım. Ekipten seçin.");
+ }
+ async function deliver(){
+  if(lock.current||!preview||!preview.people.some(p=>p.id===recipient))return;
+  if(Date.now()>=preview.until){showPreview(undefined);setTip("Önizlemenin süresi doldu. Listeyi tekrar isteyin.");return}
+  const id=seq.current;
+  const message=preview.text,person=preview.people.find(p=>p.id===recipient);lock.current=true;setBusy(true);showPreview(undefined);
+  try{
+   const res=await fetch("/api/ekip",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"send",peer:recipient,text:message})});
+   if(!res.ok||!(await res.json()).ok)throw Error();
+   if(seq.current===id)setAnswer({text:"Kurum içi mesaj kaydedildi. Alıcı "+person?.full_name,rows:[{label:"Görüşmeyi aç",href:"/ekip?peer="+encodeURIComponent(recipient)}]});
+   if(seq.current===id)setTip("");
+  }catch{if(seq.current===id)setTip("Gönderim doğrulanamadı. Tekrar denemeden önce Ekip kutusunu kontrol edin.")}
+  finally{lock.current=false;setBusy(false)}
+ }
  const recent=useRef<{until:number;rows:{label:string;href:string}[]}|null>(null);
  const [answer,setAnswer]=useState<Awaited<ReturnType<typeof voiceReport>>>();
  const [raw,setRaw]=useState(""),[tip,setTip]=useState(""),[busy,setBusy]=useState(false),[listening,setListening]=useState(false);
@@ -38,7 +94,7 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
  const mic=useRef<any>(null),seq=useRef(0),lock=useRef(false);
  function stop(){const r=mic.current;mic.current=null;r?.abort();setListening(false);window.speechSynthesis?.cancel()}
  useEffect(()=>()=>{seq.current++;mic.current?.abort();mic.current=null;window.speechSynthesis?.cancel()},[]);
- function clear(){setSent("");setAnswer(undefined);seq.current++;setTip("");setSession("");setHits([]);pick(undefined);setDone(false);setMakeup(false);window.speechSynthesis?.cancel()}
+ function clear(){showPreview(undefined);selectPeer("");setSent("");setAnswer(undefined);seq.current++;setTip("");setSession("");setHits([]);pick(undefined);setDone(false);setMakeup(false);window.speechSynthesis?.cancel()}
  function speak(text:string){if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){setTip("Sesli okuma desteklenmiyor.");return;}window.speechSynthesis.cancel();const msg=new SpeechSynthesisUtterance(text);msg.lang="tr-TR";window.speechSynthesis.speak(msg)}
  function choose(h:Hit,read:boolean){pick(h);if(read)speak(h.text)}
  async function run(input:string,voice=false){
@@ -62,6 +118,39 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
     setAnswer({text:"Seçilen ön kayıt aşağıda. Bilgileri kontrol etmek için başvuruyu açın. Hiçbir kayıt değiştirilmedi.",rows:[row]});return;
   }
   const review=registrationReview(input);
+  const intent=listIntent(phrase);
+  const share=/\b(?:gonder|yolla|ilet|paylas|at\b|atar\b)/.test(phrase);
+  if(!intent&&share&&!review&&/\b(?:liste\w*|biten\w*|baslayacak\w*)\b/.test(phrase)){setTip("Hangi listeyi paylaşalım? Örneğin “Kezban Hoca’ya bugün kaydı bitenleri gönder” veya “Bugün başlayacakları ekibe ilet” yazın.");return}
+  if(intent==="stop"){setTip("İşlem yapılmadı. Listeyi görmek için “Bugün kimlerin kaydı bitiyor?” diye sorun.");return}
+  if(intent==="scope"){
+   setAnswer({text:"Bu filtreleri birlikte doğrulayamıyorum. Tüm şubelerin listesini göndermedim. Tarih ve grubu merkezden kontrol edebilirsiniz.",rows:[{label:"Kayıt yenilemeleri",href:"/kayit-yenilemeleri"},{label:"Başlayacak kursiyerler",href:"/baslayacak-kursiyerler"}]});return
+  }
+  if(intent==="ending"||intent==="starting"&&share){
+   if(!reports){setTip("Bu listeyi görüntüleme yetkiniz yok.");return}
+   setBusy(true);
+   try{
+    const result=await dailyList(intent);
+    if(seq.current!==id)return;
+    const note=/\bkayip\b/.test(phrase)?"“Kayıp bitenler” ifadesini “kaydı bitenler” olarak yorumladım. ":"";
+    setAnswer({...result,text:note+result.text});
+    if(share&&result.rows.length){
+     if(/\b(?:whatsapp\w*|sms|veli\w*|mail\w*)/.test(phrase)){setTip("Bu listede yalnızca kurum içi paylaşım açık. Mesaj gönderilmedi.");return}
+     await prepare(result,phrase,id);
+    }
+   }catch{if(seq.current===id)setTip("Liste veya ekip bilgisi alınamadı. Mesaj gönderilmedi.")}
+   finally{setBusy(false)}
+   return
+  }
+  if(!review&&!share&&/\b(?:hazirla\w*|yaz\b|olustur\w*|taslak\w*)/.test(phrase)&&/mesaj|antrenman plan|gelisim rapor/.test(phrase)){
+   setBusy(true);
+   try{
+    const mode=/mesaj/.test(phrase)?"message":/gelisim rapor/.test(phrase)?"progress":"training";
+    const draft=await askAssistant(mode,input,"");
+    if(seq.current===id)setAnswer({text:draft.text,rows:[]});
+   }catch{if(seq.current===id)setTip("Taslak hazırlanamadı. Lütfen tekrar deneyin.")}
+   finally{setBusy(false)}
+   return
+  }
   const navigation=deskNavigation(input);
   if(review?.otherDay){
    setAnswer({text:"Bu tarih için otomatik filtre uygulamadım. Başvuru tarihini listeden kontrol edin. Hiçbir kayıt değiştirilmedi.",rows:[{label:review.name,href:review.href}]});return;
@@ -90,7 +179,7 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
   if(/\b(?:dun\w*|yarin\w*|gecen|onceki|gelecek|onumuzdeki)\b/.test(phrase)&&/\byoklama\w*\b/.test(phrase)){
    setAnswer({text:"Bu özet yalnızca bugünü kapsıyor. İstediğiniz tarihi yoklama geçmişinden seçebilirsiniz.",rows:[{label:"Yoklama geçmişi",href:"/yoklama/gecmis"}]});return;
   }
-  const report=insightCommand(input);
+  const report=intent==="starting"?"starting":insightCommand(input);
   if(report && !/\b(?:dun|yarin|gecen|onceki|gelecek|onumuzdeki|bu ay|bu yil)\b/.test(phrase)
     && (report==="starting" || report==="ended"&&!/bugun/.test(phrase) || /bu hafta|haftalik/.test(phrase))){
    setBusy(true);
@@ -180,6 +269,7 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
 
  const [sent,setSent]=useState(""),[opened,open]=useState(false);
  const feed=useRef<HTMLDivElement>(null),entry=useRef<HTMLTextAreaElement>(null);
+ useEffect(()=>{if(sent)entry.current?.blur()},[sent]);
  useEffect(()=>{
    const el=box.current;
    if(!opened||!el)return;
@@ -202,7 +292,7 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
  const prompts=[
  ["Bugünkü yoklama alındı mı?","M4 12l5 5L20 6"],
  ["Günlük operasyon özeti","M4 19V9m8 10V4m8 15v-7"],
- ["Bugün kimlerin ders hakkı bitiyor?","M4 6h16v15H4zM8 3v5m8-5v5M4 11h16M9 16h6"]
+ ["Bugün kimlerin kaydı bitiyor?","M4 6h16v15H4zM8 3v5m8-5v5M4 11h16M9 16h6"]
  ];
  const desk=<div className="saDesk">
  <style>{`.saWindow,.saDesk{--ink:#102750;--accent:#1556cf;color:var(--ink);font:400 15px/1.46 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left;overflow-wrap:anywhere;background:#f6f9ff}
@@ -253,14 +343,21 @@ dialog.saWindow[open]{position:fixed;inset:var(--sa-y,0px) 0 auto;margin:0 auto;
  {reports&&prompts.map(([q,d])=><button type="button" key={q} className="saQuick" disabled={busy} onClick={()=>void run(q)}>{icon(d)}<span>{q}</span>{icon("M6 18L18 6H8m10 0v10",16)}</button>)}
  <details><summary style={{padding:"14px 0",cursor:"pointer",color:"#355b87"}}>Örnek komutlar ve sesli kullanım</summary>
  <p>Bugün gelen ön kayıtları göster · Bu hafta kimlerin ödemesi gerekiyor?</p><p>Bugün saat 19 grubunda gelenler Ayşe Yılmaz ve Ali Kaya</p>
- {reports&&<p>Öğrenci ara Ali · Ali Kaya ödeme durumu</p>}
+ {reports&&<p>Kezban Hoca’ya bugün kaydı bitenleri gönder · Öğrenci ara Ali · Ali Kaya ödeme durumu · Veliye hatırlatma mesajı hazırla</p>}
  {manage&&<p>Ali Kaya ders haklarını söyle · Ali Kaya 2 telafi ekle gerekçe havuz iptali</p>}
  <p>Tarayıcı sesi tanıma hizmetine iletebilir. Sesli sorgularda ödeme bilgileri dahil yanıtlar okunabilir.</p></details></>}
  {sent&&<><div className="saQuery">{sent}</div>
  {!busy&&<button type="button" style={btn} onClick={()=>{const value=sent;clear();setRaw(value);entry.current?.focus()}}>Soruyu düzenle</button>}</>}
  <div role="status">{busy?"Kontrol ediyorum…":listening?"Dinliyorum…":tip}</div>
  {(answer||session||selected||hits.length>0)&&<div className="saReply">
- {answer&&<div aria-live="polite"><p>{answer.text}</p><button type="button" style={btn} onClick={()=>speak(answer.text)}>Tekrar dinle</button>
+ {preview&&<fieldset style={{border:"1px solid #bed4fc",borderRadius:16,padding:14,display:"grid",gap:10}}>
+ <legend>Kurum içi mesaj · Önizleme</legend>
+ <label>Alıcı<select value={recipient} onChange={e=>selectPeer(e.target.value)}><option value="">Ekip üyesi seçin</option>{preview.people.map(p=><option key={p.id} value={p.id}>{p.full_name} · {p.role}</option>)}</select></label>
+ <div style={{whiteSpace:"pre-wrap"}}>{preview.text}</div>
+ <small>Tüm şubeler · Yalnızca yukarıdaki isimler paylaşılacak.</small>
+ <button type="button" style={primary} disabled={busy||!recipient} onClick={deliver}>Onayla ve gönder</button>
+ <button type="button" style={btn} onClick={()=>{showPreview(undefined);setTip("Gönderim iptal edildi.")}}>Vazgeç</button></fieldset>}
+ {answer&&<div aria-live="polite"><p style={{whiteSpace:"pre-wrap"}}>{answer.text}</p><button type="button" style={btn} onClick={()=>speak(answer.text)}>Tekrar dinle</button>
  {answer.rows.map((row,i)=><Link key={i} href={row.href} style={{display:"block",paddingBlock:12,borderBottom:"1px solid #cadbed",color:"#154982"}}>{row.label}</Link>)}</div>}
  {session&&<AttendancePanel text={session} previewOnly/>}
  {!selected&&hits.map(h=><button type="button" style={btn} key={h.id} onClick={()=>choose(h,!makeup)}>{h.label}</button>)}
