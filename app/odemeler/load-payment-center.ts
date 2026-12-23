@@ -395,6 +395,9 @@ export async function loadPaymentCenter(organizationId: string) {
       remaining_lessons: remainingLessons,
       normal_remaining: rights?.normal ?? remainingLessons,
       compensation_remaining: rights?.compensation ?? 0,
+      other_period_dates: forStudent(student.id).compensations
+        .filter(row => row.student_id === student.id && row.enrollment_id && row.enrollment_id !== enrollment?.id && row.status === "planned" && row.lesson_date)
+        .map(row => String(row.lesson_date)).sort(),
       makeup_dates: periodLessons.filter(row => row.status === "planned").map(row => String(row.lesson_date)).sort(),
       completed_makeups: periodLessons.filter(row => row.status === "completed").length,
       extra_debt: extraDebt,
