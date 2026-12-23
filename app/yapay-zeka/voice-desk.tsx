@@ -7,6 +7,9 @@ import {insightCommand} from "@/lib/assistant/insights";
 import {getAssistantInsight} from "./insight-actions";
 import {askAssistant} from "./actions";
 import {voiceReport,voiceStudent} from "./voice-student";
+import CommandPanel from "./command-panel";
+import {assistantCommand} from "@/lib/assistant/commands";
+import type {ComponentProps} from "react";
 import AttendancePanel from "./attendance-panel";
 import {createPortal} from "react-dom";
 import Link from "next/link";
@@ -86,7 +89,8 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
   }catch{if(seq.current===id)setTip("Gönderim doğrulanamadı. Tekrar denemeden önce Ekip kutusunu kontrol edin.")}
   finally{lock.current=false;setBusy(false)}
  }
- const recent=useRef<{until:number;rows:{label:string;href:string}[]}|null>(null);
+ const [card,setCard]=useState<ComponentProps<typeof CommandPanel>["command"]>();
+ const recent=useRef<{list?:"ending"|"starting";until:number;rows:{label:string;href:string}[]}|null>(null);
  const [answer,setAnswer]=useState<Awaited<ReturnType<typeof voiceReport>>>();
  const [raw,setRaw]=useState(""),[tip,setTip]=useState(""),[busy,setBusy]=useState(false),[listening,setListening]=useState(false);
  const [hits,setHits]=useState<Hit[]>([]),[selected,pick]=useState<Hit>(),[session,setSession]=useState("");
@@ -94,7 +98,7 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
  const mic=useRef<any>(null),seq=useRef(0),lock=useRef(false);
  function stop(){const r=mic.current;mic.current=null;r?.abort();setListening(false);window.speechSynthesis?.cancel()}
  useEffect(()=>()=>{seq.current++;mic.current?.abort();mic.current=null;window.speechSynthesis?.cancel()},[]);
- function clear(){showPreview(undefined);selectPeer("");setSent("");setAnswer(undefined);seq.current++;setTip("");setSession("");setHits([]);pick(undefined);setDone(false);setMakeup(false);window.speechSynthesis?.cancel()}
+ function clear(){setCard(undefined);showPreview(undefined);selectPeer("");setSent("");setAnswer(undefined);seq.current++;setTip("");setSession("");setHits([]);pick(undefined);setDone(false);setMakeup(false);window.speechSynthesis?.cancel()}
  function speak(text:string){if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){setTip("Sesli okuma desteklenmiyor.");return;}window.speechSynthesis.cancel();const msg=new SpeechSynthesisUtterance(text);msg.lang="tr-TR";window.speechSynthesis.speak(msg)}
  function choose(h:Hit,read:boolean){pick(h);if(read)speak(h.text)}
  async function run(input:string,voice=false){
@@ -104,7 +108,7 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
   const previous=recent.current;
   recent.current=null;
   const ordinal=phrase.match(/^(?:listeden )?(ilk|birinci|ikinci|ucuncu|dorduncu|besinci|altinci|yedinci|sekizinci|[0-9]+)(?:sini|sunu|yi|yu|ini|unu|i|u|[.]| numara)?(?: ac| goster| sec| sil| kaydi ac)?$/);
-  if(ordinal){
+  if(ordinal&&!previous?.list){
     const key=ordinal[1];
     const n=key==="ilk"?1:Number(key)||["","birinci","ikinci","ucuncu","dorduncu","besinci","altinci","yedinci","sekizinci"].indexOf(key);
     if(!previous||previous.until<=Date.now()){
@@ -118,8 +122,10 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
     setAnswer({text:"Seçilen ön kayıt aşağıda. Bilgileri kontrol etmek için başvuruyu açın. Hiçbir kayıt değiştirilmedi.",rows:[row]});return;
   }
   const review=registrationReview(input);
-  const intent=listIntent(phrase);
+
   const share=/\b(?:gonder|yolla|ilet|paylas|at\b|atar\b)/.test(phrase);
+  const follow=previous?.list&&previous.until>Date.now()&&share&&/\b(?:bunu|listeyi|bunlari|hocaya|hoca|hanim|bey)\b/.test(phrase)&&!/\b(?:bugun\w*|kayit\w*|kayd\w*|paket\w*|ders\w*|basla\w*|odeme\w*|on kayit|yoklama\w*)\b/.test(phrase);
+  const intent=listIntent(follow?phrase+(previous?.list==="ending"?" bugun kaydi bitenler":" bugun baslayacaklar"):phrase);
   if(!intent&&share&&!review&&/\b(?:liste\w*|biten\w*|baslayacak\w*)\b/.test(phrase)){setTip("Hangi listeyi paylaşalım? Örneğin “Kezban Hoca’ya bugün kaydı bitenleri gönder” veya “Bugün başlayacakları ekibe ilet” yazın.");return}
   if(intent==="stop"){setTip("İşlem yapılmadı. Listeyi görmek için “Bugün kimlerin kaydı bitiyor?” diye sorun.");return}
   if(intent==="scope"){
@@ -133,6 +139,7 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
     if(seq.current!==id)return;
     const note=/\bkayip\b/.test(phrase)?"“Kayıp bitenler” ifadesini “kaydı bitenler” olarak yorumladım. ":"";
     setAnswer({...result,text:note+result.text});
+    if(!share&&result.rows.length)recent.current={list:intent,until:Date.now()+120000,rows:[]};
     if(share&&result.rows.length){
      if(/\b(?:whatsapp\w*|sms|veli\w*|mail\w*)/.test(phrase)){setTip("Bu listede yalnızca kurum içi paylaşım açık. Mesaj gönderilmedi.");return}
      await prepare(result,phrase,id);
@@ -150,6 +157,27 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
    }catch{if(seq.current===id)setTip("Taslak hazırlanamadı. Lütfen tekrar deneyin.")}
    finally{setBusy(false)}
    return
+  }
+  const renew=phrase.match(/^(.+?)(?:['’](?:nin|nun|in|un)| icin)? (?:kaydi(?:ni)?|kayit|paketi(?:ni)?) (?:yenile|yenileyelim|yeniler misin|yenilemeyi baslat)$/);
+  if(renew&&!review){
+   if(!manage){setTip("Öğrenci işlemi için yetkiniz yok.");return}
+   setBusy(true);
+   try{
+    const found=await voiceStudent(renew[1]);
+    if(seq.current!==id)return;
+    setAnswer({text:found.length?"Yenilemek istediğiniz öğrenciyi seçin. Yeni dönemi ve ücreti kontrol edip onaylayabilirsiniz.":"Aktif öğrenci bulunamadı. Adı ve soyadıyla tekrar deneyin.",rows:found.map(h=>({label:h.label+" · Kayıt yenile",href:"/ogrenciler/"+encodeURIComponent(h.id)+"?renewal=1"}))});
+   }catch{if(seq.current===id)setTip("Öğrenci bilgileri alınamadı.")}
+   finally{setBusy(false)}
+   return;
+  }
+  if(!review&&!intent&&!/\b(?:sil\w*|iptal\w*|vazgec\w*|degil|kaydetme\w*|isleme\w*|gonderme\w*|yollama\w*|dondurma\w*|yapma\w*|nasil|nerede)\b/.test(phrase)
+     && /\b(?:hatirlat|bildirim kur|hatirlatma (?:ekle|kur|kaydet|olustur)|not\w* (?:al|ekle|kaydet)|dondur|odeme\w*.*(?:isle|kaydet|alindi)|(?:isle|kaydet).*odeme|geleme\w*|katilama\w*|(?:whatsapp|mesaj)\w* (?:gonder|yolla))\b/.test(phrase)){
+   const command=assistantCommand(input);
+   if(command.kind!=="attendance"&&command.kind!=="guide"&&command.kind!=="registrations"){
+    if(!manage){setTip("İşlem yetkiniz yok.");return}
+    setCard({...command,kind:command.kind});
+    setTip("Bilgileri kontrol edin. Henüz kayıt veya gönderim yapılmadı.");return
+   }
   }
   const navigation=deskNavigation(input);
   if(review?.otherDay){
@@ -188,6 +216,7 @@ export default function VoiceDesk({manage,reports,home}:{home?:boolean;manage:bo
     if(seq.current!==id)return;
     if("error" in result){setTip(result.error);return}
     const title={starting:"Bugün ilk dersine başlayacaklar",ended:"Ders hakkı bitenler",received:"Bu hafta alınan ödemeler",due:"Bu hafta vadesi gelen ödemeler"}[report];
+    if(report==="starting"&&result.rows.length)recent.current={list:"starting",until:Date.now()+120000,rows:[]};
     const names=result.rows.slice(0,6).map(row=>row.name).join(", ");
     setAnswer({text:title+" · "+result.rows.length+" kayıt"+(names?" — "+names+(result.rows.length>6?"…":""):""),rows:[{label:"Listeyi aç ›",href:result.href}]});
    }catch{if(seq.current===id)setTip("Liste yüklenemedi.")}
@@ -339,17 +368,17 @@ dialog.saWindow[open]{position:fixed;inset:var(--sa-y,0px) 0 auto;margin:0 auto;
  {sent&&<button type="button" aria-label="Yeni soru" disabled={busy} onClick={()=>{stop();recent.current=null;clear();setRaw("");if(feed.current)feed.current.scrollTop=0}}>{icon("M12 5v14M5 12h14")}</button>}
  {home&&<button type="button" aria-label="Kapat" onClick={()=>box.current?.close()}>{icon("M6 6l12 12M18 6L6 18")}</button>}</div>
  <div className="saFeed" ref={feed}>
- {!sent&&!tip&&!listening&&<><div className="saHello">Merhaba,<br/><b>nasıl yardımcı olayım?</b></div>
+ {!sent&&!tip&&!listening&&<><div className="saHello">Merhaba,<br/><b>hangi işlemi yapalım?</b></div>
  {reports&&prompts.map(([q,d])=><button type="button" key={q} className="saQuick" disabled={busy} onClick={()=>void run(q)}>{icon(d)}<span>{q}</span>{icon("M6 18L18 6H8m10 0v10",16)}</button>)}
  <details><summary style={{padding:"14px 0",cursor:"pointer",color:"#355b87"}}>Örnek komutlar ve sesli kullanım</summary>
  <p>Bugün gelen ön kayıtları göster · Bu hafta kimlerin ödemesi gerekiyor?</p><p>Bugün saat 19 grubunda gelenler Ayşe Yılmaz ve Ali Kaya</p>
  {reports&&<p>Kezban Hoca’ya bugün kaydı bitenleri gönder · Öğrenci ara Ali · Ali Kaya ödeme durumu · Veliye hatırlatma mesajı hazırla</p>}
- {manage&&<p>Ali Kaya ders haklarını söyle · Ali Kaya 2 telafi ekle gerekçe havuz iptali</p>}
+ {manage&&<p>Ali Kaya 4.000 TL havale ödeme işle · Ali Kaya kaydını yenile · Yarın 10:00 aramayı hatırlat · Ali Kaya ders haklarını söyle · Ali Kaya 2 telafi ekle gerekçe havuz iptali</p>}
  <p>Tarayıcı sesi tanıma hizmetine iletebilir. Sesli sorgularda ödeme bilgileri dahil yanıtlar okunabilir.</p></details></>}
  {sent&&<><div className="saQuery">{sent}</div>
  {!busy&&<button type="button" style={btn} onClick={()=>{const value=sent;clear();setRaw(value);entry.current?.focus()}}>Soruyu düzenle</button>}</>}
  <div role="status">{busy?"Kontrol ediyorum…":listening?"Dinliyorum…":tip}</div>
- {(answer||session||selected||hits.length>0)&&<div className="saReply">
+ {(card||answer||session||selected||hits.length>0)&&<div className="saReply">
  {preview&&<fieldset style={{border:"1px solid #bed4fc",borderRadius:16,padding:14,display:"grid",gap:10}}>
  <legend>Kurum içi mesaj · Önizleme</legend>
  <label>Alıcı<select value={recipient} onChange={e=>selectPeer(e.target.value)}><option value="">Ekip üyesi seçin</option>{preview.people.map(p=><option key={p.id} value={p.id}>{p.full_name} · {p.role}</option>)}</select></label>
@@ -359,6 +388,7 @@ dialog.saWindow[open]{position:fixed;inset:var(--sa-y,0px) 0 auto;margin:0 auto;
  <button type="button" style={btn} onClick={()=>{showPreview(undefined);setTip("Gönderim iptal edildi.")}}>Vazgeç</button></fieldset>}
  {answer&&<div aria-live="polite"><p style={{whiteSpace:"pre-wrap"}}>{answer.text}</p><button type="button" style={btn} onClick={()=>speak(answer.text)}>Tekrar dinle</button>
  {answer.rows.map((row,i)=><Link key={i} href={row.href} style={{display:"block",paddingBlock:12,borderBottom:"1px solid #cadbed",color:"#154982"}}>{row.label}</Link>)}</div>}
+ {card&&<CommandPanel key={sent} command={card} text={sent}/>}
  {session&&<AttendancePanel text={session} previewOnly/>}
  {!selected&&hits.map(h=><button type="button" style={btn} key={h.id} onClick={()=>choose(h,!makeup)}>{h.label}</button>)}
  {selected&&<div><strong>{selected.label}</strong><p>{selected.text}</p>
