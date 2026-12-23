@@ -43,10 +43,12 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
   const bankEntries = bankEntryResult.data || [];
   const approvalsResult = requestIds.length
     ? await db.from("esmm_issue_approvals")
-        .select("request_id,approved_at,issue_state")
+        .select("id,request_id,approved_at,issue_state")
         .eq("organization_id",profile.organization_id).in("request_id",requestIds)
     : {data:[],error:null};
   const approvals = new Map((approvalsResult.data || []).map(x=>[x.request_id,x]));
+  const issuedIds=(approvalsResult.data||[]).filter(a=>a.issue_state==="issued").map(a=>a.id);
+  const archived=issuedIds.length?await db.from("esmm_provider_ledger").select("approval_id").eq("organization_id",profile.organization_id).eq("state","gib_accepted").in("approval_id",issuedIds):{data:[],error:null};
   const manualResult = requestIds.length
     ? await db.from("manual_esmm_reconciliation")
         .select("request_id,document_number,issue_date,verification_state")
@@ -104,6 +106,7 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
         {!hasDocument && !["cancelled", "error"].includes(row.status) && Date.parse(row.expires_at) <= Date.now() ? <p className="warning">Müşteri bağlantısının süresi dolmuş. Gerekirse kursiyer dosyasından yeni bağlantı oluşturunuz.</p> : null}
         {canMatch && !hasDocument && !portalReference ? <p><Link href={`/odeme-bilgileri/belgeler/hazirla/${row.id}`}>NetteFatura için hazırla · eksikleri gör / bilgileri kopyala</Link></p> : null}
         {portalReference ? <p className="status"><strong>Portaldan kesilmiş e-SMM referansı: {portalReference.document_number}</strong> · {portalReference.issue_date} · PDF/XML ve sağlayıcı doğrulaması bekleniyor. Yeni e-SMM kesilmemeli.</p> : null}
+        {canMatch && approval?.issue_state==="issued" && hasDocument && !portalReference && profile.organization_id===process.env.ISNET_LIVE_ORGANIZATION_ID && <><LiveReceipt id={row.id} sent={true}/>{archived.data?.some(l=>l.approval_id===approval.id)?<p>Özel arşiv · <a href={`/fatura-merkezi/belge/${row.id}/pdf?archive=1`}>PDF</a> · <a href={`/fatura-merkezi/belge/${row.id}/xml?archive=1`}>XML</a></p>:<p>PDF ve XML için rapor durumunu sorgulayın.</p>}</>}
         {canMatch && (verified || approval?.issue_state==="uncertain" || approval?.issue_state==="sending") && approval && !portalReference && !hasDocument && profile.organization_id === process.env.ISNET_LIVE_ORGANIZATION_ID && process.env.ISNET_LIVE_ISSUER_TAX_CODE && ["not_sent","sending","uncertain"].includes(approval.issue_state) ? <LiveReceipt id={row.id} sent={approval.issue_state !== "not_sent"} /> : null}
         {!portalReference && !approval && canPreapprove ? <ManualEsmmForm requestId={row.id} /> : null}
                 {approval ? <p className="status"><strong>e-SMM yönetici ön onayı kayıtlı · {date(approval.approved_at)}</strong> · Durum: {approval.issue_state === "not_sent" ? "İşNet'e gönderilmedi" : "Sağlayıcı durumunu ayrıca kontrol edin"}</p>
