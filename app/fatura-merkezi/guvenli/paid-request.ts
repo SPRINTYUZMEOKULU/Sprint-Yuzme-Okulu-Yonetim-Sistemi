@@ -44,7 +44,7 @@ export async function renewExpiredForm(form:FormData){
   const blocked=base+"?kontrol=1&arsiv="+(archive?"1":"0");
   if(!org || !/^[a-f0-9-]{36}$/i.test(id)) redirect(blocked);
   const row=(await paymentForms(archive)).find(r=>r.id===id);
-  if(!row || row.sentAt || !row.enrollment_id || !progress(row).expired ||
+  if(!row || !row.enrollment_id || !progress(row).expired ||
      !progress({...row,expires_at:new Date(Date.now()+60000).toISOString()}).share) redirect(blocked);
   const db=documentAdmin();
   if(!row.payment_id){
@@ -61,7 +61,7 @@ export async function renewExpiredForm(form:FormData){
   const now=new Date();
   let update=db.from("payment_document_requests").update({
     public_token:crypto.randomUUID(),form_opened_at:null,updated_at:now.toISOString(),
-    expires_at:new Date(now.getTime()+7*86400000).toISOString()
+    expires_at:new Date(now.getTime()+(row.paid?30:7)*86400000).toISOString()
   }).eq("organization_id",org).eq("id",id).eq("student_id",row.student_id).eq("enrollment_id",row.enrollment_id)
     .eq("status",row.status).eq("expires_at",row.expires_at).lte("expires_at",now.toISOString())
     .eq("document_status","not_created").is("document_number",null).is("provider_document_id",null)
