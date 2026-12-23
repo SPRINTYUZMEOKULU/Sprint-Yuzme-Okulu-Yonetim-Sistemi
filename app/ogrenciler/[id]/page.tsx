@@ -812,7 +812,7 @@ export default async function StudentFile({
     : query.bildirim === "yenileme" && ["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
       ? "renewal" : null;
   const initialTab = (messageType === "payment" || (query.payment === "history" && canReadFinance)) ? "finance"
-    : messageType === "renewal" || query.renewalApproval === "approved" ? "registration" : "general";
+    : messageType === "renewal" || query.renewalApproval === "approved" ? "registration" : query.tab === "lessons" ? "lessons" : "general";
   const reminderStillPending = messageType === "payment" ? activeEnrollmentRemainingPayment > 0 : !renewal;
   const reminderTemplate = messageType && reminderStillPending && profile.is_active
     ? (await loadMessageTemplates(settingsAdmin(), profile.organization_id).catch(() => []))
