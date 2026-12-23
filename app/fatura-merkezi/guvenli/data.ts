@@ -16,7 +16,7 @@ export async function paymentForms(archive = false) {
   const branchNames = new Map(branches.data.map(branch => [branch.id, String(branch.name)] as const));
   async function batch(offset: number) {
     let query = db.from("payment_document_requests")
-      .select("id,enrollment_id,provider_document_id,expected_amount,payment_method,status,document_number,document_status,payment_id,form_opened_at,expires_at,created_at,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
+      .select("id,enrollment_id,provider_document_id,expected_amount,payment_method,status,document_number,document_status,payment_id,form_opened_at,expires_at,link_renewed_at,created_at,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
       .eq("organization_id", profile.organization_id!).neq("status","cancelled");
     if(archive && !period.data) return [];
     if(period.data) query=archive ? query.lt("created_at",period.data.visible_from) : query.gte("created_at",period.data.visible_from);
@@ -53,7 +53,7 @@ export async function paymentForms(archive = false) {
       if(sent.error) throw new Error("Gönderim geçmişi yüklenemedi.");
       for(const m of sent.data){
         const id=String(m.metadata?.document_request_id||"");
-        if(m.sent_at && !sends.has(id) && part.some(r=>r.id===id && r.student_id===m.student_id)) sends.set(id,m.sent_at);
+        if(m.sent_at && !sends.has(id) && part.some(r=>r.id===id && r.student_id===m.student_id && (!r.link_renewed_at || Date.parse(m.sent_at!)>=Date.parse(r.link_renewed_at)))) sends.set(id,m.sent_at);
       }
       if(sent.data.length<500)break;
     }
