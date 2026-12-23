@@ -1,6 +1,6 @@
+import FinanceShell from "@/app/fatura-merkezi/finance-shell";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import InvoiceNavigation from "./invoice-navigation";
 import { requireProfile } from "@/lib/auth/profile";
 import { documentAdmin } from "@/lib/payments/document-admin";
 import "./style.css";
@@ -76,21 +76,7 @@ export default async function InvoiceCenter({searchParams}:{
   const errors = [documents.error,bank.error,pending.error,issuedCount.error,requests.error,students.error].filter(Boolean);
 
   return <main className="invoice-center">
-    <header>
-      <InvoiceNavigation />
-      <p className="invoice-kicker">SPRİNT YÜZME OKULU · FİNANS</p>
-      <h1>Fatura Merkezi</h1>
-      <p>Ödeme talepleri, VakıfBank kontrolü ve belge işlemleri tek noktada takip edilir.</p>
-    </header>
-
-    <nav aria-label="Fatura merkezi" className="invoice-tabs">
-      <Link className={!issued&&!archive?"active":""} aria-current={!issued&&!archive?"page":undefined} href="/fatura-merkezi?tab=overview">Genel Bakış</Link>
-      <Link className={archive?"active":""} aria-current={archive?"page":undefined} href="/fatura-merkezi?tab=created">Kesilen Belgeler</Link>
-      <Link className={issued?"active":""} aria-current={issued?"page":undefined} href="/fatura-merkezi?tab=issued">Gönderilen Belgeler</Link>
-      <Link href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/esmm-hazirlik">e-SMM Hesap Hazırlığı</Link>
-      <Link href="/fatura-merkezi/banka">Tahsilat Eşleştirme</Link>
-      <Link href="/odeme-bilgileri/belgeler">Makbuzlar ve Ödeme Takibi</Link>
-    </nav>
+    <FinanceShell active={archive?"created":issued?"issued":"overview"} title={archive?"Kesilen Belgeler":issued?"Gönderilen Belgeler":"Genel Bakış"}/>
 
     {errors.length>0 ? <p className="invoice-error" role="alert">
       Bazı bilgiler yüklenemedi. Eksik verileri sıfır işlem olarak değerlendirmeyiniz. Sayfayı yenileyip tekrar deneyiniz.
@@ -100,7 +86,7 @@ export default async function InvoiceCenter({searchParams}:{
       <div><span>Banka incelemesi</span><strong>{bank.error?"—":bank.count??0}</strong>
         <Link href="/fatura-merkezi/banka">Hareketleri incele</Link></div>
       <div><span>İşlem bekleyen belge</span><strong>{pending.error?"—":pending.count??0}</strong>
-        <Link href="/odeme-bilgileri/belgeler">Belgeleri kontrol et</Link></div>
+        <Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Belgeleri kontrol et</Link></div>
       <div><span>Gönderildi olarak işaretli</span><strong>{issuedCount.error?"—":issuedCount.count??0}</strong>
         <Link href="/fatura-merkezi?tab=issued">Kayıtları görüntüle</Link></div>
     </section>
@@ -114,7 +100,7 @@ export default async function InvoiceCenter({searchParams}:{
     {!issued && !archive ? <section className="invoice-pending">
       <div className="invoice-section-heading">
         <div><h2>İşlem Bekleyen Talepler</h2><p>En yeni 15 talep · Belgeler burada oluşturulmaz.</p></div>
-        <Link href="/odeme-bilgileri/belgeler">Tüm taleplere git</Link>
+        <Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Tüm taleplere git</Link>
       </div>
       {requests.error || students.error ? <p role="alert">Bekleyen talepler yüklenemedi.</p> :
         !(requests.data||[]).length ? <p className="invoice-card">Şu anda işlem bekleyen talep bulunmuyor.</p> :

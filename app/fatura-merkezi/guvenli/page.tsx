@@ -1,3 +1,4 @@
+import FinanceShell from "@/app/fatura-merkezi/finance-shell";
 import { progress, stamp } from "./progress";
 import { preparePaidRequest, renewExpiredForm } from "./paid-request";
 import RecipientInfo from "@/app/fatura-merkezi/guvenli/recipient-info";
@@ -33,8 +34,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
   ] as const;
   const visible = groups.find(g=>g[0]===filter)?.[2] ?? scoped.filter(row => matchesForm(row.complete,filter));
   return <main className="sprint-forms">
-    <header><img src="/sprint-logo.png" alt="Sprint Yüzme Okulu"/><h1>Fatura Merkezi</h1></header>
-    <nav aria-label="Fatura Merkezi bölümleri" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,135px),1fr))",textAlign:"center"}}><Link aria-current="page" href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/banka">Tahsilat Eşleştirme</Link><Link href="/fatura-merkezi?tab=created">Kesilen belgeler</Link><Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Makbuzlar</Link></nav>
+    <FinanceShell active="secure" title="Güvenli Ödeme"/>
     <Link href={"?"+new URLSearchParams({arsiv:archive?"0":"1",q,sube,durum:filter})}>{archive?"Güncel döneme dön":"Geçmiş talepleri göster"}</Link>
     <div className="form-counts">{[["","Tümü",scoped.length+matching.length],["eksik","Form bekliyor",scoped.length+matching.length-complete],["tam","Form tamam",complete]].map(([value,label,count])=><Link key={value} aria-current={filter===value?"page":undefined} href={"?"+params(String(value))}>{label}<strong>{count}</strong></Link>)}</div>
     <nav aria-label="Takip durumu" style={{display:"flex",flexWrap:"wrap",gap:8}}>

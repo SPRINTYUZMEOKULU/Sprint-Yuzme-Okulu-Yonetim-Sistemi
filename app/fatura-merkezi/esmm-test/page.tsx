@@ -1,3 +1,4 @@
+import FinanceShell from "@/app/fatura-merkezi/finance-shell";
 import Link from "next/link";
 import {requireProfile} from "@/lib/auth/profile";
 import {documentAdmin} from "@/lib/payments/document-admin";
@@ -11,9 +12,7 @@ export default async function EsmmSandboxPage(){
  .select("id,test_company_code,requested_document_number,ettn,state,provider_document_number,provider_report_status,created_at")
  .eq("organization_id",profile.organization_id).order("created_at",{ascending:false}).limit(12);
  return <main style={{maxWidth:940,margin:"auto",padding:"20px 16px 100px",color:"#153955"}}>
-  <Link href="/fatura-merkezi/esmm-hazirlik">← e-SMM hazırlığına dön</Link>
-  <header style={{marginTop:16,padding:24,borderRadius:18,background:"#0b3c66",color:"white"}}>
-   <p style={{fontSize:12,letterSpacing:1}}>SPRINTOS · İŞNET TEST ORTAMI</p><h1>Tek Seferlik e-SMM Testi</h1>
+  <FinanceShell active="esmm" title="İşNet Test Ortamı"/><header>
    <p>İşNet test firması seçilir ve sentetik alıcı bilgileri kullanılır. Gerçek firma ve kursiyer bilgilerinden bağımsızdır. Hiçbir gerçek e-SMM kesilmez.</p>
   </header>
   {error?<p role="alert">Test denetim kayıtları okunamadı; hiçbir işlem başlatmayın.</p>:

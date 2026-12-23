@@ -1,3 +1,4 @@
+import FinanceShell from "@/app/fatura-merkezi/finance-shell";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/profile";
@@ -18,10 +19,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const recipients = await invoiceRecipients(org, row.student_id);
   const existing = invoiceObject(row.document_pdf_url, org, id);
   return <main className="document-review">
-    <header><Link href={`/odeme-bilgileri/belgeler?studentId=${row.student_id}`}>Belge takibine dön</Link>
-      <h1>Ödeme belgesini paylaş</h1>
+    <FinanceShell active="receipts" title="Ödeme Belgesini Paylaş"/><div><Link href={`/odeme-bilgileri/belgeler?studentId=${row.student_id}`}>Kursiyerin belge takibine dön</Link>
       <p>{row.recipient_name || "Ödeme belgesi"} · Yetkili veli hesabına PDF erişimi</p>
-    </header>
+    </div>
     <section className="integration-notice">
       {existing ? <p>Belge paylaşıldı. <Link href={`/fatura-merkezi/belge/${id}/pdf`}>PDF’i görüntüle</Link></p>
         : <p>Düzenlenmiş e-Fatura, e-Arşiv veya e-SMM PDF’ini yükleyin. En fazla 3 MB.</p>}
