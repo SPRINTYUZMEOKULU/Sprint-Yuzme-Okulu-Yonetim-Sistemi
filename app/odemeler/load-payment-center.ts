@@ -106,7 +106,7 @@ export async function loadPaymentCenter(organizationId: string) {
       .order("first_name").order("id").range(start, end)),
     sync.then(()=>readAll((start, end) => supabase.from("student_enrollments").select("*")
       .eq("organization_id", organizationId).order("created_at", { ascending: false }).order("id").range(start, end))),
-    readAll((start, end) => supabase.from("student_payments").select("*")
+    readAll((start, end) => supabase.from("student_payments").select("id,student_id,enrollment_id,amount,currency,payment_method,payment_status,description,received_by,received_at,cash_handover_status,cash_handover_requested_at,cash_handover_approved_by,cash_handover_approved_at,cancellation_reason,cancelled_by,cancelled_at,created_at")
       .eq("organization_id", organizationId).order("received_at", { ascending: false, nullsFirst: false }).order("id").range(start, end)),
 
     supabase

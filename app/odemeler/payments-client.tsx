@@ -99,6 +99,7 @@ export type PaymentStudent = {
 };
 
 type Props = {
+  invoiceLabels?: Record<string,string>;
   students: PaymentStudent[];
   payments: PaymentRecord[];
   currentProfileId: string;
@@ -117,6 +118,7 @@ type QuickFilter =
   | "renew_week"
   | "payment_week"
   | "renew_and_payment"
+  | "outstanding"
   | "no_payment"
   | "partial"
   | "paid"
@@ -512,6 +514,7 @@ function buildMessage(
 }
 
 export default function PaymentsClient({
+  invoiceLabels,
   students,
   payments,
   initialStudentId,
@@ -670,20 +673,23 @@ export default function PaymentsClient({
       student.remaining_payment <= 0
   ).length;
 
-  const cashPendingAmount = validPayments
-    .filter((payment) =>
-      [
-        "with_staff",
-        "handoff_pending",
-      ].includes(
-        payment.cash_handover_status || ""
-      )
-    )
-    .reduce(
-      (sum, payment) =>
-        sum + numberValue(payment.amount),
-      0
-    );
+  const cash = useMemo(()=>{
+    const byStudent=new Map<string,number>();
+    let total=0, today=0, earlier=0, month=0;
+    const date=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"});
+    const now=date.format(new Date());
+    for(const p of validPayments){
+      if(p.payment_method!=="cash" || !["with_staff","handoff_pending"].includes(p.cash_handover_status||"")) continue;
+      const amount=numberValue(p.amount), day=date.format(new Date(p.received_at||p.created_at||0));
+      total+=amount;
+      byStudent.set(p.student_id,(byStudent.get(p.student_id)||0)+amount);
+      if(day===now) today+=amount;
+      else if(day.slice(0,7)===now.slice(0,7)) month+=amount;
+      else earlier+=amount;
+    }
+    return {total,today,month,earlier,byStudent};
+  },[validPayments,todayStart.getTime()]);
+  const cashPendingAmount=cash.total;
 
   const branches = useMemo(() => {
     const map = new Map<string, string>();
@@ -719,7 +725,7 @@ export default function PaymentsClient({
       const status = String(student.status || "")
         .toLocaleLowerCase("tr-TR");
 
-      if (!showPassive && status === "passive") {
+      if (quickFilter!=="cash_pending" && !showPassive && status === "passive") {
         return false;
       }
 
@@ -801,6 +807,9 @@ export default function PaymentsClient({
         );
         break;
 
+      case "outstanding":
+        result=result.filter(s=>s.status==="active" && s.remaining_payment>0);
+        break;
       case "no_payment":
         result = result.filter(
           (student) =>
@@ -826,17 +835,7 @@ export default function PaymentsClient({
         break;
 
       case "cash_pending":
-        result = result.filter((student) =>
-          student.payments.some((payment) =>
-            [
-              "with_staff",
-              "handoff_pending",
-            ].includes(
-              payment.cash_handover_status ||
-                ""
-            )
-          )
-        );
+        result=result.filter(student=>cash.byStudent.has(student.id));
         break;
 
       case "latest_payment":
@@ -874,6 +873,7 @@ export default function PaymentsClient({
     search,
     branchFilter,
     showPassive,
+    cash,
     quickFilter,
   ]);
   const listWindow = useListWindow(filteredStudents);
@@ -1053,6 +1053,7 @@ export default function PaymentsClient({
       const result =
         await createStudentPayment({
           requestId: request.id,
+            expectedBalance: selectedStudent.remaining_payment,
           studentId:
             selectedStudent.id,
           enrollmentId:
@@ -1195,7 +1196,7 @@ export default function PaymentsClient({
           type="button"
           className="paymentSummaryCard danger"
           onClick={() =>
-            setQuickFilter("no_payment")
+            setQuickFilter("outstanding")
           }
         >
           <span>Bekleyen Alacak</span>
@@ -1255,7 +1256,13 @@ export default function PaymentsClient({
         </button>
       </section>
 
-      <section className="paymentQuickSection">
+      <details className="operationCard" open={quickFilter==="cash_pending"}>
+          <summary style={{cursor:"pointer"}}>Kasa teslimi · Tüm dönemler · {money(cash.total)}</summary>
+          <p>Bugün {money(cash.today)} · Bu ayın önceki günleri {money(cash.month)} · Önceki aylar {money(cash.earlier)}</p>
+          <small>Teslim bekleyen nakit, öğrenci borcuna dahil değildir. Pasif kayıtlar da kasa filtresinde görünür.</small>
+        </details>
+        {quickFilter==="outstanding" && <p role="status">Bekleyen alacak · Kısmi ödemeler dahil</p>}
+        <section className="paymentQuickSection">
         <div className="paymentQuickTitle">
           <div>
             <p>HIZLI TAKİP</p>
@@ -1462,6 +1469,8 @@ export default function PaymentsClient({
 
                 <section className="cardReceiptHistory" aria-label="Son iki ödeme">
                   <strong>Ödeme geçmişi</strong>
+                    {quickFilter==="cash_pending" && <small>Tüm dönemlerde teslim bekleyen nakit · {money(cash.byStudent.get(student.id)||0)}</small>}
+                    {invoiceLabels && student.payments.length>0 && <Link href="/fatura-merkezi" style={{fontSize:12,color:"#075985"}}>Son tahsilat · Fatura · {invoiceLabels[student.payments[0].id]||"Durum kaydı yok"}</Link>}
                   {student.payments.slice(0, 2).map(payment => (
                     <button type="button" key={payment.id} onClick={() => setHistoryStudent(student)}>
                       <span>{formatDate(payment.received_at)}</span><b>{money(payment.amount)} ›</b>
@@ -2050,6 +2059,7 @@ export default function PaymentsClient({
 
                       <strong>
                         {cashStatusLabel(payment.cash_handover_status)}
+                        {invoiceLabels && <small> · Fatura · {invoiceLabels[payment.id]||"Durum kaydı yok"}</small>}
                       </strong>
                     </div>
                   </div>

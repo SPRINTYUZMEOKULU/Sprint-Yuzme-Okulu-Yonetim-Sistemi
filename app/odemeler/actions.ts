@@ -19,6 +19,7 @@ type CreatePaymentInput = {
   dueDate?: string | null;
   installmentId?: string | null;
   requestId?: string;
+  expectedBalance?: number;
 };
 
 type PaymentActionResult = {
@@ -109,6 +110,8 @@ function paymentMethodLabel(method: PaymentMethod) {
 
 function revalidateFinancePaths(studentId?: string | null) {
   revalidatePath("/odemeler");
+  revalidatePath("/fatura-merkezi/guvenli");
+  revalidatePath("/fatura-merkezi");
   revalidatePath("/ogrenciler");
 
   if (studentId) {
@@ -428,23 +431,20 @@ export async function createStudentPayment(
     if (input.installmentId)
       paymentInsert.payment_installment_id = input.installmentId;
 
-    const { data: payment, error: paymentError } = await supabase
-      .from("student_payments")
-      .insert(paymentInsert)
-      .select("id")
-      .single();
+    const {data:payment,error:paymentError}=await supabase.rpc("sprint_collect_package",{
+      payload:paymentInsert,expected_balance:input.expectedBalance == null ? null : Math.round(input.expectedBalance*100)/100
+    });
 
     if (paymentError || !payment) {
       if (paymentError?.code === "23505") {
         const existing = await previousPayment();
         if (existing) return existing;
       }
-      return {
-        ok: false,
-        message: paymentError
-          ? `Ödeme kaydedilemedi: ${paymentError.message}`
-          : "Ödeme kaydedilemedi.",
-      };
+      const reason = paymentError?.message === "balance_changed" ? "Bakiye değişti. Ödemeleri yenileyip kalan tutarı kontrol edin."
+        : paymentError?.message === "excess_reason" ? "Kalan tutarı aşan ödeme için açıklama girin."
+        : "Tahsilat doğrulanamadı. Yeniden denemeden önce kasa kaydını kontrol edin.";
+      await supabase.from("sprint_collection_errors").insert({organization_id:organizationId,reason}).then(()=>{},()=>{});
+      return {ok:false,message:reason};
     }
 
     /*
