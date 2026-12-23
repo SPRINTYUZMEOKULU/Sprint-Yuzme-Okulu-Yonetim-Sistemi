@@ -1,3 +1,4 @@
+import {splitBank} from "./split";
 import FinanceShell from "@/app/fatura-merkezi/finance-shell";
 import ReceiptLookup from "./receipt-lookup";
 import { assistantProviderConfigured } from "@/lib/assistant/provider";
@@ -43,7 +44,17 @@ export default async function BankReview({searchParams}:{searchParams:Promise<Re
   })).filter(row=>Number.isFinite(row.amount) && row.amount>0);
 
   const studentOptions=(students.data||[]).map(s=>({id:s.id,name:`${s.first_name} ${s.last_name}`}));
-  return <main className="invoice-center"><FinanceShell active="bank" title="Tahsilat Eşleştirme"/><div id="excel"><ImportFile/></div><ReceiptLookup canReadPhoto={assistantProviderConfigured()} />
+  const org=profile.organization_id;
+  const allocations=entries.data?.length?await db.from("invoice_bank_allocations").select("entry_id,request_id,amount").eq("organization_id",org).in("entry_id",(entries.data||[]).map(e=>e.id)):{data:[],error:null};
+  const eligible=await db.from("payment_document_requests").select("id,student_id,expected_amount,created_at").eq("organization_id",org).eq("status","payment_received").eq("document_status","not_created").not("payment_id","is",null).order("created_at",{ascending:false}).limit(200);
+  const occupied=eligible.data?.length?await db.from("invoice_bank_matches").select("document_request_id").eq("organization_id",org).in("document_request_id",eligible.data.map(x=>x.id)):{data:[],error:null};
+  const available=(eligible.data||[]).filter(r=>!occupied.data?.some(m=>m.document_request_id===r.id)&&studentOptions.some(s=>s.id===r.student_id));
+  const parts=allocations.data||[];
+  const names=parts.length?await db.from("payment_document_requests").select("id,student_id").eq("organization_id",org).in("id",parts.map(a=>a.request_id)):{data:[],error:null};
+  return <main className="invoice-center"><FinanceShell active="bank" title="Tahsilat Eşleştirme"/>{params.split==="done"&&<p role="status">Havale mevcut tahsilatlarla eşleştirildi.</p>}
+  {params.split==="error"&&<p role="alert">Eşleştirme yapılmadı. En az iki farklı tahsilat seçin. Tutarların toplamı banka hareketiyle aynı olmalı. Önceden bağlanan ve onaylanan talepler kullanılamaz.</p>}
+  {(allocations.error||eligible.error||occupied.error||names.error)&&<p role="alert">Paylaştırma bilgileri yüklenemedi.</p>}
+  <div id="excel"><ImportFile/></div><ReceiptLookup canReadPhoto={assistantProviderConfigured()} />
     <nav aria-label="Banka hareketi durum filtresi" className="invoice-bank-filters">
       <Link aria-current={selectedStatus==="review"?"page":undefined} className={selectedStatus==="review"?"active":""} href="/fatura-merkezi/banka?status=review">İnceleme Bekleyen ({reviewCount.error?"—":reviewCount.count??0})</Link>
       <Link aria-current={selectedStatus==="linked"?"page":undefined} className={selectedStatus==="linked"?"active":""} href="/fatura-merkezi/banka?status=linked">Belgeye Bağlanan ({linkedCount.error?"—":linkedCount.count??0})</Link>
@@ -54,7 +65,14 @@ export default async function BankReview({searchParams}:{searchParams:Promise<Re
       return <article className="invoice-card" key={entry.id}><h3>{entry.sender_name} · {Number(entry.amount).toLocaleString("tr-TR",{minimumFractionDigits:2})} TL</h3><p>{new Date(entry.occurred_at).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}</p><p>{entry.description}</p><dl><dt>Referans</dt><dd>{entry.transaction_reference||"Yok · benzer hareket kontrolü gerekli"}</dd><dt>Kaynak</dt><dd>{entry.source_file} · Satır {entry.source_row}</dd><dt>Durum</dt><dd>{entry.status==="linked"?"Ortak belge talebine bağlandı":entry.status==="excluded"?"Kapsam dışında":"Yönetici kontrolü bekliyor"}</dd></dl>
         {Number(entry.similar_count)>1&&entry.status!=="excluded"?<p className="invoice-warning">{entry.similar_count} benzer hareket bulundu. Ayrı işlem doğrulamasını gerekçesiyle kaydediniz veya mükerrer olanı kapsam dışında bırakınız.</p>:null}
         {entry.status==="review"&&["owner","admin"].includes(profile.role)?<ReviewEntry entryId={entry.id} amount={Number(entry.amount)} students={studentOptions} suggested={candidates} similar={Number(entry.similar_count)>1} existingRequests={existingRequests}/>:null}
-        {entry.review_note?<p>Kontrol notu: {entry.review_note}</p>:null}
+        {entry.status==="review" && !occupied.error && !eligible.error && ["owner","admin"].includes(profile.role) && <details><summary>Ortak havaleyi paylaştır</summary>
+  <form action={splitBank}><input type="hidden" name="entry" value={entry.id}/>
+  <p>Son 200 talepten henüz eşleşmeyen en az iki tahsilatı seçin. Yeni ödeme oluşturulmaz.</p>
+  {available.filter(r=>Number(r.expected_amount)<Number(entry.amount)).map(r=><label key={r.id} style={{display:"block",padding:10}}><input type="checkbox" name="request" value={r.id}/> {studentOptions.find(s=>s.id===r.student_id)?.name} · {Number(r.expected_amount).toLocaleString("tr-TR")} TL · {new Date(r.created_at).toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul"})}</label>)}
+  <label><input name="confirm" type="checkbox" required/> Göndereni, kursiyerleri ve tutarları kontrol ettim.</label>
+  <button type="submit">Mevcut tahsilatlara bağla</button></form></details>}
+  {parts.filter(a=>a.entry_id===entry.id).map(a=><p key={a.request_id}><Link href={"/odeme-bilgileri/belgeler?requestId="+a.request_id}>{studentOptions.find(s=>s.id===names.data?.find(n=>n.id===a.request_id)?.student_id)?.name||"Talebi incele"} · {Number(a.amount).toLocaleString("tr-TR")} TL</Link></p>)}
+  {entry.review_note?<p>Kontrol notu: {entry.review_note}</p>:null}
         {request?<div className="invoice-actions"><Link href={`/odeme-bilgileri/belgeler?requestId=${entry.document_request_id}`}>Güvenli ödeme bilgilerini göster</Link>{["waiting_customer","waiting_payment"].includes(request.status)&&Date.parse(request.expires_at)>Date.now()?<Link target="_blank" rel="noopener noreferrer" href={`/odeme-belge/${request.public_token}`}>Müşterinin Dolduracağı Bilgi Bağlantısı</Link>:null}</div>:null}
       </article>;
     })}</>}</section><nav>{page>0?<Link href={nextHref(page-1)}>Önceki</Link>:null}{(entries.count||0)>(page+1)*25?<Link href={nextHref(page+1)}>Sonraki</Link>:null}</nav></main>;
