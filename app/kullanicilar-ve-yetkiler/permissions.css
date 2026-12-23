@@ -86,7 +86,6 @@
 .permissionsPage .personnelTabContent>button{margin-bottom:12px;white-space:normal;max-width:100%}
 .permissionsPage details summary{cursor:pointer;font-weight:750}
 @media(max-width:900px){
- body:has(.permissionsPage .personnelUi[data-mobile-view="detail"]) .osSearch{display:none!important}
  .permissionsPage .personnelDetail{scroll-margin-top:calc(144px + env(safe-area-inset-top,0px))!important}
  .permissionsPage .personnelTabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;padding:8px!important;gap:4px!important}
  .permissionsPage .personnelTabs button{flex:0 0 auto!important;white-space:nowrap!important;padding:8px 12px!important;font-size:14px!important}
@@ -95,4 +94,11 @@
  .permissionsPage .accessSecurity{gap:8px!important}
  .permissionsPage .accessSecurity>div{padding:12px!important;min-height:0!important}
  .personnelUi .personnelToast{top:auto!important;bottom:calc(24px + env(safe-area-inset-bottom,0px))!important}
+}
+@media(max-width:820px){
+ body:has(.permissionsPage .personnelUi){--sprint-nav-height:calc(80px + env(safe-area-inset-top,0px))}
+ body:has(.permissionsPage .personnelUi) .globalMobileNavBar.sprintNav{grid-template-rows:64px!important;height:var(--sprint-nav-height)!important}
+ body:has(.permissionsPage .personnelUi) .globalMobileNavSpacer.sprintNavSpace{height:var(--sprint-nav-height)!important}
+ body:has(.permissionsPage .personnelUi) .globalMobileNavBar .globalMobileSearch{display:none!important}
+ body:has(.permissionsPage .personnelUi) .personnelDetail{scroll-margin-top:calc(var(--sprint-nav-height) + 10px)!important}
 }
