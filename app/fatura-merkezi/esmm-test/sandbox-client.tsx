@@ -16,6 +16,7 @@ export default function SandboxClient({runs}:{runs:Run[]}){
  const [requestEttn,setRequestEttn]=useState("");
  const [confirmed,setConfirmed]=useState(false);
  const [busy,startTransition]=useTransition();
+ const [feedbackId,setFeedbackId]=useState("");
  const [feedback,setFeedback]=useState("");
  const [queryFeedback,setQueryFeedback]=useState<{runId:string;message:string}|null>(null);
  const router=useRouter();
@@ -33,7 +34,8 @@ export default function SandboxClient({runs}:{runs:Run[]}){
     <span>Gerçek kişi veya öğrenci bilgisi göndermeyeceğimi, işlemin yalnızca sentetik TEST ortamında bir kez gönderim başlatacağını onaylıyorum.</span>
    </label>
    <button type="button" disabled={busy||!confirmed} onClick={()=>startTransition(async()=>{
-    try{const ettn=requestEttn||crypto.randomUUID();setRequestEttn(ettn);const r=await submitEsmmSandbox(company,ettn,confirmed);setFeedback(r.message);if(('runId' in r && r.runId)||r.ok){setConfirmed(false);setRequestEttn("");router.refresh();}}
+    setFeedbackId("");setQueryFeedback(null);setFeedback("");
+    try{const ettn=requestEttn||crypto.randomUUID();setRequestEttn(ettn);const r=await submitEsmmSandbox(company,ettn,confirmed);setFeedbackId("runId" in r ? String(r.runId||"") : "");setFeedback(r.message);if(('runId' in r && r.runId)||r.ok){setConfirmed(false);setRequestEttn("");router.refresh();}}
     catch{setFeedback("Test işlemi doğrulanamadı. Yeniden gönderim yapmadan kayıt durumunu kontrol edin.");}
    })} style={{padding:13,background:"#095f9b",color:"#fff",border:0,borderRadius:9,opacity:(busy||!confirmed)?0.5:1}}>
     {busy?"TEST işlemi sürüyor…":"Yalnız TEST ortamına bir kez gönder"}</button>
@@ -51,7 +53,7 @@ export default function SandboxClient({runs}:{runs:Run[]}){
     {run.report?<span style={{fontSize:13}}>İşNet durum kodu: {run.report}</span>:null}
     <button disabled={busy||run.state==="reserved"} style={{padding:"9px 12px",background:"#e7f2fa",border:"1px solid #b1d0e8",borderRadius:8,width:"max-content",maxWidth:"100%"}} onClick={()=>startTransition(async()=>{
      setQueryFeedback(null);
-     try{const r=await searchEsmmSandbox(run.id);setQueryFeedback({runId:run.id,message:r.message});router.refresh();}
+     try{const r=await searchEsmmSandbox(run.id);if(r.ok && feedbackId===run.id){setFeedback("");setFeedbackId("");}setQueryFeedback({runId:run.id,message:r.message});router.refresh();}
      catch{setQueryFeedback({runId:run.id,message:"Test sorgusu başarısız. Gönderimi tekrarlamayın."});}
     })}>{busy?"Sorgulanıyor…":"İşNet rapor durumunu sorgula"}</button>
     {queryFeedback?.runId===run.id?<p role="status" style={{margin:0}}>{queryFeedback.message}</p>:null}
