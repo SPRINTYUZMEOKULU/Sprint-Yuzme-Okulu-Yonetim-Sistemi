@@ -1,7 +1,7 @@
+import FinanceShell from "@/app/fatura-merkezi/finance-shell";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth/profile";
 import { documentAdmin } from "@/lib/payments/document-admin";
-import InvoiceNavigation from "../invoice-navigation";
 import EsmmAmountPreview from "./preview";
 import "../style.css";
 import "./style.css";
@@ -23,7 +23,7 @@ export default async function EsmmPreparationPage() {
   ]);
   const countsError = !!(approvals.error||ledger.error||readyRequests.error||gibAccepted.error);
   return <main className="invoice-center esmm-preparation">
-    <header><InvoiceNavigation home="/fatura-merkezi"/><p className="invoice-kicker">BELGE HAZIRLIĞI · ÖNİZLEME</p><h1>e-SMM Hesap Hazırlığı</h1><p>Tahsilat ile brüt hizmet bedelini ayırarak makbuz örneğinin hesabını kontrol edin.</p></header>
+    <FinanceShell active="esmm" title="e-SMM Hesap Hazırlığı"/><p>Tahsilat ile brüt hizmet bedelini ayırarak makbuz örneğinin hesabını kontrol edin.</p>
     <section className="invoice-card esmm-readiness" aria-labelledby="esmm-live-status">
       <h2 id="esmm-live-status">Canlı e-SMM işlem hazırlığı</h2>
       <p>Bu sayılar SprintOS veritabanındaki kayıtlardır; İşNet portalında daha önce düzenlenmiş makbuzları kapsamaz.</p>
