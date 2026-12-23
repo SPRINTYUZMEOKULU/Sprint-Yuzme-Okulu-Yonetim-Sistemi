@@ -22,7 +22,8 @@ export async function saveCustomerDocumentInfo(token: string, formData: FormData
   const supabase = admin();
   const { data: request } = await supabase.from("payment_document_requests").select("organization_id,student_id,enrollment_id,expected_amount,id,expires_at,status,payment_id,document_status,customer_completed_at,customer_consent_at,document_number,provider_document_id").eq("public_token", token).maybeSingle();
   const paid = request && canCompletePaidForm(request);
-  if (!request || !paid && publicDocumentState(request.status,request.expires_at)!== "form" && publicDocumentState(request.status,request.expires_at)!=="bank") return { ok: false, message: "Bu bağlantı geçersiz veya süresi dolmuş." };
+  if (request?.customer_completed_at || request?.customer_consent_at) return {ok:false,message:"Bilgiler kaydedildi. Düzeltme için okul ile iletişime geçin."};
+  if (!request || (!paid && publicDocumentState(request.status,request.expires_at)!=="form")) return { ok: false, message: "Bu bağlantı geçersiz veya süresi dolmuş." };
 
   if(paid && !(await verifiedTransfer(supabase,request))) return {ok:false,message:"Tahsilat kaydı doğrulanamadı. Lütfen SPRİNT ile iletişime geçin."};
   const recipientType = clean(formData.get("recipient_type"), 20);
@@ -50,7 +51,7 @@ export async function saveCustomerDocumentInfo(token: string, formData: FormData
     .eq("id", request.id).eq("public_token",token).eq("status",request.status).gt("expires_at", now)
     .eq("document_status","not_created").is("document_number",null).is("provider_document_id",null);
   write = paid ? write.eq("payment_id",request.payment_id).is("customer_completed_at",null).is("customer_consent_at",null)
-               : write.is("payment_id",null);
+               : write.is("payment_id",null).is("customer_completed_at",null).is("customer_consent_at",null);
   const { data: saved, error } = await write.select("id").maybeSingle();
   if (error || !saved) return { ok: false, message: "Bilgiler kaydedilemedi. Lütfen tekrar deneyiniz." };
   revalidatePath(`/odeme-belge/${token}`);
