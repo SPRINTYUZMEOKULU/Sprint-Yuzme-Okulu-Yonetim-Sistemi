@@ -1,7 +1,9 @@
 "use client";
 
 import { formatDisplayDateTime } from "@/lib/dates/display";
-import { Fragment, useMemo, useRef, useState, useTransition } from "react";
+import {presets} from "./presets";
+import {applyTemplateAction,syncBranchesAction,revokeSessionsAction} from "./actions";
+import { useEffect, Fragment, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import PasswordField from "./password-field";
 import {
@@ -262,8 +264,7 @@ export default function YetkiPaneliClient({viewerId,owner,
   const [localPermissions, setLocalPermissions] = useState(staffPermissions);
   const [localProfiles, setLocalProfiles] = useState(profiles);
 
-  const selectedProfile =
-    localProfiles.find((p) => p.id === selectedId) ?? null;
+  useEffect(()=>{setLocalPermissions(staffPermissions);setLocalBranches(staffBranches);setLocalProfiles(profiles);setLocalStaff(staffRows)},[staffPermissions,staffBranches,profiles,staffRows]);
 
   const selectedStaff =
     localStaff.find((s) => s.auth_user_id === selectedId) ?? null;
@@ -306,7 +307,7 @@ export default function YetkiPaneliClient({viewerId,owner,
         .join(" ")
         .toLocaleLowerCase("tr-TR");
 
-      return haystack.includes(q);
+      return haystack.includes(q) || (/^[+\d ()-]+$/.test(q)&&q.replace(/\D/g,"").length>=3&&String(profile.phone||"").replace(/\D/g,"").includes(q.replace(/\D/g,"").replace(/^0/,"")));
     });
   }, [
     localProfiles,
@@ -317,6 +318,7 @@ export default function YetkiPaneliClient({viewerId,owner,
     summaryFilter,deleted,
   ]);
 
+  const selectedProfile=filteredProfiles.find(p=>p.id===selectedId)??null;
   const selectedBranchIds = useMemo(() => {
     if (!selectedStaff) return [];
     return localBranches
@@ -340,7 +342,7 @@ export default function YetkiPaneliClient({viewerId,owner,
     return auditLogs.filter(
       (log) =>
         log.actor_profile_id === selectedProfile.id ||
-        log.actor_staff_id === selectedStaff?.id ||
+        (!!selectedStaff && log.actor_staff_id === selectedStaff.id) ||
         log.entity_id === selectedProfile.id
     );
   }, [auditLogs, selectedProfile, selectedStaff]);
@@ -394,11 +396,14 @@ export default function YetkiPaneliClient({viewerId,owner,
 
       if (result.ok) {
         onSuccess?.(result);
-        if(!skipRefresh)router.refresh();
+        router.refresh();
       }
     });
   }
 
+  function ask(label:string,action:()=>Promise<ActionResult>){
+    if(selectedProfile && window.confirm((selectedProfile.full_name||"Kullanıcı")+" — "+label))runAction(action);
+  }
   function updateSelectedStaff(patch: Partial<Staff>) {
     if (!selectedStaff) return;
     setLocalStaff((prev) =>
@@ -618,7 +623,7 @@ export default function YetkiPaneliClient({viewerId,owner,
                 setCreatedAccount(null);
               }}
               onSubmit={(input) =>
-                runAction(
+                (!input.permissionKeys.some(k=>/^(system|accounts|permissions|finance|staff)\./.test(k))||window.confirm(input.fullName+" için hassas izinlerle hesap oluşturulsun mu?")) && runAction(
                   () => createStaffAction(input),
                   undefined,
                   undefined,
@@ -666,6 +671,7 @@ export default function YetkiPaneliClient({viewerId,owner,
                     <span style={superBadgeStyle}>★ Süper Kullanıcı</span>
                   ) : null}
 
+                  {selectedStaff&&<span style={selectedProfile.is_active&&selectedStaff.login_enabled?activeLargeBadgeStyle:passiveLargeBadgeStyle}>{selectedProfile.is_active&&selectedStaff.login_enabled?"Giriş açık":"Giriş kapalı"}</span>}
                   <span
                     style={
                       selectedProfile.is_active
@@ -690,7 +696,7 @@ export default function YetkiPaneliClient({viewerId,owner,
                     key={key}
                     type="button"
                     aria-current={activeTab===key?"page":undefined}
-                    onClick={() => setActiveTab(key as typeof activeTab)}
+                    onClick={e=>{setActiveTab(key as typeof activeTab);if(window.innerWidth<=900)e.currentTarget.scrollIntoView({inline:"nearest",block:"nearest"})}}
                     style={{
                       ...tabButtonStyle,
                       ...(activeTab === key ? activeTabButtonStyle : {}),
@@ -702,6 +708,11 @@ export default function YetkiPaneliClient({viewerId,owner,
               </nav>
 
               <div className="personnelTabContent" style={tabContentStyle}>
+              {selectedStaff&&viewerId!==selectedProfile.id&&selectedProfile.role!=="owner"&&<>
+              {activeTab==="guvenlik"&&owner&&<button type="button" style={secondaryButton} disabled={isPending} onClick={()=>ask("Tüm cihazlardaki oturumlar sonlandırılsın mı? Mevcut erişim belirteçleri süreleri bitene kadar geçerli olabilir.",()=>revokeSessionsAction(selectedProfile.id))}>Tüm oturumları sonlandır</button>}
+              {activeTab==="subeler"&&selectedProfile.role==="coach"&&<button type="button" style={secondaryButton} disabled={isPending} onClick={()=>ask("Aktif derslerdeki eksik şubeler mevcut erişimlere eklensin mi?",()=>syncBranchesAction(selectedProfile.id))}>Derslerden şubeleri eşitle</button>}
+              {activeTab==="yetkiler"&&owner&&presets[selectedProfile.role]&&!selectedStaff.is_super_user&&<button type="button" disabled={isPending} style={secondaryButton} onClick={()=>ask("Standart izinlerin tümü şu listeyle değiştirilsin mi? "+permissionDefinitions.filter(d=>presets[selectedProfile.role].includes(d.permission_key)).map(d=>d.label).join(", "),()=>applyTemplateAction(selectedProfile.id))}>{ROLE_LABELS[selectedProfile.role]} şablonunu uygula</button>}
+              </>}
                 {activeTab === "genel" ? (
                   <GeneralTab
                     profile={selectedProfile}
@@ -737,6 +748,7 @@ export default function YetkiPaneliClient({viewerId,owner,
                     selectedBranchIds={selectedBranchIds}
                     pending={isPending}
                     onSave={(ids, allBranches) => {
+                      if(!window.confirm(selectedProfile.full_name+" için şube erişimi güncellensin mi?"))return;
                       const oldLinks = localBranches;
                       const staffId = selectedStaff?.id;
 
@@ -776,102 +788,10 @@ export default function YetkiPaneliClient({viewerId,owner,
                     permissionDefinitions={permissionDefinitions}
                     permissionMap={permissionMap}
                     pending={isPending}
-                    onPermission={(permissionKey, allowed) => {
-                      const old = localPermissions;
-                      const staffId = selectedStaff?.id;
-                      if (!staffId) {
-                        showResult({
-                          ok: false,
-                          message: "Personel kaydı bulunamadı.",
-                        });
-                        return;
-                      }
-
-                      runAction(
-                        () =>
-                          setStaffPermissionAction(
-                            selectedProfile.id,
-                            permissionKey,
-                            allowed
-                          ),
-                        () => {
-                          setLocalPermissions((prev) => {
-                            const others = prev.filter(
-                              (x) =>
-                                !(
-                                  x.staff_id === staffId &&
-                                  x.permission_key === permissionKey
-                                )
-                            );
-                            return [
-                              ...others,
-                              {
-                                staff_id: staffId,
-                                permission_key: permissionKey,
-                                is_allowed: allowed,
-                              },
-                            ];
-                          });
-                          if (permissionKey === "system.superuser") {
-                            updateSelectedStaff({ is_super_user: allowed });
-                          }
-                        },
-                        () => setLocalPermissions(old)
-                      );
-                    }}
-                    onSuperUser={(enabled) => {
-                      const previous = Boolean(selectedStaff?.is_super_user);
-                      runAction(
-                        () => setSuperUserAction(selectedProfile.id, enabled),
-                        () => updateSelectedStaff({ is_super_user: enabled }),
-                        () => updateSelectedStaff({ is_super_user: previous })
-                      );
-                    }}
-                    onAll={(allowed) =>
-                      runAction(
-                        () =>
-                          setAllStaffPermissionsAction(
-                            selectedProfile.id,
-                            allowed
-                          ),
-                        () => {
-                          if (!selectedStaff) return;
-                          const keys = permissionDefinitions
-                            .map((x) => x.permission_key)
-                            .filter((x) => x !== "system.superuser");
-
-                          setLocalPermissions((prev) => {
-                            const cleaned = prev.filter(
-                              (x) =>
-                                !(
-                                  x.staff_id === selectedStaff.id &&
-                                  keys.includes(x.permission_key)
-                                )
-                            );
-                            return [
-                              ...cleaned,
-                              ...keys.map((permission_key) => ({
-                                staff_id: selectedStaff.id,
-                                permission_key,
-                                is_allowed: allowed,
-                              })),
-                            ];
-                          });
-                        },
-                        () => router.refresh()
-                      )
-                    }
-                    onAccounting={(allowed) =>
-                      runAction(
-                        () =>
-                          setAccountingPermissionsAction(
-                            selectedProfile.id,
-                            allowed
-                          ),
-                        undefined,
-                        undefined
-                      )
-                    }
+                    onPermission={(k,v)=>ask((permissionDefinitions.find(d=>d.permission_key===k)?.label||k)+(v?" açılsın mı?":" kapatılsın mı?"),()=>setStaffPermissionAction(selectedProfile.id,k,v))}
+                    onSuperUser={v=>ask(v?"Tam erişim verilsin mi?":"Tam erişim kaldırılsın mı?",()=>setSuperUserAction(selectedProfile.id,v))}
+                    onAll={v=>ask("Tüm standart izinler "+(v?"açılsın mı?":"kapatılsın mı?"),()=>setAllStaffPermissionsAction(selectedProfile.id,v))}
+                    onAccounting={v=>ask("Tüm finans izinleri "+(v?"açılsın mı?":"kapatılsın mı?"),()=>setAccountingPermissionsAction(selectedProfile.id,v))}
                   />
                 ) : null}
 
@@ -881,6 +801,7 @@ export default function YetkiPaneliClient({viewerId,owner,
                     staff={selectedStaff}
                     pending={isPending}
                     onLoginEnabled={(enabled) => {
+                      if(!window.confirm(selectedProfile.full_name+" için giriş "+(enabled?"açılsın mı?":"kapatılsın mı?")))return;
                       runAction(()=>setLoginEnabledAction(selectedProfile.id,enabled),undefined,undefined,()=>updateSelectedStaff({login_enabled:enabled}),true);
                     }}
                     onActive={(active) => {
@@ -1232,6 +1153,9 @@ function PermissionsTab({
 
   return (
     <>
+      <details style={{...noticeStyle,marginBottom:12}}><summary>Tanımlı modül izinlerini önizle</summary>
+      <p>Giriş durumu, rol ve şube kısıtları ayrıca uygulanır.</p>
+      {Object.entries(groups).map(([k,list])=>{const active=list.filter(p=>superUser||permissionMap.get(p.permission_key));return active.length?<p key={k}><strong>{MODULE_LABELS[k]||k}</strong> · {active.map(p=>p.label).join(", ")}</p>:null})}</details>
       <div data-personnel-grid style={quickGridStyle}>
         <QuickToggle
           title="Süper Kullanıcı"
@@ -1335,7 +1259,7 @@ function SecurityTab({
 
   return (
     <>
-      <div data-personnel-grid style={securityGridStyle}>
+      <div data-personnel-grid className="accessSecurity" style={securityGridStyle}>
         <div style={securityCardStyle}>
           <div>
             <div style={securityLabelStyle}>Sisteme Giriş</div>
@@ -1422,20 +1346,26 @@ function SecurityTab({
   );
 }
 
-function HistoryTab({ logs }: { logs: AuditLog[] }) {
+function HistoryTab({ logs: rows }: { logs: AuditLog[] }) {
+  const [query,setQuery]=useState("");
+  const [mod,setMod]=useState("");
+  const logs=rows.filter(l=>(!mod||l.module_key===mod)&&[l.action_label,l.description,l.action_key,formatDate(l.created_at)].join(" ").toLocaleLowerCase("tr").includes(query.trim().toLocaleLowerCase("tr")));
   return (
     <>
       <div data-personnel-section-header style={sectionHeaderStyle}>
         <div>
           <h3 style={sectionTitleStyle}>İşlem Geçmişi</h3>
           <p style={sectionTextStyle}>
-            Önemli yönetim işlemleri tarih ve saat bilgisiyle kayıt altında.
+            Kurumun son 500 işlemi içindeki kullanıcı kayıtları.
           </p>
         </div>
         <span style={autoSaveBadgeStyle}>{logs.length} kayıt</span>
       </div>
 
-      <div style={timelineStyle}>
+      <div style={{display:"grid",gap:8,marginBottom:12}}>
+      <input style={inputStyle} value={query} onChange={e=>setQuery(e.target.value)} placeholder="İşlem veya tarih ara" aria-label="İşlem veya tarih ara"/>
+      <select style={inputStyle} aria-label="Geçmiş modülü" value={mod} onChange={e=>setMod(e.target.value)}><option value="">Tüm modüller</option>{Array.from(new Set(rows.map(l=>l.module_key))).map(k=><option key={k} value={k}>{MODULE_LABELS[k]||k}</option>)}</select></div>
+      <div style={{...timelineStyle,overflowWrap:"anywhere"}}>
         {logs.map((log) => (
           <div key={log.id} style={timelineItemStyle}>
             <div style={timelineDotStyle} />
@@ -1759,6 +1689,7 @@ function CreateStaffPanel({
       </div>
 
       <div style={createSectionStyle}>
+        {presets[role]&&<button type="button" style={secondaryButton} onClick={()=>setPermissionKeys([...presets[role]])}>Rolün standart izinlerini seç</button>}
         <h3 style={sectionTitleStyle}>Şubeler</h3>
 
         <button

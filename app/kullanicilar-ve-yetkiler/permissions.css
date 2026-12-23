@@ -82,4 +82,17 @@
 .personnelPortalNotice a:focus-visible { outline: 3px solid #1769e855; outline-offset: 3px; }
 @media(max-width:900px) { .personnelPortalNotice { padding: 22px 16px; } }
 
-@media(max-width:900px){.permissionsPage .personnelTabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible;flex-wrap:wrap}.permissionsPage .personnelTabs button{grid-column:span 2;white-space:normal;padding:6px!important;min-width:0;font-size:13px!important}.permissionsPage .personnelTabs button:nth-child(n+4){grid-column:span 3}}
+
+.permissionsPage .personnelTabContent>button{margin-bottom:12px;white-space:normal;max-width:100%}
+.permissionsPage details summary{cursor:pointer;font-weight:750}
+@media(max-width:900px){
+ body:has(.permissionsPage .personnelUi[data-mobile-view="detail"]) .osSearch{display:none!important}
+ .permissionsPage .personnelDetail{scroll-margin-top:calc(144px + env(safe-area-inset-top,0px))!important}
+ .permissionsPage .personnelTabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;padding:8px!important;gap:4px!important}
+ .permissionsPage .personnelTabs button{flex:0 0 auto!important;white-space:nowrap!important;padding:8px 12px!important;font-size:14px!important}
+ .permissionsPage .personnelHeader{padding:12px 14px!important;gap:8px!important}
+ .permissionsPage .personnelTabContent{padding:12px!important}
+ .permissionsPage .accessSecurity{gap:8px!important}
+ .permissionsPage .accessSecurity>div{padding:12px!important;min-height:0!important}
+ .personnelUi .personnelToast{top:auto!important;bottom:calc(24px + env(safe-area-inset-bottom,0px))!important}
+}
