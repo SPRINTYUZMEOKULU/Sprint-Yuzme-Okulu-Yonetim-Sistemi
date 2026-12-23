@@ -27,6 +27,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
   const now=Date.now();
   const groups = [
     ["gonderim","Gönderim bekliyor",scoped.filter(r=>progress(r,now).share && !r.sentAt && !r.form_opened_at)],
+    ["acildi","Form açıldı",scoped.filter(r=>!!r.form_opened_at && !r.complete)],
     ["yanit","Yanıt bekliyor",scoped.filter(r=>progress(r,now).share && (r.sentAt || r.form_opened_at))],
     ["sure","Süresi doldu",scoped.filter(r=>!r.complete && progress(r,now).expired && !progress(r,now).issued)],
     ["kontrol","Tahsilat kontrolü",scoped.filter(r=>r.mismatch)],
@@ -41,6 +42,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
       {groups.map(([value,label,list])=><Link key={value} href={"?"+params(value)} aria-current={filter===value?"page":undefined} style={{padding:"10px 12px",background:filter===value?"#114f92":"#eff5fc",color:filter===value?"white":"#164678",borderRadius:10,fontWeight:600,fontSize:14}}>{label} · {list.length}</Link>)}
     </nav>
     {filter==="makbuz" && <Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Makbuzlar ve yönetici onayı</Link>}
+    {filter==="acildi" && <p>Form açılışı kaydedildi. WhatsApp teslimatı ayrıca doğrulanmalıdır.</p>}
     <form className="form-search" action="/fatura-merkezi/guvenli">
       <input type="hidden" name="arsiv" value={archive?"1":"0"}/><input type="hidden" name="durum" value={filter}/>
       <input type="search" aria-label="Kursiyer veya veli ara" placeholder="Kursiyer veya veli ara" name="q" defaultValue={q}/>
@@ -54,7 +56,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
       const state=progress(row,now);
       const steps=[
         ["Bağlantı",row.mismatch?"Kontrol gerekli":state.expired?"Süre doldu · "+stamp(row.expires_at):"Hazır · "+stamp(row.created_at),true],
-        ["Gönderim",row.sentAt?"Personel kaydı · "+stamp(row.sentAt):"Gönderim kaydı yok",!!row.sentAt],
+        ["Gönderim",row.sentAt?"Personel onayı · "+stamp(row.sentAt)+" · Teslimat doğrulanmadı":"Gönderim kaydı yok",!!row.sentAt],
         ["Form açılışı",row.form_opened_at?stamp(row.form_opened_at):"Açılış kaydı yok",!!row.form_opened_at],
         ["Belge bilgileri",row.complete?"Onaylandı · "+stamp(row.customer_completed_at):row.customer_completed_at?"Bilgileri kontrol edin":"Onaylı yanıt yok",row.complete],
         ["Makbuz",state.issued?row.document_number||"Belge kayıtlı":row.manual?"Manuel kayıt var":row.approval?"Ön onay kayıtlı":"SprintOS’ta kesim kaydı yok",state.issued]

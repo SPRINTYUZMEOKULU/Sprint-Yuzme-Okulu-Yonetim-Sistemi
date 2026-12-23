@@ -1,4 +1,5 @@
 "use server";
+import { retrieveReceipt } from "@/lib/invoicing/retrieve-receipt";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireProfile } from "@/lib/auth/profile";
@@ -46,7 +47,9 @@ export async function runLiveReceipt(requestId: string, form: FormData): Promise
     }
     const {error} = await db.rpc("confirm_live_esmm",{p_org:org,p_request:requestId,p_ettn:ettn,p_number:number});
     if (error) return "İşNet sonucu alındı. Yerel kayıt için Durumu sorgula işlemini kullanın.";
-    return "İşNet makbuz numarası: " + number;
+    const prefix="İşNet makbuz numarası: " + number + " · ";
+    try{return prefix+await retrieveReceipt(client,org,requestId,ettn,number);}
+    catch{return prefix+"Arşiv doğrulanamadı. Yeniden kesmeyin, raporu tekrar sorgulayın.";}
   } catch {
     return "Kesim doğrulanamadı. Gönderim kaydı oluştuysa Durumu sorgula ile kontrol edin.";
   } finally {
