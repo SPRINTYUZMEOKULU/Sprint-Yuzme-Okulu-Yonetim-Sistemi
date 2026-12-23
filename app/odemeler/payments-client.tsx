@@ -83,6 +83,7 @@ export type PaymentStudent = {
   normal_end_date: string | null;
   compensation_remaining: number;
   makeup_dates: string[];
+  other_period_dates?: string[];
   completed_makeups: number;
   renewal_planned: boolean;
   extra_debt: number;
@@ -962,7 +963,16 @@ export default function PaymentsClient({
   }
 
   useEffect(() => {
-    if (!initialStudentId || !initialAction || initialActionOpened.current) return;
+    if (!initialStudentId) return;
+    if (!initialAction) {
+      const target = students.find(item => item.id === initialStudentId);
+      setSearch(target?.student_number || (target ? studentName(target) : initialStudentId));
+      setShowPassive(target?.status === "passive");
+      setQuickFilter("all");
+      setBranchFilter("all");
+      return;
+    }
+    if (initialActionOpened.current) return;
 
     const student = students.find((item) => item.id === initialStudentId);
     if (!student) return;
@@ -1570,6 +1580,7 @@ export default function PaymentsClient({
                   <strong>Normal kalan {student.normal_remaining} · Telafi hakkı {student.compensation_remaining}</strong>
                   {student.makeup_dates.length > 0 && <span>Planlanan telafi · {student.makeup_dates.map(date => formatDate(date)).join(", ")}</span>}
                   {student.compensation_remaining > student.makeup_dates.length && <span>Tarih bekleyen telafi · {student.compensation_remaining - student.makeup_dates.length}</span>}
+                  {!!student.other_period_dates?.length && <span>Diğer dönem telafileri · {student.other_period_dates.map(date => formatDate(date)).join(", ")} · Mevcut dönem toplamına dahil değil</span>}
                   {student.completed_makeups > 0 && <span>Tamamlanan telafi · {student.completed_makeups}</span>}
                   {student.normal_end_date && student.normal_end_date !== student.end_date && <span>Normal bitiş · {formatDate(student.normal_end_date)}</span>}
                   {student.renewal_balance && <>
