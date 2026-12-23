@@ -1,0 +1,26 @@
+main:has(>.finance-shell){box-sizing:border-box;max-width:1120px!important;margin-inline:auto!important;padding:clamp(12px,2vw,24px) clamp(12px,2vw,20px) 110px!important;color:#143456;--line:#d6e2ef;--blue:#095fae;--ink:#103457}
+main .finance-shell{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:0 0 18px;box-shadow:0 4px 14px #163d6809}
+main .finance-shell .finance-title{display:flex;align-items:center;gap:14px;background:linear-gradient(112deg,#0b2953,#0c5489);padding:18px 22px;color:white}
+main .finance-shell .finance-title h1{font-size:clamp(20px,2.2vw,26px);line-height:1.17;font-weight:750;letter-spacing:-.025em;margin:3px 0 0;color:white}
+main .finance-shell .finance-title small{display:block;font-size:10px;line-height:1.25;letter-spacing:.14em;color:#c6e6ff;font-weight:750}
+main .finance-shell .finance-title .finance-logo{flex:none;background:white;padding:4px;border-radius:12px;display:grid;place-items:center;border:0}
+main .finance-shell img{object-fit:contain;display:block}
+main .finance-shell button,main .finance-shell a{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:14px;font-weight:650;color:var(--ink);border:0;background:transparent;text-decoration:none;margin:0;box-shadow:none;padding:0;min-height:42px;cursor:pointer;width:auto}
+main .finance-shell .finance-title button{margin-left:auto;border:1px solid #ffffff52;color:white;min-width:42px;border-radius:11px;background:#ffffff12}
+main .finance-shell nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:10px;border:none;margin:0;overflow:visible}
+main .finance-shell nav a{justify-content:flex-start;padding:8px 12px;border-radius:9px;line-height:1.25;text-align:left;white-space:normal;box-sizing:border-box}
+main .finance-shell svg{flex:none}
+main .finance-shell nav a svg{color:#467195}
+main .finance-shell nav a:hover{background:#edf5ff}
+main .finance-shell nav a[aria-current=page]{background:var(--blue);color:white;border:none}
+main .finance-shell nav a[aria-current=page] svg{color:white}
+main .finance-shell .finance-links{border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f7faff;padding:3px 16px}
+main .finance-shell .finance-links a{color:#075d91}
+main .finance-shell :is(a,button):focus-visible{outline:3px solid #f7b552;outline-offset:-3px}
+main:has(>.finance-shell) :is(.invoice-card,.request-list>article,.form-counts a,.flow,.invoice-grid>article,.integration-notice){border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 2px 8px #10345706}
+main:has(>.finance-shell) h2{color:var(--ink);font-size:clamp(18px,2vw,21px);line-height:1.3}
+main:has(>.finance-shell) :is(input,select,textarea){max-width:100%;min-width:0;box-sizing:border-box}
+main:has(>.finance-shell) :is(.request-list,.invoice-grid,.form-counts,.flow)>*{min-width:0;overflow-wrap:anywhere}
+#excel{scroll-margin-top:200px}
+@media(max-width:820px){main .finance-shell nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:8px}main .finance-shell nav a{font-size:13px;padding:7px 8px;gap:7px;min-height:44px}main .finance-shell .finance-title{padding:14px 12px;gap:10px}main .finance-shell .finance-logo img{width:42px;height:38px}main .finance-shell .finance-links{padding:1px 10px}main .finance-shell .finance-links a{font-size:13px}}
+@media(max-width:380px){main .finance-shell nav a{font-size:12px;gap:5px;padding:6px}main .finance-shell nav svg{width:16px}}
