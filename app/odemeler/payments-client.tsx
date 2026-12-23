@@ -642,17 +642,12 @@ export default function PaymentsClient({
     [validPayments, monthStart, todayEnd]
   );
 
-  const outstandingTotal = useMemo(
-    () =>
-      activeStudents.reduce(
-        (sum, student) =>
-          sum +
-          numberValue(
-            student.remaining_payment
-          ),
-        0
-      ),
+  const outstandingStudents = useMemo(
+    () => activeStudents.filter(student => numberValue(student.remaining_payment) > 0),
     [activeStudents]
+  );
+  const outstandingTotal = outstandingStudents.reduce(
+    (sum, student) => sum + numberValue(student.remaining_payment), 0
   );
 
   const unpaidCount = activeStudents.filter(
@@ -721,7 +716,8 @@ export default function PaymentsClient({
       .trim()
       .toLocaleLowerCase("tr-TR");
 
-    let result = students.filter((student) => {
+    const source = quickFilter === "outstanding" ? outstandingStudents : students;
+    let result = source.filter((student) => {
       const status = String(student.status || "")
         .toLocaleLowerCase("tr-TR");
 
@@ -807,9 +803,7 @@ export default function PaymentsClient({
         );
         break;
 
-      case "outstanding":
-        result=result.filter(s=>s.status==="active" && s.remaining_payment>0);
-        break;
+
       case "no_payment":
         result = result.filter(
           (student) =>
@@ -873,6 +867,7 @@ export default function PaymentsClient({
     search,
     branchFilter,
     showPassive,
+    outstandingStudents,
     cash,
     quickFilter,
   ]);
@@ -1094,6 +1089,7 @@ export default function PaymentsClient({
     icon: PaymentIconName;
   }[] = [
     { key: "all", label: "Tümü", icon: "users" },
+    { key: "outstanding", label: "Bekleyen Alacak", icon: "clock" },
     {
       key: "three_lessons",
       label: "3 Ders Kalan",
@@ -1195,11 +1191,15 @@ export default function PaymentsClient({
         <button
           type="button"
           className="paymentSummaryCard danger"
-          onClick={() =>
-            setQuickFilter("outstanding")
-          }
+          aria-pressed={quickFilter==="outstanding"}
+          onClick={() => {
+            setSearch("");
+            setBranchFilter("all");
+            setShowPassive(false);
+            setQuickFilter("outstanding");
+          }}
         >
-          <span>Bekleyen Alacak</span>
+          <span>Bekleyen Alacak · {outstandingStudents.length} öğrenci</span>
           <strong>
             {money(outstandingTotal)}
           </strong>
@@ -1261,7 +1261,7 @@ export default function PaymentsClient({
           <p>Bugün {money(cash.today)} · Bu ayın önceki günleri {money(cash.month)} · Önceki aylar {money(cash.earlier)}</p>
           <small>Teslim bekleyen nakit, öğrenci borcuna dahil değildir. Pasif kayıtlar da kasa filtresinde görünür.</small>
         </details>
-        {quickFilter==="outstanding" && <p role="status">Bekleyen alacak · Kısmi ödemeler dahil</p>}
+        {quickFilter==="outstanding" && <p role="status">Kısmi ödemeler dahil · {filteredStudents.length} öğrenci · {money(filteredStudents.reduce((sum,s)=>sum+numberValue(s.remaining_payment),0))}</p>}
         <section className="paymentQuickSection">
         <div className="paymentQuickTitle">
           <div>
