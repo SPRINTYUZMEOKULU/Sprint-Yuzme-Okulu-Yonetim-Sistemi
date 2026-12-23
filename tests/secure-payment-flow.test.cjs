@@ -67,11 +67,31 @@ test('süresi dolan tahsilatta tek yenileme ve çelişkili kayıt engeli',async(
  row.mismatch='nakit';
  await assert.rejects(renew.renewExpiredForm(form),/kontrol=1/);
  assert.equal(doc.public_token,'synthetic');
- row.mismatch='';
+ row.mismatch='';row.sentAt='2020-01-01';
  await assert.rejects(renew.renewExpiredForm(form),/odeme-bilgileri/);
  assert.notEqual(doc.public_token,'synthetic');
+ assert.ok(Math.abs(Date.parse(doc.expires_at)-Date.now()-30*86400000)<5000);
  const first=doc.public_token;
  await assert.rejects(renew.renewExpiredForm(form),/kontrol=1/);
  assert.equal(doc.public_token,first);
  assert.equal(doc.payment_id,'p');
+});
+
+test('Ödeme öncesinde alıcı bilgileri ikinci kez yazılamaz',async()=>{
+ const {doc,save,form}=fixture();
+ Object.assign(doc,{status:'waiting_customer',payment_id:null});
+ assert.equal((await save()).ok,true);
+ assert.equal(doc.status,'waiting_payment');
+ form.set('recipient_name','İkinci');
+ assert.equal((await save()).ok,false);
+ assert.equal(doc.recipient_name,'Test');
+});
+test('Son gün uyarısı yalnız açık ve paylaşılabilir formlarda görünür',()=>{
+ const {doc}=fixture(),now=Date.now();
+ const check=(remaining,patch={})=>flow.progress({...doc,paid:true,complete:false,expires_at:new Date(now+remaining).toISOString(),...patch},now).endingSoon;
+ assert.equal(check(86400001),false);
+ assert.equal(check(86400000),true);
+ assert.equal(check(1),true);
+ assert.equal(check(0),false);
+ assert.equal(check(1000,{complete:true}),false);
 });

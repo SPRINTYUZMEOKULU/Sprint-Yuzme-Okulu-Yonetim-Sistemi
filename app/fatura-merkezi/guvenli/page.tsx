@@ -29,6 +29,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
     ["gonderim","Gönderim bekliyor",scoped.filter(r=>progress(r,now).share && !r.sentAt && !r.form_opened_at)],
     ["acildi","Form açıldı",scoped.filter(r=>!!r.form_opened_at && !r.complete)],
     ["yanit","Yanıt bekliyor",scoped.filter(r=>progress(r,now).share && (r.sentAt || r.form_opened_at))],
+    ["yakinda","Son 24 saat",scoped.filter(r=>progress(r,now).endingSoon)],
     ["sure","Süresi doldu",scoped.filter(r=>!r.complete && progress(r,now).expired && !progress(r,now).issued)],
     ["kontrol","Tahsilat kontrolü",scoped.filter(r=>r.mismatch)],
     ["makbuz","Makbuz kontrolü",scoped.filter(r=>r.complete && r.paid && !r.mismatch && !r.manual && !r.approval && !r.provider_document_id && r.document_status==="not_created" && r.status==="payment_received" && !r.document_number)]
@@ -55,7 +56,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
     <RequestSelection key={params(filter)} rows={visible.map(row=>({id:row.id, studentId:!archive && progress(row,now).share?row.student_id:null, name:row.name}))}>{visible.map(row=>{
       const state=progress(row,now);
       const steps=[
-        ["Bağlantı",row.mismatch?"Kontrol gerekli":state.expired?"Süre doldu · "+stamp(row.expires_at):"Hazır · "+stamp(row.created_at),true],
+        ["Bağlantı",row.mismatch?"Kontrol gerekli":state.expired?"Süre doldu · "+stamp(row.expires_at):state.share?"Son geçerlilik · "+stamp(row.expires_at):"Oluşturuldu · "+stamp(row.created_at),true],
         ["Gönderim",row.sentAt?"Personel onayı · "+stamp(row.sentAt)+" · Teslimat doğrulanmadı":"Gönderim kaydı yok",!!row.sentAt],
         ["Form açılışı",row.form_opened_at?stamp(row.form_opened_at):"Açılış kaydı yok",!!row.form_opened_at],
         ["Belge bilgileri",row.complete?"Onaylandı · "+stamp(row.customer_completed_at):row.customer_completed_at?"Bilgileri kontrol edin":"Onaylı yanıt yok",row.complete],
@@ -69,11 +70,11 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
       {row.paymentDate && <span>{stamp(row.paymentDate)}</span>}</div>
       <div className={state.issued?"money paid":"todo"}><b>{state.label}</b>{state.note}</div></div>
       <ol aria-label="Belge adımları">{steps.map(([title,info,done],i)=><li key={title} className={done?"done":i===next?"next":""}><i aria-hidden="true">{done?"✓":i+1}</i><div><b>{title}</b><small>{info}</small></div></li>)}</ol>
-      {state.expired && row.enrollment_id && !row.sentAt && ["owner","admin"].includes(profile.role) && progress({...row,expires_at:new Date(now+60000).toISOString()},now).share && <form action={renewExpiredForm}>
+      {state.expired && row.enrollment_id && ["owner","admin"].includes(profile.role) && progress({...row,expires_at:new Date(now+60000).toISOString()},now).share && <form action={renewExpiredForm}>
         <input type="hidden" name="requestId" value={row.id}/><input type="hidden" name="archive" value={archive?"1":"0"}/>
-        <button className="form-send" type="submit">Kontrol et ve 7 günlük yeni bağlantı oluştur</button>
+        <button className="form-send" type="submit">Bağlantıyı yenile · {row.paid?30:7} gün</button>
       </form>}
-      {!state.expired && state.share && Date.parse(row.expires_at)-now<86400000 && <p role="note">Son 24 saat · {stamp(row.expires_at)} tarihinde sona eriyor.</p>}
+      {state.endingSoon && <p role="note" style={{background:"#fff4c5",color:"#754600",border:"1px solid #edcc68",borderRadius:10,padding:"10px 12px",fontWeight:600}}>Son 24 saat · {stamp(row.expires_at)} tarihinde sona eriyor.</p>}
       <div className="actions"><Link href={"/odeme-bilgileri/belgeler?requestId="+row.id}>Talebi incele</Link>{!archive && state.share && <Link className="primary" href={"/odeme-bilgileri?studentId="+row.student_id+"&requestId="+row.id}>{row.sentAt||row.form_opened_at?"Bağlantıyı incele":row.paid?"Belge bilgisi iste":"Bağlantıyı paylaş"}</Link>}</div>
       {(row.complete||row.customer_completed_at||row.recipient_name||row.address) && <RecipientInfo fields={recipientFields(row)}/>}</article>;
     })}</RequestSelection></section>
