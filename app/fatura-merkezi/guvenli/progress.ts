@@ -20,5 +20,6 @@ export function progress(r:RequestState,now=Date.now()){
    r.complete?(r.paid?"Kesimden önce İşNet kayıtlarını kontrol edin.":"Mevcut ödemeyi kontrol edin."):
    !share?"Mevcut talebi inceleyin.":r.form_opened_at?"Form açıldı, onaylı yanıt bekleniyor.":r.sentAt?"Personel gönderimi kaydetti. Teslimat doğrulanmadı.":
    r.paid?"Gönderim kaydı yok. Yalnızca belge bilgilerini isteyin.":"Gönderim kaydı yok. Alıcıyı kontrol ederek bağlantıyı paylaşın.";
- return {issued,expired,share,label,note};
+ const endingSoon=share && Date.parse(r.expires_at)-now<=86400000;
+ return {issued,expired,share,endingSoon,label,note};
 }
