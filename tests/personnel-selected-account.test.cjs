@@ -4,7 +4,7 @@ test('switching personnel replaces the editable identity rather than retaining t
  global.window=dom.window;global.document=dom.window.document;global.IS_REACT_ACT_ENVIRONMENT=true;global.requestAnimationFrame=callback=>setTimeout(callback,0);
  window.matchMedia=()=>({matches:true});window.HTMLElement.prototype.scrollIntoView=function(){};
  const React=require('react'),{createRoot}=require('react-dom/client');const {act}=React;const m={exports:{}};
- const imports={'react':React,'react/jsx-runtime':require('react/jsx-runtime'),'next/navigation':{useRouter:()=>({refresh(){}})},'./password-field':{default:()=>null},'./actions':new Proxy({},{get:()=>async()=>{throw Error('Unexpected server mutation')}}),'@/lib/dates/display':{formatDisplayDateTime:()=>''}};
+ const imports={'./presets':{presets:{coach:['attendance.view']}},'react':React,'react/jsx-runtime':require('react/jsx-runtime'),'next/navigation':{useRouter:()=>({refresh(){}})},'./password-field':{default:()=>null},'./actions':new Proxy({},{get:()=>async()=>{throw Error('Unexpected server mutation')}}),'@/lib/dates/display':{formatDisplayDateTime:()=>''}};
  const js=ts.transpileModule(fs.readFileSync('app/kullanicilar-ve-yetkiler/YetkiPaneliClient.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  new Function('require','module','exports',js)(n=>{if(n in imports)return imports[n];throw Error(n)},m,m.exports);
  const profiles=[{id:'first',full_name:'First Coach',phone:'+905550000001',email:'first@example.invalid',role:'coach',is_active:true,last_sign_in_at:null},{id:'second',full_name:'Second Coach',phone:'+905550000002',email:'second@example.invalid',role:'coach',is_active:true,last_sign_in_at:null}];
@@ -25,5 +25,9 @@ test('switching personnel replaces the editable identity rather than retaining t
  assert.equal(document.querySelector('.personnelPortalLink').getAttribute('href'),'/veliler/parent');
  assert.equal(document.querySelector('.personnelTabs'),null);
  assert.equal(document.querySelector('.personnelTabContent input'),null);
+ await act(async()=>[...document.querySelectorAll('.personnelStat')].find(el=>el.textContent.includes("Süper Kullanıcı")).click());
+ assert.equal(document.querySelectorAll('.personnelPersonCard').length,1);
+ assert.equal(document.querySelector('.personnelPortalLink'),null);
+ assert.equal(document.querySelector('.personnelHeader'),null);
  }finally{await act(async()=>root.unmount());dom.window.close();delete global.window;delete global.document;delete global.requestAnimationFrame;delete global.IS_REACT_ACT_ENVIRONMENT;}
 });
