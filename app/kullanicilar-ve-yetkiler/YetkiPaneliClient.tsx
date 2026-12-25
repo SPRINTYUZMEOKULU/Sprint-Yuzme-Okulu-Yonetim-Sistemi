@@ -268,6 +268,25 @@ export default function YetkiPaneliClient({viewerId,owner,
     "all" | "active" | "super" | "assigned"
   >("all");
   const [showCreate, setShowCreate] = useState(false);
+  const dirty=useRef(false);
+  const [exitTarget,setExitTarget]=useState<HTMLElement|null>(null);
+  const warning=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    if(!showCreate){dirty.current=false;return}
+    const unload=(e:BeforeUnloadEvent)=>{if(dirty.current){e.preventDefault();e.returnValue=""}};
+    const guard=(e:MouseEvent)=>{
+      if(!dirty.current||!(e.target instanceof Element)||e.target.closest(".draftWarning"))return;
+      const dest=e.target.closest<HTMLElement>("a[href],button");
+      if(!dest||dest.closest(".staffSteps")&&!dest.hasAttribute("data-cancel-draft"))return;
+      if(!dest.matches("a[href],.personnelPersonCard,.personnelBack,[data-cancel-draft],[data-archive-list]"))return;
+      if(dest.getAttribute("target")==="_blank"||e.ctrlKey||e.metaKey)return;
+      e.preventDefault();e.stopPropagation();if(!isPending)setExitTarget(dest);
+    };
+    window.addEventListener("beforeunload",unload);
+    document.addEventListener("click",guard,true);
+    return ()=>{window.removeEventListener("beforeunload",unload);document.removeEventListener("click",guard,true)}
+  },[showCreate,isPending]);
+  useEffect(()=>{if(exitTarget)warning.current?.showModal?.()},[exitTarget]);
   const [createdAccount, setCreatedAccount] = useState<CreateStaffInput | null>(null);
   const [toast, setToast] = useState<{
     type: "success" | "error";
@@ -448,7 +467,15 @@ export default function YetkiPaneliClient({viewerId,owner,
   }
 
   return (
-    <div className="personnelUi" data-mobile-view={mobileDetail?"detail":"list"}>
+    <div className="personnelUi" data-mobile-view={mobileDetail?"detail":"list"} onChangeCapture={e=>{if((e.target as Element).closest(".staffSteps"))dirty.current=true}}>
+      {exitTarget&&<dialog ref={warning} className="draftWarning" aria-labelledby="draftTitle" onCancel={()=>setExitTarget(null)} style={{border:0,borderRadius:20,padding:24,width:"min(410px,88vw)",color:"#142946"}}>
+        <h2 id="draftTitle" style={{fontSize:20}}>Kaydedilmemiş değişiklikleriniz var</h2>
+        <p>Bu ekrandan ayrılırsanız girdiğiniz bilgiler kaybolacak.</p>
+        <div style={{display:"grid",gap:10}}>
+          <button type="button" style={primaryButton} onClick={()=>setExitTarget(null)}>Düzenlemeye devam et</button>
+          <button type="button" style={{...secondaryButton,color:"#b42318"}} onClick={()=>{dirty.current=false;setExitTarget(null);setShowCreate(false);exitTarget.click()}}>Değişiklikleri sil</button>
+        </div>
+      </dialog>}
       <Toast toast={toast} onClose={() => setToast(null)} />
 
       {isPending ? (
@@ -508,7 +535,7 @@ export default function YetkiPaneliClient({viewerId,owner,
             </button>
           </div>
 
-          {owner&&<button type="button" style={primaryButton} onClick={()=>{remember("");setDeleted(!deleted);setSummaryFilter("all");setSearch("");setRoleFilter("");setSelectedId("");setShowCreate(false)}}>{deleted?"Kullanıcılara dön":"Silinenler ("+localStaff.filter(s=>s.account_archived_at).length+")"}</button>}
+          {owner&&<button data-archive-list type="button" style={primaryButton} onClick={()=>{remember("");setDeleted(!deleted);setSummaryFilter("all");setSearch("");setRoleFilter("");setSelectedId("");setShowCreate(false)}}>{deleted?"Kullanıcılara dön":"Silinenler ("+localStaff.filter(s=>s.account_archived_at).length+")"}</button>}
           <div style={filtersStyle}>
             <input
               value={search}
@@ -1659,7 +1686,7 @@ function CreateStaffPanel({owner,
   useEffect(()=>{titleRef.current?.focus({preventScroll:true});titleRef.current?.closest(".personnelDetail")?.scrollIntoView({block:"start"})},[step]);
   const blocked=step===0?err:step===3&&password.trim().length<8?"En az 8 karakter girin.":"";
   return <div data-create-panel className="staffSteps">
-    <div className="staffLine"><strong>YENİ PERSONEL · {step+1} / 5</strong><button type="button" disabled={pending} style={secondaryButton} onClick={onCancel}>Vazgeç</button></div>
+    <div className="staffLine"><strong>YENİ PERSONEL · {step+1} / 5</strong><button type="button" data-cancel-draft disabled={pending} style={secondaryButton} onClick={onCancel}>Vazgeç</button></div>
     <div className="staffTrack" aria-hidden="true">{titles.map((t,i)=><span key={t} data-on={i<=step}/>)}</div>
     <h2 ref={titleRef} tabIndex={-1}>{titles[step]}</h2>
     <div className="staffBody" key={step}>
