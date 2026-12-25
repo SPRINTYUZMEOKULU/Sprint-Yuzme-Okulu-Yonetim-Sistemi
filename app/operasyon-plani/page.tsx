@@ -489,6 +489,7 @@ async function FocusedAssignment({ params, organizationId, date }: {
     .sort((a, b) => a.start_time.localeCompare(b.start_time) || a.group.name.localeCompare(b.group.name, "tr"));
   const selectedAssignable = selected && regularSessions.some((session) => session.id === selected.id);
   const roster = selected && selectedAssignable ? await loadAssignmentRoster(db, organizationId, selected, date) : null;
+  const noIndividualCoach=roster?.filter(student=>student.expected&&!student.ownCoachId&&!student.groupCoachId)??[];
   const coachOptions = coaches.map((coach) => ({ value: coach.id, label: nameById.get(coach.id) || "Eğitmen" }));
   const sessionLabel = (session: (typeof sessions)[number]) => {
     const start = session.start_time.slice(0, 5);
@@ -562,6 +563,7 @@ async function FocusedAssignment({ params, organizationId, date }: {
                       <h3 id="assignment-roster-title">Seans öğrencileri</h3>
                       {roster && <span>{roster.length} öğrenci</span>}
                     </header>
+                    {noIndividualCoach.length>0&&<details style={{margin:"12px 0",padding:12,background:"#fff7e5",borderRadius:12,color:"#754208"}}><summary style={{cursor:"pointer",fontWeight:700}}>Özel eğitmen ataması olmayan {noIndividualCoach.length} öğrenci</summary><p>Grubun ana eğitmeni varsa bu öğrenciler onun listesinde yer alabilir.</p><ul>{noIndividualCoach.map(x=><li key={x.id}>{adSoyad(x)}</li>)}</ul></details>}
                     {roster === null ? <p role="alert">Öğrenci listesi yüklenemedi. Sayfayı yenileyip tekrar deneyin.</p>
                       : roster.length === 0 ? <p>Bu tarihte seansa kayıtlı normal ders öğrencisi bulunmuyor.</p>
                       : <ul>{roster.map((student) => {
@@ -574,7 +576,7 @@ async function FocusedAssignment({ params, organizationId, date }: {
                           <div className="opAssignmentStudent">
                             <Link href={`/ogrenciler/${student.id}`}>{name}</Link> <span className="sprintAge">{sprintAgeLabel(student.birth_date,date)}</span>
                             <small>{[student.student_number && `No. ${student.student_number}`, student.swimming_level].filter(Boolean).join(" · ")}</small>
-                            <span className="opAssignmentStudentCoach">{effectiveCoach}</span>
+                            <span className="opAssignmentStudentCoach">{!assignedIds.length&&effectiveCoach!=="Atanmamış"?"Grup eğitmeni · ":""}{effectiveCoach}</span>
                           </div>
                           <StudentAssignmentSelect
                             action={ogrenciAta}
@@ -751,12 +753,13 @@ async function ogrenciAta(formData: FormData) {
 
   const [scheduleResult, studentResult, coachResult] = await Promise.all([
     supabase.from("lesson_schedules").select("id,group_id,branch_id").eq("organization_id", organizationId).eq("id", scheduleId).eq("is_active", true).single(),
-    supabase.from("students").select("id").eq("organization_id", organizationId).eq("id", studentId).eq("is_deleted", false).single(),
+    supabase.from("students").select("id,status").eq("organization_id", organizationId).eq("id", studentId).eq("is_deleted", false).single(),
     coachId ? supabase.from("profiles").select("id").eq("organization_id", organizationId).eq("id", coachId).eq("is_active", true).in("role", ["coach", "admin", "branch_manager"]).single() : Promise.resolve({data: null, error: null}),
   ]);
   if (scheduleResult.error || studentResult.error || coachResult.error || !scheduleResult.data || !studentResult.data) {
     throw new Error("Seans, öğrenci veya eğitmen doğrulanamadı. Atama kaydedilmedi.");
   }
+  if(coachId && studentResult.data.status==="passive") throw new Error("Pasif öğrenciye yeni eğitmen atanamaz.");
   if (scheduleResult.data.group_id !== groupId || scheduleResult.data.branch_id !== branchId) {
     throw new Error("Seans bilgileri değişmiş. Sayfayı yenileyip tekrar deneyin.");
   }
