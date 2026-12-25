@@ -102,3 +102,59 @@
  body:has(.permissionsPage .personnelUi) .globalMobileNavBar .globalMobileSearch{display:none!important}
  body:has(.permissionsPage .personnelUi) .personnelDetail{scroll-margin-top:calc(var(--sprint-nav-height) + 10px)!important}
 }
+/* Personel erişim özeti */
+.personnelUi .personnelHeader{background:linear-gradient(112deg,#f2f8ff,#ffffff 76%);border-bottom:1px solid #dbe7f5}
+.personnelUi .personnelHeader>div:first-child>div:first-child{background:#153d79!important;color:white!important;flex:none;border-radius:16px!important}
+.personnelUi .personnelHeader h2{font-size:21px!important;line-height:1.25}
+.personnelUi .personnelHeader h2+div{font-size:13px!important;color:#526682!important}
+.personnelUi .personnelHeader>div:last-child span{font-size:12px!important;padding:6px 10px!important}
+.personnelUi .personnelTabs{margin:0!important;padding:8px 16px!important;background:white}
+.personnelUi .personnelTabs button{font-size:13px!important;line-height:1.25}
+.spPermissions{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.spAccessTitle,.spSessions,.spFind,.spModule summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.spAccessTitle strong{font-size:18px}.spAccessTitle span,.spResults,.spModule summary span,.spSessions p,.spNote{font-size:13px;line-height:1.5;color:#506581}
+.spAccessTitle span,.spModule summary span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.spPermissions progress{border:0;border-radius:6px;width:100%;height:6px;overflow:hidden;accent-color:#087b74}
+.spPermissions progress::-webkit-progress-bar{background:#e8eff7}
+.spPermissions progress::-webkit-progress-value{background:#11897f;border-radius:6px}
+.spFind{margin-top:8px;flex-wrap:wrap}.spFind input{flex:1 1 200px;border:1px solid #cad9ea;border-radius:11px;padding:10px 14px;width:100%;background:#fff;color:#152c4b}
+.spFind>div{display:flex;padding:3px;background:#edf3fa;border-radius:12px;flex:auto}
+.spFind button,.spNote button{flex:1;background:none;border:0;color:#435979;font-size:14px;font-weight:650;padding:0 12px;min-height:44px;border-radius:9px}
+.spFind button[aria-pressed=true]{background:#fff;color:#145cc4;box-shadow:0 1px 5px #16356421}
+.spModule{border:1px solid #dae5f1;border-radius:14px;background:white;overflow:hidden}
+.spModule summary{min-height:56px;padding:10px 16px;cursor:pointer;font-size:14px;color:#193655;list-style:none}
+.spModule summary::-webkit-details-marker{display:none}
+.spModule summary span{margin-left:auto;font-size:12px}
+.spModule summary:after{content:"";width:7px;height:7px;border:solid #567495;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 2px 0 0;flex:none}
+.spModule[open] summary:after{transform:rotate(225deg);margin-top:4px}
+.spModule[open] summary{background:#edf5ff;color:#104ea5}
+.spModule summary:focus-visible{outline:3px solid #4393ff;outline-offset:-3px}
+.spModule>div{padding:10px;gap:8px!important}
+.spModule button[aria-pressed]{font-size:14px!important;line-height:1.45;min-height:56px;padding:12px!important;gap:8px!important}
+.spModule small{font-size:12px!important;line-height:1.45!important}
+.spModule button[aria-pressed]>span:last-child{flex:none}
+.spBatch{margin-top:8px;background:#f8fafc}
+.spSessions,.spNote{background:#f4f8fc;padding:15px;border-radius:14px;margin:12px 0;flex-wrap:wrap}
+.spSessions p{margin:5px 0 0}
+.personnelUi .accessSecurity>div{border-radius:14px!important;border-color:#d9e4f1!important;padding:18px!important}
+.personnelUi .accessSecurity>div>div>div,.personnelUi .spFacts>div>div{font-size:13px!important;color:#526782!important}
+.personnelUi .accessSecurity p{font-size:13px!important;line-height:1.55!important}
+.personnelUi .accessSecurity button{min-height:44px;min-width:46px}
+.personnelUi .spFacts>div{min-width:0!important;overflow-wrap:anywhere;padding:12px!important}
+.personnelUi .spFacts strong{font-size:14px!important}
+@media(max-width:900px){
+.personnelUi[data-mobile-view=detail] .personnelStats{display:none!important}
+.personnelUi .personnelHeader>div:first-child>div:first-child{width:46px!important;height:46px!important;font-size:17px!important}
+.personnelUi .personnelHeader>div:first-child>div:last-child{min-width:0}
+.personnelUi .personnelHeader h2{font-size:19px!important}
+.personnelUi .personnelTabs{display:flex!important;overflow:auto!important;flex-wrap:nowrap!important;padding:6px 8px!important}
+.personnelUi .personnelTabs button{flex:none!important;font-size:13px!important}
+.personnelUi .spFind input{font-size:16px!important}
+.personnelUi .spFacts[data-personnel-grid]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+.personnelUi .spFacts>div:nth-child(2){grid-column:1/-1;grid-row:2}
+.personnelUi .spFacts>div:last-child{grid-column:1/-1}
+.spModule summary{padding:10px 12px;gap:8px}
+.spModule>div{padding:6px}
+.spModule button[aria-pressed]>span:last-child{flex-direction:column-reverse}
+.spSessions button{width:100%}
+}
