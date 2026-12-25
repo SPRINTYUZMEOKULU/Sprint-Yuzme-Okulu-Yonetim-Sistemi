@@ -184,6 +184,14 @@ async function getDashboard(ctx: NonNullable<Awaited<ReturnType<typeof getContex
     }
   }
 
+  // Keep direct staff duties, trials, check-ins and historical records.
+  // An old student-only assignment without an eligible roster is not a duty today.
+  if (scopedDashboard && dateKey === today) {
+    for (let i=rows.length-1;i>=0;i--) {
+      const r=rows[i];
+      if (r.assignmentRole==="students" && r.attendanceState==="empty" && !r.checkin && !r.trialCount) rows.splice(i,1);
+    }
+  }
   rows.sort((a, b) => String(a.startTime).localeCompare(String(b.startTime)) || String(a.staffName).localeCompare(String(b.staffName), "tr"));
 
   const unassigned = manager && !previewStaffId ? sessions.filter((session) =>
