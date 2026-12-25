@@ -46,7 +46,12 @@ test('switching personnel replaces the editable identity rather than retaining t
  await click('Devam');
  assert.ok(button('Kaydet'));
  assert.ok(!document.querySelector('.staffBody').textContent.includes('Example-1234'));
- await click('Geri');await click('Vazgeç');
+ await click('Geri');
+ await act(async()=>document.querySelectorAll('.personnelPersonCard')[0].click());
+ assert.ok(document.querySelector('.draftWarning'));
+ await click('Düzenlemeye devam et');
+ assert.equal(document.querySelector('.staffBody input').value,'Example-1234');
+ await click('Vazgeç');await click('Değişiklikleri sil');
  assert.equal(document.querySelector('.staffBody'),null);
  }finally{await act(async()=>root.unmount());dom.window.close();delete global.window;delete global.document;delete global.requestAnimationFrame;delete global.IS_REACT_ACT_ENVIRONMENT;}
 });
