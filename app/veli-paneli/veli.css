@@ -270,3 +270,96 @@
  .guardianShell .courseAgenda .agendaEntry .vTag{max-width:112px;white-space:normal;overflow-wrap:anywhere}
 }
 @media(max-width:340px){.guardianShell .vTiles{grid-template-columns:1fr}}
+
+/* Sprint student portal only. Public authentication has no guardian shell. */
+.guardianShell:has(.sprintPortalBar){background:#f4f8fd;color:#10294c;--sp-line:#dfe8f3;--sp-blue:#095fd7;--sp-wave:repeating-radial-gradient(ellipse at 130% 155%,transparent 0 15px,#95edff17 16px 17px,transparent 18px 24px),radial-gradient(ellipse at 115% 115%,#08a8bb,transparent 56%),linear-gradient(110deg,#071f4e,#0752a4)}
+.guardianShell .sprintPortalBar{border-bottom:1px solid var(--sp-line);box-shadow:none;background:#fff}
+.guardianShell .portalStart{display:none}
+.guardianShell .sprintPortalBar .guardianBrandMark,.guardianShell .sprintPortalBar .guardianBrandMark img{object-fit:contain;background:white;border:0;border-radius:0;box-shadow:none;transform:none;padding:0}
+.guardianShell :is(.guardianContent,.guardianAdminWrap) :is(.vCard,.guardianCard,.guardianPanel,.guardianRequest,.messageCard,.noticeCard,.guardianDocumentCard,.guardianLessonCard,.vTiles a){border:1px solid var(--sp-line);border-radius:17px;box-shadow:0 3px 9px #20467605}
+.guardianShell .guardianContent .vHero,.guardianShell .guardianOverview .sprintPeriodView .periodWelcome{border-radius:20px;box-shadow:none;background:linear-gradient(101deg,#041c47fc,#082b5ddd 45%,#073d7026),var(--sprint-water) center/cover #062750}
+.guardianShell .guardianContent :is(.spRights,.sprintBalance:not([data-state=clear]):not([data-state=overdue]),.makeupVisit),.guardianShell .guardianAccount>.vHero,.guardianShell[data-view=destek] .vHero,.guardianShell .guardianAdminWrap .guardianHero{background:var(--sp-wave);color:white}
+.guardianShell .guardianAdminWrap .guardianHero :is(h1,p),.guardianShell .guardianContent .spRights p{color:white}
+.guardianShell .guardianContent .vHero small,.guardianShell .guardianOverview .poolGlass strong{color:#9bfff1;letter-spacing:1.1px;font-size:11px;text-transform:uppercase;font-weight:750}
+.guardianShell .guardianOverview .poolGlass b{font-size:clamp(23px,6.4vw,29px);line-height:1.25}
+.guardianShell .guardianOverview .poolGlass .spWhen{font-size:18px;font-weight:700;margin:4px 0}
+.guardianShell .guardianOverview .poolGlass a{margin-top:4px;display:flex;align-items:center;min-height:38px}
+.guardianShell .guardianOverview .poolIntro>strong{display:none}
+.guardianShell .guardianOverview .poolIntro h1{font-size:26px;line-height:1.25}
+.guardianShell .guardianOverview .guardianLessonCard .guardianLessonCounters{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.guardianShell .guardianOverview .guardianLessonCounters>div{display:flex;flex-direction:column-reverse;text-align:center;align-items:center}
+.guardianShell .guardianOverview .guardianLessonCounters>div+div{border-left:1px solid var(--sp-line)}
+.guardianShell .guardianOverview .guardianLessonCard .guardianLessonCounters dd{font-size:24px;line-height:1.25}
+.guardianShell .guardianOverview .guardianLessonCard .guardianLessonCounters dd:after{content:none}
+.guardianShell .guardianOverview .sprintQuick .vTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.guardianShell .guardianOverview .sprintQuick .vTiles a{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:13px 1px;font-size:clamp(11px,2.9vw,14px);border-radius:14px}
+.guardianShell .guardianContent .vTiles a svg{color:var(--sp-blue);background:none;padding:0;width:22px;height:22px}
+.guardianShell .spMenu h2{margin:17px 0 9px}
+.guardianShell .spMenu .vTiles a{min-height:52px;padding:11px;overflow-wrap:anywhere}
+.guardianShell .spMenu .vTiles a:nth-child(4n+2) svg,.guardianShell .spMenu .vTiles a:nth-child(4n+3) svg{color:#008778}
+.guardianShell .guardianContent .spExit{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin:14px 0;border-radius:14px;background:#e6f0ff;color:#074899;text-decoration:none;font-weight:650}
+.guardianShell .guardianContent .vBtn:not(.vWhats),.guardianShell .guardianAdminWrap .guardianButton.primary,.guardianShell .guardianOverview .guardianPaymentOverview[data-payment] .guardianPayActions .guardianPayButton{min-height:48px;border-radius:14px;background:var(--sp-blue);color:white;border:none}
+.guardianShell .guardianOverview .guardianPaymentOverview[data-payment=overdue] .guardianPayActions .guardianPayButton{background:white;color:#9c1532}
+.guardianShell .guardianOverview .guardianPaymentOverview[data-payment]:not([data-payment=overdue]){background:white;color:#10294c;border:1px solid var(--sp-line);box-shadow:none}
+.guardianShell .guardianOverview .guardianPaymentOverview[data-payment]:not([data-payment=overdue]) :is(h2,small,span,strong){color:#143a69}
+.guardianShell .guardianOverview .guardianPaymentOverview[data-payment]:not([data-payment=overdue]) strong{color:#0754c4}
+.guardianShell .guardianContent .sprintBalance[data-state] .vBtn{background:white;color:#074899}
+.guardianShell .spPaid{width:100%;height:8px;accent-color:#008f87;display:block;margin-top:12px}
+.guardianShell .guardianContent .spMonth{padding:12px;margin:0 0 14px}
+.spMonths{display:flex;align-items:center;justify-content:space-between;font-size:17px}
+.spMonths button{height:44px;width:44px;background:none;border:0;color:#095fd7;font-size:25px;cursor:pointer}
+.spMonths button:disabled{opacity:.22;cursor:default}
+.spDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:4px 0;align-items:center;justify-items:center}
+.spDays small{color:#516786;font-weight:600;margin:4px 0}
+.guardianShell .guardianContent .spDays :is(span,a){display:grid;place-items:center;padding:0;width:min(100%,36px);height:36px;font-size:14px;border-radius:20px}
+.guardianShell .guardianContent .spDays .green{background:#d9faf3;color:#006852}
+.guardianShell .guardianContent .spDays .cancel{background:#ede8ff;color:#573599}
+.guardianShell .guardianContent .spDays .red{color:#ad1e3a;background:#ffebf0}
+.guardianShell .guardianContent .spDays :is(.orange,.makeup){background:#fff1d8;color:#804400}
+.guardianShell .guardianContent .spDays .spNext{background:#095fd7;color:white}
+.guardianShell .spDays [aria-current=date]{outline:1px solid #0754c4}
+.guardianShell :is(.agendaEntry,.makeupVisit,.messageCard,.guardianRequest,.guardianAccountLayout){scroll-margin-top:112px}
+.guardianShell :is(.agendaEntry,.makeupVisit,.messageCard,.guardianRequest):target{outline:2px solid #088eaa;outline-offset:2px}
+.guardianShell .guardianContent .pendingMakeup{border-color:#efd499;background:#fff2da}
+.guardianShell .guardianContent .spThread summary,.guardianShell .spNew summary{cursor:pointer;min-height:44px;font-weight:700;padding:10px 0;color:#0b376e}
+.guardianShell .guardianContent .spThread summary .guardianCardHeader{display:inline-flex;width:calc(100% - 24px);vertical-align:middle;margin:0}
+.guardianShell .spNew summary{background:#095fd7;color:white;text-align:center;border-radius:14px;padding:13px}
+.guardianShell .spNew[open] summary{margin-bottom:15px}
+.guardianShell .spNew .sprintRequest{margin-top:10px}
+@media(max-width:800px){
+.guardianShell .guardianTop.sprintPortalBar{display:grid;grid-template-columns:1fr 76px 1fr;min-height:calc(78px + env(safe-area-inset-top,0px));height:auto;padding:env(safe-area-inset-top,0px) 16px 0;gap:0;align-items:center;position:sticky;top:0;z-index:85}
+.guardianShell .sprintPortalBar .portalStart{display:grid;place-items:center;background:#edf4ff;color:#103c73;text-decoration:none;border-radius:50%;height:44px;width:44px;font-weight:700}
+.guardianShell .guardianTop.sprintPortalBar .guardianBrand,.guardianShell .guardianTop.sprintPortalBar .guardianBrandMark,.guardianShell .guardianTop.sprintPortalBar .guardianBrandMark img{display:block;width:76px;height:76px;min-width:76px;max-height:none;max-width:none;margin:0;padding:0}
+.guardianShell .guardianTop.sprintPortalBar .guardianBrand>span+span,.guardianShell .guardianTop.sprintPortalBar .guardianTopRight :is(.vAvatar,.guardianLogout,.guardianWelcome,.guardianLive),.guardianShell .guardianNavWrap .guardianBreadcrumb{display:none}
+.guardianShell .guardianTop.sprintPortalBar .guardianTopRight{justify-self:end;display:flex;align-items:center;gap:4px}
+.guardianShell .guardianTop.sprintPortalBar .guardianRefreshButton{font-size:0;width:38px;height:44px;min-width:0}
+.guardianShell .guardianTop.sprintPortalBar .guardianRefreshButton svg{display:block}
+.guardianShell .guardianNavWrap:not(:has(.guardianDataNotice,.childSwitch)){display:none}
+.guardianShell .guardianContent:not(.guardianOverview),.guardianShell .guardianContent.guardianOverview,.guardianShell .guardianAdminWrap{padding:16px max(14px,4vw);width:100%;max-width:640px;margin:0 auto}
+.guardianShell .sprintDock{border-top:1px solid var(--sp-line);background:white;padding-top:0;box-shadow:0 -3px 14px #11284b06}
+.guardianShell .sprintDock>a{min-height:59px;border-top:3px solid transparent}
+.guardianShell .sprintDock>a[aria-current=page]{border-color:#095fd7}
+.guardianShell .guardianOverview .guardianLessonCard{grid-template-columns:minmax(0,1fr) auto;padding:14px 10px}
+.guardianShell .guardianLessonCardHeader a{font-size:12px}
+.guardianShell .guardianContent .sprintBalance>div:first-child{display:grid;gap:5px}
+.guardianShell .guardianContent .sprintBalance strong{font-size:29px}
+.guardianShell .guardianContent .sprintBalance .vBtn{margin:7px 0 0}
+.guardianShell .guardianAccountLayout,.guardianShell .guardianAdminWrap .guardianForm,.guardianShell .guardianContent .guardianStats:not(:has(.guardianStat)){grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:360px){.guardianShell .guardianTop.sprintPortalBar{padding-inline:10px}.guardianShell .spMenu .vTiles{grid-template-columns:1fr}.guardianShell .guardianOverview .sprintQuick .vTiles{grid-template-columns:1fr 1fr}}
+
+.guardianShell .guardianTop.sprintPortalBar[data-empty=true] .guardianTopRight .guardianLogout{display:flex}
+.guardianShell .guardianContent .spThread summary strong{font-size:16px;overflow-wrap:anywhere}
+.guardianShell .guardianContent .spThread summary .guardianPill{flex:none}
+.guardianShell .guardianContent .messageCard:target .spThread{outline:1px solid #0d65ce;border-radius:10px}
+.guardianShell .guardianContent .vSummary,.guardianShell .guardianContent .courseProgressNotes,.guardianShell .guardianContent .lessonWeek,.guardianShell .guardianContent .lessonHistory{overflow-wrap:anywhere}
+.guardianShell .guardianContent :is(.courseProgressNotes,.lessonHistory,.lessonWeek) li{padding:13px 10px;border-radius:13px;gap:9px}
+.guardianShell .guardianContent :is(.guardianDocumentCard,.noticeCard,.courseProgress,.messageCard){background:#fff;line-height:1.55}
+.guardianShell .guardianContent .guardianCardHeader{flex-wrap:wrap;gap:8px}
+.guardianShell .guardianContent .noteMeta{font-size:12px;color:#506888}
+.guardianShell .guardianContent .guardianPill{border-radius:18px;font-size:12px}
+.guardianShell .guardianContent :is(.guardianDocumentBody,.noticeCard p,.messageCard p){font-size:15px;line-height:1.6;color:#344d69}
+.guardianShell .guardianContent .guardianConsentForm button{min-height:44px}
+.guardianShell .guardianContent .guardianAccountHeading h2{margin:18px 0 6px}
+.guardianShell .guardianContent .guardianSectionLead{line-height:1.5}
+.guardianShell .guardianContent .guardianNotifications button{min-height:44px}

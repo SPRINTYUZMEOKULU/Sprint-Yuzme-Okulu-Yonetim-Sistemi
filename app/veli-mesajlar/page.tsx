@@ -30,12 +30,12 @@ export default async function Page({ searchParams }: {
               const isNote = message.kind === "note";
               return (
                 <article className="messageCard" id={`${isNote ? "not" : "mesaj"}-${message.id}`} key={message.id}>
-                  <div className="guardianCardHeader">
-                    <h2>{message.title}</h2>
+                  <details className="spThread" open={!message.read_at&&!isNote}><summary><span className="guardianCardHeader">
+                    <strong>{message.title}</strong>
                     <StatusPill tone={message.read_at ? "green" : "blue"}>
                       {isNote ? "Paylaşılan not" : message.read_at ? "Okundu" : "Yeni"}
                     </StatusPill>
-                  </div>
+                  </span></summary>
                   <p>{message.body}</p>
                   <div className="noteMeta">
                     <span>{formatDate(message.created_at)}</span>
@@ -66,6 +66,7 @@ export default async function Page({ searchParams }: {
                       </form>
                     </details>
                   )}
+                  </details>
                 </article>
               );
             })}

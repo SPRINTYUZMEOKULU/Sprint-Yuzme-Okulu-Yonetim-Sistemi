@@ -1,3 +1,4 @@
+import PortalFrame from "@/app/veli-paneli/portal-frame";
 import { schedulerHealth,integrationHealthRows } from "@/lib/system/integration-health";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import {auditWindow,makeupAudit} from "@/lib/dashboard/makeup-audit";
@@ -72,7 +73,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
     .order("start_date", { ascending: false }).limit(4) : null;
 
   const contextStudent = student?.data ? { id: student.data.id, name: [student.data.first_name, student.data.last_name].filter(Boolean).join(" ") } : undefined;
-  return <main className={styles.page}>
+  const page=<main className={styles.page}>
     {!guardian && portalParams.has("previewGuardian") && <Link className={styles.back} href={portalUrl("/veli-paneli")}><UiIcon name="arrowLeft"/> Veli önizlemesine dön</Link>}
     {guardian && <header className={styles.hero}>
       <Link href={portalUrl("/veli-paneli")} className={styles.back}><UiIcon name="arrowLeft"/> Veli Paneli</Link>
@@ -116,6 +117,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       </aside></details>
     </div>
   </main>;
+ return guardian?<PortalFrame context={portalParams.toString()}>{page}</PortalFrame>:page;
 }
 
 

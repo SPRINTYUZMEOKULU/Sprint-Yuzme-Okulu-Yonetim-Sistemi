@@ -54,11 +54,14 @@ export function GuardianHeader({ view, name, students, selectedId, issues = [], 
   const child = students.find(student=>student.id===selectedId);
   const [menuOpen,setMenuOpen]=useState(false);
   const href=(path:string,child?:string)=>{const params=new URLSearchParams();if(child)params.set("child",child);if(previewGuardian)params.set("previewGuardian",previewGuardian);return path+(params.size?`${path.includes("?")?"&":"?"}${params}`:"");};
-  const active=view==="takvim"?1:view?4:pathname==="/veli-paneli"?0:pathname==="/veli-devam"?1:pathname==="/veli-odemeler"?2:pathname==="/veli-mesajlar"?3:4;
+  const active=view==="takvim"||view==="telafi"?1:view?4:pathname==="/veli-paneli"?0:pathname==="/veli-devam"?1:pathname==="/veli-odemeler"?2:pathname==="/veli-mesajlar"?3:4;
   const tabs = [navItems[0],navItems[1],navItems[3],navItems[4]];
   return <>
     {previewGuardian?<div className="guardianPreviewBanner"><strong>Yönetici Önizlemesi · Velinin gördüğü güncel ekran</strong><span>Bu görünümde veli adına onay veya okundu işlemi yapılmaz.</span><Link href={`/veliler/${previewGuardian}`}>Veli Dosyasına Dön</Link><Link href="/veliler/icerik">Portal İçeriklerini Yönet</Link></div>:null}
-    <header className="guardianTop">
+    <header className="guardianTop sprintPortalBar" data-empty={!selectedId}>
+      {pathname==="/veli-paneli"&&!view?
+        <Link className="portalStart" aria-label="Hesabım" href={href("/veli-hesabim",selectedId)}>{name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toLocaleUpperCase("tr-TR")}</Link>:
+        <Link className="portalStart" aria-label="Ana sayfaya dön" href={href("/veli-paneli",selectedId)}><UiIcon name="arrowLeft" size={22}/></Link>}
       <Link prefetch={false} href={href("/veli-paneli", selectedId)} className="guardianBrand" aria-label="Sprint Yüzme Okulu portal ana sayfası">
         <span className="guardianBrandMark guardianPortalMark"><img src="/sprint-logo.png?v=6" width={44} height={44} alt="" /></span>
         <span><strong>SPRİNT</strong><small>Yüzme Okulu Portalı</small></span>
@@ -73,9 +76,9 @@ export function GuardianHeader({ view, name, students, selectedId, issues = [], 
     </header>
     <nav className="sprintDock" aria-label="Hızlı menü">
       {tabs.map((item,index)=><Link key={item.href} prefetch={false} aria-current={active===index?"page":undefined} onClick={()=>setMenuOpen(false)} href={index===1?href("/veli-paneli?view=takvim",selectedId):href(item.href,selectedId)}><GuardianIcon name={item.icon}/>{["Ana sayfa","Takvim","Ödeme","Mesajlar"][index]}</Link>)}
-      <Link aria-current={active===4?"page":undefined} href={href("/veli-paneli?view=menu",selectedId)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3H9V9H3ZM15 3H21V9H15ZM3 15H9V21H3ZM15 15H21V21H15Z"/></svg>Menü</Link>
+      <Link aria-current={active===4?"page":undefined} href={href("/veli-paneli?view=menu",selectedId)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 5H21M3 12H21M3 19H21"/></svg>Menü</Link>
     </nav>
-    <div className="guardianNavWrap">
+    <div className="guardianNavWrap" data-multiple={students.length>1}>
       <div className="guardianBreadcrumb">{pathname !== "/veli-paneli" || view ? <Link href={href("/veli-paneli",selectedId)} aria-label="Seçili kursiyerin genel bakışına dön"><UiIcon name="arrowLeft" size={16}/> Geri</Link> : <span>Veli / Kursiyer Portalı</span>}{child && <span className="portalStudentName">{child.first_name} {child.last_name} {pathname!=="/veli-paneli" && <span className="sprintAge">{sprintAgeLabel(child.birth_date)}</span>}</span>}</div>
       {issues.length ? <div className="guardianDataNotice" role="alert">{issues.map(issue=><p key={issue}>{issue}</p>)}</div> : null}
       <button type="button" className="guardianMenuToggle" aria-expanded={menuOpen} aria-controls="guardian-navigation" onClick={()=>setMenuOpen(!menuOpen)}><span><GuardianIcon name={navItems.find(i=>i.href===pathname)?.icon||'home'}/>{navItems.find(i=>i.href===pathname)?.label||'Portal Menüsü'}</span><span>{menuOpen?'Kapat':'Tüm Menü'}<UiIcon name={menuOpen?'chevronUp':'chevronDown'} size={16}/></span></button>

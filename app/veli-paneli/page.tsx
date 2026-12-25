@@ -1,3 +1,4 @@
+import MonthGrid from "./month-grid";
 import {buildPeriod} from "./period-calendar";
 import { makeupState, istanbulTime } from "@/lib/guardian/portal-sessions";
 import { istanbulDate } from "@/lib/enrollment/dates";
@@ -47,7 +48,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
   const person=data.selected.first_name+" "+data.selected.last_name;
   const place=data.branch?.name||"Şube bilgisi bekleniyor";
   const address=safePortalUrl(data.branch?.location_url);
-  const {rows,failed,paused,total}=view==="takvim"||view==="telafi"?buildPeriod(data,istanbulDate()):{rows:[],failed:false,paused:false,total:0};
+  const {rows,failed,paused,total}=view==="takvim"||view==="telafi"||view==="havuz"?buildPeriod(data,istanbulDate()):{rows:[],failed:false,paused:false,total:0};
   const today=istanbulDate(),hm=istanbulTime();
   const pending=data.upcomingMakeups.filter(m=>makeupState(m.lesson_date,m.schedule?.end_time,"planned",today,hm)==="pending");
   const makeups=rows.filter(r=>r.kind==="makeup" && makeupState(r.day,r.end,"planned",today,hm)==="planned");
@@ -63,27 +64,34 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
   const visits=makeups.map((m,i)=>{
     const mapUrl=safePortalUrl(m.venueUrl);
     const date=new Date(m.day+"T12:00:00Z").toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul",weekday:"long",day:"numeric",month:"long"});
-    return <section key={i} className="vHero makeupVisit">
+    return <section key={i} id={makeups.findIndex(x=>x.day===m.day)===i?"ders-"+m.day:undefined} className="vHero makeupVisit">
       <small>PLANLANAN TELAFİ</small><h2>{date}</h2>
       {m.hour||"Saat bekleniyor"}{m.end&&" – "+m.end}<p>{m.venue}</p>
       {mapUrl?<a style={{color:"white",textDecoration:"underline"}} href={mapUrl} target="_blank" rel="noreferrer">Telafi havuzuna yol tarifi ↗</a>:
         <Link style={{color:"white",textDecoration:"underline"}} href={sub("destek")}>Konumu teyit et ›</Link>}
     </section>;
   });
+  const agenda=rows.filter(r=>r.kind!=="makeup");
+  const calendarRows=rows.filter(r=>r.kind!=="makeup"||makeups.includes(r));
   const items=[
-    ["Takvim",sub("takvim"),"calendar"],["Yoklama",to("/veli-devam"),"document"],["Telafi",sub("telafi"),"swimmer"],["Gelişim",to("/veli-gelisim"),"progress"],["Kurs bilgileri",sub("kurs"),"book"],["Ödemeler",to("/veli-odemeler"),"wallet"],["Mesajlar",to("/veli-mesajlar"),"message"],["Duyurular",to("/veli-duyurular"),"bell"],["Talepler",to("/veli-talepleri"),"request"],["Havuz",sub("havuz"),"location"],["Kurallar",to("/veli-belgeler"),"document"],["Destek",sub("destek"),"message"],["Hesabım",to("/veli-hesabim"),"key"],["Bildirimler",sub("bildirim"),"bell"]
+    ["Takvim",sub("takvim"),"calendar"],["Yoklama",to("/veli-devam"),"document"],["Telafi",sub("telafi"),"swimmer"],["Gelişim",to("/veli-gelisim"),"progress"],["Kurs bilgileri",sub("kurs"),"book"],["Ödemeler",to("/veli-odemeler"),"wallet"],["Mesajlar",to("/veli-mesajlar"),"message"],["Duyurular",to("/veli-duyurular"),"bell"],["Talepler",to("/veli-talepleri"),"request"],["Havuz",sub("havuz"),"location"],["Kurallar",to("/veli-belgeler"),"document"],["Destek",sub("destek"),"message"],["Hesabım",to("/veli-hesabim"),"key"],["Bildirimler",sub("bildirim"),"bell"],["SprintOS Rehberi",to("/yapay-zeka"),"assistant"],["Kullanım rehberi",to("/portal-rehberi?from=portal"),"book"]
   ] as const;
   const grid=(ids:number[])=><div className="vTiles">{ids.map(i=>{const [label,url,icon]=items[i];return <Link key={url} href={url} prefetch={false}><GuardianIcon name={icon}/>{label}</Link>})}</div>;
   const titles:Record<string,string>={takvim:"Dönem takvimi",telafi:"Telafi dersleri",kurs:"Kurs bilgileri",havuz:"Havuz konumu",destek:"Destek",menu:"Tüm menü",bildirim:"Bildirimler"};
-  if(view&&typeof view==="string"&&Object.prototype.hasOwnProperty.call(titles,view))return <main className="guardianShell vSub">
+  if(view&&typeof view==="string"&&Object.prototype.hasOwnProperty.call(titles,view))return <main className="guardianShell vSub" data-view={view}>
     <GuardianHeader view={view} name={profile.full_name||"SPRİNT"} selectedId={selectedId} students={data.students} issues={data.issues} previewGuardian={previewGuardian}/>
     <div className="guardianContent"><h1>{titles[view]}</h1>
-    {view==="menu"&&<>{grid(items.map((_,i)=>i))}<section className="vCard"><Link href={to("/portal-rehberi?from=portal")}>Kullanım rehberi ›</Link><br/><Link href={to("/yapay-zeka")}>SprintOS Rehberi ›</Link></section></>}
-    {view==="takvim"&&<>{visits}{pendingCard}<section className="vCard courseAgenda"><div className="vLine"><h2>{failed ? "Ders sayısı yüklenemedi" : total ? `${total} ders` : data.enrollment ? "Planlanmış ders yok" : "Paket tanımlanmadı"}</h2><Link href={sub("telafi")}>Telafi koşulları ›</Link></div>
+    {view==="menu"&&<div className="spMenu">
+      <h2>Derslerim</h2>{grid([0,1,2,3,4,9])}
+      <h2>İletişim</h2>{grid([6,7,8,13,11,14])}
+      <h2>Hesap ve işlemler</h2>{grid([5,10,12,15])}
+      {!previewGuardian&&<a className="spExit" href="/auth/signout"><GuardianIcon name="logout"/>Çıkış yap</a>}
+    </div>}
+    {view==="takvim"&&<><MonthGrid key={selectedId} rows={calendarRows.map(({day,kind,status,hour})=>({day,kind,status,hour}))} today={today}/>{visits}{pendingCard}<section className="vCard courseAgenda"><div className="vLine"><h2>{failed ? "Ders sayısı yüklenemedi" : total ? `${total} ders` : data.enrollment ? "Planlanmış ders yok" : "Paket tanımlanmadı"}</h2><Link href={sub("telafi")}>Telafi koşulları ›</Link></div>
       {(failed||paused)&&<p>{paused?"Dönem yeniden başlatılmayı bekliyor.":"Programın bir bölümü yüklenemedi."}</p>}
-      {rows.filter(r=>r.kind!=="makeup").map((r,i)=>{
+      {agenda.map((r,i)=>{
         const date=new Date(r.day+"T12:00:00Z");
-        return <div className="agendaEntry" key={i}>
+        return <div className="agendaEntry" id={agenda[i-1]?.day!==r.day&&!makeups.some(m=>m.day===r.day)?"ders-"+r.day:undefined} key={i}>
           <time dateTime={r.day}><strong>{date.getUTCDate()}</strong>{date.toLocaleDateString("tr-TR",{month:"short",timeZone:"UTC"})}</time>
           <div>{date.toLocaleDateString("tr-TR",{weekday:"long",timeZone:"UTC"})}
             <small>{r.hour||"Saat bilgisi yok"}{r.hour&&r.end&&" – "+r.end}</small>
@@ -91,8 +99,8 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
           <b className={"vTag "+r.kind}>{r.kind==="red"?"✕ ":r.kind==="green"?"✓ ":""}{r.status}</b>
         </div>;
       })}
-      {!rows.length&&<p>Henüz ders tarihi yok.</p>}</section>{schedule}</>}
-    {view==="telafi"&&<>{visits}{pendingCard}<section className="vCard"><h2>{data.enrollment?.lesson_rights?.compensation != null ? `${data.enrollment.lesson_rights.compensation} telafi hakkı` : data.enrollment ? "Telafi bilgisi bekleniyor" : "Paket tanımlanmadı"}</h2>{!visits.length&&!pending.length&&<p>{failed?"Program yüklenemedi.":"Yaklaşan telafi dersi yok."}</p>}<Link className="vBtn" href={sub("takvim")}>Takvimde gör</Link></section>{history.length>0&&<section className="vCard"><h2>Tamamlanan telafiler</h2>
+      {!rows.length&&<p>Henüz ders tarihi yok.</p>}</section><Link className="vBtn" href={to("/veli-devam")}>Yoklama geçmişi</Link>{schedule}</>}
+    {view==="telafi"&&<><section className="vHero spRights"><small>BU DÖNEM</small><h2>{data.enrollment?.lesson_rights?.compensation != null ? `${data.enrollment.lesson_rights.compensation} telafi hakkı` : data.enrollment ? "Telafi bilgisi bekleniyor" : "Paket tanımlanmadı"}</h2>{!visits.length&&!pending.length&&<p>{failed?"Program yüklenemedi.":"Yaklaşan telafi dersi yok."}</p>}</section>{visits.length>0&&<h2>Yaklaşan telafi</h2>}{visits}{pendingCard}<Link className="vBtn" href={sub("takvim")}>Takvimde gör</Link>{history.length>0&&<section className="vCard"><h2>Tamamlanan telafiler</h2>
       {history.slice().reverse().map(h=><p key={h.id}>{formatDate(h.lesson_date)} · Tamamlandı</p>)}
       <Link href={to("/veli-devam")}>Katılım durumunu gör ›</Link>
     </section>}{policy}</>}
@@ -133,8 +141,8 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
         <Link className="vBtn" href={sub("takvim")}>Ders takvimini aç <UiIcon name="arrowRight" size={18}/></Link>
       </section>
     </div>}
-    {view==="havuz"&&<><section className="vHero vPool"><small>SPRİNT YÜZME OKULU</small><h2>{place}</h2></section><section className="vCard"><h2>Havuza ulaşım</h2>{address?<a className="vBtn" href={address} target="_blank" rel="noreferrer">Yol tarifi al</a>:<p>Konum henüz paylaşılmadı.</p>}</section><section className="vCard"><h2>Derse hazırlık</h2><p>Bone, gözlük, havlu ve terliğinizi yanınıza alın. Hazırlık için ders başlamadan önce tesiste olun.</p></section><Link href={sub("destek")}>Tesise ulaşım için yardım ›</Link></>}
-    {view==="destek"&&<><section className="vHero"><small>SPRİNT BİLGİLENDİRME HATTI</small><h2>0551 896 83 19</h2>WhatsApp üzerinden ulaşın</section><section className="vCard"><h2>Nasıl yardımcı olabiliriz?</h2><Link className="vBtn" href={to("/veli-talepleri")}>Yönetime yaz</Link><a className="vBtn vWhats" href="https://wa.me/905518968319" target="_blank" rel="noreferrer">WhatsApp’ta görüş</a></section><h2>Sık kullanılanlar</h2>{grid([2,5,9,10])}</>}
+    {view==="havuz"&&<><section className="vHero vPool"><small>SPRİNT YÜZME OKULU</small><h2>{place}</h2></section><section className="vCard"><h2>Havuza ulaşım</h2>{address?<a className="vBtn" href={address} target="_blank" rel="noreferrer">Yol tarifi al</a>:<p>Konum henüz paylaşılmadı.</p>}</section>{visits}{/* The makeup venue may differ from the regular pool. */}<section className="vCard"><h2>Derse hazırlık</h2><p>Bone, gözlük, havlu ve terliğinizi yanınıza alın. Hazırlık için ders başlamadan önce tesiste olun.</p></section><Link href={sub("destek")}>Tesise ulaşım için yardım ›</Link></>}
+    {view==="destek"&&<><section className="vHero"><small>SPRİNT BİLGİLENDİRME HATTI</small><h2>0551 896 83 19</h2>WhatsApp üzerinden ulaşın</section><section className="vCard"><h2>Nasıl yardımcı olabiliriz?</h2><Link className="vBtn" href={to("/veli-talepleri")}>Yönetime yaz</Link><a className="vBtn vWhats" href="https://wa.me/905518968319" target="_blank" rel="noreferrer">WhatsApp’ta görüş</a></section><h2>Sık kullanılanlar</h2>{grid([14,15,8,9,2,5,10])}</>}
     {view==="bildirim"&&<>{previewGuardian?<section className="vCard">Telefon izinleri ve kişisel bildirimler yalnızca hesap sahibine açıktır.</section>:<GuardianNotifications full/>}<Link href={to("/veli-mesajlar")}>Tüm mesajları gör ›</Link></>}
     </div></main>;
   return <main className="guardianShell aquaPortal">
@@ -145,7 +153,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
       <GuardianOverviewCards data={data} accountId={profile.id} previewGuardian={previewGuardian} />
 
       {pending.length>0&&<Link className="pendingLink" href={sub("telafi")}>{pending.length} telafi için yoklama onayı bekleniyor ›</Link>}
-      <section className="sprintQuick"><div className="vLine"><h2>Hızlı erişim</h2><Link href={sub("menu")}>Tüm menü ›</Link></div>{grid([1,2,3,4,7,8])}</section>
+      <section className="sprintQuick"><div className="vLine"><h2>Hızlı erişim</h2><Link href={sub("menu")}>Tüm menü ›</Link></div>{grid([1,2,3,8])}</section>
       {(unreadMessages>0||openRequests>0||pendingDocuments>0||data.issues.length>0)&&<section className="guardianFollowUps" aria-label="Takip ve bekleyen işlemler">
         {(unreadMessages>0 || data.issues.length>0) && <Link className={unreadMessages>0?"guardianAttention":""} href={`/veli-mesajlar?child=${selectedId}${previewQuery}`}><span className="guardianFollowIcon"><GuardianIcon name="message"/></span><span><strong>{data.issues.some(issue=>issue.startsWith("Mesaj"))?"Bilgi alınamadı":`${unreadMessages} okunmamış mesaj`}</strong><small>Mesajlarınızı görüntüleyin</small></span><UiIcon name="chevronRight" size={18}/></Link>}
         {(openRequests>0 || data.issues.length>0) && <Link href={`/veli-talepleri?child=${selectedId}${previewQuery}`}><span className="guardianFollowIcon"><GuardianIcon name="request"/></span><span><strong>{data.issues.some(issue=>issue.startsWith("Talep"))?"Bilgi alınamadı":`${openRequests} açık görüşme`}</strong><small>Talepler ve yönetim yanıtları</small></span><UiIcon name="chevronRight" size={18}/></Link>}

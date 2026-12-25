@@ -1,0 +1,10 @@
+.spFrame{min-height:100dvh;background:#f4f8fd;color:#10294c;font:14px/1.5 Inter,system-ui,sans-serif}
+.spFrame>header,.spFrame>nav{display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:white;border-bottom:1px solid #dfe8f3}
+.spFrame>header{padding-top:env(safe-area-inset-top,0px)}
+.spFrame>header a,.spFrame>nav a{display:flex;align-items:center;justify-content:center;text-decoration:none;color:#12396f}
+.spFrame>header a:not(:nth-child(2)){height:44px;width:44px;border-radius:50%;background:#edf4ff;font-size:23px}
+.spFrame>nav{display:none}
+.spFrame>main{background:#f4f8fd;min-height:0;margin:0 auto}
+.spFrame .portalGuideTop{display:none}.spFrame>main>header:first-child h1{font-size:25px;letter-spacing:-1px}
+.spFrame .portalGuideHero{border-radius:20px}
+@media(max-width:800px){.spFrame{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}.spFrame>main{padding:16px}.spFrame>nav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:80;padding:0 4px env(safe-area-inset-bottom,0px);border-top:1px solid #dfe8f3}.spFrame>nav a{width:20%;flex-direction:column;font-weight:600;font-size:11px;gap:4px;min-height:62px}}
