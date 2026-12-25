@@ -47,7 +47,7 @@ export default async function UnauthorizedPage({
           </Link>
         )}
 
-        <Link className="secondaryButton" href="/auth/signout">
+        <Link prefetch={false} className="secondaryButton" href="/auth/signout">
           Güvenli Çıkış Yap
         </Link>
       </section>

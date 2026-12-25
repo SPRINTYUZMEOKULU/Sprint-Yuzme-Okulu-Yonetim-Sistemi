@@ -1,3 +1,4 @@
+import { coachBranches } from "@/lib/auth/coach-branches";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 
@@ -734,13 +735,10 @@ export default async function DersProgramiPage({
     );
   }
 
-  const branches =
-    branchesResult.data ||
-    [];
-
-  const groups =
-    groupsResult.data ||
-    [];
+  const scope = await coachBranches(profile, organizationId);
+  const inScope = (branch: string) => !scope || scope.has(branch);
+  const branches = (branchesResult.data ?? []).filter(row => inScope(row.id));
+  const groups = (groupsResult.data ?? []).filter(row => inScope(row.branch_id));
 
   // Tek gerçek kaynak: şube + grup + seans aktiflik zinciri.
   // Listeleme için tüm kaynakları tutuyoruz; seçim ekranlarına yalnız aktifleri veriyoruz.
@@ -763,9 +761,7 @@ export default async function DersProgramiPage({
     membershipsResult.data ||
     [];
 
-  const schedules =
-    schedulesResult.data ||
-    [];
+  const schedules = (schedulesResult.data ?? []).filter(row => inScope(row.branch_id));
 
   const branchMap =
     new Map(
@@ -942,7 +938,7 @@ export default async function DersProgramiPage({
             }
           />
 
-          <SummaryCard
+          {profile.role !== "coach" && <><SummaryCard
             title="Aktif Eğitmen"
             value={
               coaches.length
@@ -954,7 +950,7 @@ export default async function DersProgramiPage({
             value={
               students.length
             }
-          />
+          /></>}
 
           <SummaryCard
             title="Havuz / Şube"

@@ -346,7 +346,7 @@ export default function QuickAttendanceClient(p:Props){
      <div className="sprintSessionHeading"><h1>Yoklama</h1><span>{formatDisplayDate(date)}</span></div>
      <div className="qaSelectors">
        <label><i><AttendanceIcon name="calendar"/></i><input autoComplete="off" type="date" disabled={controlsDisabled} value={date} onChange={e=>selectSession(e.target.value,branchId,time)} aria-label="Yoklama tarihi"/></label>
-       <label><i><AttendanceIcon name="pin"/></i><select autoComplete="off" aria-label="Şube / Havuz" disabled={controlsDisabled} value={branchId} onChange={e=>selectSession(date,e.target.value,time)}>{!p.branches.length&&<option value="">Atanmış şube yok</option>}{p.branches.map(b=><option key={b.id} value={b.id}>{b.name||b.short_name}</option>)}</select></label>
+       <label><i><AttendanceIcon name="pin"/></i><select autoComplete="off" aria-label="Şube / Havuz" disabled={controlsDisabled} value={branchId} onChange={e=>selectSession(date,e.target.value,time)}>{!p.branches.length&&<option value="">Bu tarih için uygun şube yok</option>}{p.branches.map(b=><option key={b.id} value={b.id}>{b.name||b.short_name}</option>)}</select></label>
        <label><i><AttendanceIcon name="people"/></i><select autoComplete="off" aria-label="Ders saati" value={time} onChange={e=>selectSession(date,branchId,e.target.value)} disabled={controlsDisabled||!times.length}>{times.length?times.map(t=><option key={t} value={t}>{sessionLabel(t)}</option>):<option>Ders yok</option>}</select></label>
      </div>
      {date!==today()&&<p className="qaDateNotice">{date>today()?"İleri tarih":"Geçmiş tarih"} · {formatDisplayDate(date)} <button type="button" disabled={controlsDisabled} onClick={()=>selectSession(today(),branchId,time)}>Bugüne dön</button></p>}

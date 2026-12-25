@@ -1,3 +1,4 @@
+import { coachBranches } from "@/lib/auth/coach-branches";
 import { sprintAgeLabel, rosterAges } from "@/lib/sprint-age";
 import { Icons as SprintIcons } from "@/app/components/dashboard-icons";
 import { readSettings } from "@/lib/settings/server";
@@ -215,10 +216,25 @@ export default async function GroupsPage({
     "owner",
     "admin",
     "branch_manager",
+    "coach",
   ]);
 
   const organizationId = profile.organization_id || "";
   const supabase = await createClient();
+
+  if (profile.base_role === "coach" && !profile.is_super_user) {
+    const scope = await coachBranches(profile, organizationId);
+    const result = await supabase.from("training_groups").select("name,branch_id")
+      .eq("organization_id", organizationId).eq("is_active", true).order("name");
+    const rows = (result.data ?? []).filter(row => !scope || scope.has(row.branch_id));
+    return <main style={{maxWidth:780,margin:"auto",padding:24}}>
+      <a href="/">← Ana sayfa</a><h1>Şube grupları</h1>
+      {result.error ? <p role="alert">Gruplar yüklenemedi.</p> : rows.length ?
+        <ul style={{listStyle:"none",padding:0}}>{rows.map((row,i) =>
+          <li key={i} style={{background:"white",padding:16,borderRadius:12,marginBottom:10}}>{row.name}</li>)}</ul>
+        : <p>Görebileceğiniz aktif grup bulunmuyor.</p>}
+    </main>;
+  }
 
   const [
     branchesResult,

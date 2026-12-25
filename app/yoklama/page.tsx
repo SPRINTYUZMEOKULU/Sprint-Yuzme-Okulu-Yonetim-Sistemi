@@ -1,3 +1,4 @@
+import { coachBranches } from "@/lib/auth/coach-branches";
 import {dayTrials} from "@/lib/attendance/day-trials";
 import { attendanceRoster } from "@/lib/attendance/roster";
 import { loadPublishedOperationPlan } from "@/lib/attendance/published-operation-plan";
@@ -31,7 +32,8 @@ const [branches, groups, schedules, compensation] = await Promise.all([
 const error=branches.error||groups.error||schedules.error||compensation.error;
 if(error)return <main style={{minHeight:"100vh",padding:32,background:"#f4f7fb",color:"#10213a"}}><h1>Yoklama</h1><div style={{marginTop:18,padding:18,background:"#fff",border:"1px solid #fecaca",borderRadius:14,color:"#991b1b"}}>Veriler yüklenemedi: {error.message}</div></main>;
 const bookedScheduleIds = new Set((compensation.data||[]).map(row=>row.target_schedule_id));
-const visibleSchedules = (schedules.data||[]).filter(row=>!row.makeup_date || bookedScheduleIds.has(row.id));
+const scope = await coachBranches(profile, organizationId);
+const visibleSchedules = (schedules.data||[]).filter(row=>!scope || scope.has(row.branch_id)).filter(row=>!row.makeup_date || bookedScheduleIds.has(row.id));
 const effectiveSchedules=filterEffectivelyActiveSchedules(visibleSchedules.map(row=>row.makeup_date?{...row,is_active:true}:row),branches.data||[],groups.data||[]);
 let allowedStudentIdsBySchedule:Record<string,string[]>|undefined;
 let coachVisibleSchedules=effectiveSchedules;
@@ -81,7 +83,7 @@ if(scopedAttendance){
   }
 }
 const selectableBranches = scopedAttendance ? (branches.data||[]).filter(branch =>
-  coachVisibleSchedules.some(schedule => schedule.branch_id === branch.id)) : branches.data||[];
+  (!selectedStaff && profile.base_role === "coach" && (!scope || scope.has(branch.id))) || coachVisibleSchedules.some(schedule => schedule.branch_id === branch.id)) : branches.data||[];
 const linkedSchedule = params.scheduleId
   ? coachVisibleSchedules.find(schedule => schedule.id === params.scheduleId)
   : params.grup ? coachVisibleSchedules.find(schedule => schedule.group_id === params.grup) : undefined;
