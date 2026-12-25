@@ -1,3 +1,4 @@
+import { getPermissionSnapshot } from "@/lib/auth/permissions";
 import { istanbulDate, isISODate } from "@/lib/enrollment/dates";
 import { canNotifyApproval } from "@/lib/messaging/approval-whatsapp";
 import { whatsappInteractionId } from "@/lib/messaging/whatsapp-interaction-id";
@@ -468,6 +469,10 @@ export async function POST(request: NextRequest) {
     }
 
     const actorId = profile?.id ?? user.id;
+    if(action==="approve"||action==="reject"){
+      const snapshot=await getPermissionSnapshot({userId:user.id,organizationId:profile?.organization_id??null,baseRole:profile?.role as Parameters<typeof getPermissionSnapshot>[0]["baseRole"]});
+      if(!profile?.organization_id||(!snapshot.isSuperUser&&(!snapshot.permissions["approvals.view"]||!snapshot.permissions["approvals."+action])))return NextResponse.json({ok:false,error:"Bu onay kararı için yetkiniz yok."},{status:403});
+    }
     const actorName = profile?.full_name ?? user.email ?? "Yönetici";
 
     if (followUp && source !== "student_status") {
@@ -557,6 +562,12 @@ export async function POST(request: NextRequest) {
 
       const organizationId = approvalRequest.organization_id;
       const requestType = clean(approvalRequest.request_type, 100);
+      if(approvalRequest.module==="staff" && ["staff_role_change","staff_delete"].includes(requestType)){
+        if(profile.role!=="owner"||!["approve","reject"].includes(action))return NextResponse.json({ok:false,error:"Personel taleplerini yalnızca sistem sahibi sonuçlandırabilir."},{status:403});
+        const {data:outcome,error:reviewError}=await attendanceOperationsDb().rpc("sprint_staff_review_action_v1",{actor_id:user.id,target_id:null,operation:null,payload:null,request_id_in:id,decision:action,note:reviewNote});
+        if(reviewError||!["approved","rejected"].includes(outcome))return NextResponse.json({ok:false,error:"Talep güncel değil veya uygulanamadı. Hesabı kontrol edip gerekirse talebi reddedin."},{status:409});
+        return NextResponse.json({ok:true,action:outcome,source,id,message:outcome==="approved"?"Personel değişikliği uygulandı.":"Talep reddedildi."});
+      }
       const isRenewalLessonApproval = requestType === "registration_custom_lesson_count" && asObject(approvalRequest.metadata).source === "student_renewal_center";
       const studentId =
         typeof approvalRequest.student_id === "string"
