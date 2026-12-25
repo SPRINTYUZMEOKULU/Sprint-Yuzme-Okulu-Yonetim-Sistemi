@@ -4,7 +4,7 @@ test('switching personnel replaces the editable identity rather than retaining t
  global.window=dom.window;global.document=dom.window.document;global.IS_REACT_ACT_ENVIRONMENT=true;global.requestAnimationFrame=callback=>setTimeout(callback,0);
  window.matchMedia=()=>({matches:true});window.HTMLElement.prototype.scrollIntoView=function(){};
  const React=require('react'),{createRoot}=require('react-dom/client');const {act}=React;const m={exports:{}};
- const imports={'./presets':{presets:{coach:['attendance.view']}},'react':React,'react/jsx-runtime':require('react/jsx-runtime'),'next/navigation':{useRouter:()=>({refresh(){}})},'./password-field':{default:()=>null},'./actions':new Proxy({},{get:()=>async()=>{throw Error('Unexpected server mutation')}}),'@/lib/dates/display':{formatDisplayDateTime:()=>''}};
+ const imports={'./presets':{presets:{coach:['attendance.view']}},'react':React,'react/jsx-runtime':require('react/jsx-runtime'),'next/navigation':{useRouter:()=>({refresh(){}})},'./password-field':{default:({value,onChange})=>React.createElement('input',{type:'password',value,onChange:e=>onChange(e.target.value)})},'./actions':new Proxy({},{get:()=>async()=>{throw Error('Unexpected server mutation')}}),'@/lib/dates/display':{formatDisplayDateTime:()=>''}};
  const js=ts.transpileModule(fs.readFileSync('app/kullanicilar-ve-yetkiler/YetkiPaneliClient.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  new Function('require','module','exports',js)(n=>{if(n in imports)return imports[n];throw Error(n)},m,m.exports);
  const profiles=[{id:'first',full_name:'First Coach',phone:'+905550000001',email:'first@example.invalid',role:'coach',is_active:true,last_sign_in_at:null},{id:'second',full_name:'Second Coach',phone:'+905550000002',email:'second@example.invalid',role:'coach',is_active:true,last_sign_in_at:null}];
@@ -12,7 +12,7 @@ test('switching personnel replaces the editable identity rather than retaining t
  profiles.push({id:'system-owner',full_name:'Owner',phone:'',email:'',role:'owner',is_active:true,last_sign_in_at:null});
  const root=createRoot(document.getElementById('root'));
  try{
- await act(async()=>root.render(React.createElement(m.exports.default,{profiles,staffRows:[{id:"owner-staff",auth_user_id:"system-owner",is_super_user:true,login_enabled:true,all_branches:true}],branches:[],permissionDefinitions:[],staffBranches:[],staffPermissions:[],auditLogs:[]})));
+ await act(async()=>root.render(React.createElement(m.exports.default,{profiles,staffRows:[{id:"owner-staff",auth_user_id:"system-owner",is_super_user:true,login_enabled:true,all_branches:true}],branches:[],permissionDefinitions:[{permission_key:"attendance.view",label:"Yoklama",module_key:"attendance"}],staffBranches:[],staffPermissions:[],auditLogs:[]})));
  assert.equal([...document.querySelectorAll(".personnelStat")].find(el=>el.textContent.includes("Süper Kullanıcı")).querySelector("strong").textContent,"1");
  const fields=()=>[...document.querySelectorAll('.personnelTabContent input')].map(e=>e.value);
  assert.deepEqual(fields().slice(0,3),['First Coach','+905550000001','first@example.invalid']);
@@ -29,5 +29,24 @@ test('switching personnel replaces the editable identity rather than retaining t
  assert.equal(document.querySelectorAll('.personnelPersonCard').length,1);
  assert.equal(document.querySelector('.personnelPortalLink'),null);
  assert.equal(document.querySelector('.personnelHeader'),null);
+ const button=s=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===s);
+ const click=async s=>act(async()=>button(s).click());
+ const fill=async(el,value)=>act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(el,value);el.dispatchEvent(new window.Event('input',{bubbles:true}))});
+ await click('+ Yeni');
+ assert.ok(button('Devam').disabled);
+ await fill(document.querySelector('.staffBody input'),'Deneme');
+ await fill(document.querySelector('.staffBody input[type=email]'),'qa@example.invalid');
+ await click('Devam');
+ assert.equal(document.querySelector('.staffBody select').value,'coach');
+ await click('Devam');
+ assert.match(document.querySelector('.staffBody').textContent,/1 izin/);
+ await click('Devam');
+ assert.ok(button('Devam').disabled);
+ await fill(document.querySelector('.staffBody input'),'Example-1234');
+ await click('Devam');
+ assert.ok(button('Kaydet'));
+ assert.ok(!document.querySelector('.staffBody').textContent.includes('Example-1234'));
+ await click('Geri');await click('Vazgeç');
+ assert.equal(document.querySelector('.staffBody'),null);
  }finally{await act(async()=>root.unmount());dom.window.close();delete global.window;delete global.document;delete global.requestAnimationFrame;delete global.IS_REACT_ACT_ENVIRONMENT;}
 });
