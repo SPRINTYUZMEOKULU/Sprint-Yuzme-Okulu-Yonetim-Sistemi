@@ -128,6 +128,7 @@ const MODULE_LABELS: Record<string, string> = {
   branches: "Şubeler",
 };
 
+function foldTR(s:string){return s.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i")}
 function formatPhone(value?: string | null) {
   if (!value) return "—";
   let digits = value.replace(/\D/g, "");
@@ -235,6 +236,7 @@ export default function YetkiPaneliClient({viewerId,owner,
     });
   }
   function backToList() {
+    remember("");
     setMobileDetail(false);
     requestAnimationFrame(() => {
       const selected=sidebarRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
@@ -248,6 +250,17 @@ export default function YetkiPaneliClient({viewerId,owner,
   const [activeTab, setActiveTab] = useState<
     "genel" | "subeler" | "yetkiler" | "guvenlik" | "gecmis"
   >("genel");
+  const storageKey="personnel:"+viewerId+":"+(initialProfileId||"list");
+  useEffect(()=>{
+    if(linkedProfile && window.performance.getEntriesByType?.("navigation")[0] && (window.performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type!=="reload")return;
+    try {
+      const id=window.sessionStorage.getItem(storageKey+window.location.pathname);
+      if(id&&initialRows.some(x=>x.id===id)){setSelectedId(id);setMobileDetail(true)}
+    } catch {}
+  },[storageKey]);
+  function remember(id:string){
+    try {window.sessionStorage.setItem(storageKey+window.location.pathname,id)} catch {}
+  }
   const [deleted,setDeleted]=useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
@@ -272,7 +285,7 @@ export default function YetkiPaneliClient({viewerId,owner,
     localStaff.find((s) => s.auth_user_id === selectedId) ?? null;
 
   const filteredProfiles = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase("tr-TR");
+    const q = foldTR(search.trim());
 
     return localProfiles.filter((profile) => {
       if (roleFilter && profile.role !== roleFilter) return false;
@@ -299,15 +312,14 @@ export default function YetkiPaneliClient({viewerId,owner,
       }
       if (!q) return true;
 
-      const haystack = [
+      const haystack = foldTR([
         profile.full_name,
         profile.phone,
         profile.email,
         ROLE_LABELS[profile.role],
       ]
         .filter(Boolean)
-        .join(" ")
-        .toLocaleLowerCase("tr-TR");
+        .join(" "));
 
       return haystack.includes(q) || (/^[+\d ()-]+$/.test(q)&&q.replace(/\D/g,"").length>=3&&String(profile.phone||"").replace(/\D/g,"").includes(q.replace(/\D/g,"").replace(/^0/,"")));
     });
@@ -496,7 +508,7 @@ export default function YetkiPaneliClient({viewerId,owner,
             </button>
           </div>
 
-          {owner&&<button type="button" style={primaryButton} onClick={()=>{setDeleted(!deleted);setSummaryFilter("all");setSearch("");setRoleFilter("");setSelectedId("");setShowCreate(false)}}>{deleted?"Kullanıcılara dön":"Silinenler ("+localStaff.filter(s=>s.account_archived_at).length+")"}</button>}
+          {owner&&<button type="button" style={primaryButton} onClick={()=>{remember("");setDeleted(!deleted);setSummaryFilter("all");setSearch("");setRoleFilter("");setSelectedId("");setShowCreate(false)}}>{deleted?"Kullanıcılara dön":"Silinenler ("+localStaff.filter(s=>s.account_archived_at).length+")"}</button>}
           <div style={filtersStyle}>
             <input
               value={search}
@@ -521,9 +533,9 @@ export default function YetkiPaneliClient({viewerId,owner,
             </select>
           </div>
 
-          <div className="personnelListSummary"><span>{filteredProfiles.length} kullanıcı listeleniyor</span>{search||roleFilter||summaryFilter!=="all"?<button type="button" onClick={()=>{setSearch("");setRoleFilter("");setSummaryFilter("all");}}>Filtreleri temizle</button>:null}</div>
+          <div className="personnelListSummary"><span>{filteredProfiles.length} kullanıcı listeleniyor</span>{search||roleFilter||summaryFilter!=="all"?<button type="button" onClick={()=>{setSearch("");setRoleFilter("");setSummaryFilter("all");}}>Kullanıcı filtrelerini temizle</button>:null}</div>
           <div className="personnelList" style={personListStyle}>
-            {!filteredProfiles.length?<div className="personnelListEmpty"><strong>Kullanıcı bulunamadı</strong><span>Aramayı veya rol filtresini değiştirin.</span></div>:null}
+            {!filteredProfiles.length?<div className="personnelListEmpty">{deleted&&!search&&!roleFilter&&summaryFilter==="all"?<><strong>Silinenler boş</strong><span>Silinen hesaplar burada görünür.</span></>:<><strong>Kullanıcı bulunamadı</strong><span>Aramayı veya rol filtresini değiştirin.</span></>}</div>:null}
             {filteredProfiles.map((profile) => {
               const staff = localStaff.find(
                 (row) => row.auth_user_id === profile.id
@@ -547,7 +559,7 @@ export default function YetkiPaneliClient({viewerId,owner,
                   type="button"
                   onClick={() => {
                     setCreatedAccount(null);
-                    setSelectedId(profile.id);
+                    remember(deleted?"":profile.id);setSelectedId(profile.id);
                     setActiveTab("genel");
                     setShowCreate(false);
                     openDetails();
@@ -616,12 +628,12 @@ export default function YetkiPaneliClient({viewerId,owner,
               }}
             />
           ) : showCreate ? (
-            <CreateStaffPanel
+            <CreateStaffPanel owner={owner}
               branches={branches}
               permissionDefinitions={permissionDefinitions}
               pending={isPending}
               onCancel={() => {
-                setShowCreate(false);
+                backToList();setShowCreate(false);
                 setCreatedAccount(null);
               }}
               onSubmit={(input) =>
@@ -1160,8 +1172,8 @@ function PermissionsTab({owner,locked,
   const enabled=(p:PermissionDefinition)=>superUser||permissionMap.get(p.permission_key)===true;
   const standard=permissionDefinitions.filter(p=>p.permission_key!=="system.superuser");
   const count=standard.filter(enabled).length;
-  const needle=filter.trim().toLocaleLowerCase("tr-TR");
-  const shown=Object.entries(groups).map(([key,list])=>({key,items:list.filter(p=>p.permission_key!=="system.superuser" && (mode==="all"||enabled(p)===(mode==="on")) && [MODULE_LABELS[key],p.label,p.description,p.permission_key].join(" ").toLocaleLowerCase("tr-TR").includes(needle))})).filter(g=>g.items.length);
+  const needle=foldTR(filter.trim());
+  const shown=Object.entries(groups).map(([key,list])=>({key,items:list.filter(p=>p.permission_key!=="system.superuser" && (mode==="all"||enabled(p)===(mode==="on")) && foldTR([MODULE_LABELS[key],p.label,p.description,p.permission_key].join(" ")).includes(needle))})).filter(g=>g.items.length);
   return (
     <div className="spPermissions">
       <div className="spAccessTitle"><strong>Modül izinleri</strong><span>{count} / {standard.length} açık</span></div>
@@ -1170,7 +1182,7 @@ function PermissionsTab({owner,locked,
       <div className="spFind"><input type="search" aria-label="Yetki ara" placeholder="Modül veya yetki ara" value={filter} onChange={e=>setFilter(e.target.value)}/>
       <div role="group" aria-label="İzin durumu">{[["all","Tümü"],["on","Açık"],["off","Kapalı"]].map(([v,label])=><button type="button" key={v} aria-pressed={mode===v} onClick={()=>setMode(v)}>{label}</button>)}</div></div>
       <div className="spResults" role="status">{shown.length} modül · {shown.reduce((n,g)=>n+g.items.length,0)} izin</div>
-      {!shown.length&&<div className="spNote">Eşleşen izin yok. <button type="button" onClick={()=>{setFilter("");setMode("all")}}>Filtreleri temizle</button></div>}
+      {!shown.length&&<div className="spNote">Eşleşen izin yok. <button type="button" onClick={()=>{setFilter("");setMode("all")}}>Yetki filtrelerini temizle</button></div>}
       {shown.map(({key:moduleKey,items:permissions})=>(
         <details className="spModule" key={moduleKey+":"+mode+":"+Boolean(needle)} open={needle||mode!=="all"?true:undefined}>
           <summary><strong>{MODULE_LABELS[moduleKey]||moduleKey}</strong><span>{permissions.filter(enabled).length} / {permissions.length} açık</span></summary>
@@ -1614,13 +1626,13 @@ const whatsappNumber = whatsappPhone(account.phone || "");
   );
 }
 
-function CreateStaffPanel({
+function CreateStaffPanel({owner,
   branches,
   permissionDefinitions,
   pending,
   onCancel,
   onSubmit,
-}: {
+}: {owner:boolean;
   branches: Branch[];
   permissionDefinitions: PermissionDefinition[];
   pending: boolean;
@@ -1634,26 +1646,25 @@ function CreateStaffPanel({
   const [role, setRole] =
     useState<Exclude<UserRole, "owner">>("coach");
   const [branchIds, setBranchIds] = useState<string[]>([]);
-  const [allBranches, setAllBranches] = useState(false);
-  const [permissionKeys, setPermissionKeys] = useState<string[]>([]);
-
-  return (
-    <div data-create-panel style={{ padding: 24 }}>
-      <div data-personnel-section-header style={sectionHeaderStyle}>
-        <div>
-          <div style={eyebrowStyle}>YENİ PERSONEL</div>
-          <h2 style={{ margin: "5px 0 0" }}>Personel hesabı oluştur</h2>
-          <p style={sectionTextStyle}>
-            Telefon alanında +90 yazmanıza gerek yoktur.
-          </p>
-        </div>
-
-        <button type="button" onClick={onCancel} style={secondaryButton}>
-          Vazgeç
-        </button>
-      </div>
-
-      <div data-personnel-form-grid style={formGridStyle}>
+  const [allBranches,setAllBranches]=useState(false);
+  const available=permissionDefinitions.filter(d=>owner||!/^(accounts|permissions|system|staff)\./.test(d.permission_key));
+  const defaults=(r:string)=>(presets[r]||[]).filter(k=>available.some(d=>d.permission_key===k));
+  const [permissionKeys,setPermissionKeys]=useState<string[]>(()=>defaults("coach"));
+  const [step,move]=useState(0);
+  const [query,setQuery]=useState("");
+  const titles=["Kişisel bilgiler","Rol ve şube","Yetkiler","Giriş ve güvenlik","Özet ve onay"];
+  const matches=available.filter(d=>foldTR([MODULE_LABELS[d.module_key],d.label,d.permission_key].join(" ")).includes(foldTR(query.trim())));
+  const err=!fullName.trim()?"Ad soyad girin.":!phone.trim()&&!email.trim()?"Telefon veya e-posta girin.":email.trim()&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())?"E-posta adresini kontrol edin.":phone.trim()&&!/^\+?[\d ()-]+$/.test(phone.trim())||phone.trim()&&!/^\d{10,15}$/.test(phone.replace(/\D/g,""))?"Telefon numarasını kontrol edin.":"";
+  const titleRef=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{titleRef.current?.focus({preventScroll:true});titleRef.current?.closest(".personnelDetail")?.scrollIntoView({block:"start"})},[step]);
+  const blocked=step===0?err:step===3&&password.trim().length<8?"En az 8 karakter girin.":"";
+  return <div data-create-panel className="staffSteps">
+    <div className="staffLine"><strong>YENİ PERSONEL · {step+1} / 5</strong><button type="button" disabled={pending} style={secondaryButton} onClick={onCancel}>Vazgeç</button></div>
+    <div className="staffTrack" aria-hidden="true">{titles.map((t,i)=><span key={t} data-on={i<=step}/>)}</div>
+    <h2 ref={titleRef} tabIndex={-1}>{titles[step]}</h2>
+    <div className="staffBody" key={step}>
+    {step===0&&<><p>Ad soyad ile birlikte telefon veya e-posta girin.</p>
+          <div data-personnel-form-grid style={formGridStyle}>
         <Field label="Ad Soyad">
           <input
             value={fullName}
@@ -1666,7 +1677,7 @@ function CreateStaffPanel({
           <input
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            placeholder="05436048006"
+            type="tel" placeholder="05xx xxx xx xx"
             style={inputStyle}
           />
         </Field>
@@ -1679,38 +1690,27 @@ function CreateStaffPanel({
             style={inputStyle}
           />
         </Field>
-
-        <Field label="Geçici Şifre">
-          <PasswordField
-            value={password}
-            onChange={setPassword}
-            disabled={pending}
-            placeholder="En az 8 karakter"
-          />
-        </Field>
-
-        <Field label="Görev / Rol">
+    </div></>}
+    {step===1&&<>
+            <Field label="Görev / Rol">
           <select
             value={role}
             onChange={(e) =>
-              setRole(e.target.value as Exclude<UserRole, "owner">)
+              {const r=e.target.value as typeof role;setRole(r);setPermissionKeys(defaults(r));setQuery("")}
             }
             style={inputStyle}
           >
-            {STAFF_ROLES.map(([value, label]) => (
+            {STAFF_ROLES.filter(([r])=>owner||r!=="admin").map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
           </select>
         </Field>
-      </div>
+    <p>Rolü değiştirdiğinizde özel seçimler yerine yeni rolün önerilen izinleri seçilir.</p>
+            <h3 style={sectionTitleStyle}>Şubeler</h3>
 
-      <div style={createSectionStyle}>
-        {presets[role]&&<button type="button" style={secondaryButton} onClick={()=>setPermissionKeys([...presets[role]])}>Rolün standart izinlerini seç</button>}
-        <h3 style={sectionTitleStyle}>Şubeler</h3>
-
-        <button
+        <button aria-pressed={allBranches}
           type="button"
           onClick={() => {
             const next = !allBranches;
@@ -1731,7 +1731,7 @@ function CreateStaffPanel({
             const active = allBranches || branchIds.includes(branch.id);
 
             return (
-              <button
+              <button aria-pressed={active}
                 key={branch.id}
                 type="button"
                 disabled={allBranches}
@@ -1754,17 +1754,21 @@ function CreateStaffPanel({
             );
           })}
         </div>
-      </div>
-
-      <div style={createSectionStyle}>
-        <h3 style={sectionTitleStyle}>Başlangıç Yetkileri</h3>
-
-        <div style={permissionListStyle}>
-          {permissionDefinitions.map((permission) => {
+    </>}
+    {step===2&&<>
+    <div className="staffLine"><strong>{ROLE_LABELS[role]} · {permissionKeys.length} izin</strong><button type="button" style={secondaryButton} onClick={()=>{setPermissionKeys(defaults(role));setQuery("")}}>Rol izinlerine dön</button></div>
+    <input aria-label="Başlangıç yetkisi ara" type="search" value={query} onChange={e=>setQuery(e.target.value)} style={inputStyle} placeholder="Modül veya yetki ara"/>
+    {!matches.length&&<p>Eşleşen yetki yok.</p>}
+    {Array.from(new Set(matches.map(d=>d.module_key))).map(key=>{
+      const list=matches.filter(d=>d.module_key===key);
+      return <details className="spModule" key={key} open={!!query.trim()||undefined}>
+      <summary>{MODULE_LABELS[key]||key}<span>{list.filter(d=>permissionKeys.includes(d.permission_key)).length} / {list.length}</span></summary>
+              <div style={permissionListStyle}>
+          {list.map((permission) => {
             const active = permissionKeys.includes(permission.permission_key);
 
             return (
-              <button
+              <button aria-pressed={active}
                 key={permission.permission_key}
                 type="button"
                 onClick={() =>
@@ -1788,15 +1792,32 @@ function CreateStaffPanel({
             );
           })}
         </div>
-      </div>
-
-      <button
+      </details>})}</>}
+    {step===3&&<><p>Bu hesap için geçici bir giriş şifresi belirleyin.</p>        <Field label="Geçici Şifre">
+          <PasswordField
+            value={password}
+            onChange={setPassword}
+            disabled={pending}
+            placeholder="En az 8 karakter"
+          />
+        </Field></>}
+    {step===4&&<><h3>{fullName}</h3><p>{[phone,email].filter(Boolean).join(" · ")}</p>
+    <p><strong>{ROLE_LABELS[role]}</strong> · {allBranches?"Tüm şubeler":branches.filter(b=>branchIds.includes(b.id)).map(b=>b.name).join(", ")||"Şube seçilmedi"}</p>
+    <p>Geçici şifre hazır</p><strong>Seçilen izinler ({permissionKeys.length})</strong>
+    <ul>{available.filter(d=>permissionKeys.includes(d.permission_key)).map(d=><li key={d.permission_key}>{d.label}</li>)}</ul>
+    </>}
+    </div>
+    {blocked&&<small role="status">{blocked}</small>}
+    <div className="staffLine staffFoot">
+    <button type="button" disabled={pending||!step} style={secondaryButton} onClick={()=>move(step-1)}>Geri</button>
+    {step<4?<button key="next" type="button" style={primaryButton} disabled={!!blocked||pending} onClick={()=>move(step+1)}>Devam</button>:
+          <button key="save"
         type="button"
         disabled={
           pending ||
           !fullName.trim() ||
           (!phone.trim() && !email.trim()) ||
-          password.length < 8
+          password.trim().length < 8
         }
         onClick={() =>
           onSubmit({
@@ -1812,12 +1833,10 @@ function CreateStaffPanel({
         }
         style={primaryButton}
       >
-        {pending ? "Oluşturuluyor..." : "+ Personeli Oluştur"}
-      </button>
-    </div>
-  );
+        {pending ? "Oluşturuluyor..." : "Kaydet"}
+      </button>}
+    </div></div>;
 }
-
 function QuickToggle({
   title,
   description,
