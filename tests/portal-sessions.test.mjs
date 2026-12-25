@@ -1,0 +1,21 @@
+// node --experimental-strip-types tests/portal-sessions.test.mjs
+import {sessionCoaches,makeupState} from '../lib/guardian/portal-sessions.ts';
+import assert from 'node:assert/strict';
+const slots=[{id:'w',weekday:3,start_time:'21:00',end_time:'22:00'},{id:'f',weekday:5,start_time:'21:00',end_time:'22:00'}];
+const profiles=['A','B','C'].map(id=>({id,full_name:id}));
+const team=[{schedule_id:'w',coach_id:'A'},{schedule_id:'w',coach_id:'A'},{schedule_id:'f',coach_id:'B'},{schedule_id:'x',coach_id:'C'}];
+const resolve=(personal,staff=team)=>sessionCoaches(slots,personal,staff,'C',profiles).map(s=>s.names);
+assert.deepEqual(resolve([]),[['A'],['B']]);
+assert.deepEqual(resolve([{schedule_id:'w',coach_id:'B'}]),[['B'],['B']]);
+assert.deepEqual(resolve([{coach_id:'C'}]),[['C'],['C']]);
+assert.deepEqual(resolve([{coach_id:'inactive'}]),[['A'],['B']]);
+assert.deepEqual(resolve([],[]),[['C'],['C']]);
+assert.deepEqual(sessionCoaches(slots,[],[],null,[]).map(r=>r.names),[[],[]]);
+const state=(day,h,status='planned')=>makeupState(day,h,status,'2026-12-26','20:00');
+assert.equal(state('2026-12-23'),'pending');
+assert.equal(state('2026-12-26','20:00:00'),'pending');
+assert.equal(state('2026-12-26','20:01'),'planned');
+assert.equal(state('2026-12-26'),'planned');
+assert.equal(state('2026-12-27'),'planned');
+assert.equal(state('2026-12-23','21:00','completed'),'closed');
+console.log('12 tests passed');

@@ -5,7 +5,7 @@ import "./period-calendar.css";
 
 const label = (day:string,full=false)=>new Date(day+"T12:00:00Z").toLocaleDateString("tr-TR",{timeZone:"UTC",day:"numeric",month:full?"long":"short",weekday:full?"long":"short"});
 const time = (s?:string)=>s?.slice(0,5)||"";
-type Slot={day:string;hour:string;status:string;kind:string;venue?:string;venueUrl?:string;end?:string};
+type Slot={day:string;hour:string;status:string;kind:string;coachNames?:string;venue?:string;venueUrl?:string;end?:string};
 
 export function buildPeriod(data:GuardianContext,today:string){
   const e=data.enrollment;
@@ -37,7 +37,7 @@ export function buildPeriod(data:GuardianContext,today:string){
         }
         if(history.some(h=>h.lesson_date===day && (!h.schedule_id||h.schedule_id===s.id)))continue;
         if(makeup.some(m=>m.lesson_date===day && m.target_schedule_id===s.id))continue;
-        rows.push({day,hour:time(s.start_time),end:time(s.end_time),kind:day<today?"unknown":"regular",status:day<today?"Yoklama belirsiz":"Planlandı",venue:data.branch?.name});
+        rows.push({day,hour:time(s.start_time),end:time(s.end_time),kind:day<today?"unknown":"regular",status:day<today?"Yoklama belirsiz":"Planlandı",coachNames:s.coachNames,venue:data.branch?.name});
       }
     }
   }
@@ -72,7 +72,7 @@ export default function PeriodCalendar({data,name,locationHref,makeupHref,reques
       {requestHref&&<a className="newRequestLink" href={requestHref}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 1-2Z M9 10h7m-3.5-3.5v7"/></svg>Talep</a>}</div>
       {child?<span>Öğrenci · {student} / {data.coursePackage?.name||"Çocuk grubu"}</span>:data.coursePackage?.name?<span>{data.coursePackage.name}</span>:null}</div><div className="periodWelcome"><div className="poolGlass">
       <strong>{next?.kind==="makeup"?"SIRADAKİ DERS · TELAFİ":next?"Sıradaki ders":"Ders programı"}</strong>
-      {next && <><b>{label(next.day,true)}</b><span>{next.hour}{next.end && " – "+next.end}</span><a href={next.kind==="makeup"?makeupHref:locationHref}>{next.venue} ›</a></>}{!next&&<span>{paused?"Dönem donduruldu":failed?"Program yüklenemedi":"Planlanmış yeni ders yok."}</span>}</div>
+      {next && <><b>{label(next.day,true)}</b><span>{next.hour}{next.end && " – "+next.end}</span>{next.coachNames&&<span className="nextCoach">{next.coachNames}</span>}<a href={next.kind==="makeup"?makeupHref:locationHref}>{next.venue} ›</a></>}{!next&&<span>{!e&&!failed&&!data.issues.some(x=>x.startsWith("Kayıt"))?"Paket tanımlanmadı":paused?"Dönem donduruldu":failed?"Program yüklenemedi":"Planlanmış yeni ders yok."}</span>}</div>
     </div>
     {!compact && <section id="ders-takvimi">
       <h2>Dönem takvimi {total>0 && "· "+total+" ders"}</h2>

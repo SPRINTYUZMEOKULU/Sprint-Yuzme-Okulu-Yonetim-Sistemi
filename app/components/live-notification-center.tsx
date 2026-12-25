@@ -230,6 +230,51 @@ export default function LiveNotificationCenter() {
     };
   }, [check,portalRoute]);
 
+  const toastRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const box=toastRef.current;
+    if(!current||!box)return;
+    let frame=0;
+    const place=()=>{
+      frame=0;
+      if(box.contains(document.activeElement))return;
+      const bounds=box.getBoundingClientRect();
+      const controls=Array.from(document.querySelectorAll<HTMLElement>('button,a[href],input,textarea,select,summary,[role="button"],[contenteditable="true"]'))
+        .filter(el=>!box.contains(el)).map(el=>el.getBoundingClientRect())
+        .filter(r=>r.width&&r.height&&r.right>bounds.left&&r.left<bounds.right&&r.bottom>0&&r.top<innerHeight);
+      const inset=parseFloat(getComputedStyle(box).getPropertyValue("scrollMarginBottom"))||16;
+      const bottom=innerHeight-bounds.height-Math.max(16,inset);
+      let y=bottom;
+      for(const r of controls.sort((a,b)=>b.top-a.top)){
+        if(r.bottom<=y-6)continue;
+        if(r.top<y+bounds.height+6)y=r.top-bounds.height-8;
+        if(y<8)break;
+      }
+      const free=y<8||document.querySelector('dialog[open],[aria-modal="true"]')?undefined:y;
+      // A dense form or modal has no safe overlay area. Keep the notice in document flow.
+      box.dataset.inline=String(free===undefined);
+      box.style.setProperty("--notice-top",(free??0)+"px");
+    };
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(place)};
+    const observer=new ResizeObserver(schedule);
+    observer.observe(box);
+    // Do not observe body height: switching to inline flow changes it.
+    const changes=new MutationObserver(schedule);
+    changes.observe(document.body,{subtree:true,childList:true});
+    window.addEventListener("resize",schedule);
+    document.addEventListener("scroll",schedule,true);
+    document.addEventListener("focusin",schedule);
+    place();
+    return ()=>{
+      observer.disconnect();
+      changes.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize",schedule);
+      document.removeEventListener("scroll",schedule,true);
+      document.removeEventListener("focusin",schedule);
+    };
+  },[current,pathname]);
+
   const currentNotice=homeNotifications?.[0];
   const transient=currentNotice&&/^Devamsızlık kaydedildi/i.test(currentNotice.title)&&homePriority(currentNotice)!==0?currentNotice.id:null;
   const [hiddenNotice,hideNotice]=useState("");
@@ -292,6 +337,8 @@ export default function LiveNotificationCenter() {
 
   return (
     <div
+      ref={toastRef}
+      data-inline="true"
       className={`liveNotificationToast ${tone} ${pathname.includes("yoklama") || pathname.startsWith("/ogrenciler") ? "" : "compactNotice"}`}
       role="region"
       aria-live="polite"
@@ -316,7 +363,8 @@ export default function LiveNotificationCenter() {
           --tint: #eff6ff;
           position: fixed;
           right: 16px;
-          bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+          top: var(--notice-top, auto);
+          scroll-margin-bottom: calc(16px + env(safe-area-inset-bottom,0px));
           z-index: 99999;
           width: min(500px, calc(100vw - 24px));
           box-sizing: border-box;
@@ -330,6 +378,11 @@ export default function LiveNotificationCenter() {
           background: #fff;
           color: #18314e;
           box-shadow: 0 8px 24px rgba(15, 35, 65, .14);
+        }
+        .liveNotificationToast[data-inline="true"] {
+          position: static;
+          width: min(500px,calc(100% - 24px));
+          margin: 12px 12px calc(90px + env(safe-area-inset-bottom,0px)) auto;
         }
         .success { --accent: #087f5b; --tint: #ecfdf5; }
         .warning { --accent: #a56508; --tint: #fff7e8; }

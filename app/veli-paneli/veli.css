@@ -249,3 +249,24 @@
 .guardianShell .guardianAdminPage .sprintRequest .sendRequest[aria-busy=true]{background:#153e75;color:#fff;cursor:wait}
 .guardianShell .guardianAdminPage .sprintRequest .sendRequest[aria-busy=true]:before{content:"";width:15px;height:15px;border:2px solid #ffffff70;border-top-color:#fff;border-radius:50%}
 @media(prefers-reduced-motion:no-preference){.sprintRequest .sendRequest[aria-busy=true]:before{animation:requestSpin .85s linear infinite}@keyframes requestSpin{to{transform:rotate(360deg)}}}
+
+.guardianShell .pendingMakeup,.guardianShell .pendingLink{background:#fff8e8;border:1px solid #efd499;color:#794305;border-radius:16px;line-height:1.5}
+.guardianShell .pendingLink{display:block;padding:13px 16px;margin-bottom:12px;font-weight:700;font-size:14px;text-decoration:none}
+.guardianShell .pendingMakeup h2{color:#764000}
+.guardianShell .pendingMakeup a{display:inline-flex;align-items:center;min-height:44px;color:#064ba6}
+.guardianShell .slotCoach{border-top:1px solid #c8dfef;padding-top:7px;margin-top:7px;font-size:13px;color:#10457a}
+.guardianShell .sprintCourse .coachLine,.guardianShell .poolGlass .nextCoach{overflow-wrap:anywhere}
+.guardianShell .poolGlass .nextCoach{font-size:14px;line-height:1.35}
+.guardianShell .agendaEntry .vTag.cancel{background:#ede8ff;color:#573599}
+.guardianShell .agendaEntry .vTag.orange{background:#fff2d7;color:#884300}
+.guardianShell .agendaEntry .vTag.blue{background:#d8efff;color:#07478c}
+.guardianShell .agendaEntry .vTag.unknown{background:#edf1f6;color:#485975}
+@media(max-width:600px){
+ .guardianShell .guardianOverview .guardianPaymentOverview[data-payment],.guardianShell .sprintBalance[data-state]{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:16px}
+ .guardianShell .guardianOverview .guardianPaymentOverview[data-payment] .guardianPayActions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%}
+ .guardianShell .guardianOverview .guardianPayActions .guardianPayButton,.guardianShell .sprintBalance .vBtn{flex:1 1 165px;min-height:48px;justify-content:center;box-sizing:border-box;white-space:normal;text-align:center}
+ .guardianShell .vTiles{gap:8px}
+ .guardianShell .vTiles a{min-width:0;overflow-wrap:anywhere;min-height:52px;box-sizing:border-box;padding:10px 9px;gap:7px}
+ .guardianShell .courseAgenda .agendaEntry .vTag{max-width:112px;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:340px){.guardianShell .vTiles{grid-template-columns:1fr}}

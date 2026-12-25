@@ -1,5 +1,6 @@
 import {buildPeriod} from "./period-calendar";
-import {istanbulDate} from "@/lib/enrollment/dates";
+import { makeupState, istanbulTime } from "@/lib/guardian/portal-sessions";
+import { istanbulDate } from "@/lib/enrollment/dates";
 import {formatDate,weekdayLabel} from "@/lib/guardian/data";
 import GuardianNotifications from "./guardian-notifications";
 import PeriodCalendar from "./period-calendar";
@@ -47,14 +48,23 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
   const place=data.branch?.name||"Şube bilgisi bekleniyor";
   const address=safePortalUrl(data.branch?.location_url);
   const {rows,failed,paused,total}=view==="takvim"||view==="telafi"?buildPeriod(data,istanbulDate()):{rows:[],failed:false,paused:false,total:0};
-  const makeups=rows.filter(r=>r.kind==="makeup");
+  const today=istanbulDate(),hm=istanbulTime();
+  const pending=data.upcomingMakeups.filter(m=>makeupState(m.lesson_date,m.schedule?.end_time,"planned",today,hm)==="pending");
+  const makeups=rows.filter(r=>r.kind==="makeup" && makeupState(r.day,r.end,"planned",today,hm)==="planned");
+  const pendingCard=pending.length>0&&<section className="vCard pendingMakeup">
+    <h2>Yoklama onayı bekleniyor</h2>
+    {pending.map(m=><p key={m.id}><strong>{formatDate(m.lesson_date)} · {m.schedule?.start_time?.slice(0,5)||"Saat belirsiz"}</strong><br/>{m.venue}</p>)}
+    <p>Bu telafiler hâlâ açık. Yoklama sonucu için okulunuza danışabilirsiniz.</p>
+    <Link href={to("/veli-talepleri")}>Talepler ve yanıtlar ›</Link>
+  </section>;
+  const history=data.makeupHistory||[];
   const schedule=view&&<section className="vCard"><h2>Haftalık program</h2>{data.schedules.map(s=><div className="vLine" key={s.id}>{weekdayLabel(Number(s.weekday))}<b>{String(s.start_time||"").slice(0,5)} – {String(s.end_time||"").slice(0,5)}</b></div>)}{!data.schedules.length&&<p>Program henüz görünmüyor.</p>}{view!=="takvim"&&<Link className="vBtn" href={sub("takvim")}>Ders takvimini aç</Link>}</section>;
   const policy=<><section className="vCard"><h2>İki haftalık telafi dönemi</h2><p>Havuz kaynaklı iptallerde iki hafta içinde toplu telafi planlanır. Kesinleşen gün ve saat takvimde görünür.</p></section><section className="vCard"><h2>Bireysel devamsızlık</h2><p>Katılmadığınız ders hakkınızdan düşer. Bu ders için bireysel telafi yapılmaz.</p></section></>;
   const visits=makeups.map((m,i)=>{
     const mapUrl=safePortalUrl(m.venueUrl);
     const date=new Date(m.day+"T12:00:00Z").toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul",weekday:"long",day:"numeric",month:"long"});
     return <section key={i} className="vHero makeupVisit">
-      <small>TOPLU TELAFİ</small><h2>{date}</h2>
+      <small>PLANLANAN TELAFİ</small><h2>{date}</h2>
       {m.hour||"Saat bekleniyor"}{m.end&&" – "+m.end}<p>{m.venue}</p>
       {mapUrl?<a style={{color:"white",textDecoration:"underline"}} href={mapUrl} target="_blank" rel="noreferrer">Telafi havuzuna yol tarifi ↗</a>:
         <Link style={{color:"white",textDecoration:"underline"}} href={sub("destek")}>Konumu teyit et ›</Link>}
@@ -69,7 +79,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
     <GuardianHeader view={view} name={profile.full_name||"SPRİNT"} selectedId={selectedId} students={data.students} issues={data.issues} previewGuardian={previewGuardian}/>
     <div className="guardianContent"><h1>{titles[view]}</h1>
     {view==="menu"&&<>{grid(items.map((_,i)=>i))}<section className="vCard"><Link href={to("/portal-rehberi?from=portal")}>Kullanım rehberi ›</Link><br/><Link href={to("/yapay-zeka")}>SprintOS Rehberi ›</Link></section></>}
-    {view==="takvim"&&<>{visits}<section className="vCard courseAgenda"><div className="vLine"><h2>{failed ? "Ders sayısı yüklenemedi" : total ? `${total} ders` : data.enrollment ? "Planlanmış ders yok" : "Paket tanımlanmadı"}</h2><Link href={sub("telafi")}>Telafi koşulları ›</Link></div>
+    {view==="takvim"&&<>{visits}{pendingCard}<section className="vCard courseAgenda"><div className="vLine"><h2>{failed ? "Ders sayısı yüklenemedi" : total ? `${total} ders` : data.enrollment ? "Planlanmış ders yok" : "Paket tanımlanmadı"}</h2><Link href={sub("telafi")}>Telafi koşulları ›</Link></div>
       {(failed||paused)&&<p>{paused?"Dönem yeniden başlatılmayı bekliyor.":"Programın bir bölümü yüklenemedi."}</p>}
       {rows.filter(r=>r.kind!=="makeup").map((r,i)=>{
         const date=new Date(r.day+"T12:00:00Z");
@@ -82,7 +92,10 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
         </div>;
       })}
       {!rows.length&&<p>Henüz ders tarihi yok.</p>}</section>{schedule}</>}
-    {view==="telafi"&&<>{visits}<section className="vCard"><h2>{data.enrollment?.lesson_rights?.compensation != null ? `${data.enrollment.lesson_rights.compensation} telafi hakkı` : data.enrollment ? "Telafi bilgisi bekleniyor" : "Paket tanımlanmadı"}</h2>{!visits.length&&<p>{failed?"Program yüklenemedi.":"Planlanmış telafi görünmüyor."}</p>}<Link className="vBtn" href={sub("takvim")}>Takvimde gör</Link></section>{policy}</>}
+    {view==="telafi"&&<>{visits}{pendingCard}<section className="vCard"><h2>{data.enrollment?.lesson_rights?.compensation != null ? `${data.enrollment.lesson_rights.compensation} telafi hakkı` : data.enrollment ? "Telafi bilgisi bekleniyor" : "Paket tanımlanmadı"}</h2>{!visits.length&&!pending.length&&<p>{failed?"Program yüklenemedi.":"Yaklaşan telafi dersi yok."}</p>}<Link className="vBtn" href={sub("takvim")}>Takvimde gör</Link></section>{history.length>0&&<section className="vCard"><h2>Tamamlanan telafiler</h2>
+      {history.slice().reverse().map(h=><p key={h.id}>{formatDate(h.lesson_date)} · Tamamlandı</p>)}
+      <Link href={to("/veli-devam")}>Katılım durumunu gör ›</Link>
+    </section>}{policy}</>}
     {view==="kurs"&&<div className="sprintCourse">
       <style>{`
         .sprintCourse{display:grid;gap:11px;min-width:0;overflow-wrap:anywhere}
@@ -99,8 +112,8 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
         .sprintCourse .dates div+div{padding-left:12px;border-left:1px solid #e1ecf5}
         .sprintCourse details{margin-top:10px;font-size:14px;line-height:1.5;color:#3e5672}
         .sprintCourse summary{cursor:pointer;color:#075cb7;font-weight:600}
-        .guardianShell .sprintCourse .slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(76px,100%),1fr));gap:6px;margin:10px 0 13px}
-        .sprintCourse .slots div{display:grid;text-align:center;border-radius:13px;padding:9px 2px;background:#edf7ff;font-size:12px;font-weight:600;color:#195990}
+        .guardianShell .sprintCourse .slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:6px;margin:10px 0 13px}
+        .sprintCourse .slots div{display:grid;text-align:center;border-radius:13px;overflow-wrap:anywhere;padding:10px 7px;background:#edf7ff;font-size:12px;font-weight:600;color:#195990}
         .sprintCourse .slots b{font-size:19px;color:#0b274e;line-height:1.3;margin:6px 0 0}
         .guardianShell .guardianContent .sprintCourse .vBtn{margin:0;justify-content:center}
       `}</style>
@@ -110,13 +123,13 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
         <Link href={sub("havuz")}><UiIcon name="location" size={18}/>{place}<UiIcon name="chevronRight" size={17}/></Link>
       </section>
       <section className="vCard">
-        <div className="coachLine"><span><UiIcon name="group" size={23}/></span><div><small>Eğitmen</small><strong>{data.coach?.full_name||"Henüz atanmadı"}</strong></div></div>
+        <div className="coachLine"><span><UiIcon name="group" size={23}/></span><div><small>Ders eğitmenleri</small><strong>{data.coach?.full_name||(data.issues.some(x=>x.startsWith("Eğitmen"))?"Bilgi yüklenemedi":"Eğitmen bilgisi bekleniyor")}</strong></div></div>
         <div className="dates"><div><small>Başlangıç</small><strong>{formatDate(data.enrollment?.start_date)}</strong></div><div><small>Planlanan bitiş</small><strong>{formatDate(data.enrollment?.planned_end_date)}</strong></div></div>
         {data.group?.name&&<details><summary>Grup bilgileri</summary>{data.group.name}</details>}
       </section>
       <section className="vCard">
         <h2>Haftalık program</h2>
-        {data.schedules.length?<div className="slots">{data.schedules.map(s=><div key={s.id}>{weekdayLabel(Number(s.weekday))}<b>{s.start_time?.slice(0,5)||"—"}</b><small>{s.end_time?"Bitiş "+s.end_time.slice(0,5):"Bitiş belirsiz"}</small></div>)}</div>:<p>Program henüz görünmüyor.</p>}
+        {data.schedules.length?<div className="slots">{data.schedules.map(s=><div key={s.id}>{weekdayLabel(Number(s.weekday))}<b>{s.start_time?.slice(0,5)||"—"}</b><small>{s.end_time?"Bitiş "+s.end_time.slice(0,5):"Bitiş belirsiz"}</small>{s.coachNames&&<span className="slotCoach">{s.coachNames}</span>}</div>)}</div>:<p>Program henüz görünmüyor.</p>}
         <Link className="vBtn" href={sub("takvim")}>Ders takvimini aç <UiIcon name="arrowRight" size={18}/></Link>
       </section>
     </div>}
@@ -131,6 +144,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
 
       <GuardianOverviewCards data={data} accountId={profile.id} previewGuardian={previewGuardian} />
 
+      {pending.length>0&&<Link className="pendingLink" href={sub("telafi")}>{pending.length} telafi için yoklama onayı bekleniyor ›</Link>}
       <section className="sprintQuick"><div className="vLine"><h2>Hızlı erişim</h2><Link href={sub("menu")}>Tüm menü ›</Link></div>{grid([1,2,3,4,7,8])}</section>
       {(unreadMessages>0||openRequests>0||pendingDocuments>0||data.issues.length>0)&&<section className="guardianFollowUps" aria-label="Takip ve bekleyen işlemler">
         {(unreadMessages>0 || data.issues.length>0) && <Link className={unreadMessages>0?"guardianAttention":""} href={`/veli-mesajlar?child=${selectedId}${previewQuery}`}><span className="guardianFollowIcon"><GuardianIcon name="message"/></span><span><strong>{data.issues.some(issue=>issue.startsWith("Mesaj"))?"Bilgi alınamadı":`${unreadMessages} okunmamış mesaj`}</strong><small>Mesajlarınızı görüntüleyin</small></span><UiIcon name="chevronRight" size={18}/></Link>}

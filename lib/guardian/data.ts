@@ -1,4 +1,5 @@
 import { istanbulDate } from "@/lib/enrollment/dates";
+import { sessionCoaches } from "./portal-sessions";
 import { visibleSchedules } from "./presentation";
 import { formatDisplayDate } from "@/lib/dates/display";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
@@ -27,6 +28,7 @@ export type GuardianContext = {
   coach: any | null;
   schedules: any[];
   cancelledSlots?: {date:string; scheduleId:string; target?:string; targetId?:string}[];
+  makeupHistory?: {id:string;lesson_date:string}[];
   upcomingMakeups: {id: string; enrollment_id?:string|null; target_schedule_id?:string; target_group_id?:string; venue?:string; venueUrl?:string; lesson_date: string; schedule: {start_time: string; end_time: string; is_active: boolean; makeup_date?: string | null; organization_id: string} | null}[];
   attendance: any[];
   progress: any[];
@@ -206,13 +208,23 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
     : emptyOne());
   const currentAssignmentsPromise = Promise.all([groupPromise, assignmentsPromise]).then(([group, assignments]) =>
     (assignments.data || []).filter((row:any) => row.group_id === group.data?.id));
-  const coachesPromise = Promise.all([groupPromise, currentAssignmentsPromise]).then(async ([groupResult, currentAssignments]) => {
-    const group = groupResult.data;
-    const coachIds = [...new Set(currentAssignments.map((row:any) => row.coach_id).filter(Boolean))];
-    if (!coachIds.length && group?.primary_coach_id) coachIds.push(group.primary_coach_id);
-    return plan.coach && coachIds.length
-      ? admin.from("profiles").select("id,full_name").eq("organization_id",profile.organization_id).in("id",coachIds)
-      : empty();
+  const schedulesPromise = Promise.resolve(plan.schedule&&enrollment?.group_id?admin.from("lesson_schedules").select("id,weekday,start_time,end_time").eq("organization_id",profile.organization_id).eq("group_id",enrollment.group_id).eq("is_active",true):empty());
+  const coachesPromise = Promise.all([groupPromise,currentAssignmentsPromise,schedulesPromise]).then(async ([groupResult,personal,slots])=>{
+    const group=groupResult.data;
+    const none={data:[] as {id:string;names:string[]}[],error:null};
+    if(!plan.coach||!group)return none;
+    const visible=visibleSchedules(slots.data||[],enrollment,personal);
+    const ids=visible.map(s=>s.id);
+    const staff=ids.length && group.branch_id?await admin.from("lesson_staff_assignments")
+      .select("schedule_id,coach_id").eq("organization_id",profile.organization_id)
+      .eq("group_id",group.id).eq("branch_id",group.branch_id).eq("is_active",true).eq("assignment_role","coach")
+      .in("schedule_id",ids).order("sort_order"):await empty();
+    const selectedCoaches=personal.filter((a:any)=>!a.schedule_id||ids.includes(a.schedule_id));
+    const coachIds=[...new Set([...selectedCoaches,...(staff.data||[])].map(a=>a.coach_id).concat(group.primary_coach_id).filter(Boolean))];
+    if(!coachIds.length)return {...none,error:staff.error};
+    const profiles=await admin.from("profiles").select("id,full_name").eq("organization_id",profile.organization_id)
+      .eq("is_active",true).in("id",coachIds);
+    return {data:sessionCoaches(visible.length?visible:[{id:""}],selectedCoaches,staff.data||[],group.primary_coach_id,profiles.data||[]),error:profiles.error||staff.error};
   });
   const announcementsPromise = Promise.all([groupPromise, branchIdPromise]).then(async ([groupResult, branchId]) => {
     if (!plan.announcements) return empty();
@@ -238,11 +250,13 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
     currentRights(),
     plan.finance?allRows("student_financial_obligations","id,enrollment_id,title,amount,paid_amount,due_date,status,obligation_type",q=>q.order("due_date").order("id")):empty(),
     plan.finance?allRows("student_activity_logs","new_value",q=>q.eq("activity_type","financial_obligation_payment").order("id")):empty(),
-    plan.schedule&&enrollment?.group_id?admin.from("lesson_schedules").select("id,weekday,start_time,end_time").eq("organization_id",profile.organization_id).eq("group_id",enrollment.group_id).eq("is_active",true):empty(),
+    schedulesPromise,
     installmentsPromise,branchPromise,coachesPromise,announcementsPromise,
     plan.attendanceHistory || plan.full || plan.overview
-      ? allRows("student_compensation_lessons","id,enrollment_id,target_group_id,target_schedule_id,lesson_date,schedule:lesson_schedules!student_compensation_lessons_target_schedule_id_fkey(start_time,end_time,is_active,makeup_date,organization_id)",
-          q=>q.eq("status","planned").gte("lesson_date",istanbulDate()).order("lesson_date").order("id"))
+      ? allRows("student_compensation_lessons","id,status,enrollment_id,target_group_id,target_schedule_id,lesson_date,schedule:lesson_schedules!student_compensation_lessons_target_schedule_id_fkey(start_time,end_time,is_active,makeup_date,organization_id)",
+          q=>(enrollment?.id && (plan.overview||plan.attendanceHistory)
+            ? q.in("status",["planned","completed"]).or(`enrollment_id.eq.${enrollment.id},and(enrollment_id.is.null,status.eq.planned,lesson_date.gte.${istanbulDate()})`)
+            : q.eq("status","planned").gte("lesson_date",istanbulDate())).order("lesson_date").order("id"))
       : empty(),
     plan.overview && enrollment?.start_date && enrollment.group_id
       ? allRows("student_activity_logs","id,old_value,new_value",q=>q
@@ -253,9 +267,9 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
   ]);
   const venues = new Map<string,string>();
   const venueUrls = new Map<string,string>();
-  if(plan.overview && makeupsRes.data?.length){
+  if(plan.overview && makeupsRes.data?.some(row=>row.status==="planned")){
     const groups = await admin.from("training_groups").select("id,branch_id")
-      .eq("organization_id",profile.organization_id).in("id",Array.from(new Set(makeupsRes.data.map((r:any)=>r.target_group_id).filter(Boolean))));
+      .eq("organization_id",profile.organization_id).in("id",Array.from(new Set(makeupsRes.data.filter((r:any)=>r.status==="planned").map((r:any)=>r.target_group_id).filter(Boolean))));
     const ids = (groups.data||[]).map(g=>g.branch_id).filter(Boolean);
     if(ids.length){
       const venuesResult = await admin.from("branches").select("id,name,location_url").eq("organization_id",profile.organization_id).in("id",ids);
@@ -279,10 +293,11 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
   const history=plan.attendanceHistory?attendanceRes.data:paymentHistoryRes.data;
   return {
     guardianDisplayName:guardian.full_name?.trim(),students:studentList,issues,selected,enrollment,group,branch:branchRes.data||null,coursePackage:packageRes.data||null,
-    coach:coachesRes.data?.length?{full_name:coachesRes.data.map((row:any)=>row.full_name).join(", ")}:null,
-    schedules:visibleSchedules(group ? schedulesRes.data||[] : [],enrollment,currentAssignments),
+    coach:coachesRes.data.some(row=>row.names.length)?{full_name:[...new Set(coachesRes.data.flatMap(row=>row.names))].join(", ")}:null,
+    schedules:visibleSchedules(group ? schedulesRes.data||[] : [],enrollment,currentAssignments).map(slot=>({...slot,coachNames:coachesRes.data.find(row=>row.id===slot.id)?.names.join(", ")})),
     cancelledSlots:(cancelledRes.data||[]).map(row=>({date:row.old_value?.cancelled_lesson_date,scheduleId:row.old_value?.schedule_id,target:row.new_value?.compensation_date,targetId:row.new_value?.target_schedule_id})),
-    upcomingMakeups:(makeupsRes.data||[]).map(row=>({...row,venue:venues.get(row.target_group_id),venueUrl:venueUrls.get(row.target_group_id),schedule:(row.schedule?.is_active || row.schedule?.makeup_date===row.lesson_date) && row.schedule.organization_id===profile.organization_id ? row.schedule : null})),
+    makeupHistory:(makeupsRes.data||[]).filter(row=>row.status==="completed").map(({id,lesson_date})=>({id,lesson_date})),
+    upcomingMakeups:(makeupsRes.data||[]).filter(row=>row.status==="planned").map(row=>({...row,venue:venues.get(row.target_group_id),venueUrl:venueUrls.get(row.target_group_id),schedule:(row.schedule?.is_active || row.schedule?.makeup_date===row.lesson_date) && row.schedule.organization_id===profile.organization_id ? row.schedule : null})),
     attendance:plan.attendanceHistory?(attendanceRes.data||[]).slice(0,HISTORY_PAGE_SIZE):attendanceRes.data||[],
     progress:progress.filter((note:any)=>note.note_type==='coach'),
     announcements:(announcementsRes.data||[]).filter((a:any)=>a.group_id?a.group_id===group?.id:a.branch_id?a.branch_id===branchId:true),
