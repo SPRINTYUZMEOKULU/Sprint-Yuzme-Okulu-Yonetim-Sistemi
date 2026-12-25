@@ -68,7 +68,7 @@ export function GuardianHeader({ view, name, students, selectedId, issues = [], 
         {!previewGuardian&&view!=="bildirim"?<GuardianNotifications/>:null}
         <span className="guardianWelcome">Hoş geldiniz, <b>{name}</b></span>
         <span className="guardianLive"><i/> Veli / Kursiyer</span>
-        <Link prefetch={false} className="guardianLogout" href={previewGuardian?`/veliler/${previewGuardian}`:"/auth/signout"} aria-label={previewGuardian?"Yönetici dosyasına dön":"Çıkış yap"}><GuardianIcon name="logout" size={17}/><span>{previewGuardian?"Yöneticiye Dön":"Çıkış"}</span></Link>
+        <a className="guardianLogout" href={previewGuardian?`/veliler/${previewGuardian}`:"/auth/signout"} aria-label={previewGuardian?"Yönetici dosyasına dön":"Çıkış yap"}><GuardianIcon name="logout" size={17}/><span>{previewGuardian?"Yöneticiye Dön":"Çıkış"}</span></a>
       </div>
     </header>
     <nav className="sprintDock" aria-label="Hızlı menü">

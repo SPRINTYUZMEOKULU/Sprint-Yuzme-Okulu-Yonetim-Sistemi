@@ -69,7 +69,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
     <GuardianHeader view={view} name={profile.full_name||"SPRİNT"} selectedId={selectedId} students={data.students} issues={data.issues} previewGuardian={previewGuardian}/>
     <div className="guardianContent"><h1>{titles[view]}</h1>
     {view==="menu"&&<>{grid(items.map((_,i)=>i))}<section className="vCard"><Link href={to("/portal-rehberi?from=portal")}>Kullanım rehberi ›</Link><br/><Link href={to("/yapay-zeka")}>SprintOS Rehberi ›</Link></section></>}
-    {view==="takvim"&&<>{visits}<section className="vCard courseAgenda"><div className="vLine"><h2>{total||"—"} ders</h2><Link href={sub("telafi")}>Telafi koşulları ›</Link></div>
+    {view==="takvim"&&<>{visits}<section className="vCard courseAgenda"><div className="vLine"><h2>{failed ? "Ders sayısı yüklenemedi" : total ? `${total} ders` : data.enrollment ? "Planlanmış ders yok" : "Paket tanımlanmadı"}</h2><Link href={sub("telafi")}>Telafi koşulları ›</Link></div>
       {(failed||paused)&&<p>{paused?"Dönem yeniden başlatılmayı bekliyor.":"Programın bir bölümü yüklenemedi."}</p>}
       {rows.filter(r=>r.kind!=="makeup").map((r,i)=>{
         const date=new Date(r.day+"T12:00:00Z");
@@ -82,7 +82,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
         </div>;
       })}
       {!rows.length&&<p>Henüz ders tarihi yok.</p>}</section>{schedule}</>}
-    {view==="telafi"&&<>{visits}<section className="vCard"><h2>{data.enrollment?.lesson_rights?.compensation??"—"} telafi hakkı</h2>{!visits.length&&<p>{failed?"Program yüklenemedi.":"Planlanmış telafi görünmüyor."}</p>}<Link className="vBtn" href={sub("takvim")}>Takvimde gör</Link></section>{policy}</>}
+    {view==="telafi"&&<>{visits}<section className="vCard"><h2>{data.enrollment?.lesson_rights?.compensation != null ? `${data.enrollment.lesson_rights.compensation} telafi hakkı` : data.enrollment ? "Telafi bilgisi bekleniyor" : "Paket tanımlanmadı"}</h2>{!visits.length&&<p>{failed?"Program yüklenemedi.":"Planlanmış telafi görünmüyor."}</p>}<Link className="vBtn" href={sub("takvim")}>Takvimde gör</Link></section>{policy}</>}
     {view==="kurs"&&<div className="sprintCourse">
       <style>{`
         .sprintCourse{display:grid;gap:11px;min-width:0;overflow-wrap:anywhere}
