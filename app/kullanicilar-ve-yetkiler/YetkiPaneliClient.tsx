@@ -829,7 +829,19 @@ export default function YetkiPaneliClient({viewerId,owner,
                     permissionDefinitions={permissionDefinitions}
                     permissionMap={permissionMap}
                     pending={isPending}
-                    onPermission={(k,v)=>ask((permissionDefinitions.find(d=>d.permission_key===k)?.label||k)+(v?" açılsın mı?":" kapatılsın mı?"),()=>setStaffPermissionAction(selectedProfile.id,k,v))}
+                    onPermission={(k,v)=>{
+                      const label=permissionDefinitions.find(d=>d.permission_key===k)?.label||k;
+                      if(v&&["attendance.take","attendance.edit"].includes(k)&&!permissionMap.get("attendance.view")){
+                        ask(label+" ile birlikte Yoklamayı Gör de açılsın mı?",async()=>{
+                          const view=await setStaffPermissionAction(selectedProfile.id,"attendance.view",true);
+                          if(!view.ok)return view;
+                          if(view.queued)return {...view,message:"Görüntüleme izni onaya gönderildi. Onaydan sonra işlem iznini açın."};
+                          const next=await setStaffPermissionAction(selectedProfile.id,k,true);
+                          if(!next.ok)router.refresh();
+                          return next.ok?next:{...next,message:"Görüntüleme açıldı. "+label+" açılamadı. "+next.message};
+                        });
+                      }else ask(label+(v?" açılsın mı?":" kapatılsın mı?"),()=>setStaffPermissionAction(selectedProfile.id,k,v));
+                    }}
                     onSuperUser={v=>ask(v?"Tam erişim verilsin mi?":"Tam erişim kaldırılsın mı?",()=>setSuperUserAction(selectedProfile.id,v))}
                     onAll={v=>ask("Tüm standart izinler "+(v?"açılsın mı?":"kapatılsın mı?"),()=>setAllStaffPermissionsAction(selectedProfile.id,v))}
                     onAccounting={v=>ask("Tüm finans izinleri "+(v?"açılsın mı?":"kapatılsın mı?"),()=>setAccountingPermissionsAction(selectedProfile.id,v))}
@@ -1196,6 +1208,8 @@ function PermissionsTab({owner,locked,
     Boolean(staff?.is_super_user) ||
     permissionMap.get("system.superuser") === true;
 
+  const attendanceConflict=!superUser&&!permissionMap.get("attendance.view")&&!!(permissionMap.get("attendance.take")||permissionMap.get("attendance.edit"));
+  const financeCount=permissionDefinitions.filter(d=>d.permission_key.startsWith("finance.")&&permissionMap.get(d.permission_key)).length;
   const enabled=(p:PermissionDefinition)=>superUser||permissionMap.get(p.permission_key)===true;
   const standard=permissionDefinitions.filter(p=>p.permission_key!=="system.superuser");
   const count=standard.filter(enabled).length;
@@ -1203,6 +1217,8 @@ function PermissionsTab({owner,locked,
   const shown=Object.entries(groups).map(([key,list])=>({key,items:list.filter(p=>p.permission_key!=="system.superuser" && (mode==="all"||enabled(p)===(mode==="on")) && foldTR([MODULE_LABELS[key],p.label,p.description,p.permission_key].join(" ")).includes(needle))})).filter(g=>g.items.length);
   return (
     <div className="spPermissions">
+      {attendanceConflict&&<div role="alert" className="spNote">Yoklama işlemi açık ancak görüntüleme kapalı. Yoklama izinlerini kontrol edin.</div>}
+      {profile.role==="coach"&&(financeCount>0||superUser)&&<div className="spNote" role="status">Eğitmen hesabında {superUser?"tam erişim":financeCount+" finans izni"} var. Görev kapsamını kontrol edin.</div>}
       <div className="spAccessTitle"><strong>Modül izinleri</strong><span>{count} / {standard.length} açık</span></div>
       <progress aria-label="Açık standart izinler" value={count} max={standard.length||1}/>
       {locked?<p className="spNote">Bu hesabın izinlerini yalnızca görüntüleyebilirsiniz.</p>:superUser?<p className="spNote">Süper kullanıcı tüm modüllere erişir. Tek tek düzenlemek için önce tam erişimi kapatın.</p>:null}
@@ -1784,6 +1800,7 @@ function CreateStaffPanel({owner,
     </>}
     {step===2&&<>
     <div className="staffLine"><strong>{ROLE_LABELS[role]} · {permissionKeys.length} izin</strong><button type="button" style={secondaryButton} onClick={()=>{setPermissionKeys(defaults(role));setQuery("")}}>Rol izinlerine dön</button></div>
+    <p>Yoklama alma ve düzenleme izinleri görüntülemeyi de açar. Görüntülemeyi kaldırırsanız bu iki izin de kaldırılır.</p>
     <input aria-label="Başlangıç yetkisi ara" type="search" value={query} onChange={e=>setQuery(e.target.value)} style={inputStyle} placeholder="Modül veya yetki ara"/>
     {!matches.length&&<p>Eşleşen yetki yok.</p>}
     {Array.from(new Set(matches.map(d=>d.module_key))).map(key=>{
@@ -1801,8 +1818,8 @@ function CreateStaffPanel({owner,
                 onClick={() =>
                   setPermissionKeys((prev) =>
                     active
-                      ? prev.filter((key) => key !== permission.permission_key)
-                      : [...prev, permission.permission_key]
+                      ? prev.filter(key=>key!==permission.permission_key && !(permission.permission_key==="attendance.view"&&["attendance.take","attendance.edit"].includes(key)))
+                      : [...new Set([...prev,permission.permission_key,...(["attendance.take","attendance.edit"].includes(permission.permission_key)?["attendance.view"]:[])])]
                   )
                 }
                 style={permissionRowStyle}
