@@ -380,7 +380,7 @@ export default function YetkiPaneliClient({viewerId,owner,
   ) {
     if (isPending) return;
 
-    onOptimistic?.();
+    // Keep the last confirmed profile and branches until the server accepts the request.
 
     startTransition(async () => {
       let result:ActionResult;
@@ -390,14 +390,14 @@ export default function YetkiPaneliClient({viewerId,owner,
         return;
       }
 
-      if (!result.ok) {
+      if (!result.ok || result.queued) {
         onRollback?.();
       }
 
       showResult(result);
 
       if (result.ok) {
-        onSuccess?.(result);
+        if(!result.queued){onOptimistic?.();onSuccess?.(result);}
         router.refresh();
       }
     });
@@ -711,7 +711,7 @@ export default function YetkiPaneliClient({viewerId,owner,
 
               <div className="personnelTabContent" style={tabContentStyle}>
               {selectedStaff&&viewerId!==selectedProfile.id&&selectedProfile.role!=="owner"&&<>
-              {activeTab==="guvenlik"&&owner&&<button type="button" style={secondaryButton} disabled={isPending} onClick={()=>ask("Tüm cihazlardaki oturumlar sonlandırılsın mı? Mevcut erişim belirteçleri süreleri bitene kadar geçerli olabilir.",()=>revokeSessionsAction(selectedProfile.id))}>Tüm oturumları sonlandır</button>}
+
               {activeTab==="subeler"&&selectedProfile.role==="coach"&&<button type="button" style={secondaryButton} disabled={isPending} onClick={()=>ask("Aktif derslerdeki eksik şubeler mevcut erişimlere eklensin mi?",()=>syncBranchesAction(selectedProfile.id))}>Derslerden şubeleri eşitle</button>}
               {activeTab==="yetkiler"&&owner&&presets[selectedProfile.role]&&!selectedStaff.is_super_user&&<button type="button" disabled={isPending} style={secondaryButton} onClick={()=>ask("Standart izinlerin tümü şu listeyle değiştirilsin mi? "+permissionDefinitions.filter(d=>presets[selectedProfile.role].includes(d.permission_key)).map(d=>d.label).join(", "),()=>applyTemplateAction(selectedProfile.id))}>{ROLE_LABELS[selectedProfile.role]} şablonunu uygula</button>}
               </>}
@@ -724,8 +724,8 @@ export default function YetkiPaneliClient({viewerId,owner,
                         ? branches.length
                         : selectedBranchIds.length
                     }
-                    permissionCount={[...permissionMap.values()].filter(Boolean).length}
-                    pending={isPending}
+                    permissionCount={selectedProfile.role==="owner"||selectedStaff?.is_super_user?permissionDefinitions.length:[...permissionMap.values()].filter(Boolean).length}
+                    pending={isPending||viewerId===selectedProfile.id||(!owner&&(selectedProfile.role==="admin"||!!selectedStaff?.is_super_user))}
                     onSave={(input) =>
                       runAction(
                         () => updateStaffProfileAction(input),
@@ -784,7 +784,7 @@ export default function YetkiPaneliClient({viewerId,owner,
                 ) : null}
 
                 {activeTab === "yetkiler" ? (
-                  <PermissionsTab
+                  <PermissionsTab key={selectedProfile.id} owner={owner} locked={viewerId===selectedProfile.id||!selectedStaff||(!owner&&(selectedProfile.role==="admin"||!!selectedStaff.is_super_user))}
                     profile={selectedProfile}
                     staff={selectedStaff}
                     permissionDefinitions={permissionDefinitions}
@@ -827,11 +827,12 @@ export default function YetkiPaneliClient({viewerId,owner,
                   />
                 ) : null}
 
+                {activeTab==="guvenlik"&&owner&&selectedStaff&&viewerId!==selectedProfile.id&&selectedProfile.role!=="owner"&&<div className="spSessions"><div><strong>Oturum yönetimi</strong><p>Bu kişinin bağlı cihazlarında yeniden giriş yapması gerekir.</p></div>{activeTab==="guvenlik"&&owner&&<button type="button" style={secondaryButton} disabled={isPending} onClick={()=>ask("Tüm cihazlardaki oturumlar sonlandırılsın mı? Mevcut erişim belirteçleri süreleri bitene kadar geçerli olabilir.",()=>revokeSessionsAction(selectedProfile.id))}>Tüm oturumları sonlandır</button>}</div>}
                 {activeTab==="guvenlik"&&owner&&selectedStaff&&selectedProfile.id!==viewerId&&selectedProfile.role!=="owner"&&<div style={{padding:16,background:"#fff3f3",borderRadius:16}}>
-                  <strong>Hesabı sil</strong><p>{selectedProfile.is_active?"Önce hesabı pasife alın. ":""}Geçmiş kayıtlar korunur. Silinenler’den geri alabilirsiniz.</p>
+                  <strong>Hesabı arşivle</strong><p>{selectedProfile.is_active?"Önce hesabı pasife alın. ":""}Geçmiş kayıtlar korunur. Silinenler’den geri alabilirsiniz.</p>
                   <button type="button" style={{...primaryButton,background:"#b42330",opacity:selectedProfile.is_active ? 0.55 : 1}} disabled={isPending||selectedProfile.is_active} onClick={()=>{
                     if(window.confirm(selectedProfile.full_name+" Silinenler’e taşınsın mı?"))runAction(()=>archiveAccountAction(selectedProfile.id,false),undefined,undefined,()=>{updateSelectedStaff({account_archived_at:new Date().toISOString(),login_enabled:false});setSelectedId("");backToList()},true)
-                  }}>Hesabı sil</button></div>}
+                  }}>Silinenler’e taşı</button></div>}
                 {activeTab === "gecmis" ? (
                   <HistoryTab logs={selectedLogs} />
                 ) : null}
@@ -1115,7 +1116,7 @@ function BranchesTab({
   );
 }
 
-function PermissionsTab({
+function PermissionsTab({owner,locked,
   profile,
   staff,
   permissionDefinitions,
@@ -1131,11 +1132,14 @@ function PermissionsTab({
   permissionDefinitions: PermissionDefinition[];
   permissionMap: Map<string, boolean>;
   pending: boolean;
+  owner:boolean;locked:boolean;
   onPermission: (permissionKey: string, allowed: boolean) => void;
   onSuperUser: (enabled: boolean) => void;
   onAll: (allowed: boolean) => void;
   onAccounting: (allowed: boolean) => void;
 }) {
+  const [filter,setFilter]=useState("");
+  const [mode,setMode]=useState("all");
   if (profile.role === "owner") {
     return <div style={warningStyle}>Sistem Sahibi tüm yetkilere sahiptir.</div>;
   }
@@ -1153,52 +1157,33 @@ function PermissionsTab({
     Boolean(staff?.is_super_user) ||
     permissionMap.get("system.superuser") === true;
 
+  const enabled=(p:PermissionDefinition)=>superUser||permissionMap.get(p.permission_key)===true;
+  const standard=permissionDefinitions.filter(p=>p.permission_key!=="system.superuser");
+  const count=standard.filter(enabled).length;
+  const needle=filter.trim().toLocaleLowerCase("tr-TR");
+  const shown=Object.entries(groups).map(([key,list])=>({key,items:list.filter(p=>p.permission_key!=="system.superuser" && (mode==="all"||enabled(p)===(mode==="on")) && [MODULE_LABELS[key],p.label,p.description,p.permission_key].join(" ").toLocaleLowerCase("tr-TR").includes(needle))})).filter(g=>g.items.length);
   return (
-    <>
-      <details style={{...noticeStyle,marginBottom:12}}><summary>Tanımlı modül izinlerini önizle</summary>
-      <p>Giriş durumu, rol ve şube kısıtları ayrıca uygulanır.</p>
-      {Object.entries(groups).map(([k,list])=>{const active=list.filter(p=>superUser||permissionMap.get(p.permission_key));return active.length?<p key={k}><strong>{MODULE_LABELS[k]||k}</strong> · {active.map(p=>p.label).join(", ")}</p>:null})}</details>
-      <div data-personnel-grid style={quickGridStyle}>
-        <QuickToggle
-          title="Süper Kullanıcı"
-          description="Tüm SprintOS modüllerine tam erişim sağlar."
-          active={superUser}
-          pending={pending}
-          onClick={() => onSuperUser(!superUser)}
-        />
-
-        <QuickDual
-          title="Tüm Standart Yetkiler"
-          description="Normal yetkilerin tamamını tek seferde yönet."
-          pending={pending}
-          onOpen={() => onAll(true)}
-          onClose={() => onAll(false)}
-        />
-
-        <QuickDual
-          title="Muhasebe"
-          description="Ödeme, kasa ve finansal yetkileri toplu yönet."
-          pending={pending}
-          onOpen={() => onAccounting(true)}
-          onClose={() => onAccounting(false)}
-        />
-      </div>
-
-      {Object.entries(groups).map(([moduleKey, permissions]) => (
-        <section key={moduleKey} style={permissionSectionStyle}>
-          <div style={moduleTitleStyle}>
-            {MODULE_LABELS[moduleKey] || moduleKey}
-          </div>
-
+    <div className="spPermissions">
+      <div className="spAccessTitle"><strong>Modül izinleri</strong><span>{count} / {standard.length} açık</span></div>
+      <progress aria-label="Açık standart izinler" value={count} max={standard.length||1}/>
+      {locked?<p className="spNote">Bu hesabın izinlerini yalnızca görüntüleyebilirsiniz.</p>:superUser?<p className="spNote">Süper kullanıcı tüm modüllere erişir. Tek tek düzenlemek için önce tam erişimi kapatın.</p>:null}
+      <div className="spFind"><input type="search" aria-label="Yetki ara" placeholder="Modül veya yetki ara" value={filter} onChange={e=>setFilter(e.target.value)}/>
+      <div role="group" aria-label="İzin durumu">{[["all","Tümü"],["on","Açık"],["off","Kapalı"]].map(([v,label])=><button type="button" key={v} aria-pressed={mode===v} onClick={()=>setMode(v)}>{label}</button>)}</div></div>
+      <div className="spResults" role="status">{shown.length} modül · {shown.reduce((n,g)=>n+g.items.length,0)} izin</div>
+      {!shown.length&&<div className="spNote">Eşleşen izin yok. <button type="button" onClick={()=>{setFilter("");setMode("all")}}>Filtreleri temizle</button></div>}
+      {shown.map(({key:moduleKey,items:permissions})=>(
+        <details className="spModule" key={moduleKey+":"+mode+":"+Boolean(needle)} open={needle||mode!=="all"?true:undefined}>
+          <summary><strong>{MODULE_LABELS[moduleKey]||moduleKey}</strong><span>{permissions.filter(enabled).length} / {permissions.length} açık</span></summary>
           <div style={permissionListStyle}>
             {permissions.map((permission) => {
-              const active = permissionMap.get(permission.permission_key) === true;
+              const active = superUser || permissionMap.get(permission.permission_key) === true;
 
               return (
                 <button
                   key={permission.permission_key}
                   type="button"
-                  disabled={pending}
+                  aria-pressed={active}
+                  disabled={pending||locked||superUser||(!owner&&/^(accounts|permissions|staff|system)\./.test(permission.permission_key))}
                   onClick={() =>
                     onPermission(permission.permission_key, !active)
                   }
@@ -1233,9 +1218,40 @@ function PermissionsTab({
               );
             })}
           </div>
-        </section>
+        </details>
       ))}
-    </>
+      <details className="spModule spBatch"><summary>Toplu işlemler ve tam erişim</summary>
+      <div data-personnel-grid style={quickGridStyle}>
+        <QuickToggle
+          title="Süper Kullanıcı"
+          description="Tüm SprintOS modüllerine tam erişim sağlar."
+          active={superUser}
+          pending={pending||locked||!owner}
+          onClick={() => onSuperUser(!superUser)}
+        />
+
+        <QuickDual
+          title="Tüm Standart Yetkiler"
+          description="Normal yetkilerin tamamını tek seferde yönet."
+          pending={pending||locked||!owner}
+          onOpen={() => onAll(true)}
+          onClose={() => onAll(false)}
+        />
+
+        <QuickDual
+          title="Muhasebe"
+          description="Ödeme, kasa ve finansal yetkileri toplu yönet."
+          pending={pending||locked||superUser}
+          onOpen={() => onAccounting(true)}
+          onClose={() => onAccounting(false)}
+        />
+      </div>
+
+      </details>
+      <details style={{...noticeStyle,marginBottom:12}}><summary>Tanımlı modül izinlerini önizle</summary>
+      <p>Giriş durumu, rol ve şube kısıtları ayrıca uygulanır.</p>
+      {Object.entries(groups).map(([k,list])=>{const active=list.filter(p=>superUser||permissionMap.get(p.permission_key));return active.length?<p key={k}><strong>{MODULE_LABELS[k]||k}</strong> · {active.map(p=>p.label).join(", ")}</p>:null})}</details>
+    </div>
   );
 }
 
@@ -1305,7 +1321,7 @@ function SecurityTab({
         </div>
       </div>
 
-      <div data-personnel-grid style={infoGridStyle}>
+      <div data-personnel-grid className="spFacts" style={infoGridStyle}>
         <Info label="Telefon" value={formatPhone(profile.phone)} />
         <Info label="E-posta" value={profile.email || "—"} />
         <Info label="Son Giriş" value={formatDate(profile.last_sign_in_at)} />
@@ -1315,7 +1331,7 @@ function SecurityTab({
         />
       </div>
 
-      {!isOwner ? (
+      {!isOwner && !locked ? (
         <div data-password-panel style={passwordPanelStyle}>
           <div>
             <h3 style={sectionTitleStyle}>Yeni / Geçici Şifre</h3>
