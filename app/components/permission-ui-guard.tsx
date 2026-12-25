@@ -81,16 +81,17 @@ const RULES: Rule[] = [
 
 const ROUTE_RULES: Array<[string, string]> = [
   ["/ogrenciler", "students.view"],
-  ["/on-kayit", "preregistration.view"],
+  ["/onay-merkezi", "approvals.view"],
+  ["/on-kayitlar", "preregistration.view"],
   ["/gruplar", "groups.view"],
-  ["/ders-program", "schedule.view"],
+  ["/ders-programi", "schedule.view"],
   ["/operasyon-plani", "operations.view"],
   ["/yoklama", "attendance.view"],
-  ["/odem", "finance.view"],
+  ["/odemeler", "finance.view"],
   ["/kasa", "finance.cash_view"],
-  ["/rapor", "reports.view"],
+  ["/raporlar", "reports.view"],
   ["/kullanicilar-ve-yetkiler", "permissions.view"],
-  ["/sube", "branches.view"],
+  ["/subeler", "branches.view"],
 ];
 
 function normalize(value: string) {
