@@ -1,5 +1,6 @@
 "use server";
 
+import { getPermissionSnapshot } from "@/lib/auth/permissions";
 import { revalidatePath } from "next/cache";
 
 import { requireProfile } from "@/lib/auth/profile";
@@ -14,6 +15,8 @@ const ALLOWED_FIELDS = new Set([
 
 export async function updateApprovalRuleField(formData: FormData) {
   const profile = await requireProfile(["owner", "admin"]);
+  const grants=await getPermissionSnapshot({userId:profile.id,organizationId:profile.organization_id,baseRole:profile.base_role});
+  if(!grants.isSuperUser&&!grants.permissions["approvals.rules_manage"])throw new Error("Onay kurallarını yönetme izni gerekiyor.");
   const organizationId = profile.organization_id;
 
   if (!organizationId) {
@@ -98,6 +101,8 @@ export async function updateApprovalRuleField(formData: FormData) {
 
 export async function setModuleApprovalDefaults(formData: FormData) {
   const profile = await requireProfile(["owner", "admin"]);
+  const grants=await getPermissionSnapshot({userId:profile.id,organizationId:profile.organization_id,baseRole:profile.base_role});
+  if(!grants.isSuperUser&&!grants.permissions["approvals.rules_manage"])throw new Error("Onay kurallarını yönetme izni gerekiyor.");
   const organizationId = profile.organization_id;
 
   if (!organizationId) {
