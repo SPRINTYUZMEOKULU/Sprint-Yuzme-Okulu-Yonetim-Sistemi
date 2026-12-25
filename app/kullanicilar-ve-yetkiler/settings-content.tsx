@@ -33,6 +33,12 @@ export default async function PermissionsSettingsContent({ embedded = false, ini
   const organizationId = currentProfile.organization_id;
   const admin = getAdminClient();
 
+  if(currentProfile.role!=="owner"){
+    const {data:s}=await admin.from("staff").select("id,is_super_user").eq("auth_user_id",user.id).eq("organization_id",organizationId).eq("is_active",true).eq("login_enabled",true).is("account_archived_at",null).maybeSingle();
+    const needed=["permissions.view","accounts.view","staff.view"];
+    const {data:grants}=s&&!s.is_super_user?await admin.from("staff_permissions").select("permission_key").eq("staff_id",s.id).eq("organization_id",organizationId).eq("is_allowed",true).in("permission_key",needed):{data:[]};
+    if(!s||(!s.is_super_user&&!needed.every(k=>grants?.some(row=>row.permission_key===k))))return <>{!embedded&&<UstGezinme/>}<main style={{padding:32}}>Personel, giriş hesapları ve yetkileri görüntüleme izinleri birlikte gereklidir.</main></>;
+  }
   const [profilesResult, staffResult, branchesResult, permissionDefinitionsResult, staffBranchesResult, staffPermissionsResult, auditLogsResult] = await Promise.all([
     admin.from("profiles").select("id, full_name, email, phone, role, is_active, last_sign_in_at").eq("organization_id", organizationId).order("full_name"),
     admin.from("staff").select("id, auth_user_id, account_archived_at, login_enabled, is_super_user, must_change_password, all_branches").eq("organization_id", organizationId),
@@ -50,7 +56,7 @@ export default async function PermissionsSettingsContent({ embedded = false, ini
 
   return <>
     {!embedded ? <UstGezinme /> : null}
-    <main className="permissionsPage" style={{ minHeight: "100vh", background: "#f4f7fb", padding: 28, color: "#13233f", fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
+    <main data-permission-admin-panel="" className="permissionsPage" style={{ minHeight: "100vh", background: "#f4f7fb", padding: 28, color: "#13233f", fontFamily: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
       <div style={{ maxWidth: 1580, margin: "0 auto" }}>
         <header className="permissionsPageHeading" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 18, flexWrap: "wrap", marginBottom: 18 }}>
           <div>
