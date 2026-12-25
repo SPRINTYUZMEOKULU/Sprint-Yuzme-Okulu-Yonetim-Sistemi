@@ -110,6 +110,8 @@ const STAFF_ROLES: Array<[Exclude<UserRole, "owner">, string]> = [
 ];
 
 const MODULE_LABELS: Record<string, string> = {
+  approvals: "Onaylar",
+  auth: "Kimlik Doğrulama",
   system: "Sistem",
   dashboard: "Ana Sayfa",
   students: "Öğrenciler",
@@ -1349,7 +1351,7 @@ function SecurityTab({
 function HistoryTab({ logs: rows }: { logs: AuditLog[] }) {
   const [query,setQuery]=useState("");
   const [mod,setMod]=useState("");
-  const logs=rows.filter(l=>(!mod||l.module_key===mod)&&[l.action_label,l.description,l.action_key,formatDate(l.created_at)].join(" ").toLocaleLowerCase("tr").includes(query.trim().toLocaleLowerCase("tr")));
+  const logs=rows.filter(l=>(!mod||l.module_key===mod)&&[l.action_label,l.description,l.action_key,l.module_key,MODULE_LABELS[l.module_key],formatDate(l.created_at)].join(" ").toLocaleLowerCase("tr").includes(query.trim().toLocaleLowerCase("tr")));
   return (
     <>
       <div data-personnel-section-header style={sectionHeaderStyle}>
@@ -1380,7 +1382,7 @@ function HistoryTab({ logs: rows }: { logs: AuditLog[] }) {
               ) : null}
 
               <div style={timelineMetaStyle}>
-                {log.module_key} · {log.action_key}
+                {MODULE_LABELS[log.module_key] || log.module_key} · {log.action_key}
               </div>
             </div>
           </div>
