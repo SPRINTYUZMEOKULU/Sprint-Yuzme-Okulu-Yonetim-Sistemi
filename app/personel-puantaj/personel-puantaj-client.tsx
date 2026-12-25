@@ -355,6 +355,7 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
     ...(previewStaffId ? { personel: previewStaffId } : {}),
   })}`;
   const pendingAttendance = data.today.filter(needsAttendance).length;
+  const attendanceCount = data.today.filter(row=>row.attendanceState!=="empty").length;
   const savedAttendance = data.today.filter((row) => row.attendanceState === "saved").length;
   const lessonWorkflow = coachHome && (activeTab === "attendance" || activeTab === "development");
   const developmentLocked = activeTab === "development" && data.date > data.currentDate;
@@ -434,7 +435,7 @@ export default function PersonelPuantajClient({ currentRole, coachHome = false, 
       ) : null}
       {dateReady && coachHome && activeTab === "today" ? (
         <section className="ppCoachOverview" aria-label="Seçilen tarihin özeti">
-          <div className="cvMeter"><strong>{savedAttendance} / {data.today.length}</strong><span>Seans yoklaması tamamlandı</span><progress value={savedAttendance} max={data.today.length||1}/></div>
+          <div className="cvMeter"><strong>{attendanceCount ? savedAttendance+" / "+attendanceCount : "—"}</strong><span>{!data.today.length?"Atanmış seans yok":!attendanceCount?"Yoklama listesi boş":savedAttendance===attendanceCount?"Tüm yoklamalar tamamlandı":"Tamamlanan yoklamalar"}</span>{attendanceCount>0&&<progress value={savedAttendance} max={attendanceCount}/>}</div>
           <button type="button" disabled={busyKey !== null} onClick={() => setActiveTab("attendance")}>{pendingAttendance ? pendingAttendance+" bekleyen yoklama" : "Yoklamaları aç"}</button>
         </section>
       ) : null}
