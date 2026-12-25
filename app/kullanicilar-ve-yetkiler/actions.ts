@@ -341,6 +341,7 @@ export async function createStaffAction(
     }
 
     const permissionKeys = [...new Set(input.permissionKeys ?? [])];
+    if(permissionKeys.some(k=>["attendance.take","attendance.edit"].includes(k))&&!permissionKeys.includes("attendance.view")) throw new Error("Yoklama işlemleri için görüntüleme iznini seçin.");
     if(manager.profile.role!=="owner" && (role==="admin" || permissionKeys.some(k=>/^(accounts|permissions|system|staff)\./.test(k)))) throw new Error("Bu seçim için sistem sahibi gerekiyor.");
 
     await validateBranches(manager.profile.organization_id, branchIds);
@@ -656,6 +657,14 @@ import {presets} from "./presets";
 async function edit(t:string,op:string,flag=false,keys:string[]=[],ids:string[]=[]):Promise<ActionResult>{
  try {
  const manager=await getManager(op==="branches"||op==="sync"?"staff.branches":"permissions.edit");
+ if(op==="one"&&((flag&&["attendance.take","attendance.edit"].includes(keys[0]))||(!flag&&keys[0]==="attendance.view"))){
+   const staff=await getStaff(t,manager.profile.organization_id);
+   if(!staff)throw new Error("Personel bulunamadı.");
+   const {data:deps,error:depError}=await getAdminClient().from("staff_permissions").select("permission_key").eq("organization_id",manager.profile.organization_id).eq("staff_id",staff.id).eq("is_allowed",true).in("permission_key",flag?["attendance.view"]:["attendance.take","attendance.edit"]);
+   if(depError)throw new Error("Yoklama izinleri doğrulanamadı.");
+   if(flag&&!deps?.length)throw new Error("Önce Yoklamayı Gör iznini açın.");
+   if(!flag&&deps?.length)throw new Error("Önce yoklama alma ve düzenleme izinlerini kapatın.");
+ }
  if(op==="template"){
  const p=await getProfile(t,manager.profile.organization_id);
  if(!Object.prototype.hasOwnProperty.call(presets,p.role))throw new Error("Rol şablonu bulunamadı.");
