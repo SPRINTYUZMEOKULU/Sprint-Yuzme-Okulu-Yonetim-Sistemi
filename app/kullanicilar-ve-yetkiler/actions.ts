@@ -21,6 +21,7 @@ export type UserRole = (typeof ALLOWED_ROLES)[number];
 export type ActionResult = {
   ok: boolean;
   message: string;
+  queued?: boolean;
 };
 
 export type CreateStaffInput = {
@@ -102,7 +103,7 @@ function getAdminClient() {
   });
 }
 
-async function getManager() {
+async function getManager(...required:string[]) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -124,7 +125,28 @@ async function getManager() {
   }
   if (!profile.organization_id) throw new Error("Organizasyon bilgisi bulunamadı.");
 
+  if(profile.role!=="owner"){
+    const db=getAdminClient();
+    const {data:staff,error:se}=await db.from("staff").select("id,is_super_user").eq("auth_user_id",user.id).eq("organization_id",profile.organization_id).eq("is_active",true).eq("login_enabled",true).is("account_archived_at",null).single();
+    if(se||!staff)throw new Error("Personel erişimi kapalı.");
+    if(!staff.is_super_user){
+      const needed=["permissions.view","accounts.view","staff.view",...required];
+      const {data:rows,error:pe}=await db.from("staff_permissions").select("permission_key").eq("organization_id",profile.organization_id).eq("staff_id",staff.id).eq("is_allowed",true).in("permission_key",needed);
+      const grants=new Set((rows??[]).map(p=>p.permission_key));
+      if(pe||!needed.every(k=>grants.has(k))) throw new Error("Bu işlem için yetkiniz bulunmuyor.");
+    }
+  }
   return { user, profile };
+}
+
+async function checkReview(manager:Awaited<ReturnType<typeof getManager>>,target:string,op:string,payload:Record<string,unknown>={}):Promise<ActionResult|null>{
+  if(manager.profile.role==="owner")return null;
+  const {error,data}=await getAdminClient().rpc("sprint_staff_review_action_v1",{actor_id:manager.user.id,target_id:target,operation:op,payload,request_id_in:null,decision:null,note:null});
+  if(error)throw new Error(error.message.includes("already_pending")?"Bu personel için bekleyen bir talep var. Onay Merkezi’ni kontrol edin.":"Bu personel işlemini yapmaya yetkiniz yok veya talep oluşturulamadı.");
+  if(data==="direct")return null;
+  if(data!=="pending")throw new Error("Onay durumu doğrulanamadı.");
+  revalidatePath("/onay-merkezi");
+  return {ok:true,queued:true,message:"Sistem sahibinin onayına gönderildi. Henüz uygulanmadı."};
 }
 
 async function getProfile(profileId: string, organizationId: string) {
@@ -298,7 +320,7 @@ export async function createStaffAction(
   input: CreateStaffInput
 ): Promise<ActionResult> {
   try {
-    const manager = await getManager();
+    const manager = await getManager("staff.create","accounts.create");
     const admin = getAdminClient();
 
     const fullName = clean(input.fullName);
@@ -467,7 +489,7 @@ export async function updateStaffProfileAction(
   input: UpdateStaffInput
 ): Promise<ActionResult> {
   try {
-    const manager = await getManager();
+    const manager = await getManager("staff.edit");
     const admin = getAdminClient();
 
     const profileId = clean(input.profileId);
@@ -484,6 +506,12 @@ export async function updateStaffProfileAction(
     if(role==="guardian")throw new Error("Veli ve kursiyer portal hesabını Veli Merkezi üzerinden oluşturun veya düzenleyin.");
     if (!isAllowedRole(role) || role === "owner") throw new Error("Geçersiz rol.");
 
+    const oldStaff=await getStaff(profileId,manager.profile.organization_id);
+    if(target.id===manager.user.id||manager.profile.role!=="owner"&&(target.role==="admin"||role==="admin"||oldStaff?.is_super_user))throw new Error("Bu hesabın bilgileri burada değiştirilemez.");
+    if(role!==target.role&&manager.profile.role!=="owner"){
+      if(fullName!==clean(target.full_name)||email!==normalizeEmail(clean(target.email))||phone!==normalizePhone(clean(target.phone)))throw new Error("İletişim bilgilerini rol değişikliğinden ayrı kaydedin.");
+      const pending=await checkReview(manager,profileId,"role",{role});if(pending)return pending;
+    }
     const attrs: {
       email?: string;
       phone?: string;
@@ -558,10 +586,11 @@ export async function updateStaffProfileAction(
 
 async function changeState(profileId:string,op:"activate"|"deactivate"|"archive"|"restore"|"enable"|"disable"):Promise<ActionResult>{
  try{
-  const manager=await getManager();
+  const manager=await getManager(["disable","enable"].includes(op)?"accounts.disable":"staff.disable");
   const target=await getProfile(profileId,manager.profile.organization_id);
   if(target.id===manager.user.id||target.role==="owner")return failure(new Error("Bu hesap üzerinde işlem yapılamaz."));
   if((target.role==="admin"||op==="archive"||op==="restore")&&manager.profile.role!=="owner")return failure(new Error("Sistem sahibi yetkisi gerekiyor."));
+  if(op==="deactivate"){const pending=await checkReview(manager,profileId,op);if(pending)return pending;}
   const {error}=await getAdminClient().rpc("sprint_staff_state_v1",{actor:manager.user.id,target:profileId,op});
   if(error)return failure(new Error("İşlem yapılamadı. Yetkinizi ve güncel hesap durumunu kontrol edin."));
   revalidatePath(PAGE_PATH);
@@ -578,7 +607,7 @@ export async function changeStaffPasswordAction(
   password: string
 ): Promise<ActionResult> {
   try {
-    const manager = await getManager();
+    const manager = await getManager("accounts.reset_password");
     const admin = getAdminClient();
 
     if (clean(password).length < 8) {
@@ -588,6 +617,7 @@ export async function changeStaffPasswordAction(
     const target = await getProfile(profileId, manager.profile.organization_id);
     const staff = await ensureStaff(profileId, manager.profile.organization_id);
 
+    if(target.id===manager.user.id||target.role==="owner"||(manager.profile.role!=="owner"&&(target.role==="admin"||staff.is_super_user)))throw new Error("Bu hesap için şifre değişikliği yapılamaz.");
     const { error } = await admin.auth.admin.updateUserById(profileId, {
       password: clean(password),
     });
@@ -625,12 +655,13 @@ export async function changeStaffPasswordAction(
 import {presets} from "./presets";
 async function edit(t:string,op:string,flag=false,keys:string[]=[],ids:string[]=[]):Promise<ActionResult>{
  try {
- const manager=await getManager();
+ const manager=await getManager(op==="branches"||op==="sync"?"staff.branches":"permissions.edit");
  if(op==="template"){
  const p=await getProfile(t,manager.profile.organization_id);
  if(!Object.prototype.hasOwnProperty.call(presets,p.role))throw new Error("Rol şablonu bulunamadı.");
  keys=presets[p.role];await validatePermissions(keys);
  }
+ if(["one","finance","branches","sync"].includes(op)){const pending=await checkReview(manager,t,op,{key:keys[0]??null,flag,ids});if(pending)return pending;}
  const {error,data}=await getAdminClient().rpc("sprint_access_edit_v2",{a:manager.user.id,t,op,keys_in:keys,flag,ids});
  if(error)throw new Error(error.message.includes("active_lessons")?"Bu şubede aktif ders var. Önce eğitmen atamasını değiştirin.":error.message.includes("owner_required")||error.message.includes("invalid_key")?"Bu işlem için sistem sahibi gerekiyor.":"İşlem kaydedilemedi. Kullanıcı ve erişim durumunu kontrol edin.");
  for(const path of [PAGE_PATH,"/personel-puantaj","/yoklama","/ders-programi"])revalidatePath(path);
