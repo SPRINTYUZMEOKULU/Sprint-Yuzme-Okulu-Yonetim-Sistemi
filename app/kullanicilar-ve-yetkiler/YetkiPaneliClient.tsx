@@ -275,7 +275,7 @@ export default function YetkiPaneliClient({viewerId,owner,
     if(!showCreate){dirty.current=false;return}
     const unload=(e:BeforeUnloadEvent)=>{if(dirty.current){e.preventDefault();e.returnValue=""}};
     const guard=(e:MouseEvent)=>{
-      if(!dirty.current||!(e.target instanceof Element)||e.target.closest(".draftWarning"))return;
+      if(!dirty.current||!(e.target instanceof window.Element)||e.target.closest(".draftWarning"))return;
       const dest=e.target.closest<HTMLElement>("a[href],button");
       if(!dest||dest.closest(".staffSteps")&&!dest.hasAttribute("data-cancel-draft"))return;
       if(!dest.matches("a[href],.personnelPersonCard,.personnelBack,[data-cancel-draft],[data-archive-list]"))return;
