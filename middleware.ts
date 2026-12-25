@@ -35,7 +35,7 @@ const ROUTE_MODULES: Array<{ path: string; moduleKey: string }> = [
   { path: "/paketler", moduleKey: "finance" },
   { path: "/hazir-mesajlar", moduleKey: "dashboard" },
   { path: "/uyarilar", moduleKey: "dashboard" },
-  { path: "/onay-merkezi", moduleKey: "permissions" },
+  { path: "/onay-merkezi", moduleKey: "approvals" },
   { path: "/ayarlar", moduleKey: "permissions" },
 ];
 
@@ -287,7 +287,9 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (!allowedModules.includes(requiredModule)) {
+  const approvalView = pathMatches(pathname,"/onay-merkezi");
+  const approvalRules = pathMatches(pathname,"/ayarlar/onay-merkezi") || (pathname==="/ayarlar"&&["odeme","iptal","onay-merkezi"].includes(request.nextUrl.searchParams.get("bolum")||""));
+  if (!allowedModules.includes(requiredModule) || (approvalView&&!permissionKeys.includes("approvals.view")) || (approvalRules&&!permissionKeys.includes("approvals.rules_manage"))) {
     const deniedUrl = request.nextUrl.clone();
     deniedUrl.pathname = "/yetkisiz";
     deniedUrl.search = "";
