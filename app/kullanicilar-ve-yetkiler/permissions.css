@@ -158,3 +158,20 @@
 .spModule button[aria-pressed]>span:last-child{flex-direction:column-reverse}
 .spSessions button{width:100%}
 }
+
+.staffSteps{display:flex;flex-direction:column;gap:12px;padding:22px;height:clamp(460px,calc(100dvh - 150px),760px);box-sizing:border-box;color:#142946}
+.staffSteps .staffLine{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.staffSteps .staffLine strong{font-size:13px;color:#155ac0}
+.staffSteps .staffTrack{display:flex;gap:5px}
+.staffTrack span{height:5px;border-radius:6px;flex:1;background:#e1eaf5}
+.staffTrack span[data-on=true]{background:#1769e8}
+.staffSteps h2{margin:0;font-size:22px;outline:none}
+.staffBody{flex:1;overflow:auto;min-height:0;padding:3px 6px 10px 2px;overflow-wrap:anywhere}
+.staffBody p,.staffSteps small{font-size:14px;color:#506783;line-height:1.55;margin:4px 0 14px}
+.staffBody input,.staffBody select{max-width:100%;box-sizing:border-box;font-size:16px!important}
+.staffBody input[type=search]{margin:12px 0}
+.staffBody li{padding:6px 0}
+.staffSteps button:disabled{opacity:.52;cursor:not-allowed}
+.staffFoot{border-top:1px solid #dbe6f4;padding-top:12px}
+.staffFoot button{min-height:44px;flex:1}
+@media(max-width:900px){.staffSteps{height:clamp(400px,calc(100dvh - 215px - env(safe-area-inset-bottom)),700px);gap:8px}.staffSteps h2{font-size:19px}.staffSteps small{margin:0}.staffFoot{padding-top:8px}}
