@@ -424,7 +424,7 @@ export default function QuickAttendanceClient(p:Props){
    <AttendanceReminderPanel key={draftKey} students={[...new Map(groups.flatMap(g=>g.students).map(s=>[s.id,s])).values()]} context={`${formatDisplayDate(date)} · ${p.branches.find(b=>b.id===branchId)?.name||"Havuz"} · ${time||"Seans yok"}`} draftKey={`${draftKey}:note`}/>
    {ready&&<p className="qaSyncRow" role="status">{syncing?"Senkronize ediliyor…":syncMessage|| (lastSyncedAt ? `Son senkronizasyon ${lastSyncedAt}` : "")}</p>}
    {message&&ready&&<div className="qaMessage" role="status" aria-live="polite">{message}</div>}
-   <div className="qaSticky"><div className="qaStickyInner"><div><b>{marked} / {total}</b><span>{groups.some(g=>p.trials?.[g.schedule.id]?.length)?"İşaretlenen · Deneme hariç":"İşaretlenen"}</span></div><progress value={marked} max={total||1} aria-label="Yoklama ilerlemesi"/><strong>%{percent}</strong><button disabled={offline||syncing||controlsDisabled||!ready||!groups.length} onClick={saveAll}>✓ {pending?"Kaydediliyor…":"Yoklamayı Kaydet"}</button></div></div>
+   <div className="qaSticky"><div className="qaStickyInner"><div><b>{marked} / {total}</b><span>{groups.some(g=>p.trials?.[g.schedule.id]?.length)?"İşaretlenen · Deneme hariç":"İşaretlenen"}</span></div><progress value={marked} max={total||1} aria-label="Yoklama ilerlemesi"/><strong>%{percent}</strong><button disabled={offline||syncing||controlsDisabled||!ready||total===0} onClick={saveAll}>✓ {pending?"Kaydediliyor…":total===0?"Kaydedilecek öğrenci yok":"Yoklamayı Kaydet"}</button></div></div>
  </main>
 }
 
