@@ -6,7 +6,8 @@ import { compatibleMakeupGroups } from "@/lib/lesson-operations/course";
 import { participationDays, participationWeekday } from "@/lib/lesson-operations/participation";
 import type { CancellationOutcome } from "@/lib/lesson-operations/outcomes";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { refreshClosureDrafts, applyLessonCancellation, verifyCancellationMessage, recordCancellationMessageOpened, confirmCancellationMessageSent, startingCancellationMessages, type StartingCancellationMessage, type PreparedCancellationMessage } from "./actions";
+import {verifyCancellationMessage,recordCancellationMessageOpened,confirmCancellationMessageSent} from "./message-status";
+import { refreshClosureDrafts, applyLessonCancellation, startingCancellationMessages, type StartingCancellationMessage, type PreparedCancellationMessage } from "./actions";
 
 type Branch = { id: string; name: string };
 type Group = { id: string; name: string; branch_id: string | null; course_type?: string | null };
