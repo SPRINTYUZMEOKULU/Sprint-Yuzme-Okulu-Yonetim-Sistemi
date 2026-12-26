@@ -541,7 +541,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
         </div>
 
         <div className="lessonOpsCard">
-          {startingMessages.length>0&&<a className="soJump" href="#ilk-ders">{startingMessages.length} ilk ders için başlangıç planla →</a>}
+          {startingMessages.length>0&&<a className="soJump" href="#ilk-ders">İlk ders · {startingMessages.length} kişi için ayrı mesaj ve başlangıç planla →</a>}
 
           <h2 id="soMethod">2 · Telafi yöntemi</h2>
           <div className="modeCards">
@@ -672,7 +672,9 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
         </div>
       </section>
 
-      <Dispatch rows={preparedMessages} sent={sentMessageKeys} opened={openedStudentIds} busy={submitting||!!confirmingMessage} open={openWhatsapp} confirm={confirmSent} feedback={messageFeedback} starts={startingMessages.length} groups={groups} reload={()=>void updateDrafts(true)}/>
+      <Dispatch plannerHref={cancelledDate && branchId && startingGroupKey
+        ? "/telafi-yonetimi?" + new URLSearchParams({sube:branchId,iptal:cancelledDate,gruplar:startingGroupKey}).toString()
+        : "/telafi-yonetimi"} rows={preparedMessages} sent={sentMessageKeys} opened={openedStudentIds} busy={submitting||!!confirmingMessage} open={openWhatsapp} confirm={confirmSent} feedback={messageFeedback} starts={startingMessages.length} groups={groups} reload={()=>void updateDrafts(true)}/>
       <FirstDesk key={cancelledDate+startingGroupKey} items={startingMessages} date={cancelledDate} reason={reason} prepared={startingPrepared} prepare={()=>void prepareStarting()} disabled={preparingStarting||submitting} status={startingStatus}/>
 
       <style jsx>{`
