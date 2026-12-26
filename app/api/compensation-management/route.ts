@@ -149,7 +149,12 @@ export async function PATCH(request:NextRequest){
     const restoring=body.action==="restore";
     if(restoring?current.status!=="cancelled":current.status!=="planned") return NextResponse.json({ok:false,error:"Yalnızca bekleyen telafi iptal edilebilir."},{status:409});
     const moving=body.action === "reschedule" || restoring;
-    if(body.action && !["reschedule","cancel","restore"].includes(body.action)) return NextResponse.json({ok:false,error:"Geçersiz işlem."},{status:400});
+    if(!["reschedule","cancel","restore"].includes(body.action)) return NextResponse.json({ok:false,error:"Geçersiz işlem."},{status:400});
+    if(!restoring&&current.target_schedule_id&&current.lesson_date){
+      const used=await ctx.admin.from("attendance_records").select("id").eq("organization_id",ctx.organizationId)
+        .eq("student_id",current.student_id).eq("schedule_id",current.target_schedule_id).eq("lesson_date",current.lesson_date).limit(1);
+      if(used.error||used.data?.length)return NextResponse.json({ok:false,error:"Mevcut seansın yoklamasını kontrol edin. Telafi değiştirilmedi."},{status:409});
+    }
     const now=new Date().toISOString();
     let changes: Record<string, unknown>={status:"cancelled",updated_at:now};
     if(moving){
@@ -169,6 +174,12 @@ export async function PATCH(request:NextRequest){
       const {data:attendance,error:attendanceError}=await ctx.admin.from("attendance_records").select("id").eq("organization_id",ctx.organizationId).eq("student_id",current.student_id).eq("lesson_date",date).eq("schedule_id",scheduleId).limit(1);
       if(attendanceError) throw attendanceError;
       if(attendance?.length) return NextResponse.json({ok:false,error:"Bu seansta yoklama kaydı var. Önce yoklamayı kontrol edin."},{status:409});
+      const regular=await ctx.admin.from("student_enrollments").select("start_date,planned_end_date,lesson_weekdays")
+        .eq("organization_id",ctx.organizationId).eq("student_id",current.student_id).eq("group_id",schedule.group_id).in("status",["active","scheduled"]);
+      if(regular.error)throw regular.error;
+      if(regular.data?.some((e:any)=>e.start_date<=date&&e.planned_end_date>=date&&
+        (!e.lesson_weekdays?.length||e.lesson_weekdays.some((d:number)=>Number(d)%7===parsed.getUTCDay()))))
+        return NextResponse.json({ok:false,error:"Bu seansta normal ders hakkı bulunuyor. Ayrı bir telafi seansı seçin."},{status:409});
       if(restoring){
         const org=ctx.organizationId;
         const [prior,period,closed,used]=await Promise.all([
