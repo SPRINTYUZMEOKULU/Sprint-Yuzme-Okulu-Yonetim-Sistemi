@@ -60,6 +60,9 @@ export default function CompensationManagementClient(){
  useEffect(()=>{
    const params=new URLSearchParams(window.location.search);
    const date=params.get('iptal')||'', branchId=params.get('sube')||'', ids=params.get('gruplar');
+   if(ids===null && date && /^\d{4}-\d{2}-\d{2}$/.test(date)){
+     setSource(date);setBranch(branchId);
+   }
    if(ids!==null){
      const parsed=new Date(date+'T12:00:00Z');
      const valid=!!branchId&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(parsed.valueOf())&&parsed.toISOString().slice(0,10)===date;

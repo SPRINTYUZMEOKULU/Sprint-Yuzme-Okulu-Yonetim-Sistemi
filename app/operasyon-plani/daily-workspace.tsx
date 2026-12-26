@@ -16,6 +16,7 @@ type Student = {
   expected: boolean;
 };
 type PlanGroup = {
+  plannerHref: string;
   id: string;
   name: string;
   makeup: boolean;
@@ -42,7 +43,7 @@ const links = [
   ["/", "Ana Panel", Icons.dashboard], ["/ogrenciler", "Öğrenci Merkezi", Icons.users],
   ["/operasyon-plani", "Operasyon Planı", Icons.calendar], ["/yoklama", "Yoklama", Icons.check],
   ["/gruplar", "Gruplar", Icons.group], ["/ders-programi", "Ders Programı", Icons.clock],
-  ["/ders-operasyonlari", "Ders İptali ve Telafi", Icons.calendar],
+  ["/telafi-yonetimi", "Telafi Merkezi", Icons.calendar], ["/ders-operasyonlari", "Yeni ders iptali", Icons.calendar],
 ] as const;
 
 function plusDays(date: string, days: number) {
@@ -102,8 +103,10 @@ export default function DailyWorkspace(p: Props) {
               <Link href={`/tesis-sezon-yonetimi?${seasonQuery}`}>Sezon Kapanışı ve Dondurma</Link>
               <Link href={`/operasyon-plani?kapsam=hafta&tarih=${p.date}`}>Haftalık Planlama</Link>
               <Link href={`/operasyon-plani?kapsam=tumu&tarih=${p.date}&gorunum=ogrenci`}>Kursiyer Yönetimi</Link>
-              <Link href="/ders-operasyonlari">Ders İptali ve Telafi</Link>
-              <Link href="/ders-operasyonlari/gecmis">İşlem Geçmişi</Link>
+              <Link href="/telafi-yonetimi">Telafi Merkezi</Link>
+              <Link href={"/telafi-yonetimi?"+new URLSearchParams({iptal:p.date,sube:p.branchId||""}).toString()+"#planla"}>Telafi planla · {formatDisplayDate(p.date)}</Link>
+              <Link href="/ders-operasyonlari">Yeni ders iptali</Link>
+              <Link href={`/ders-operasyonlari/gecmis?tarih=${p.date}`}>İşlem Geçmişi</Link>
             </div>
           </details>
         </nav>
@@ -163,6 +166,7 @@ export default function DailyWorkspace(p: Props) {
                         <Link href={`/operasyon-plani?kapsam=gun&tarih=${p.date}&seans=${group.id}#seans-plani`}>Grup ayrıntıları</Link>
                         {!group.makeup && <Link href={`/operasyon-plani?${new URLSearchParams({ ...Object.fromEntries(assignmentQuery), seans: group.id })}`}>Eğitmen atamalarını aç</Link>}
                         {!group.makeup && <Link className="planDanger" href={`/ders-operasyonlari?tarih=${p.date}&seans=${group.id}`}>Ders iptali</Link>}
+                        {!group.makeup && <Link href={group.plannerHref}>Telafi planla</Link>}
                         {!!eligible.length && !!p.activeLevels.length && <LevelAssignment key={p.date} groupName={group.name} students={eligible} levels={p.activeLevels} />}
                       </div>
                       {!p.onlyPresent && !!paused.length && <details className="planGroupActions"><summary>Pasif ve dondurulanlar ({paused.length})</summary>{roster(paused)}</details>}

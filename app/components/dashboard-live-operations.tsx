@@ -382,7 +382,7 @@ function OperationPanel({ todayHost, canManageCompensation }: { todayHost: HTMLE
                   : "Kayıt yenileme gerekiyor";
                 const tone = session.cancelled ? "cancelled" : session.attendanceComplete ? "done" : session.missingCount > 0 ? "pending" : "neutral";
                 return (
-                  <Link className={`lessonRow${openedSession === session.id ? " isOpened" : ""}${openingSession === session.id ? " isOpening" : ""}`} href={session.cancelled ? "/telafi-yonetimi" : `/yoklama?${params.toString()}`} key={session.id}
+                  <Link className={`lessonRow${openedSession === session.id ? " isOpened" : ""}${openingSession === session.id ? " isOpening" : ""}`} href={session.cancelled ? "/telafi-yonetimi?"+new URLSearchParams({iptal:data.date,sube:session.branchId||""}).toString()+"#planla" : `/yoklama?${params.toString()}`} key={session.id}
                     onClick={(event) => {
                       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
                       setOpenedSession(session.id);

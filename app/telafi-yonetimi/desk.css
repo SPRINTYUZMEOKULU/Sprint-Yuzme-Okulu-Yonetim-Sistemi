@@ -25,3 +25,5 @@
 .cmShell .cmList article:has(input:checked){border-color:#1058d6!important}
 .tfHome+section,.tfHome *{box-sizing:border-box}
 @media(max-width:650px){.tfBrand{font-size:16px}.tfBrand>a:last-child{font-size:12px}.tfTabs{padding:4px}.tfHome .tfLine{padding:13px}.tfDesk .tfTabs a{letter-spacing:-.25px}.tfMetrics{gap:6px}.tfDesk{margin-bottom:10px}.cmShell .cmList{display:grid;grid-template-columns:minmax(0,1fr)}.tfDesk .tfBrand img{width:42px;height:42px}}
+
+.lessonOpsShell>.tfDesk,.lessonOpsShell>.tfHome,.history>.tfDesk{width:100%;min-width:0;box-sizing:border-box}.lessonOpsShell{grid-template-columns:minmax(0,1fr)}.lessonOpsPage input[type=date]{appearance:none;-webkit-appearance:none;box-sizing:border-box;max-width:100%;min-width:0}.tfDesk .tfTabs{display:grid;grid-template-columns:0.7fr 1.35fr .85fr 1.1fr 1fr}.tfDesk .tfTabs a{min-width:0;padding-inline:0}@media(max-width:390px){.tfDesk .tfTabs{grid-template-columns:repeat(3,1fr)}.tfDesk .tfBrand{font-size:15px}}

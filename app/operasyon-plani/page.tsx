@@ -420,7 +420,7 @@ async function DailyPlan({ organizationId, date, params }: {
         const roster = rosters.get(session.id);
         const plan = planById.get(session.id);
         return {
-          id: session.id, makeup: Boolean(session.makeup_date),
+          id: session.id, plannerHref: "/telafi-yonetimi?"+new URLSearchParams({sube:String(session.branch_id),gruplar:String(session.group_id),iptal:date}).toString()+"#planla", makeup: Boolean(session.makeup_date),
           name: String(session.group.name).split(" · ").filter((part) =>
             part !== session.branch.name && part !== session.branch.short_name && !/^\d{2}:\d{2}$/.test(part)).join(" · ") || session.group.name,
           lane: plan?.lane_label ?? preferenceById.get(session.id)?.lane_label ?? "",
@@ -2687,18 +2687,18 @@ export default async function OperasyonPlaniPage({
                         </div>
                         <div style={sessionOperationButtonsStyle}>
                           <Link
-                            href={`/ders-operasyonlari?groupId=${schedule.group_id}&scheduleId=${schedule.id}&date=${sessionDate}&mode=cancel`}
+                            href={`/ders-operasyonlari?seans=${schedule.id}&tarih=${sessionDate}&mode=cancel`}
                             style={sessionDangerButtonStyle}
                           >
                             <span>×</span>
                             <span><b>Ders Yapılmadı</b><small>Normal hak düşmesin</small></span>
                           </Link>
                           <Link
-                            href={`/ders-operasyonlari?groupId=${schedule.group_id}&scheduleId=${schedule.id}&date=${sessionDate}&mode=compensation`}
+                            href={`/ders-operasyonlari?seans=${schedule.id}&tarih=${sessionDate}&mode=compensation`}
                             style={sessionPurpleButtonStyle}
                           >
                             <span>↻</span>
-                            <span><b>Telafi Planla</b><small>Telafi hakkı / seansı oluştur</small></span>
+                            <span><b>Telafi Planla</b><small>Mevcut telafi haklarını planla</small></span>
                           </Link>
                           <Link
                             href={`/yoklama?date=${sessionDate}&scheduleId=${schedule.id}`}

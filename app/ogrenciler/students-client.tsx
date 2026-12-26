@@ -2940,7 +2940,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           <small>Listeyi aç</small>
         </button>
 
-        <button type="button" className={`summaryCard infoCard ${status === "compensation_waiting" ? "selected" : ""}`} onClick={() => { setStatus("compensation_waiting"); window.location.href = "/telafi-yonetimi"; }}>
+        <button type="button" className={`summaryCard infoCard ${status === "compensation_waiting" ? "selected" : ""}`} onClick={() => { setStatus("compensation_waiting"); window.location.href = "/telafi-yonetimi#ogrenciler"; }}>
           <span>Telafi Bekleyen</span>
           <strong>{counts.compensationWaiting}</strong>
           <small>Telafileri yönet</small>

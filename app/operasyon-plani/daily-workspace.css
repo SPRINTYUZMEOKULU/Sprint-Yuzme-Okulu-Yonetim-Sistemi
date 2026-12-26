@@ -109,3 +109,5 @@
   .planHeaderActions > a, .planMoreActions > summary, .planFilterLink, .planFilters > a, .planFilters :is(input, select, button), .planStudentIdentity > a { min-height: 44px; }
   .planRoster li { display: grid; }
 }
+
+.planFilters .planDateField input[type=date],.lessonOpsPage input[type=date]{appearance:none;-webkit-appearance:none;width:100%;min-width:0;max-width:100%;box-sizing:border-box}

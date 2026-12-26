@@ -1,5 +1,6 @@
 import Link from "next/link";
 import MakeupReminders from "./makeup-reminders";
+import {redirect as goToPlanner} from "next/navigation";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import { filterEffectivelyActiveSchedules } from "@/lib/schedules/effective";
@@ -132,8 +133,8 @@ export default async function LessonOperationsPage({
   const selectedGroupIds = Array.from(new Set(selectedMemberships.map((row: any) => row.group_id).filter(Boolean)));
   const groupMap = new Map((groupsResult.data || []).map((row: any) => [row.id, row]));
   const selectedGroupNames = selectedGroupIds.map((id) => groupMap.get(id)?.name).filter(Boolean);
-  const requestedDate = query.tarih || "";
-  const cancellationIds = new Set(parseStudentIds(query.seans));
+  const requestedDate = query.tarih || query.date || "";
+  const cancellationIds = new Set(parseStudentIds(query.seans || query.scheduleId));
   const cancelSchedules = isLessonDate(requestedDate) ? activeSchedules.filter((schedule) => {
     const day = new Date(`${requestedDate}T12:00:00Z`).getUTCDay() || 7;
     return cancellationIds.has(schedule.id) && (schedule.weekday || 7) === day && schedule.group_id;
@@ -148,36 +149,23 @@ export default async function LessonOperationsPage({
       branchId: cancelBranch,
       schedules: Object.fromEntries(cancelSchedules.map((schedule) => [schedule.group_id!, schedule.id])),
     } : undefined;
+  if(query.mode==="compensation" && profile.role!=="registration_staff"){
+    if(initialCancellation){
+      const params=new URLSearchParams({sube:initialCancellation.branchId,iptal:requestedDate,gruplar:Object.keys(initialCancellation.schedules).join(",")});
+      return goToPlanner("/telafi-yonetimi?"+params.toString()+"#planla");
+    }
+    return goToPlanner("/telafi-yonetimi?gruplar=#planla");
+  }
   const initialGroupId = selectedGroupIds.length === 1 ? String(selectedGroupIds[0]) : "";
   const initialBranchId = initialGroupId ? String(groupMap.get(initialGroupId)?.branch_id || "") : "";
   const selectedMode = selectedStudentIds.length > 0;
 
   return (
     <main className="lessonOpsPage" style={{ minHeight: "100vh", padding: "24px", background: "#f4f7fb" }}>
-      {["owner","admin","branch_manager"].includes(profile.role) && (
-        <Link href="/telafi-yonetimi" style={{display:"flex",alignItems:"center",gap:14,maxWidth:1140,margin:"0 auto 16px",padding:"16px 18px",borderRadius:16,background:"#0e55b5",color:"white",textDecoration:"none",boxSizing:"border-box"}}>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" style={{flexShrink:0}} aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 3 3 5-5"/></svg>
-          <span><strong style={{fontSize:19}}>Telafi Merkezi</strong><span style={{display:"block",marginTop:4,fontSize:14,color:"#ecf5ff"}}>Bekleyen haklar ve toplu tarih değişikliği</span></span>
-        </Link>
-      )}
-      <MakeupReminders />
+
       <OperationSelectionCookieGuard selectedMode={selectedMode} />
-      <Link href="/ders-operasyonlari/gecmis" style={{display:"block",maxWidth:1140,margin:"0 auto 18px",padding:18,borderRadius:16,background:"#eaf3ff",border:"1px solid #bcd6f6",color:"#125db1",fontWeight:800,textDecoration:"none"}}>İşlem Geçmişi / Sonuçlar →<small style={{display:"block",marginTop:6,fontWeight:400}}>Önceki iptal, telafi, atlanan kursiyer ve mesaj durumlarını işlemi tekrarlamadan görüntüleyin.</small></Link>
       <div style={{ maxWidth: 1180, margin: "0 auto" }}>
-        <nav className="lessonOpsTopNav" aria-label="Ders operasyonu hızlı menü">
-          <Link href="/ogrenciler">
-            <span className="navIcon">←</span>
-            <span>Öğrenci Merkezi</span>
-          </Link>
-          <Link href="/yoklama">
-            <span className="navIcon">✓</span>
-            <span>Yoklama</span>
-          </Link>
-          <Link href="/" className="active">
-            <span className="navIcon">⌂</span>
-            <span>Ana Sayfa</span>
-          </Link>
-        </nav>
+
 
         {selectedMode ? (
           <section className="lessonOpsSelectionBanner">
@@ -215,6 +203,8 @@ export default async function LessonOperationsPage({
             plans: plansResult.data || [],
           }}
         />
+        <MakeupReminders />
+        <nav className="lessonOpsTopNav" aria-label="Ders operasyonu hızlı menü"><Link href="/ogrenciler">Öğrenci Merkezi</Link><Link href="/yoklama">Yoklama</Link><Link href="/">Ana Sayfa</Link></nav>
         {initialBranchId && initialGroupId ? (
           <OperationSelectionHydrator branchId={initialBranchId} groupId={initialGroupId} />
         ) : null}

@@ -416,7 +416,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
 
   return (
     <div className="lessonOpsShell">
-      <Desk active="planla" locked={submitting}/><div className="tfHome"><h2>Ders iptali ve telafi</h2><a className="tfLine tfMint" href={"/ders-operasyonlari/gecmis?tarih="+cancelledDate}><span>Önceki işlemi aç<small>Öğrenci listesini ve mesajları iptali tekrarlamadan gör</small></span></a></div>
+      <Desk active="iptal" planHref={cancelledDate&&branchId&&startingGroupKey?recordedUrl+"#planla":undefined} locked={submitting}/><div className="tfHome"><h2>Yeni ders iptali</h2><p>İptal daha önce yapıldıysa tekrar kaydetmeyin. Mevcut haklar için Planla sekmesini açın.</p><a className="tfLine tfMint" href={"/ders-operasyonlari/gecmis?tarih="+cancelledDate}><span>Önceki işlemi aç<small>Öğrenci listesini ve mesajları iptali tekrarlamadan gör</small></span></a></div>
 
 
 
@@ -569,7 +569,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
 {existingCount===-1&&<p role="alert">Önceki işlemler alınamadı. Bağlantıyı kontrol edin.</p>}
 {recorded?<div className="tfPanel" role="status"><strong>Bu seçimde {existingCount} kayıt zaten işlendi.</strong>
 <p>Yeni bir iptal oluşturmadan kayıtlı haklara tarih verin. Daha önce planlananlar için Planlı bölümünü kontrol edin.</p>
-<a className="tfAction" href={recordedUrl}>Mevcut hakları aç ve planla →</a>
+<a className="tfAction" href={recordedUrl+"#planla"}>Mevcut hakları aç ve planla →</a>
 <a className="tfLine" href={'/ders-operasyonlari/gecmis?tarih='+cancelledDate}>İşlem dışı kalanları ve mesajları gör →</a>
 <label><input type="checkbox" checked={allowNew} onChange={e=>setAllowNew(e.target.checked)}/> Yalnızca yeni uygun kayıtlar için iptal işlemini sürdür</label></div>:<a className="tfAction" href="#soMethod">Telafi yöntemine geç →</a>}        </div>
 
