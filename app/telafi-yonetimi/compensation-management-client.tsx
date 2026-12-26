@@ -29,8 +29,20 @@ export default function CompensationManagementClient(){
  const [results,setResults]=useState<{id:string;name:string;ok:boolean;message:string}[]>([]);
  const lock=useRef(false);
  const load=useCallback(async()=>{setLoading(true);try{const result=await request('/api/compensation-management');setData(result);setLoaded(true);return true;}catch(error){setMessage(error instanceof Error?error.message:'Telafiler alınamadı.');return false;}finally{setLoading(false);}},[]);
- useEffect(()=>{void load();},[load]);
+
  const [source,setSource]=useState('');
+ useEffect(()=>{
+   const params=new URLSearchParams(window.location.search);
+   const date=params.get('iptal')||'', branchId=params.get('sube')||'', ids=params.get('gruplar');
+   if(ids!==null){
+     const parsed=new Date(date+'T12:00:00Z');
+     const valid=!!branchId&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(parsed.valueOf())&&parsed.toISOString().slice(0,10)===date;
+     setGroupIds(valid?ids.split(',').filter(Boolean):[]);
+     if(valid){setBranch(branchId);setSource(date);setProgramDay(String(parsed.getUTCDay()));}
+     else setMessage('Operasyon seçimi eksik. Şube, grup ve iptal tarihini yeniden seçin.');
+   }
+   void load();
+ },[load]);
  const moving=tab==='planned',bulk=moving||tab==='reserved';
  const origin=(r:ManagedMakeup)=>r.lesson_date||(r as ManagedMakeup & {source_date?:string}).source_date||'';
  const dates=Array.from(new Set(data.items.filter(r=>r.status===tab).map(origin).filter(Boolean))).sort().reverse();
@@ -124,7 +136,8 @@ export default function CompensationManagementClient(){
       </label>)}
     </div>:<p>Bu filtreye uygun grup yok.</p>}
   </details><button type="button" disabled={busy||loading} onClick={()=>void load()}>{loading?'Yükleniyor…':'Listeyi Yenile'}</button></section>
-  {bulk&&loaded&&<div className="cmRange"><label>{moving?'Plan tarihi':'İptal tarihi'} <select disabled={busy} value={source} onChange={e=>{setSource(e.target.value);resetSelection()}}><option value="">Tüm tarihler</option>{dates.map(d=><option key={d} value={d}>{d.split('-').reverse().join('.')}</option>)}</select></label><strong>{new Set(rows.map(r=>r.student_id)).size} kişi · {rows.length} {moving?'plan':'bekleyen hak'}</strong></div>}
+  {bulk&&loaded&&<div className="cmRange"><label>{moving?'Plan tarihi':'İptal tarihi'} <select disabled={busy} value={source} onChange={e=>{setSource(e.target.value);resetSelection()}}><option value="">Tüm tarihler</option>{(source&&!dates.includes(source)?[source,...dates]:dates).map(d=><option key={d} value={d}>{d.split('-').reverse().join('.')}</option>)}</select></label><strong>{new Set(rows.map(r=>r.student_id)).size} kişi · {rows.length} {moving?'plan':'bekleyen hak'}</strong></div>}
+  {tab==='reserved'&&loaded&&source&&!loading&&!rows.length&&<aside className="cmWarning" role="status"><strong>{formatDisplayDate(source)} · Bekleyen hak yok</strong><p>Seçilen gruplar için bu tarihte kayıtlı bekleyen hak bulunamadı. İptal işlemini tekrarlamadan önce işlem geçmişini kontrol edin. Henüz başlamayanların mesajları Ders Operasyonları ekranında ayrı hazırlanır.</p><Link href="/ders-operasyonlari/gecmis">İşlem geçmişini aç</Link></aside>}
   {bulk&&loaded&&<section className="cmPlanner" id="toplu-plan"><div><h2>{moving?'Toplu tarih değiştir':'Toplu telafi planla'}</h2><p>Aşağıdan kursiyerleri seçin. Her seçim mevcut bir telafi hakkını tarihlendirir; ilave ders hakkı oluşturmaz.</p></div><div className="cmPlanFields"><label>Telafi tarihi<input type="date" min={today} value={day} disabled={busy} onChange={e=>{setDay(e.target.value);setSchedule('');setSessions({});}}/></label><label>Şube, grup ve seans<select value={separate&&!byGroup&&!special?'':schedule} disabled={busy||!day} onChange={e=>setSchedule(e.target.value)}><option value="">Seans seçin</option><option value="by_group">Her grubu kendi seansına planla</option>{!moving&&<option value="one_off">Her gruba aynı saatte tek seferlik seans oluştur</option>}{!separate&&choices.map(s=>{const g=data.groups.find(g=>g.id===s.group_id);return <option key={s.id} value={s.id}>{s.start_time.slice(0,5)}–{s.end_time.slice(0,5)} · {g?.name} · {data.branches.find(b=>b.id===g?.branch_id)?.name}</option>;})}</select></label>{byGroup&&<small>Normal dersle aynı seansa telafi eklenemez. Gerekirse ayrı bir saat seçin.</small>}{byGroup&&selectedGroups.map(id=>{
     const options=ownChoices(id);
     return <label key={id}>{data.groups.find(g=>g.id===id)?.name||'Grup bulunamadı'}
