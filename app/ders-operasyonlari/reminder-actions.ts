@@ -1,5 +1,7 @@
 "use server";
 
+import {landTime} from "@/lib/students/land-session";
+import {displayLessonDay,trainingInfo,equipment} from "@/lib/students/compensation-message";
 import { poolClosed } from "@/lib/students/compensation-management";
 import { createHash } from "node:crypto";
 import { requireProfile } from "@/lib/auth/profile";
@@ -15,7 +17,7 @@ function clock() {
 async function eligible(db:any, org:string) {
   const now=clock();
   const results=await Promise.all([
-    db.from("student_compensation_lessons").select("id,student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status").eq("organization_id",org).eq("lesson_date",now.date).eq("status","planned"),
+    db.from("student_compensation_lessons").select("id,student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status,note").eq("organization_id",org).eq("lesson_date",now.date).eq("status","planned"),
     db.from("students").select("id,first_name,last_name,phone,guardian_phone").eq("organization_id",org).eq("status","active").eq("is_active",true).eq("is_deleted",false),
     db.from("lesson_schedules").select("id,group_id,start_time,end_time").eq("organization_id",org).or(`is_active.eq.true,makeup_date.eq.${now.date}`),
     db.from("training_groups").select("id,name,branch_id,course_type").eq("organization_id",org).eq("is_active",true),
@@ -38,8 +40,10 @@ async function eligible(db:any, org:string) {
     let phone=String((adult?student.phone||student.guardian_phone:student.guardian_phone||student.phone)||"").replace(/\D/g,"");
     if(phone.length===11&&phone.startsWith("0"))phone="90"+phone.slice(1);else if(phone.length===10)phone="90"+phone;
     const time=String(schedule.start_time).slice(0,5)+"–"+String(schedule.end_time).slice(0,5);
-    const message=`*SPRİNT YÜZME OKULU | TELAFİ HATIRLATMASI*\n\nDeğerli ${adult?"Kursiyerimiz":"Velimiz"},\n\n*${name}* için *bugün (${now.date.split("-").reverse().join(".")}) saat ${time}* telafi dersimiz vardır.\n\n*Havuz:* ${branch.name}\n*Grup:* ${group.name}\n\nDers saatinden önce hazır bulunmanızı rica ederiz.\n*Sprint Yüzme Okulu Yönetimi*`;
-    const hash=createHash("sha256").update([org,lesson.id,lesson.lesson_date,schedule.id,message].join(":" )).digest("hex");
+    const legacy=`*SPRİNT YÜZME OKULU | TELAFİ HATIRLATMASI*\n\nDeğerli ${adult?"Kursiyerimiz":"Velimiz"},\n\n*${name}* için *bugün (${now.date.split("-").reverse().join(".")}) saat ${time}* telafi dersimiz vardır.\n\n*Havuz:* ${branch.name}\n*Grup:* ${group.name}\n\nDers saatinden önce hazır bulunmanızı rica ederiz.\n*Sprint Yüzme Okulu Yönetimi*`;
+    const land=landTime(lesson.note,lesson.lesson_date,schedule.id);
+    const message=['*SPRİNT YÜZME OKULU | BUGÜNKÜ TELAFİ*','Değerli '+(adult?'Kursiyerimiz':'Velimiz')+',','*'+name+'* için bugünkü programı hatırlatmak isteriz.',displayLessonDay(now.date)+'\n'+branch.name,(land?trainingInfo(land):'')+'*'+time+'*  Yüzme telafisi',land?equipment:'Ders saatinden önce tesiste hazır bulunmanızı rica ederiz.','*Sprint Yüzme Okulu Yönetimi*'].join('\n\n');
+    const hash=createHash("sha256").update([org,lesson.id,lesson.lesson_date,schedule.id,legacy].join(":" )).digest("hex");
     const messageId=`${hash.slice(0,8)}-${hash.slice(8,12)}-5${hash.slice(13,16)}-a${hash.slice(17,20)}-${hash.slice(20,32)}`;
     rows.push({id:lesson.id,studentId:student.id,name,time,branch:branch.name,message,recipient:/^\d{10,15}$/.test(phone)?phone:null,messageId,sent:false});
   }
@@ -62,17 +66,21 @@ export async function makeupReminderAction(id:string, action:"prepare"|"confirm"
   const db=await createClient(); const row=(await eligible(db,org)).find(r=>r.id===id);
   if(!row)throw new Error("Telafi planı değişti, iptal edildi veya ders saati geçti. Listeyi yenileyin.");
   if(!row.recipient)throw new Error("Güncel telefon bilgisi eksik. Kursiyer dosyasından düzeltin.");
-  const existing=await db.from("message_logs").select("id,status").eq("organization_id",org).eq("id",row.messageId).maybeSingle();
+  const existing=await db.from("message_logs").select("id,status,message_body,recipient").eq("organization_id",org).eq("id",row.messageId).maybeSingle();
   if(existing.error)throw new Error("Gönderim geçmişi doğrulanamadı.");
   if(existing.data&&["sent","delivered","read"].includes(existing.data.status))return {...row,sent:true};
   if(action==="prepare") {
     if(!existing.data){
       const saved=await db.from("message_logs").insert({id:row.messageId,organization_id:org,student_id:row.studentId,template_key:"compensation_day_reminder",channel:"whatsapp",recipient:row.recipient,subject:"Bugün telafi dersiniz var",message_body:row.message,status:"prepared",prepared_by:profile.id,metadata:{compensation_id:row.id,lesson_date:clock().date,source_path:"/ders-operasyonlari",delivery_confirmation:"prepared"}});
-      if(saved.error&&saved.error.code!=="23505")throw new Error("Hatırlatma hazırlanamadı.");
+      if(saved.error)throw new Error("Hatırlatma hazırlanamadı.");
     }else if(existing.data.status!=="prepared")throw new Error("Mesaj durumu değişmiş. Listeyi yenileyin.");
+    else if(existing.data.message_body!==row.message||existing.data.recipient!==row.recipient){
+      const refreshed=await db.from("message_logs").update({message_body:row.message,recipient:row.recipient,prepared_by:profile.id}).eq("organization_id",org).eq("id",row.messageId).eq("status","prepared").select("id");
+      if(refreshed.error||!refreshed.data?.length)throw new Error("Taslak güncellenemedi. Listeyi yenileyin.");
+    }
   }else {
-    if(!existing.data||existing.data.status!=="prepared")throw new Error("Önce güncel hatırlatmayı WhatsApp’ta açın.");
-    const saved=await db.from("message_logs").update({status:"sent",sent_at:new Date().toISOString(),sent_by:profile.id,metadata:{compensation_id:row.id,lesson_date:clock().date,delivery_confirmation:"user_confirmed"}}).eq("organization_id",org).eq("id",row.messageId).eq("status","prepared").select("id");
+    if(!existing.data||existing.data.status!=="prepared"||existing.data.message_body!==row.message||existing.data.recipient!==row.recipient)throw new Error("Önce güncel hatırlatmayı WhatsApp’ta açın.");
+    const saved=await db.from("message_logs").update({status:"sent",sent_at:new Date().toISOString(),sent_by:profile.id,metadata:{compensation_id:row.id,lesson_date:clock().date,delivery_confirmation:"user_confirmed"}}).eq("organization_id",org).eq("id",row.messageId).eq("recipient",row.recipient).eq("message_body",row.message).eq("status","prepared").select("id");
     if(saved.error||!saved.data?.length)throw new Error("Gönderim onayı kaydedilemedi. Listeyi yenileyin.");
   }
   for(const path of ["/ders-operasyonlari","/telafi-yonetimi","/veli-mesajlar",`/ogrenciler/${row.studentId}`])revalidatePath(path);

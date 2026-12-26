@@ -54,7 +54,10 @@ export default function Family({rows,opened,refresh,disabled}:{rows:Entry[];open
  <p>Yalnızca aynı veliye bağlı öğrencileri seçin. Seçilmeyenler ayrı kalır.</p>
  {groups.map(list=>{
  const chosen=list.filter(r=>selected.includes(key(r)));
- const body=chosen.map(r=>'• '+r.name+'\n'+r.message).join('\n\n');
+ const body=['*SPRİNT YÜZME OKULU | AİLE BİLGİLENDİRMESİ*','Değerli Velimiz,',...chosen.map((r,i)=>{
+ const clean=r.message.replace(/^\*SPRİNT YÜZME OKULU[^\n]*\*\n+/,'').replace(/^Değerli (Velimiz|Kursiyerimiz),\n+/,'').replace(/\n+\*Sprint Yüzme Okulu( Yönetimi)?\*$/,'').replace(/\n+Sorularınız için bu mesajı yanıtlayabilirsiniz\.$/,'');
+ return (i+1)+'. '+(clean.includes(r.name)?'':'*'+r.name+'*\n')+clean;
+ }),'*Sprint Yüzme Okulu Yönetimi*'].join('\n\n');
  const valid=chosen.length>1&&new Set(chosen.map(r=>r.studentId)).size===chosen.length;
  return <fieldset key={number(list[0].recipient)} style={{minWidth:0,border:'1px solid #c8d7e6',borderRadius:12}}>
  <legend>{list[0].recipient}</legend>

@@ -1,5 +1,6 @@
 "use server";
 
+import {displayLessonDay} from "@/lib/students/compensation-message";
 import { dayTrials } from "@/lib/attendance/day-trials";
 import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
 import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
@@ -217,7 +218,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
         const adult=isAdultCourse(group.course_type);
         const recipient=adult?cleanPhone(student.phone)||cleanPhone(student.guardian_phone)||null:cleanPhone(student.guardian_phone)||cleanPhone(student.phone)||null;
         const studentName=[student.first_name,student.last_name].filter(Boolean).join(" ");
-        const message=`*SPRİNT YÜZME OKULU | DERS BİLGİLENDİRMESİ*\n\nDeğerli ${adult?"Kursiyerimiz":"Velimiz"},\n\n*${studentName}* için ${formatDateTR(date)} tarihinde saat ${slot.start_time.slice(0,5)} itibarıyla planlanan ${info.trial?"deneme":"telafi"} dersi *${input.reason.trim()}* nedeniyle gerçekleştirilemeyecektir.\n\n${info.trial?"Deneme dersi paketinizden düşülmez.":"Mevcut telafi hakkınız saklıdır."} Yeni tarih planlandığında size bilgi vereceğiz.\n\n*Sprint Yüzme Okulu Yönetimi*`;
+        const message=["*SPRİNT YÜZME OKULU | "+(info.trial?"DENEME DERSİ":"TELAFİ DERSİ")+" İPTALİ*","Değerli "+(adult?"Kursiyerimiz":"Velimiz")+",","*"+studentName+"* için aşağıdaki ders iptal edildi.",displayLessonDay(date)+" · "+slot.start_time.slice(0,5)+"\n*İptal nedeni* · "+input.reason.trim(),(info.trial?"Deneme dersi paketinizden düşülmez.":"Mevcut telafi hakkınız saklıdır.")+" Yeni tarih kesinleştiğinde sizi bilgilendireceğiz.","*Sprint Yüzme Okulu Yönetimi*"].join("\n\n");
         const saved=await supabase.from("message_logs").insert({organization_id:organizationId,student_id:student.id,template_key:"lesson_cancellation_compensation",
           channel:"whatsapp",recipient,subject:"Ders iptali bilgilendirmesi",message_body:message,status:"prepared",prepared_by:profile.id,
           metadata:{group_id:slot.group_id,source_schedule_id:slot.id,source_start_time:slot.start_time,cancelled_date:date,reason:input.reason.trim(),
@@ -449,13 +450,10 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
       const targetTime = targetSchedule ? `${String(targetSchedule.start_time || "").slice(0, 5)}-${String(targetSchedule.end_time || "").slice(0, 5)}` : "";
       const targetDetails = [formatDateTR(compensationDate), targetTime, customGroupName || group.name].filter(Boolean).join(" · ");
       const defaultCompensationText = sourceMakeup && compensationDate
-        ? `İptal edilen telafi dersiniz yeni seansa taşındı.\n\n*Yeni telafi dersi:* ${targetDetails}`
-        : mode === "reserve"
-        ? `İptal edilen dersinize ait telafi hakkınız saklıdır. Telafi tarihi ve saati planlandığında ayrıca tarafınıza bildirilecektir.`
-        : mode === "append_end"
-          ? `İptal edilen dersiniz telafi olarak sisteminize eklenmiş ve mevcut programınızın sonuna, aynı ders gün/saat düzeniniz korunarak planlanmıştır.\n\n📌 *Normal planlanan bitiş tarihi:* ${formatDateTR(oldNormalEndDate)}\n✅ *Telafi sonrası güncellenen bitiş tarihi:* ${formatDateTR(newCompensationEndDate)}\n🟣 *Telafi dersi:* ${targetDetails}`
-          : `İptal edilen dersiniz telafi olarak sisteminize eklenmiştir.\n\n📌 *Normal planlanan bitiş tarihi:* ${formatDateTR(oldNormalEndDate)}\n✅ *Telafi sonrası güncellenen bitiş tarihi:* ${formatDateTR(newCompensationEndDate)}\n🟣 *Telafi dersi:* ${targetDetails}`;
-
+        ? "Mevcut telafi hakkınızı yeni seansa taşıdık.\n*Yeni telafi dersi* · "+targetDetails
+        : mode==="reserve"||!compensationDate
+        ? "Telafi hakkınız saklıdır. Tarih ve saat kesinleştiğinde sizi ayrıca bilgilendireceğiz."
+        : ["*Telafi dersi* · "+displayLessonDay(compensationDate)+" · "+targetTime,customGroupName||group.name,"", "*Normal paket bitişi* · "+formatDateTR(oldNormalEndDate),"*Telafi dahil bitiş* · "+formatDateTR(newCompensationEndDate)].join("\n");
       let compensationText = defaultCompensationText;
       if (editedCompensation && compensationDate && !sourceMakeup && mode !== "reserve") {
         const periodDates = compensationMessageDates(oldNormalEndDate, [
@@ -474,13 +472,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
         }
       }
 
-      const message =
-        `*SPRİNT YÜZME OKULU | DERS BİLGİLENDİRMESİ*\n\n` +
-        `Değerli ${adult ? "Kursiyerimiz" : "Velimiz"},\n\n` +
-        `*${studentName}* için ${formatDateTR(input.cancelledDate)} tarihindeki ${sourceTime} yüzme dersimiz *${input.reason.trim()}* nedeniyle gerçekleştirilemeyecektir.\n\n` +
-        `${compensationText}\n\n` +
-        `Sonraki normal dersiniz mevcut programınız doğrultusunda devam edecektir.\n\n` +
-        `*Sprint Yüzme Okulu Yönetimi*`;
+      const message=["*SPRİNT YÜZME OKULU | DERS İPTALİ*","Değerli "+(adult?"Kursiyerimiz":"Velimiz")+",","*"+studentName+"* için aşağıdaki yüzme dersi iptal edildi.",displayLessonDay(input.cancelledDate)+" · "+sourceTime+"\n*İptal nedeni* · "+input.reason.trim(),compensationText,"Diğer derslerimiz mevcut programa göre devam edecek.","Anlayışınız için teşekkür ederiz.\n*Sprint Yüzme Okulu Yönetimi*"].join("\n\n");
 
       const activity = {
         organization_id: organizationId,
@@ -702,7 +694,7 @@ export async function startingCancellationMessages(input: {
       : cleanPhone(student.guardian_phone) || cleanPhone(student.phone) || null;
     const studentName = `${student.first_name} ${student.last_name}`.trim();
     const time = [...new Set(groupSessions.map((s) => String(s.start_time).slice(0,5)))].join(" / ");
-    const message = `*SPRİNT YÜZME OKULU | BAŞLANGIÇ DERSİ BİLGİLENDİRMESİ*\n\nDeğerli ${adult ? "Kursiyerimiz" : "Velimiz"},\n\n*${studentName}* için ${formatDateTR(input.date)} tarihinde saat ${time} itibarıyla başlaması planlanan ilk yüzme dersimiz *${input.reason.trim() || "ders iptali"}* nedeniyle gerçekleştirilemeyecektir.\n\nİlk dersiniz henüz başlamamıştır; bu iptal nedeniyle paketinizden ders hakkı düşülmez. Yeni başlangıç tarihiniz planlandığında ayrıca bilgilendirme yapılacaktır.\n\nAnlayışınız için teşekkür ederiz.\n*Sprint Yüzme Okulu Yönetimi*`;
+    const message=["*SPRİNT YÜZME OKULU | İLK DERS ERTELEMESİ*","Değerli "+(adult?"Kursiyerimiz":"Velimiz")+",","*"+studentName+"* için planlanan ilk yüzme dersi ertelendi.",displayLessonDay(input.date)+" · "+time+"\n*Erteleme nedeni* · "+(input.reason.trim()||"Ders iptali"),"Eğitim henüz başlamadığı için paketinizden ders düşülmeyecek. Yeni başlangıç tarihini sizinle ayrıca paylaşacağız.","Anlayışınız için teşekkür ederiz.\n*Sprint Yüzme Okulu Yönetimi*"].join("\n\n");
     if (input.prepare) {
       const existing = await supabase.from("message_logs").select("id,status,metadata")
         .eq("organization_id", organizationId).eq("student_id", student.id)

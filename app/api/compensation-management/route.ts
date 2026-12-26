@@ -46,7 +46,7 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
     return {date,time:schedule?`${String(schedule.start_time).slice(0,5)}–${String(schedule.end_time).slice(0,5)}`:null,group:group?.name,courseType:group?.course_type,branch:branch?.name};
   }
   const [previous,next]=await Promise.all([plan(current.lesson_date,current.target_schedule_id,current.target_group_id),changes.status==="cancelled"?Promise.resolve(null):plan(changes.lesson_date,changes.target_schedule_id,changes.target_group_id)]);
-  let message = compensationChangeMessage([student.first_name,student.last_name].filter(Boolean).join(" "),previous,next,Boolean(current.reserved));
+  let message='',land='',periodLines:string[]=[];
   const enrollmentId = current.enrollment_id || changes.enrollment_id;
   let periodDates: ReturnType<typeof compensationMessageDates> | undefined;
   if (enrollmentId) {
@@ -66,7 +66,7 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
       lastMakeup && `*Son planlanan telafi:* ${makeupPlanLabel({date:lastMakeup})}`,
       lastMakeup && plannedEnd && `*Telafi dahil planlanan bitiş:* ${makeupPlanLabel({date:plannedEnd})}`,
     ].filter(Boolean);
-    if (dates.length) message = message.replace("\n\n*Sprint Yüzme Okulu*", `\n\n${dates.join("\n")}\n\n*Sprint Yüzme Okulu*`);
+    periodLines=dates.filter((d):d is string=>typeof d==='string');
   }
   if (next && current.reserved) {
     const { compensation: edited } = await loadEditedMessageBodies(ctx.admin, ctx.organizationId, ["compensation"]);
@@ -85,9 +85,10 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
   if(next){
    const {data:stored,error:readError}=await ctx.admin.from('student_compensation_lessons').select('note,lesson_date,target_schedule_id').eq('organization_id',ctx.organizationId).eq('id',current.id).maybeSingle();
    if(readError||!stored||stored.lesson_date!==changes.lesson_date||stored.target_schedule_id!==changes.target_schedule_id)throw Error('Program değişti.');
-   const land=landTime(stored.note,stored.lesson_date,stored.target_schedule_id);
-   if(land)message+='\n\n'+landLabel(land);
+   land=landTime(stored.note,stored.lesson_date,stored.target_schedule_id);
+   if(land&&message)message+='\n\n'+landLabel(land);
   }
+  if(!message)message=compensationChangeMessage([student.first_name,student.last_name].filter(Boolean).join(" "),previous,next,Boolean(current.reserved),land,periodLines);
   let recipient=String((adult?student.phone||student.guardian_phone:student.guardian_phone||student.phone)||"").replace(/\D/g,"");
   if(recipient.length===11&&recipient.startsWith("0"))recipient=`90${recipient.slice(1)}`;
   else if(recipient.length===10)recipient=`90${recipient}`;
