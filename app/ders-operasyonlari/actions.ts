@@ -453,7 +453,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
         ? "Mevcut telafi hakkınızı yeni seansa taşıdık.\n*Yeni telafi dersi* · "+targetDetails
         : mode==="reserve"||!compensationDate
         ? "Telafi hakkınız saklıdır. Tarih ve saat kesinleştiğinde sizi ayrıca bilgilendireceğiz."
-        : ["*Telafi dersi* · "+displayLessonDay(compensationDate)+" · "+targetTime,customGroupName||group.name,"", "*Normal paket bitişi* · "+formatDateTR(oldNormalEndDate),"*Telafi dahil bitiş* · "+formatDateTR(newCompensationEndDate)].join("\n");
+        : ["📅 *"+displayLessonDay(compensationDate)+"*","• *"+targetTime+"* Yüzme telafisi","📍 *"+(customGroupName||group.name)+"*"].join("\n");
       let compensationText = defaultCompensationText;
       if (editedCompensation && compensationDate && !sourceMakeup && mode !== "reserve") {
         const periodDates = compensationMessageDates(oldNormalEndDate, [
@@ -472,7 +472,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
         }
       }
 
-      const message=["*SPRİNT YÜZME OKULU | DERS İPTALİ*","Değerli "+(adult?"Kursiyerimiz":"Velimiz")+",","*"+studentName+"* için aşağıdaki yüzme dersi iptal edildi.",displayLessonDay(input.cancelledDate)+" · "+sourceTime+"\n*İptal nedeni* · "+input.reason.trim(),compensationText,"Diğer derslerimiz mevcut programa göre devam edecek.","Anlayışınız için teşekkür ederiz.\n*Sprint Yüzme Okulu Yönetimi*"].join("\n\n");
+      const message=["*SPRİNT YÜZME OKULU | DERS İPTALİ*","*"+studentName+"*","• *"+displayLessonDay(input.cancelledDate)+" · "+sourceTime+"* dersi iptal edildi.","Neden · "+input.reason.trim(),"",compensationText].join("\n");
 
       const activity = {
         organization_id: organizationId,

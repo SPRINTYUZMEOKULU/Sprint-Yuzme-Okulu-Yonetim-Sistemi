@@ -42,7 +42,7 @@ async function eligible(db:any, org:string) {
     const time=String(schedule.start_time).slice(0,5)+"–"+String(schedule.end_time).slice(0,5);
     const legacy=`*SPRİNT YÜZME OKULU | TELAFİ HATIRLATMASI*\n\nDeğerli ${adult?"Kursiyerimiz":"Velimiz"},\n\n*${name}* için *bugün (${now.date.split("-").reverse().join(".")}) saat ${time}* telafi dersimiz vardır.\n\n*Havuz:* ${branch.name}\n*Grup:* ${group.name}\n\nDers saatinden önce hazır bulunmanızı rica ederiz.\n*Sprint Yüzme Okulu Yönetimi*`;
     const land=landTime(lesson.note,lesson.lesson_date,schedule.id);
-    const message=['*SPRİNT YÜZME OKULU | BUGÜNKÜ TELAFİ*','Değerli '+(adult?'Kursiyerimiz':'Velimiz')+',','*'+name+'* için bugünkü programı hatırlatmak isteriz.',displayLessonDay(now.date)+'\n'+branch.name,(land?trainingInfo(land):'')+'*'+time+'*  Yüzme telafisi',land?equipment:'Ders saatinden önce tesiste hazır bulunmanızı rica ederiz.','*Sprint Yüzme Okulu Yönetimi*'].join('\n\n');
+    const message=['*SPRİNT YÜZME OKULU | BUGÜNKÜ TELAFİ*','*'+name+'*','📅 *'+displayLessonDay(now.date)+'*','📍 *'+branch.name+'*',(land?trainingInfo(land):'')+'• *'+time+'* Yüzme telafisi',land?'\n'+equipment:''].filter(Boolean).join('\n');
     const hash=createHash("sha256").update([org,lesson.id,lesson.lesson_date,schedule.id,legacy].join(":" )).digest("hex");
     const messageId=`${hash.slice(0,8)}-${hash.slice(8,12)}-5${hash.slice(13,16)}-a${hash.slice(17,20)}-${hash.slice(20,32)}`;
     rows.push({id:lesson.id,studentId:student.id,name,time,branch:branch.name,message,recipient:/^\d{10,15}$/.test(phone)?phone:null,messageId,sent:false});

@@ -9,7 +9,6 @@ export default function MakeupReminders(){
   async function run(task:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);try{await task();}catch(e){setStatus(e instanceof Error?e.message:"İşlem tamamlanamadı.");}finally{lock.current=false;setBusy(false);}}
   async function load(){await run(async()=>{const all=await loadTodayMakeupReminders();const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date());const eligible=all.filter(r=>!(today==="2026-12-22"&&r.branch.includes("Süleyman Erol")));setRows(eligible);setLoaded(true);setStatus(all.length>eligible.length?String(all.length-eligible.length)+" telafi havuz kapalı olduğu için hatırlatma listesinden çıkarıldı. Planlı sekmesinden yeni tarih seçin.":"");});}
   async function send(row:MakeupReminder,confirm=false){
-    if(confirm&&!window.confirm(`${row.name} için hatırlatmayı WhatsApp’tan gönderdiniz mi?`))return;
     await run(async()=>{
       const popup=confirm?null:window.open("about:blank","_blank");
       if(popup)popup.opener=null;
@@ -33,9 +32,9 @@ export default function MakeupReminders(){
     {loaded&&<p>{rows.length} telafi · {rows.filter(r=>r.sent).length} gönderildi{!rows.length?" · Hatırlatılacak bekleyen ders bulunamadı.":""}</p>}
     {rows.map(row=><article key={row.messageId} style={{padding:"14px 0",borderTop:"1px solid #dce5ef",overflowWrap:"anywhere"}}>
       <strong>{row.name}</strong><p>{row.time} · {row.branch}</p>
-      <details><summary>Hatırlatma mesajını göster</summary><p style={{whiteSpace:"pre-wrap"}}>{row.message.replace(/\*/g,"")}</p></details>
+      <details><summary>Hatırlatma mesajını göster</summary><p style={{whiteSpace:"pre-wrap"}}>{row.message.split(/(\*[^*\n]+\*)/g).map((part,i)=>i%2?<strong key={i}>{part.slice(1,-1)}</strong>:part)}</p></details>
       <p>{row.sent?"Gönderildi · Kullanıcı onaylı":!row.recipient?"Telefon eksik":opened.includes(row.messageId)?"WhatsApp açıldı · Gönderim onayı bekliyor":"Hatırlatma bekliyor"}</p>
-      <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>{!row.sent&&row.recipient&&<button type="button" disabled={busy} onClick={()=>void send(row)}>WhatsApp’ta aç</button>}{!row.sent&&opened.includes(row.messageId)&&<button type="button" disabled={busy} onClick={()=>void send(row,true)}>Gönderdim · İsteğe bağlı</button>}<a href={`/ogrenciler/${row.studentId}`}>Kursiyer dosyası</a></div>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>{!row.sent&&row.recipient&&<button type="button" disabled={busy} onClick={()=>void send(row)}>WhatsApp’ta aç</button>}{!row.sent&&opened.includes(row.messageId)&&<button type="button" disabled={busy} onClick={()=>void send(row,true)}>Gönderdim · Kaydet</button>}<a href={`/ogrenciler/${row.studentId}`}>Kursiyer dosyası</a></div>
     </article>)}
     <style jsx>{`button{min-height:44px;padding:10px 14px;border:1px solid #1268d6;border-radius:10px;background:#1268d6;color:white;font:inherit;cursor:pointer}button:disabled{opacity:.5}p{line-height:1.5}summary{cursor:pointer;list-style:none;font-weight:600;color:#1259ad;padding:12px 0}summary::-webkit-details-marker{display:none}summary:after{content:"";display:inline-block;margin-left:12px;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open] summary:after{transform:rotate(225deg)}details p{padding:14px;background:#f0f6fe;border-radius:12px;font-size:14px}`}</style>
   </section>;

@@ -8,29 +8,23 @@ export function displayLessonDay(date:string){
  return Number.isFinite(day.getTime())?day.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long',timeZone:'Europe/Istanbul'}):'Tarih teyit edilecek';
 }
 export function trainingInfo(time:string){
- return '*'+time+'*  Tesiste buluşma ve kara antrenmanı\n';
+ return '• *'+time+'* Tesiste buluşma ve kara antrenmanı\n';
 }
-export const equipment='Kara antrenmanı için spor kıyafeti, temiz spor ayakkabısı ve su getirmenizi rica ederiz. Yüzme malzemelerinizi de yanınıza almayı unutmayın.';
-export function compensationChangeMessage(name:string,previous:MakeupMessagePlan,next:MakeupMessagePlan|null,initial=false,land='',dates:string[]=[]){
- const adult=/yetişkin|yetiskin|adult|master/i.test(previous.courseType||next?.courseType||'');
- const title=next?(initial?'TELAFİ PROGRAMI':'TELAFİ TARİHİ DEĞİŞİKLİĞİ'):'TELAFİ İPTALİ';
+export const equipment='*Kara antrenmanı için* spor kıyafeti, temiz spor ayakkabısı ve su getirmenizi rica ederiz.';
+export function compensationChangeMessage(name:string,previous:MakeupMessagePlan,next:MakeupMessagePlan|null,initial=false,land='',_dates:string[]=[]){
+ const title=next?(initial?'YÜZME TELAFİSİ':'TELAFİ GÜNCELLENDİ'):'TELAFİ İPTALİ';
  const before=displayLessonDay(previous.date)+(previous.time?' · '+previous.time:'');
- const lines=['*SPRİNT YÜZME OKULU | '+title+'*','Değerli '+(adult?'Kursiyerimiz':'Velimiz')+','];
- if(next){
-  lines.push(initial?'*'+name+'* için iptal edilen yüzme dersinin telafi programı aşağıdadır.':'*'+name+'* için telafi programı güncellendi. Lütfen yeni tarih ve saati dikkate alın.');
-  lines.push((initial?'İptal edilen ders':'Önceki telafi')+' · '+before);
-  const venue=next.group?.split(' · ')[0]===next.branch?next.branch:next.branch||next.group;
-  const course=next.group?.split(' · ').pop()?.trim();
-  const label=course&&/^(Takım|Altyapı|Takım Altyapı|Çocuk|Yetişkin|Master)$/i.test(course)?course:'';
-  lines.push(['*'+displayLessonDay(next.date)+'*',[venue,label].filter(Boolean).join(' · '),(land?trainingInfo(land):'')+'*'+(next.time||'Saat teyit edilecek')+'*  Yüzme telafisi'].filter(Boolean).join('\n'));
-  if(land)lines.push(equipment);
-  lines.push('Bu program mevcut telafi hakkı kapsamında olup '+(land?'kara antrenmanı dahil ':'')+'paketinizden ek ders düşülmez.');
- }else{
-  lines.push('*'+name+'* için planlanan aşağıdaki telafi dersi iptal edildi.','*'+before+'*'+(previous.branch?'\n'+previous.branch:''),'Yeni bir tarih belirlenirse sizi ayrıca bilgilendireceğiz.');
- }
- if(dates.length)lines.push(dates.join('\n'));
- lines.push('Sorularınız için bu mesajı yanıtlayabilirsiniz.','*Sprint Yüzme Okulu Yönetimi*');
- return lines.join('\n\n');
+ const lines=['*SPRİNT YÜZME OKULU | '+title+'*','*'+name+'*'];
+ if(!next)return [...lines,'*'+before+'* tarihindeki telafi dersi iptal edildi.',previous.branch||''].filter(Boolean).join('\n');
+ const venue=next.branch||next.group||'';
+ const course=next.group?.split(' · ').pop()?.trim();
+ const label=course&&course!==venue&&/^(Takım|Altyapı|Takım Altyapı|Çocuk|Yetişkin|Master)$/i.test(course)?course:'';
+ const place=[venue,label].filter(Boolean).join(' · ');
+ lines.push((initial?'İptal edilen ders':'Önceki telafi')+' · '+before,'','📅 *'+displayLessonDay(next.date)+'*');
+ if(place)lines.push('📍 *'+place+'*');
+ lines.push((land?trainingInfo(land):'')+'• *'+(next.time||'Saat teyit edilecek')+'* Yüzme telafisi');
+ if(land)lines.push('',equipment);
+ return lines.join('\n');
 }
 export function latestPlannedMakeupDate(lessons: { lesson_date: string; status: string }[]) {
   return lessons.reduce<string | null>((latest, lesson) =>
