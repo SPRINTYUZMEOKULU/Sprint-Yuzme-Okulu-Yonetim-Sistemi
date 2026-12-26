@@ -20,7 +20,7 @@ export default function MakeupReminders(){
       const phone=await currentRecipient(fresh.studentId,fresh.recipient);
       navigateWhatsapp(popup,`https://wa.me/${phone}?text=${encodeURIComponent(fresh.message)}`);
       setOpened(ids=>ids.includes(fresh.messageId)?ids:[...ids,fresh.messageId]);
-      setStatus(`${fresh.name}: Mesajı WhatsApp’ta gönderip ardından gönderimi onaylayın.`);
+      setStatus(`${fresh.name}: Sohbet açıldı. Gönderimi daha sonra onaylayabilirsiniz.`);
       }catch(e){popup?.close();throw e;}
     });
   }
@@ -35,7 +35,7 @@ export default function MakeupReminders(){
       <strong>{row.name}</strong><p>{row.time} · {row.branch}</p>
       <details><summary>Hatırlatma mesajını göster</summary><p style={{whiteSpace:"pre-wrap"}}>{row.message.replace(/\*/g,"")}</p></details>
       <p>{row.sent?"Gönderildi · Kullanıcı onaylı":!row.recipient?"Telefon eksik":opened.includes(row.messageId)?"WhatsApp açıldı · Gönderim onayı bekliyor":"Hatırlatma bekliyor"}</p>
-      <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>{!row.sent&&row.recipient&&<button type="button" disabled={busy} onClick={()=>void send(row)}>WhatsApp’ta aç</button>}{!row.sent&&opened.includes(row.messageId)&&<button type="button" disabled={busy} onClick={()=>void send(row,true)}>Gönderildi olarak kaydet</button>}<a href={`/ogrenciler/${row.studentId}`}>Kursiyer dosyası</a></div>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>{!row.sent&&row.recipient&&<button type="button" disabled={busy} onClick={()=>void send(row)}>WhatsApp’ta aç</button>}{!row.sent&&opened.includes(row.messageId)&&<button type="button" disabled={busy} onClick={()=>void send(row,true)}>Gönderdim · İsteğe bağlı</button>}<a href={`/ogrenciler/${row.studentId}`}>Kursiyer dosyası</a></div>
     </article>)}
     <style jsx>{`button{min-height:44px;padding:10px 14px;border:1px solid #1268d6;border-radius:10px;background:#1268d6;color:white;font:inherit;cursor:pointer}button:disabled{opacity:.5}p{line-height:1.5}summary{cursor:pointer;list-style:none;font-weight:600;color:#1259ad;padding:12px 0}summary::-webkit-details-marker{display:none}summary:after{content:"";display:inline-block;margin-left:12px;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open] summary:after{transform:rotate(225deg)}details p{padding:14px;background:#f0f6fe;border-radius:12px;font-size:14px}`}</style>
   </section>;

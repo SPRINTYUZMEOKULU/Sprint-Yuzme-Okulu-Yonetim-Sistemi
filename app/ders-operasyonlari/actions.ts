@@ -579,7 +579,11 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
 
     revalidatePath("/ogrenciler");
     const skippedRows = outcomes.filter(item => item.status === "skipped");
-    const skippedHistory = skippedRows.length ? await supabase.from("student_activity_logs").insert(skippedRows.map(item => ({
+    const priorSkips = skippedRows.length ? await supabase.from("student_activity_logs").select("student_id,description")
+      .eq("organization_id",organizationId).eq("activity_type","lesson_cancellation_skipped").eq("source_id",input.scheduleId)
+      .eq("old_value->>cancelled_lesson_date",input.cancelledDate) : {data:[],error:null};
+    const freshSkips=skippedRows.filter(item=>!priorSkips.data?.some(row=>row.student_id===item.studentId&&row.description===item.reason));
+    const skippedHistory = freshSkips.length ? await supabase.from("student_activity_logs").insert(freshSkips.map(item => ({
       organization_id: organizationId, student_id: item.studentId,
       activity_type: "lesson_cancellation_skipped", title: "Ders iptali · işlem uygulanmadı",
       description: item.reason, old_value: {cancelled_lesson_date: input.cancelledDate, schedule_id: input.scheduleId},
@@ -882,4 +886,29 @@ export async function refreshClosureDrafts(date:string, sessions:string[], reaso
   }));
   if(!readOnly)revalidatePath("/ders-operasyonlari/gecmis");
   return {messages:messages.sort((a,b)=>a.studentName.localeCompare(b.studentName,"tr")),blocked:rows.length-messages.length};
+}
+
+export async function verifyFirstDraft(id:string,body:string,studentId:string){
+ const profile=await requireProfile([...ALLOWED_ROLES]);
+ const org=profile.organization_id;
+ if(!org||!UUID_RE.test(id)||!UUID_RE.test(studentId))return false;
+ const db=await createClient();
+ const {data,error}=await db.from('message_logs').select('metadata,message_body').eq('organization_id',org).eq('id',id).eq('student_id',studentId).eq('template_key','starting_lesson_cancellation').eq('status','prepared').maybeSingle();
+ const meta=data?.metadata as {group_id?:string;cancelled_date?:string}|null;
+ if(error||data?.message_body!==body||!meta?.group_id||!meta.cancelled_date)return false;
+ const check=await db.from('student_enrollments').select('id').eq('organization_id',org).eq('student_id',studentId).eq('group_id',meta.group_id).eq('start_date',meta.cancelled_date).eq('status','active').eq('start_confirmation_required',true).is('actual_started_at',null).limit(1);
+ return !check.error&&Boolean(check.data?.length)
+}
+
+export async function checkExistingCancellations(jobs:{scheduleId:string;cancelledDate:string}[]){
+ const profile=await requireProfile([...ALLOWED_ROLES]),org=profile.organization_id;
+ if(!org||!Array.isArray(jobs)||!jobs.length||jobs.length>200||jobs.some(j=>!UUID_RE.test(j.scheduleId)||!/^\d{4}-\d\d-\d\d$/.test(j.cancelledDate)))return -1;
+ const db=await createClient();
+ let count=0;
+ for(const date of new Set(jobs.map(j=>j.cancelledDate))){
+ const r=await db.from('student_activity_logs').select('id',{count:'exact',head:true}).eq('organization_id',org).eq('activity_type','lesson_cancellation_compensation').eq('old_value->>cancelled_lesson_date',date).in('source_id',jobs.filter(j=>j.cancelledDate===date).map(j=>j.scheduleId));
+ if(r.error||r.count===null)return -1;
+ count+=r.count
+ }
+ return count
 }

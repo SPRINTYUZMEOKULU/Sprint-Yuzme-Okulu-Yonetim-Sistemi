@@ -1,4 +1,6 @@
 "use client";
+import {checkExistingCancellations} from "./actions";
+import Desk from "../telafi-yonetimi/desk";
 
 import { Dispatch,FirstDesk } from "./dispatch";
 import { openCurrentWhatsapp } from "@/lib/messaging/current-recipient";
@@ -280,6 +282,15 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
       setResult("İptal zaten kayıtlı. Gerekçeyi değiştirdiyseniz “Bekleyen mesajları güncelle” düğmesine basın.");return;
     }
 
+    operationLock.current=true;setSubmitting(true);
+    try{
+      const existing=await checkExistingCancellations(jobs.map(({scheduleId,cancelledDate})=>({scheduleId,cancelledDate})));
+      if(existing<0){setResult("Mevcut işlemler doğrulanamadı. İptal uygulanmadı.");return}
+      if(existing&&!window.confirm(existing+" hak önceden işlendi. Sadece listeyi görmek için İptal’e dokunun. Yeni uygun kayıtları da işlemek istiyor musunuz?")){
+       setResult("İptal tekrarlanmadı. Öğrenci listesini açabilirsiniz.");return
+      }
+    }catch{setResult("Bağlantı kurulamadı. İptal uygulanmadı.");return}
+    finally{operationLock.current=false;setSubmitting(false)}
     const warnings = mode === "custom" ? selectedIds.map(id => {
       const warning = scheduleWarning(customTargets[id] || {date:"",scheduleId:""}, participatingStudents[id] || [], schedules, participation);
       return warning ? (groups.find(g => g.id === id)?.name || "Grup") + " · " + warning : "";
@@ -369,7 +380,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
     setPreparedMessages(items=>items.map(row=>row.studentId===item.studentId&&row.message===item.message?{...row,recipient}:row));
     const key = item.studentId + item.message;
     setOpenedStudentIds(ids => ids.includes(key) ? ids : [...ids, key]);
-    setMessageFeedback(`${item.studentName}: WhatsApp açma isteği oluşturuldu. Mesajı gönderdikten sonra gönderim kaydını onaylayın.`);
+    setMessageFeedback(`${item.studentName}: WhatsApp açma isteği oluşturuldu. Gönderimi daha sonra Sohbet kontrolü bölümünde onaylayabilirsiniz.`);
     void recordCancellationMessageOpened({studentId:item.studentId,message:item.message}).then(response => {
       if (!response.ok) setMessageFeedback(`${item.studentName}: WhatsApp açma durumu kaydedilemedi. Gönderim yaptıysanız ayrıca onaylayabilirsiniz.`);
     }).catch(() => setMessageFeedback(`${item.studentName}: Bağlantı nedeniyle açılma durumu kaydedilemedi.`));
@@ -390,20 +401,20 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
 
   return (
     <div className="lessonOpsShell">
-      <section className="lessonOpsHero">
-        <div>
-          <img src="/sprint-logo.png?v=6" alt="Sprint Yüzme Okulu" width={52} height={52} style={{objectFit:"contain",background:"white",borderRadius:13,padding:3}}/><span> SPRİNTOS · DERS OPERASYON MERKEZİ</span>
-          <h1>Ders iptali ve telafi</h1>
-          <p>
-            Havuz/tesis kaynaklı iptali tek işlemle kaydet, telafiyi kayıt sonuna ekle veya farklı planla,
-            eski ve güncellenen bitiş tarihini koru ve velilere gerçek işleme göre mesaj hazırla.
-          </p>
-        </div>
-        <div className="heroRule">
-          <strong>{branches.find(b=>b.id===branchId)?.name||"Sprint Yüzme Okulu"}</strong>
-          <span>Telafi mevcut programın sonuna, aynı gün/saat düzenine göre eklenir.</span>
-        </div>
-      </section>
+      <Desk active="planla" locked={submitting}/><div className="tfHome"><h2>Ders iptali ve telafi</h2><a className="tfLine tfMint" href={"/ders-operasyonlari/gecmis?tarih="+cancelledDate}><span>Önceki işlemi aç<small>Öğrenci listesini ve mesajları iptali tekrarlamadan gör</small></span></a></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
 
       <nav className="soSteps"><a href="#soGroups">01　Şube ve gruplar</a><a href="#soMethod">02　Telafi yöntemi</a><a href="#iptal-mesajlari">03　Mesajlar</a><a href="#ilk-ders">04　İlk dersler</a></nav>
       <section className="lessonOpsGrid" id="soGroups">
@@ -539,7 +550,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
               <span>{memberCount} seçilen gün katılacak kursiyer · seçili ders gününe kayıtlı kursiyerler server tarafında doğrulanır.</span>
             </div>
           )}
-        </div>
+<a className="tfAction" href="#soMethod">Telafi yöntemine geç →</a>        </div>
 
         <div className="lessonOpsCard">
           {startingMessages.length>0&&<a className="soJump" href="#ilk-ders">İlk ders · {startingMessages.length} kişi için ayrı mesaj ve başlangıç planla →</a>}
@@ -646,11 +657,13 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
           <button type="button" className="applyButton" disabled={submitting} onClick={()=>void updateDrafts(true)}>Kayıtlı mesajları aç · İptali tekrarlama</button>
           <button type="button" className="soJump" disabled={submitting} onClick={()=>void updateDrafts()}>Bekleyen mesajları güncelle</button>
           <p role="status">{draftStatus||"Gerekçeyi değiştirdiğinizde yalnızca mesajları güncelleyin. İptali tekrar uygulamanız gerekmez."}</p>
-          <button type="button" className="applyButton" aria-busy={submitting} disabled={submitting} onClick={() => void submitOperation()}>
+<div className="tfPanel"><strong>İşlem özeti · {selectedIds.length} grup</strong><small>{memberCount} katılımcı · {cancelledDate?formatDate(cancelledDate):'Tarih seçin'} · {reason}</small>
+ {selectedIds.map(id=><small key={id}>{groups.find(g=>g.id===id)?.name} · {scheduleText(sourceFor(id))}</small>)}
+ <p>{mode==='append_end'?'Dönem sonuna ekle':mode==='custom'?'Tarih ve seans belirle':'Hakkı sakla'}</p></div>          <button type="button" className="applyButton" aria-busy={submitting} disabled={submitting} onClick={() => void submitOperation()}>
             {submitting ? "İşlem uygulanıyor…" : "Ders İptalini Uygula + Telafiyi İşle"}
           </button>
 
-          {result && <div className="resultBox" role="status">{result}</div>}
+{result&&<div className="tfPanel"><a href={"/ders-operasyonlari/gecmis?tarih="+cancelledDate}>Öğrenci listesini tekrar aç</a><a href="#iptal-mesajlari">Gönderim sırasına geç</a></div>}          {result && <div className="resultBox" role="status">{result}</div>}
           {result && (pendingCount > 0 || missingPhoneCount > 0) && (
             <div className="resultBox" role="status">
               <strong>Veli bilgilendirmesi bekliyor</strong>

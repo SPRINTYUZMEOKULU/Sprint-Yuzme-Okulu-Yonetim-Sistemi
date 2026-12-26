@@ -1,0 +1,27 @@
+.tfDesk,.tfHome{font-family:Inter,system-ui,sans-serif;color:#102545;margin:0 auto 16px;max-width:960px;line-height:1.4}
+.tfDesk a,.tfHome a,.tfAction{color:#1058d6;text-decoration:none;font-weight:700}
+.tfBrand,.tfTabs,.tfLine,.tfMetrics{display:flex;align-items:center;gap:10px}
+.tfBrand{padding:6px 12px;background:white;border-radius:17px 17px 0 0;font-size:19px}
+.tfBrand img{object-fit:contain;display:block}.tfBrand>a:last-child{margin-left:auto;font-size:13px}
+.tfTabs{background:#fff;padding:6px;border-radius:0 0 17px 17px;gap:2px;box-shadow:0 4px 12px #12345609}
+.tfDesk .tfTabs a{font-size:clamp(11px,2.95vw,15px);flex:1;display:flex;align-items:center;justify-content:center;color:#536681;border-radius:10px;min-height:44px;padding:0 2px}
+.tfDesk .tfTabs a[aria-current]{background:#1058d6;color:white}
+.tfHome{display:grid;gap:11px}.tfHome h2{margin:4px 0;font-size:21px;letter-spacing:-.5px}
+.tfHome .tfLine,.tfAction,.tfPanel{border:1px solid #dbe5f2;border-radius:15px;background:white;padding:15px 16px;box-sizing:border-box;text-align:left;font-size:15px;color:#102545;width:100%;cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.tfHome .tfLine{justify-content:space-between;font-weight:750}.tfLine:after{content:"›";color:#1058d6;font-size:24px}.tfHome small,.tfPanel small{display:block;color:#506886;font-weight:500;font-size:13px;margin-top:3px}
+.tfHome .tfMint{background:#ddf8eb;border-color:#d1efdf;color:#00684b}.tfHome .tfGold{background:#fff1d6;border-color:#fedca1;color:#924908}
+.tfMetrics>*{border:1px solid #dbe5f2;background:white;flex:1;text-align:center;border-radius:14px;padding:12px 1px;min-width:0;font-weight:600;font-size:12px;color:#506886}
+.tfMetrics b{display:block;font-size:23px;color:#1058d6}
+.tfHome .tfBlue,.tfAction{background:#1058d6;color:white;text-align:center;display:block;padding:16px;font-weight:750;border-radius:14px}
+.tfHome .tfBlue:after{display:none}.tfHome .tfLine:hover,.tfAction:hover{box-shadow:0 0 0 2px #8cb7fa}
+.tfPanel{cursor:default;margin:12px 0}.tfPanel summary,.tfHome summary{cursor:pointer;font-weight:750;padding:8px 0}
+.tfPanel a,.tfPanel button{display:inline-block;background:#edf4ff;color:#114fae;border:0;border-radius:10px;padding:12px;margin:5px 5px 0 0;font-weight:700;text-decoration:none;cursor:pointer}
+.tfPanel button:disabled,.tfAction:disabled{opacity:.6;cursor:default}
+.cmShell .cmTabs button.active{background:#1058d6!important;color:white!important}
+.cmShell .cmTabs button.active *{color:white!important}
+.cmShell .cmCard,.cmShell .cmPlanner,.cmShell .cmFilters,.lessonOpsShell .lessonOpsCard{border:1px solid #dbe5f2!important;border-radius:16px!important;box-shadow:none!important}
+.cmShell .cmJump{background:#1058d6!important}
+.cmShell .cmList article details>summary{padding:13px 0;font-weight:700;color:#1058d6;cursor:pointer}
+.cmShell .cmList article:has(input:checked){border-color:#1058d6!important}
+.tfHome+section,.tfHome *{box-sizing:border-box}
+@media(max-width:650px){.tfBrand{font-size:16px}.tfBrand>a:last-child{font-size:12px}.tfTabs{padding:4px}.tfHome .tfLine{padding:13px}.tfDesk .tfTabs a{letter-spacing:-.25px}.tfMetrics{gap:6px}.tfDesk{margin-bottom:10px}.cmShell .cmList{display:grid;grid-template-columns:minmax(0,1fr)}.tfDesk .tfBrand img{width:42px;height:42px}}
