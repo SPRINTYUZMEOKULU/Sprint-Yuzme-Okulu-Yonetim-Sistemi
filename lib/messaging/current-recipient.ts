@@ -12,7 +12,7 @@ export async function currentRecipient(studentId: string, previousRecipient?: st
 }
 
 // Reserve the window within the click gesture (including on iPhone), then resolve the current phone.
-export async function openCurrentWhatsapp(studentId: string, previousRecipient: string | null, message: string, options?: { rejectChangedRecipient?: boolean; verify?: () => Promise<void> }) {
+export async function openCurrentWhatsapp(studentId: string, previousRecipient: string | null, message: string, options?: { rejectChangedRecipient?: boolean; verify?: () => Promise<void>; beforeNavigate?: () => Promise<void> }) {
   const popup = window.open("about:blank", "_blank");
   if (popup) popup.opener = null;
   try {
@@ -23,6 +23,7 @@ export async function openCurrentWhatsapp(studentId: string, previousRecipient: 
     if (options?.rejectChangedRecipient && recipient !== normalizedNumber) {
       throw new Error("Kayıtlı telefon değişti. Mesajı açmadan önce kursiyerin iletişim bilgisini ve mesajı kontrol edin.");
     }
+    if(options?.beforeNavigate)await options.beforeNavigate();
     navigateWhatsapp(popup, `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`);
     return recipient;
   } catch (error) { popup?.close(); throw error; }
