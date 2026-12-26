@@ -253,6 +253,17 @@ export async function POST(request:NextRequest){
   const ctx=await context();
   if(!ctx||!manageRoles.includes(ctx.role)) return NextResponse.json({ok:false,error:"Yetkisiz."},{status:403});
   const body=await request.json();
+  if(body.action==="check_regular_day"){
+    const ids=body.students, date=String(body.lesson_date||"");
+    if(!Array.isArray(ids)||!ids.length||ids.length>2000||ids.some(id=>typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id))||!/^\d{4}-\d{2}-\d{2}$/.test(date))return NextResponse.json({error:"Tarih ve öğrenci seçimini kontrol edin."},{status:400});
+    const blocked:string[]=[];
+    for(let i=0;i<ids.length;i+=200){
+      const {data,error}=await ctx.admin.rpc("sprint_regular_lesson_students",{p_org:ctx.organizationId,p_day:date,p_students:ids.slice(i,i+200)});
+      if(error) return NextResponse.json({error:"Normal dersler kontrol edilemedi."},{status:503});
+      for(const row of data||[])blocked.push(row.student_id);
+    }
+    return NextResponse.json({ok:true,blocked});
+  }
   if(body.action==="plan_reserved"){
     const date=String(body.lesson_date||""),id=String(body.id||"");
     let schedule=String(body.target_schedule_id||"");
