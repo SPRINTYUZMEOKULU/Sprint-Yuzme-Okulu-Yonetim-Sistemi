@@ -21,3 +21,5 @@
   .cmShell .cmTabs button { min-height:44px; white-space:normal; }
   .cmShell .compensationSource summary { padding-block:12px; }
 }
+
+.cmPlanner .cmPlanFields,.cmPlanner .cmPlanFields label{min-width:0;max-width:100%}.cmPlanner .cmPlanFields input:is([type=date],[type=time]),.cmPlanner .cmPlanFields select{box-sizing:border-box;min-width:0;max-width:100%;width:100%}.cmPlanner .cmPlanFields input:is([type=date],[type=time]){-webkit-appearance:none;appearance:none;min-height:44px}.cmPlanner .cmWarning button,.cmPlanner a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-decoration:underline}
