@@ -1,3 +1,4 @@
+import {landTime} from "@/lib/students/land-session";
 import { istanbulDate } from "@/lib/enrollment/dates";
 import { sessionCoaches } from "./portal-sessions";
 import { visibleSchedules } from "./presentation";
@@ -29,7 +30,7 @@ export type GuardianContext = {
   schedules: any[];
   cancelledSlots?: {date:string; scheduleId:string; target?:string; targetId?:string}[];
   makeupHistory?: {id:string;lesson_date:string}[];
-  upcomingMakeups: {id: string; enrollment_id?:string|null; target_schedule_id?:string; target_group_id?:string; venue?:string; venueUrl?:string; lesson_date: string; schedule: {start_time: string; end_time: string; is_active: boolean; makeup_date?: string | null; organization_id: string} | null}[];
+  upcomingMakeups: {land?:string;id: string; enrollment_id?:string|null; target_schedule_id?:string; target_group_id?:string; venue?:string; venueUrl?:string; lesson_date: string; schedule: {start_time: string; end_time: string; is_active: boolean; makeup_date?: string | null; organization_id: string} | null}[];
   attendance: any[];
   progress: any[];
   announcements: any[];
@@ -253,7 +254,7 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
     schedulesPromise,
     installmentsPromise,branchPromise,coachesPromise,announcementsPromise,
     plan.attendanceHistory || plan.full || plan.overview
-      ? allRows("student_compensation_lessons","id,status,enrollment_id,target_group_id,target_schedule_id,lesson_date,schedule:lesson_schedules!student_compensation_lessons_target_schedule_id_fkey(start_time,end_time,is_active,makeup_date,organization_id)",
+      ? allRows("student_compensation_lessons","id,status,note,enrollment_id,target_group_id,target_schedule_id,lesson_date,schedule:lesson_schedules!student_compensation_lessons_target_schedule_id_fkey(start_time,end_time,is_active,makeup_date,organization_id)",
           q=>(enrollment?.id && (plan.overview||plan.attendanceHistory)
             ? q.in("status",["planned","completed"]).or(`enrollment_id.eq.${enrollment.id},and(enrollment_id.is.null,status.eq.planned,lesson_date.gte.${istanbulDate()})`)
             : q.eq("status","planned").gte("lesson_date",istanbulDate())).order("lesson_date").order("id"))
@@ -297,7 +298,7 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
     schedules:visibleSchedules(group ? schedulesRes.data||[] : [],enrollment,currentAssignments).map(slot=>({...slot,coachNames:coachesRes.data.find(row=>row.id===slot.id)?.names.join(", ")})),
     cancelledSlots:(cancelledRes.data||[]).map(row=>({date:row.old_value?.cancelled_lesson_date,scheduleId:row.old_value?.schedule_id,target:row.new_value?.compensation_date,targetId:row.new_value?.target_schedule_id})),
     makeupHistory:(makeupsRes.data||[]).filter(row=>row.status==="completed").map(({id,lesson_date})=>({id,lesson_date})),
-    upcomingMakeups:(makeupsRes.data||[]).filter(row=>row.status==="planned").map(row=>({...row,venue:venues.get(row.target_group_id),venueUrl:venueUrls.get(row.target_group_id),schedule:(row.schedule?.is_active || row.schedule?.makeup_date===row.lesson_date) && row.schedule.organization_id===profile.organization_id ? row.schedule : null})),
+    upcomingMakeups:(makeupsRes.data||[]).filter(row=>row.status==="planned").map(({note,...row})=>({...row,land:landTime(note,row.lesson_date,row.target_schedule_id),venue:venues.get(row.target_group_id),venueUrl:venueUrls.get(row.target_group_id),schedule:(row.schedule?.is_active || row.schedule?.makeup_date===row.lesson_date) && row.schedule.organization_id===profile.organization_id ? row.schedule : null})),
     attendance:plan.attendanceHistory?(attendanceRes.data||[]).slice(0,HISTORY_PAGE_SIZE):attendanceRes.data||[],
     progress:progress.filter((note:any)=>note.note_type==='coach'),
     announcements:(announcementsRes.data||[]).filter((a:any)=>a.group_id?a.group_id===group?.id:a.branch_id?a.branch_id===branchId:true),

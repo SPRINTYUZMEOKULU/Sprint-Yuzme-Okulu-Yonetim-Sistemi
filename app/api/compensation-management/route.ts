@@ -1,3 +1,4 @@
+import {landTime,landNote,landLabel,validTime} from "@/lib/students/land-session";
 import {compatibleMakeupGroups} from "@/lib/lesson-operations/course";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
@@ -81,6 +82,12 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
     }
   }
   const adult=/yetişkin|yetiskin|adult|master/i.test(previous.courseType||next?.courseType||"");
+  if(next){
+   const {data:stored,error:readError}=await ctx.admin.from('student_compensation_lessons').select('note,lesson_date,target_schedule_id').eq('organization_id',ctx.organizationId).eq('id',current.id).maybeSingle();
+   if(readError||!stored||stored.lesson_date!==changes.lesson_date||stored.target_schedule_id!==changes.target_schedule_id)throw Error('Program değişti.');
+   const land=landTime(stored.note,stored.lesson_date,stored.target_schedule_id);
+   if(land)message+='\n\n'+landLabel(land);
+  }
   let recipient=String((adult?student.phone||student.guardian_phone:student.guardian_phone||student.phone)||"").replace(/\D/g,"");
   if(recipient.length===11&&recipient.startsWith("0"))recipient=`90${recipient.slice(1)}`;
   else if(recipient.length===10)recipient=`90${recipient}`;
@@ -145,7 +152,7 @@ export async function PATCH(request:NextRequest){
     if(!ctx||!manageRoles.includes(ctx.role)) return NextResponse.json({ok:false,error:"Yetkisiz."},{status:403});
     const body=await request.json(); const id=String(body?.id||"");
     if(!id) return NextResponse.json({ok:false,error:"Telafi kaydı seçilmedi."},{status:400});
-    const {data:current}=await ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,status,lesson_date,target_group_id,target_schedule_id,updated_at").eq("id",id).eq("organization_id",ctx.organizationId).maybeSingle();
+    const {data:current}=await ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,status,lesson_date,target_group_id,target_schedule_id,note,updated_at").eq("id",id).eq("organization_id",ctx.organizationId).maybeSingle();
     if(!current) return NextResponse.json({ok:false,error:"Telafi kaydı bulunamadı."},{status:404});
     const restoring=body.action==="restore";
     if(restoring?current.status!=="cancelled":current.status!=="planned") return NextResponse.json({ok:false,error:"Yalnızca bekleyen telafi iptal edilebilir."},{status:409});
@@ -193,7 +200,8 @@ export async function PATCH(request:NextRequest){
         if(prior.error||period.error||closed.error||used.error||!prior.data?.length||!period.data||period.data.start_date>date||closed.data?.length||used.data?.length)
           return NextResponse.json({ok:false,error:"İptal geçmişini, kayıt dönemini, yoklamayı ve seans kapanışını kontrol edin."},{status:409});
       }
-      changes={...(restoring?{status:"planned"}:{}),lesson_date:date,target_schedule_id:scheduleId,target_group_id:schedule.group_id,updated_at:now};
+      if(body.land&&(!validTime(body.land)||body.land>=schedule.start_time.slice(0,5)))return badLand();
+      changes={note:landNote(current.note,date,scheduleId,body.land||'')||null,...(restoring?{status:"planned"}:{}),lesson_date:date,target_schedule_id:scheduleId,target_group_id:schedule.group_id,updated_at:now};
     }
     // One row update keeps the source right and bulk peers intact; no extra credit is created.
     let mutation=ctx.admin.from("student_compensation_lessons").update(changes).eq("id",id).eq("organization_id",ctx.organizationId).eq("status",restoring?"cancelled":"planned");
@@ -237,6 +245,7 @@ async function validPair(db:any,org:string,source:string,target:string){
  if(error||!data)return false;
  return compatibleMakeupGroups(data.find((g:any)=>g.id===source),data.find((g:any)=>g.id===target&&g.is_active));
 }
+function badLand(){return NextResponse.json({ok:false,error:'Kara antrenmanı yüzmeden önce başlamalı.'},{status:400})}
 function mismatch(){return NextResponse.json({ok:false,error:"Aynı şubede ve aynı program türünde bir seans seçin."},{status:409})}
 export async function POST(request:NextRequest){
  try{
@@ -250,16 +259,19 @@ export async function POST(request:NextRequest){
     const checkedDate=new Date(date+"T12:00:00Z");
     if(!Number.isFinite(checkedDate.getTime())||checkedDate.toISOString().slice(0,10)!==date||date<new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date()))
       return NextResponse.json({ok:false,error:"Geçerli bir telafi tarihi seçin."},{status:400});
+    if(body.land&&!validTime(body.land))return badLand();
     if(!body.one_off){
       const [log,slot]=await Promise.all([
         ctx.admin.from('student_activity_logs').select('new_value').eq('organization_id',ctx.organizationId).eq('id',id).eq('activity_type','lesson_cancellation_compensation').maybeSingle(),
-        ctx.admin.from('lesson_schedules').select('group_id').eq('organization_id',ctx.organizationId).eq('id',schedule).eq('is_active',true).maybeSingle()
+        ctx.admin.from('lesson_schedules').select('group_id,start_time').eq('organization_id',ctx.organizationId).eq('id',schedule).eq('is_active',true).maybeSingle()
       ]);
+      if(body.land&&(!slot.data?.start_time||body.land>=slot.data.start_time.slice(0,5)))return badLand();
       if(!await validPair(ctx.admin,ctx.organizationId,log.data?.new_value?.group_id,slot.data?.group_id))return mismatch();
       if(await unavailable(ctx,date,schedule))return blocked();
     }
     if(body.one_off){
       const {start,end}=body.one_off;
+      if(body.land&&body.land>=start)return badLand();
       if(typeof start!=="string" || typeof end!=="string" || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || start>=end)
         return NextResponse.json({ok:false,error:"Geçerli bir başlangıç ve bitiş saati girin."},{status:400});
       const reserve=await ctx.admin.from("student_activity_logs").select("new_value,old_value")
@@ -276,6 +288,23 @@ export async function POST(request:NextRequest){
     const {data,error}=await ctx.admin.rpc("plan_reserved_compensation",{p_actor:ctx.userId,p_log:id,p_date:date,p_schedule:schedule});
     if(error)return NextResponse.json({ok:false,error:error.message},{status:409});
     let notification=null,messageWarning="";
+    if(body.land&&!data.duplicate){
+     try{
+      const table=()=>ctx.admin.from('student_compensation_lessons');
+      const targetId=data.current?.id||data.previous?.id;
+      let lookup=table().select('id,note,updated_at').eq('organization_id',ctx.organizationId).eq('student_id',data.student_id).eq('status','planned').eq('lesson_date',date).eq('target_schedule_id',schedule);
+      if(targetId)lookup=lookup.eq('id',targetId);
+      const {data:row}=await lookup.maybeSingle();
+      if(!row)throw Error();
+      let patch=table().update({note:landNote(row.note,date,schedule,body.land)}).eq('id',row.id).eq('organization_id',ctx.organizationId).eq('status','planned').eq('lesson_date',date).eq('target_schedule_id',schedule);
+      if(row.updated_at)patch=patch.eq('updated_at',row.updated_at);
+      const saved=await patch.select('id').maybeSingle();
+      if(!saved.data)throw Error();
+     }catch{
+      revalidateStudentSurfaces(data.student_id);
+      return NextResponse.json({ok:true,partial:true,message:'Yüzme kaydedildi. Kara antrenmanı doğrulanamadı. Planlı listesini kontrol edin. Mesaj hazırlanmadı.'});
+     }
+    }
     if(body.prepare_message!==false&&!data.duplicate){
       try{notification=await prepareChangeMessage(ctx,data.previous,data.current);}catch{messageWarning=" Plan kaydedildi; mesaj hazırlanamadı. Son değişikliğin mesajını tekrar hazırlayabilirsiniz.";}
     }
@@ -295,8 +324,9 @@ export async function POST(request:NextRequest){
   }
   const verifyOnly=body.action==="verify_message";
   if(!verifyOnly&&body.action!=="confirm_sent")return NextResponse.json({ok:false,error:"Geçersiz mesaj işlemi."},{status:400});
-  const {data:log}=await ctx.admin.from("message_logs").select("id,student_id,status,metadata").eq("organization_id",ctx.organizationId).eq("id",String(body.message_id||"")).eq("template_key","compensation_plan_change").maybeSingle();
+  const {data:log}=await ctx.admin.from("message_logs").select("id,student_id,status,metadata,message_body").eq("organization_id",ctx.organizationId).eq("id",String(body.message_id||"")).eq("template_key","compensation_plan_change").maybeSingle();
   if(!log)return NextResponse.json({ok:false,error:"Mesaj bulunamadı."},{status:404});
+  if(body.expected_body!==undefined&&(body.expected_body!==log.message_body||log.student_id!==body.student_id||log.metadata?.compensation_id!==body.id))return NextResponse.json({ok:false,error:'Mesaj değişti. Listeyi yenileyin.'},{status:409});
   if(verifyOnly&&(log.status!=="prepared"||log.student_id!==body.student_id||log.metadata?.compensation_id!==body.id))return NextResponse.json({ok:false,error:"Mesaj değişti. Listeyi yenileyin."},{status:409});
   if(log.status==="sent")return NextResponse.json({ok:true,message:"Mesaj zaten gönderildi olarak kayıtlı."});
   if(log.status!=="prepared")return NextResponse.json({ok:false,error:"Mesaj durumu değişmiş. Sayfayı yenileyin."},{status:409});

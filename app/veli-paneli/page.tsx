@@ -1,3 +1,4 @@
+import {landLabel} from "@/lib/students/land-session";
 import MonthGrid from "./month-grid";
 import {buildPeriod} from "./period-calendar";
 import { makeupState, istanbulTime } from "@/lib/guardian/portal-sessions";
@@ -52,7 +53,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
   const today=istanbulDate(),hm=istanbulTime();
   const pending=data.upcomingMakeups.filter(m=>makeupState(m.lesson_date,m.schedule?.end_time,"planned",today,hm)==="pending");
   const makeups=rows.filter(r=>r.kind==="makeup" && makeupState(r.day,r.end,"planned",today,hm)==="planned");
-  const pendingCard=pending.length>0&&<section className="vCard pendingMakeup">
+  const pendingCard=pending.length>0&&<section id="bekleyen" className="vCard pendingMakeup">
     <h2>Yoklama onayı bekleniyor</h2>
     {pending.map(m=><p key={m.id}><strong>{formatDate(m.lesson_date)} · {m.schedule?.start_time?.slice(0,5)||"Saat belirsiz"}</strong><br/>{m.venue}</p>)}
     <p>Bu telafiler hâlâ açık. Yoklama sonucu için okulunuza danışabilirsiniz.</p>
@@ -66,7 +67,8 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
     const date=new Date(m.day+"T12:00:00Z").toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul",weekday:"long",day:"numeric",month:"long"});
     return <section key={i} id={makeups.findIndex(x=>x.day===m.day)===i?"ders-"+m.day:undefined} className="vHero makeupVisit">
       <small>PLANLANAN TELAFİ</small><h2>{date}</h2>
-      {m.hour||"Saat bekleniyor"}{m.end&&" – "+m.end}<p>{m.venue}</p>
+      {m.land&&<div style={{background:'#fff4d9',color:'#653f00',padding:14,borderRadius:14,margin:'12px 0',lineHeight:1.5}}><b>1 · Kara antrenmanı</b><br/>{landLabel(m.land)}</div>}
+      <strong>{m.land?'2 · ':''}Yüzme · </strong>{m.hour||"Saat bekleniyor"}{m.end&&" – "+m.end}<p>{m.venue}</p>
       {mapUrl?<a style={{color:"white",textDecoration:"underline"}} href={mapUrl} target="_blank" rel="noreferrer">Telafi havuzuna yol tarifi ↗</a>:
         <Link style={{color:"white",textDecoration:"underline"}} href={sub("destek")}>Konumu teyit et ›</Link>}
     </section>;
@@ -100,7 +102,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
         </div>;
       })}
       {!rows.length&&<p>Henüz ders tarihi yok.</p>}</section><Link className="vBtn" href={to("/veli-devam")}>Yoklama geçmişi</Link>{schedule}</>}
-    {view==="telafi"&&<><section className="vHero spRights"><small>BU DÖNEM</small><h2>{data.enrollment?.lesson_rights?.compensation != null ? `${data.enrollment.lesson_rights.compensation} telafi hakkı` : data.enrollment ? "Telafi bilgisi bekleniyor" : "Paket tanımlanmadı"}</h2>{!visits.length&&!pending.length&&<p>{failed?"Program yüklenemedi.":"Yaklaşan telafi dersi yok."}</p>}</section>{visits.length>0&&<h2>Yaklaşan telafi</h2>}{visits}{pendingCard}<Link className="vBtn" href={sub("takvim")}>Takvimde gör</Link>{history.length>0&&<section className="vCard"><h2>Tamamlanan telafiler</h2>
+    {view==="telafi"&&<><nav aria-label="Telafi özeti" style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:6,marginBottom:12}}>{[['Yaklaşan',visits.length,'gelecek'],['Yoklama bekliyor',pending.length,'bekleyen'],['Tamamlanan',history.length,'biten']].map(([label,n,key])=><a key={key} href={n?'#'+key:undefined} style={{padding:'14px 3px',textAlign:'center',borderRadius:14,background:'#eaf3ff',color:'#104787',fontSize:12,overflowWrap:'anywhere'}}><b style={{fontSize:22,display:'block'}}>{n}</b>{label}</a>)}</nav><section className="vHero spRights"><small>BU DÖNEM</small><h2>{data.enrollment?.lesson_rights?.compensation != null ? `${data.enrollment.lesson_rights.compensation} telafi hakkı` : data.enrollment ? "Telafi bilgisi bekleniyor" : "Paket tanımlanmadı"}</h2>{!visits.length&&!pending.length&&<p>{failed?"Program yüklenemedi.":"Yaklaşan telafi dersi yok."}</p>}</section>{visits.length>0&&<h2 id="gelecek">Yaklaşan telafi</h2>}{visits}{pendingCard}<Link className="vBtn" href={sub("takvim")}>Takvimde gör</Link>{history.length>0&&<section className="vCard"><h2 id="biten">Tamamlanan telafiler</h2>
       {history.slice().reverse().map(h=><p key={h.id}>{formatDate(h.lesson_date)} · Tamamlandı</p>)}
       <Link href={to("/veli-devam")}>Katılım durumunu gör ›</Link>
     </section>}{policy}</>}

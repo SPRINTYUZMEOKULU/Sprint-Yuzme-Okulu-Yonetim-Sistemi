@@ -1,12 +1,13 @@
 "use client";
 import {useEffect,useState,useMemo,useRef} from "react";
+import Family from "./family";
 import type {PreparedCancellationMessage as Row,StartingCancellationMessage as Start} from "./actions";
 import {openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
 import "./dispatch.css";
 const fmt=(d?:string|null)=>typeof d==="string"&&d?d.split("-").reverse().join("."):"—";
 const key=(r:Row)=>r.studentId+r.message;
 const phone=(r:Row)=>String(r.recipient||"").replace(/\D/g,"").slice(-10);
-export function Dispatch({plannerHref,rows,sent,opened,busy,open,confirm,feedback,starts,groups,reload}:{plannerHref?:string;rows:Row[];sent:string[];opened:string[];busy:boolean;open:(r:Row)=>Promise<unknown>;confirm:(r:Row)=>Promise<unknown>;feedback:string;starts:number;groups:{id:string;name:string}[];reload:()=>void}){
+export function Dispatch({openedFamily,plannerHref,rows,sent,opened,busy,open,confirm,feedback,starts,groups,reload}:{openedFamily?:(ids:string[])=>void;plannerHref?:string;rows:Row[];sent:string[];opened:string[];busy:boolean;open:(r:Row)=>Promise<unknown>;confirm:(r:Row)=>Promise<unknown>;feedback:string;starts:number;groups:{id:string;name:string}[];reload:()=>void}){
  const [tab,setTab]=useState("ready"),[query,setQuery]=useState(""),[filter,setFilter]=useState(""),[selected,setSelected]=useState(""),[skips,skip]=useState<string[]>([]),[opening,setOpening]=useState(false);
  const [temporary,temp]=useState(false);
  const slot=(i:Row)=>"sprintos:later:"+i.queueId;
@@ -33,7 +34,7 @@ export function Dispatch({plannerHref,rows,sent,opened,busy,open,confirm,feedbac
  return <section translate="no" id="iptal-mesajlari" className="soPanel">
  <div className="soHead"><div><small>03　/　VELİ BİLGİLENDİRME</small><h2>Mesaj gönderim merkezi</h2></div><button disabled={locked} onClick={reload}>Listeyi yenile</button></div>
  <div className="soMetrics">{[["ready",rows.filter(ready).length,"Sırada"],["opened",wait.filter(wasOpened).length,"Sohbet kontrolü"],["sent",rows.length-wait.length,"Onaylı"],["start",starts,"İlk ders"],["all",rows.length,"Tüm bildirimler"]].map(([k,n,label])=><button key={k} className={active(String(k))} onClick={()=>{if(k==="start"){document.getElementById("ilk-ders")?.scrollIntoView();return}setTab(String(k));setFilter("");setQuery("");setSelected("")}}><b>{n}</b>{label}</button>)}</div>
- <div className="soGrid"><div className="soBlock"><div className="soBar"><input aria-label="Kursiyer ara" placeholder="İsim veya telefon ara" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Grup" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Tüm gruplar</option><option value="shared">Ortak telefon</option>{groups.filter(g=>rows.some(i=>i.groupLabel===g.id)).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
+ {openedFamily&&<Family disabled={locked} rows={visible.filter(ready).map(i=>({studentId:i.studentId,name:i.studentName,recipient:i.recipient||"",message:i.message}))} opened={openedFamily}/>}<div className="soGrid"><div className="soBlock"><div className="soBar"><input aria-label="Kursiyer ara" placeholder="İsim veya telefon ara" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Grup" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Tüm gruplar</option><option value="shared">Ortak telefon</option>{groups.filter(g=>rows.some(i=>i.groupLabel===g.id)).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
  <div className="soBar"><button className={active("pending")} onClick={()=>setTab("pending")}>Onaysız · {wait.length}</button><button className={active("skip")} onClick={()=>setTab("skip")}>Atlananlar · {count}</button><button className={active("missing")} onClick={()=>setTab("missing")}>Telefon eksik · {rows.filter(i=>!i.recipient).length}</button></div>
  <div className="soList">{visible.map(i=><button key={key(i)} className={i===r?"picked":""} onClick={()=>setSelected(key(i))}><b>{i.studentName}<small>{i.typeLabel||"Ders"} · {i.recipient||"Numara yok"}</small></b><span className={done(i)?"soGreen":"soBadge"}>{state(i)}</span></button>)}</div>
  <small>{visible.length} kayıt · {temporary?"Kalıcı saklama kapalı. Atlananlar kaybolabilir.":"Atlananlar bu cihazın tarayıcısında saklanır."}</small></div>

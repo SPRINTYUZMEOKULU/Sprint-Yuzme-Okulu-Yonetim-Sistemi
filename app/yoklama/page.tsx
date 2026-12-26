@@ -1,3 +1,4 @@
+import {landTime} from "@/lib/students/land-session";
 import { coachBranches } from "@/lib/auth/coach-branches";
 import {dayTrials} from "@/lib/attendance/day-trials";
 import { attendanceRoster } from "@/lib/attendance/roster";
@@ -26,7 +27,7 @@ const [branches, groups, schedules, compensation] = await Promise.all([
   supabase.from("training_groups").select("id,branch_id,name,course_type,primary_coach_id,is_active").eq("organization_id",organizationId).eq("is_active",true).order("sort_order"),
   supabase.from("lesson_schedules").select("id,branch_id,group_id,coach_id,weekday,start_time,end_time,is_active,makeup_date")
     .eq("organization_id",organizationId).or(`makeup_date.eq.${attendanceDate},and(makeup_date.is.null,is_active.eq.true,weekday.in.(${calendarDay || "0,7"}))`).order("start_time"),
-  supabase.from("student_compensation_lessons").select("student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status")
+  supabase.from("student_compensation_lessons").select("student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status,note")
     .eq("organization_id",organizationId).eq("lesson_date",attendanceDate).in("status",["planned","completed"]),
 ]);
 const error=branches.error||groups.error||schedules.error||compensation.error;
@@ -105,8 +106,9 @@ const time = atTime(linkedSchedule) ||
   (branchSchedules.some(schedule => atTime(schedule) === params.time) ? params.time : atTime(branchSchedules[0])) || "";
 const selectedSchedules = branchSchedules.filter(schedule => atTime(schedule) === time);
 const selectedGroupIds = [...new Set(selectedSchedules.map(schedule => schedule.group_id))];
-const selectedCompensation = (compensation.data || []).filter(lesson => selectedSchedules.some(schedule =>
+const rawMakeups = (compensation.data || []).filter(lesson => selectedSchedules.some(schedule =>
   schedule.group_id === lesson.target_group_id && (!lesson.target_schedule_id || lesson.target_schedule_id === schedule.id)));
+const selectedCompensation=rawMakeups.map(({note,...row})=>row);
 const selectedScheduleIds = selectedSchedules.map(schedule => schedule.id);
 const trialLookup=selectedSchedules.length && params.gorunum!=="gelisim" &&
   (["owner","admin"].includes(profile.base_role)||coachStaff)
@@ -299,7 +301,16 @@ if(trialLookup){
     }
   }catch{trialError=true}
 }
+const dayMakeups=rawMakeups.filter(m=>m.target_schedule_id&&sessionStudentIds.get(m.target_schedule_id)?.has(m.student_id));
+const sessionsForCoach=selectedSchedules.map(s=>{
+ const matches=dayMakeups.filter(m=>m.target_schedule_id===s.id);
+ const meetings=Array.from(new Set<string>(matches.map(m=>landTime(m.note,attendanceDate,s.id)).filter(Boolean)));
+ return {id:s.id,title:coachVisibleGroups.find(g=>g.id===s.group_id)?.name,meetings,rows:matches};
+}).filter(g=>g.rows.length);
 return <div className="qaPage"><header className="qaMasthead"><h1>Yoklama</h1></header>{selectedStaff || useOwnRoster ? <div className="saTopNav" aria-label="Eğitmen öğrenci görünümü">
   <Link href={personnelPanelUrl}>Personel Paneline Dön</Link>
   {selectedStaff ? <strong>{selectedStaff.first_name} {selectedStaff.last_name} · Öğrenci listesi</strong> : null}
-</div> : null}<nav className="saTopNav" aria-label="Yoklama hızlı erişim"><AttendanceBackButton><span className="saTopNavIcon"><Icon name="back"/></span><span><b>Geri</b><small>Önceki ekran</small></span></AttendanceBackButton><Link href={`/yoklama?date=${todayDate}`} className="saTopNavItem active"><span className="saTopNavIcon"><Icon name="today"/></span><span><b>Bugün</b><small>Günlük yoklama</small></span></Link><Link href="/yoklama/aylik" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="month"/></span><span><b>Tüm Ay</b><small>Aylık görünüm</small></span></Link><Link href="/yoklama/gecmis" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="history"/></span><span><b>Geçmiş</b><small>Ders kayıtları</small></span></Link></nav>{trialError&&<p role="alert">Deneme dersleri alınamadı. Sayfayı yenileyin.</p>}<QuickAttendanceClient trials={trialsBySession} markTrial={Boolean(coachStaff&&!selectedStaff&&profile.role==="coach"&&attendanceDate<=todayDate)} key={`${attendanceDate}:${params.branchId||""}:${params.time||""}:${linkedSchedule?.id||""}:${selectedStaff?.id||""}`} initialRows={initialRows} initialFollowups={initialFollowups} coachDisplay={coachDisplay} baseCoachBySchedule={baseCoachBySchedule} studentCoachBySchedule={studentCoachBySchedule} viewerId={selectedStaff ? `${profile.id}:${selectedStaff.id}` : profile.id} cancellations={cancellations} branches={selectableBranches} groups={coachVisibleGroups} schedules={coachVisibleSchedules} allowedStudentIdsBySchedule={allowedStudentIdsBySchedule} reportScope={reportScope} memberships={memberships.data||[]} students={roster.students.filter(row=>displayedIds.includes(row.id))} enrollments={roster.enrollments.filter(row=>displayedIds.includes(row.student_id))} compensationLessons={selectedCompensation} initialBranchId={branchId} initialDate={attendanceDate} initialTime={time} initialScheduleId={linkedSchedule?.id}/></div>}
+</div> : null}<nav className="saTopNav" aria-label="Yoklama hızlı erişim"><AttendanceBackButton><span className="saTopNavIcon"><Icon name="back"/></span><span><b>Geri</b><small>Önceki ekran</small></span></AttendanceBackButton><Link href={`/yoklama?date=${todayDate}`} className="saTopNavItem active"><span className="saTopNavIcon"><Icon name="today"/></span><span><b>Bugün</b><small>Günlük yoklama</small></span></Link><Link href="/yoklama/aylik" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="month"/></span><span><b>Tüm Ay</b><small>Aylık görünüm</small></span></Link><Link href="/yoklama/gecmis" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="history"/></span><span><b>Geçmiş</b><small>Ders kayıtları</small></span></Link></nav>{sessionsForCoach.length>0&&<section style={{background:'white',color:'#12365c',padding:16,borderRadius:18,margin:'12px auto',maxWidth:980}}><b>Telafi yoklaması · {attendanceDate.split('-').reverse().join('.')} · {time}</b>
+ {sessionsForCoach.map(g=><details key={g.id} style={{padding:10,marginTop:8,borderRadius:12,background:'#edf5ff'}}><summary style={{cursor:'pointer',padding:8}}>{g.title} · {g.rows.length} telafi{g.meetings.map(t=><strong key={t} style={{display:'block',color:'#775000'}}>Kara antrenmanı · {t}</strong>)}</summary>
+ {g.rows.map(m=>{const st=roster.students.find(s=>s.id===m.student_id);const start=landTime(m.note,attendanceDate,g.id);return <p key={m.student_id}>{st?.first_name} {st?.last_name} · {start&&start+' kara + '}{time} yüzme · {m.status==='completed'?'Tamamlandı':'Planlı'}</p>})}
+ </details>)}<small>Yoklamayı aşağıdaki öğrenci listesinden alın. Kara antrenmanı için ek hak düşülmez.</small></section>}{trialError&&<p role="alert">Deneme dersleri alınamadı. Sayfayı yenileyin.</p>}<QuickAttendanceClient trials={trialsBySession} markTrial={Boolean(coachStaff&&!selectedStaff&&profile.role==="coach"&&attendanceDate<=todayDate)} key={`${attendanceDate}:${params.branchId||""}:${params.time||""}:${linkedSchedule?.id||""}:${selectedStaff?.id||""}`} initialRows={initialRows} initialFollowups={initialFollowups} coachDisplay={coachDisplay} baseCoachBySchedule={baseCoachBySchedule} studentCoachBySchedule={studentCoachBySchedule} viewerId={selectedStaff ? `${profile.id}:${selectedStaff.id}` : profile.id} cancellations={cancellations} branches={selectableBranches} groups={coachVisibleGroups} schedules={coachVisibleSchedules} allowedStudentIdsBySchedule={allowedStudentIdsBySchedule} reportScope={reportScope} memberships={memberships.data||[]} students={roster.students.filter(row=>displayedIds.includes(row.id))} enrollments={roster.enrollments.filter(row=>displayedIds.includes(row.student_id))} compensationLessons={selectedCompensation} initialBranchId={branchId} initialDate={attendanceDate} initialTime={time} initialScheduleId={linkedSchedule?.id}/></div>}

@@ -5,7 +5,7 @@ import "./period-calendar.css";
 
 const label = (day:string,full=false)=>new Date(day+"T12:00:00Z").toLocaleDateString("tr-TR",{timeZone:"UTC",day:"numeric",month:full?"long":"short",weekday:full?"long":"short"});
 const time = (s?:string)=>s?.slice(0,5)||"";
-type Slot={day:string;hour:string;status:string;kind:string;coachNames?:string;venue?:string;venueUrl?:string;end?:string};
+type Slot={land?:string;day:string;hour:string;status:string;kind:string;coachNames?:string;venue?:string;venueUrl?:string;end?:string};
 
 export function buildPeriod(data:GuardianContext,today:string){
   const e=data.enrollment;
@@ -48,7 +48,7 @@ export function buildPeriod(data:GuardianContext,today:string){
   }
   for(const m of makeup){
     if(history.some(h=>h.lesson_date===m.lesson_date && h.schedule_id && h.schedule_id===m.target_schedule_id))continue;
-    rows.push({day:m.lesson_date,hour:time(m.schedule?.start_time),end:time(m.schedule?.end_time),kind:"makeup",status:"Telafi",venueUrl:m.venueUrl,venue:m.venue||"Şube teyidi bekleniyor"});
+    rows.push({land:m.land,day:m.lesson_date,hour:time(m.schedule?.start_time),end:time(m.schedule?.end_time),kind:"makeup",status:"Telafi",venueUrl:m.venueUrl,venue:m.venue||"Şube teyidi bekleniyor"});
   }
   rows.sort((a,b)=>(a.day+a.hour).localeCompare(b.day+b.hour));
   return {rows,total,failed,paused};
@@ -72,7 +72,7 @@ export default function PeriodCalendar({data,name,locationHref,makeupHref,reques
       {requestHref&&<a className="newRequestLink" href={requestHref}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 1-2Z M9 10h7m-3.5-3.5v7"/></svg>Talep</a>}</div>
       {child?<span>Öğrenci · {student} / {data.coursePackage?.name||"Çocuk grubu"}</span>:data.coursePackage?.name?<span>{[data.coursePackage.name,data.branch?.name].filter(Boolean).join(" · ")}</span>:null}</div><div className="periodWelcome"><div className="poolGlass">
       <strong>{next?.kind==="makeup"?"SIRADAKİ DERS · TELAFİ":next?"Sıradaki ders":"Ders programı"}</strong>
-      {next && <><b>{label(next.day,true)}</b><span className="spWhen">{next.hour}{next.end && " – "+next.end}</span>{next.coachNames&&<span className="nextCoach">{next.coachNames}</span>}<a href={next.kind==="makeup"?makeupHref:locationHref}>{next.venue||"Havuz konumu"} ›</a></>}{!next&&<span>{!e&&!failed&&!data.issues.some(x=>x.startsWith("Kayıt"))?"Paket tanımlanmadı":paused?"Dönem donduruldu":failed?"Program yüklenemedi":"Planlanmış yeni ders yok."}</span>}</div>
+      {next && <><b>{label(next.day,true)}</b>{next.land&&<span style={{fontWeight:700}}>{next.land} · Kara antrenmanı</span>}<span className="spWhen">{next.hour}{next.end && " – "+next.end}</span>{next.coachNames&&<span className="nextCoach">{next.coachNames}</span>}<a href={next.kind==="makeup"?makeupHref:locationHref}>{next.venue||"Havuz konumu"} ›</a></>}{!next&&<span>{!e&&!failed&&!data.issues.some(x=>x.startsWith("Kayıt"))?"Paket tanımlanmadı":paused?"Dönem donduruldu":failed?"Program yüklenemedi":"Planlanmış yeni ders yok."}</span>}</div>
     </div>
     {!compact && <section id="ders-takvimi">
       <h2>Dönem takvimi {total>0 && "· "+total+" ders"}</h2>

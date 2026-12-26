@@ -710,7 +710,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
         </div>
       </section>
 
-      <Dispatch plannerHref={cancelledDate && branchId && startingGroupKey
+      <Dispatch openedFamily={ids=>setOpenedStudentIds(p=>[...p,...ids])} plannerHref={cancelledDate && branchId && startingGroupKey
         ? "/telafi-yonetimi?" + new URLSearchParams({sube:branchId,iptal:cancelledDate,gruplar:startingGroupKey}).toString()
         : "/telafi-yonetimi"} rows={preparedMessages} sent={sentMessageKeys} opened={openedStudentIds} busy={submitting||!!confirmingMessage} open={openWhatsapp} confirm={confirmSent} feedback={messageFeedback} starts={startingMessages.length} groups={groups} reload={()=>void updateDrafts(true)}/>
       <FirstDesk key={cancelledDate+startingGroupKey} items={startingMessages} date={cancelledDate} reason={reason} prepared={startingPrepared} prepare={()=>void prepareStarting()} disabled={preparingStarting||submitting} status={startingStatus}/>
