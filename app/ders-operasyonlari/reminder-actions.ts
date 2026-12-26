@@ -1,5 +1,6 @@
 "use server";
 
+import { poolClosed } from "@/lib/students/compensation-management";
 import { createHash } from "node:crypto";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
@@ -30,7 +31,8 @@ async function eligible(db:any, org:string) {
     const group=groups.find((g:any)=>g.id===lesson.target_group_id&&g.id===schedule?.group_id);
     const branch=branches.find((b:any)=>b.id===group?.branch_id);
     if(!student||!schedule||!group||!branch||!schedule.start_time||!schedule.end_time||String(schedule.end_time).slice(0,5)<=now.time
-      ||cancelled.some((c:any)=>c.student_id===lesson.student_id&&c.source_id===lesson.target_schedule_id))continue;
+      ||poolClosed(branch.name,now.date,schedule.start_time,schedule.end_time)
+      ||cancelled.some((c:any)=>c.source_id===lesson.target_schedule_id))continue;
     const name=[student.first_name,student.last_name].filter(Boolean).join(" ");
     const adult=/yetişkin|yetiskin|adult|master/i.test(group.course_type||"");
     let phone=String((adult?student.phone||student.guardian_phone:student.guardian_phone||student.phone)||"").replace(/\D/g,"");
