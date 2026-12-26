@@ -130,6 +130,20 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
   const memberCounts = Object.fromEntries(Object.entries(participatingStudents).map(([id,list]) => [id,list.length]));
   const memberCount = selectedIds.reduce((sum, id) => sum + (memberCounts[id] || 0), 0);
   const dateWeekday = cancelledDate ? (new Date(`${cancelledDate}T12:00:00Z`).getUTCDay() || 7) : 0;
+  const slots = schedules.filter(s=>dateWeekday && participationWeekday(s.weekday)===dateWeekday &&
+    s.start_time && visibleGroups.some(g=>g.id===s.group_id));
+  const times = Array.from(new Set(slots.map(s=>String(s.start_time).slice(0,5)))).sort();
+  function selectTime(time:string){
+    const matching=slots.filter(s=>String(s.start_time).slice(0,5)===time);
+    const ids=Array.from(new Set(matching.map(s=>s.group_id).filter((id):id is string=>!!id)));
+    const chosen:Record<string,string>={};
+    for(const id of ids){
+      const candidates=matching.filter(s=>s.group_id===id);
+      if(candidates.length===1)chosen[id]=candidates[0].id;
+    }
+    setGroupIds(ids);setGroupId(ids[0]||"");setSourceSchedules(chosen);
+    setScheduleId(chosen[ids[0]]||"");setCustomTargets({});
+  }
   const startingGroupKey = [...selectedIds].sort().join(",");
   useEffect(() => {
     let cancelled = false;
@@ -389,7 +403,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
 
             <label>
               <span>İptal Tarihi</span>
-              <input type="date" disabled={submitting} value={cancelledDate} onChange={(event) => {setCancelledDate(event.target.value); setScheduleId(""); setSourceSchedules({});}} />
+              <input type="date" disabled={submitting} value={cancelledDate} onChange={(event) => {setCancelledDate(event.target.value); setGroupIds([]); setGroupId(""); setCustomTargets({}); setScheduleId(""); setSourceSchedules({});}} />
             </label>
             <div className="groupField">
               <span>Gruplar · birden fazla seçebilirsiniz</span>
@@ -414,13 +428,16 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
                 ))}
               </select>
               <div className="groupChoices">
+                {branchId && times.map(time=><button key={time} type="button" disabled={submitting}
+                  onClick={()=>selectTime(time)}>Yalnız {time} gruplarını seç</button>)}
+                {times.length>1&&branchId&&<p>Bu gün birden fazla ders saati var. Tek saat iptal edilecekse yukarıdan o saati seçin.</p>}
                 <button type="button" disabled={!branchId || submitting} onClick={() => {
                   const ids = visibleGroups.filter(g=>!dateWeekday||schedules.some(s=>s.group_id===g.id&&participationWeekday(s.weekday)===dateWeekday)).map(g=>g.id);
                   setGroupIds(selectedIds.length === ids.length && ids.every(id=>selectedIds.includes(id)) ? [] : ids);
                   setGroupId(selectedIds.length === ids.length && ids.every(id=>selectedIds.includes(id)) ? "" : ids[0] || "");
                   setScheduleId(""); setSourceSchedules({});
 
-                }}>{dateWeekday?"Güne uygun grupları seç / kaldır":"Tüm grupları seç / kaldır"}</button>
+                }}>{dateWeekday?"Tüm saatlerdeki grupları seç / kaldır":"Tüm grupları seç / kaldır"}</button>
                 {branchId && visibleGroups.map((group) => (
                   <div key={group.id}>
                   <label className="groupChoice">
