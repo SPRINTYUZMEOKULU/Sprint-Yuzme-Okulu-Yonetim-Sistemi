@@ -3,7 +3,7 @@ import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
 import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
 import { renderSprintMessage } from "@/lib/messaging/sprint-message-catalog";
 import { templateFields } from "@/lib/messaging/template-fields";
-import { currentMakeupNotice } from "@/lib/students/compensation-management";
+import { poolClosed, currentMakeupNotice } from "@/lib/students/compensation-management";
 import { revalidateStudentSurfaces } from "@/lib/students/revalidate";
 import { compensationChangeMessage, compensationEndDate, latestPlannedMakeupDate, makeupPlanLabel } from "@/lib/students/compensation-message";
 import { revalidatePath } from "next/cache";
@@ -37,11 +37,11 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
   async function plan(date:string,scheduleId:string|null,groupId:string|null){
     const {data:schedule,error:scheduleError}=scheduleId?await ctx.admin.from("lesson_schedules").select("start_time,end_time,group_id").eq("organization_id",ctx.organizationId).eq("id",scheduleId).maybeSingle():{data:null,error:null};
     if(scheduleError)throw scheduleError;
-    const {data:group,error:groupError}=await ctx.admin.from("training_groups").select("name,branch_id").eq("organization_id",ctx.organizationId).eq("id",schedule?.group_id||groupId).maybeSingle();
+    const {data:group,error:groupError}=await ctx.admin.from("training_groups").select("name,branch_id,course_type").eq("organization_id",ctx.organizationId).eq("id",schedule?.group_id||groupId).maybeSingle();
     if(groupError)throw groupError;
     const {data:branch,error:branchError}=group?.branch_id?await ctx.admin.from("branches").select("name").eq("organization_id",ctx.organizationId).eq("id",group.branch_id).maybeSingle():{data:null,error:null};
     if(branchError)throw branchError;
-    return {date,time:schedule?`${String(schedule.start_time).slice(0,5)}–${String(schedule.end_time).slice(0,5)}`:null,group:group?.name,branch:branch?.name};
+    return {date,time:schedule?`${String(schedule.start_time).slice(0,5)}–${String(schedule.end_time).slice(0,5)}`:null,group:group?.name,courseType:group?.course_type,branch:branch?.name};
   }
   const [previous,next]=await Promise.all([plan(current.lesson_date,current.target_schedule_id,current.target_group_id),changes.status==="cancelled"?Promise.resolve(null):plan(changes.lesson_date,changes.target_schedule_id,changes.target_group_id)]);
   let message = compensationChangeMessage([student.first_name,student.last_name].filter(Boolean).join(" "),previous,next,Boolean(current.reserved));
@@ -79,7 +79,8 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
       message = renderSprintMessage(edited, fields);
     }
   }
-  let recipient=String(student.guardian_phone||student.phone||"").replace(/\D/g,"");
+  const adult=/yetişkin|yetiskin|adult|master/i.test(previous.courseType||next?.courseType||"");
+  let recipient=String((adult?student.phone||student.guardian_phone:student.guardian_phone||student.phone)||"").replace(/\D/g,"");
   if(recipient.length===11&&recipient.startsWith("0"))recipient=`90${recipient.slice(1)}`;
   else if(recipient.length===10)recipient=`90${recipient}`;
   if(!/^\d{10,15}$/.test(recipient))recipient="";
@@ -88,12 +89,27 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
   return {id:log.id,body:message,recipient,status:"prepared"};
 }
 
+async function unavailable(ctx:NonNullable<Awaited<ReturnType<typeof context>>>,date:string,id:string,custom?:{group_id:string;start_time:string;end_time:string}){
+  const db=ctx.admin,org=ctx.organizationId;
+  const slot=custom||(await db.from("lesson_schedules").select("group_id,start_time,end_time").eq("organization_id",org).eq("id",id).maybeSingle()).data;
+  if(!slot?.group_id||!slot.start_time||!slot.end_time)return true;
+  const group=await db.from("training_groups").select("branch_id").eq("organization_id",org).eq("id",slot.group_id).maybeSingle();
+  if(!group.data?.branch_id)return true;
+  const branch=await db.from("branches").select("name").eq("organization_id",org).eq("id",group.data.branch_id).maybeSingle();
+  if(!branch.data?.name||poolClosed(branch.data.name,date,slot.start_time,slot.end_time))return true;
+  if(custom)return false;
+  const cancelled=await db.from("student_activity_logs").select("id").eq("organization_id",org).eq("source_id",id)
+    .eq("activity_type","lesson_cancellation_compensation").eq("old_value->>cancelled_lesson_date",date).limit(1);
+  return !!cancelled.error||!!cancelled.data?.length;
+}
+function blocked(){return NextResponse.json({ok:false,error:"Seans iptal edilmiş veya doğrulanamadı. Başka bir seans seçin."},{status:409});}
+
 export async function GET(){
   try{
     const ctx=await context();
     if(!ctx||!manageRoles.includes(ctx.role)) return NextResponse.json({ok:false,error:"Yetkisiz."},{status:403});
     const org=ctx.organizationId;
-    const [lessons,reserves,schedules,groups,branches,logs,changes]=await Promise.all([
+    const [lessons,reserves,schedules,groups,branches,logs,changes,closures]=await Promise.all([
       ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status,note,created_at,updated_at").eq("organization_id",org).in("status",["planned","cancelled","completed"]).order("lesson_date",{ascending:false}).limit(1000),
       ctx.admin.from("student_activity_logs").select("id,student_id,old_value,new_value,description").eq("organization_id",org).eq("activity_type","lesson_cancellation_compensation").eq("new_value->>compensation_mode","reserve").order("performed_at",{ascending:false}).limit(1000),
       ctx.admin.from("lesson_schedules").select("id,group_id,weekday,start_time,end_time,makeup_date").eq("organization_id",org).or("is_active.eq.true,makeup_date.not.is.null"),
@@ -101,8 +117,9 @@ export async function GET(){
       ctx.admin.from("branches").select("id,name").eq("organization_id",org).eq("is_active",true),
       ctx.admin.from("message_logs").select("id,message_body,recipient,status,metadata").eq("organization_id",org).eq("template_key","compensation_plan_change").in("status",["prepared","sent"]).order("prepared_at",{ascending:false}).limit(1000),
       ctx.admin.from("student_activity_logs").select("source_id").eq("organization_id",org).in("activity_type",["compensation_rescheduled","compensation_cancelled","compensation_reserved_planned"]).limit(1000),
+      ctx.admin.from("student_activity_logs").select("source_id,old_value").eq("organization_id",org).eq("activity_type","lesson_cancellation_compensation").order("performed_at",{ascending:false}).limit(1000),
     ]);
-    const error=[lessons,reserves,schedules,groups,branches,logs,changes].find(result=>result.error)?.error;
+    const error=[lessons,reserves,schedules,groups,branches,logs,changes,closures].find(result=>result.error)?.error;
     if(error) return NextResponse.json({ok:false,error:"Telafi yönetimi verileri doğrulanamadı. Lütfen yeniden deneyin."},{status:500});
     const pending=(reserves.data||[]).filter((row:any)=>!row.new_value?.compensation_date).map((row:any)=>({id:row.id,student_id:row.student_id,lesson_date:null,status:"reserved",note:row.description,target_group_id:row.new_value?.group_id,source_date:row.old_value?.cancelled_lesson_date}));
     const all=[...(lessons.data||[]),...pending];
@@ -115,7 +132,7 @@ export async function GET(){
     }
     const activeBranches=new Set((branches.data||[]).map((row:any)=>row.id));
     const activeGroups=(groups.data||[]).filter((row:any)=>activeBranches.has(row.branch_id));
-    return NextResponse.json({ok:true,canDelete:deleteRoles.includes(ctx.role),schedules:schedules.data,groups:activeGroups,branches:branches.data,
+    return NextResponse.json({ok:true,canDelete:deleteRoles.includes(ctx.role),closures:Array.from(new Set((closures.data||[]).map((r:any)=>r.old_value?.cancelled_lesson_date+"|"+r.source_id))),schedules:schedules.data,groups:activeGroups,branches:branches.data,
       truncated:[lessons,reserves,logs,changes].some(result=>(result.data||[]).length>=1000),
       items:all.map((row:any)=>({...row,student:names.get(String(row.student_id))||null,notification:currentMakeupNotice(row,logs.data||[]),canPrepare:(changes.data||[]).some((event:any)=>event.source_id===row.id)}))});
   }catch(e){return NextResponse.json({ok:false,error:e instanceof Error?e.message:"Telafiler alınamadı."},{status:500});}
@@ -145,6 +162,7 @@ export async function PATCH(request:NextRequest){
       if(!schedule || (Number(schedule.weekday)%7)!==parsed.getUTCDay()) return NextResponse.json({ok:false,error:"Seans seçilen günle eşleşmiyor."},{status:400});
       const {data:group}=await ctx.admin.from("training_groups").select("id").eq("id",schedule.group_id).eq("organization_id",ctx.organizationId).eq("is_active",true).maybeSingle();
       if(!group) return NextResponse.json({ok:false,error:"Aktif grup bulunamadı."},{status:400});
+      if(await unavailable(ctx,date,scheduleId))return blocked();
       const {data:duplicate,error:duplicateError}=await ctx.admin.from("student_compensation_lessons").select("id").eq("organization_id",ctx.organizationId).eq("student_id",current.student_id).eq("lesson_date",date).eq("target_schedule_id",scheduleId).in("status",["planned","completed"]).neq("id",id).limit(1);
       if(duplicateError) throw duplicateError;
       if(duplicate?.length) return NextResponse.json({ok:false,error:"Bu seansa zaten telafi eklenmiş."},{status:409});
@@ -209,6 +227,10 @@ export async function POST(request:NextRequest){
     const date=String(body.lesson_date||""),id=String(body.id||"");
     let schedule=String(body.target_schedule_id||"");
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!id||(!schedule&&!body.one_off))return NextResponse.json({ok:false,error:"Telafi hakkı, tarih ve seans seçin."},{status:400});
+    const checkedDate=new Date(date+"T12:00:00Z");
+    if(!Number.isFinite(checkedDate.getTime())||checkedDate.toISOString().slice(0,10)!==date||date<new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date()))
+      return NextResponse.json({ok:false,error:"Geçerli bir telafi tarihi seçin."},{status:400});
+    if(!body.one_off&&await unavailable(ctx,date,schedule))return blocked();
     if(body.one_off){
       const {start,end}=body.one_off;
       if(typeof start!=="string" || typeof end!=="string" || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || start>=end)
@@ -218,6 +240,7 @@ export async function POST(request:NextRequest){
         .eq("new_value->>compensation_mode","reserve").maybeSingle();
       if(reserve.error||!reserve.data?.new_value?.group_id||reserve.data.new_value.compensation_date||date<=reserve.data.old_value?.cancelled_lesson_date)
         return NextResponse.json({ok:false,error:"Planlanabilir bir saklı hak ve iptalden sonraki bir tarih seçin."},{status:409});
+      if(await unavailable(ctx,date,"",{group_id:reserve.data.new_value.group_id,start_time:start,end_time:end}))return blocked();
       const db=await createClient();
       const target=await db.rpc("ensure_one_off_makeup_session",{p_group:reserve.data.new_value.group_id,p_date:date,p_start:start,p_end:end});
       if(target.error||!target.data?.id)return NextResponse.json({ok:false,error:target.error?.message||"Tek seferlik telafi seansı oluşturulamadı."},{status:409});
@@ -230,11 +253,12 @@ export async function POST(request:NextRequest){
       try{notification=await prepareChangeMessage(ctx,data.previous,data.current);}catch{messageWarning=" Plan kaydedildi; mesaj hazırlanamadı. Son değişikliğin mesajını tekrar hazırlayabilirsiniz.";}
     }
     revalidateStudentSurfaces(data.student_id);
-    return NextResponse.json({ok:true,notification,messageWarning,message:data.duplicate?"Bu hak zaten planlanmış. Güncel telafiyi kontrol edin.":"Saklı telafi hakkı planlandı. Toplam ders hakkı korunmuştur."});
+    return NextResponse.json({ok:true,duplicate:!!data.duplicate,notification,messageWarning,message:data.duplicate?"Bu hak zaten planlanmış. Güncel telafiyi kontrol edin.":"Saklı telafi hakkı planlandı. Toplam ders hakkı korunmuştur."});
   }
   if(body.action==="prepare"){
     const {data:current}=await ctx.admin.from("student_compensation_lessons").select("*").eq("organization_id",ctx.organizationId).eq("id",String(body.id||"")).maybeSingle();
     if(!current)return NextResponse.json({ok:false,error:"Telafi bulunamadı."},{status:404});
+    if(current.status==="planned"&&await unavailable(ctx,current.lesson_date,current.target_schedule_id))return blocked();
     const {data:event}=await ctx.admin.from("student_activity_logs").select("old_value,new_value").eq("organization_id",ctx.organizationId).eq("student_id",current.student_id).eq("source_id",current.id).in("activity_type",["compensation_rescheduled","compensation_cancelled","compensation_reserved_planned"]).order("performed_at",{ascending:false}).limit(1).maybeSingle();
     if(!event?.old_value||!event.new_value)return NextResponse.json({ok:false,error:"Son telafi değişikliği bulunamadı."},{status:404});
     if((event.new_value.status==="cancelled"&&current.status!=="cancelled")||(event.new_value.lesson_date&&current.lesson_date!==event.new_value.lesson_date)||(event.new_value.target_schedule_id&&current.target_schedule_id!==event.new_value.target_schedule_id))return NextResponse.json({ok:false,error:"Telafi planı yeniden değişmiş. Sayfayı yenileyin."},{status:409});
@@ -253,6 +277,7 @@ export async function POST(request:NextRequest){
   const expected=log.metadata?.current_plan;
   if(!currentPlan||!expected||Boolean(expected.cancelled)!==(currentPlan.status==="cancelled")||currentPlan.lesson_date!==expected.date||currentPlan.target_schedule_id!==expected.schedule_id)
     return NextResponse.json({ok:false,error:"Telafi planı yeniden değişmiş. Güncel mesajı hazırlayıp kontrol edin."},{status:409});
+  if(currentPlan.status!=="cancelled"&&(currentPlan.status!=="planned"||await unavailable(ctx,currentPlan.lesson_date,currentPlan.target_schedule_id)))return blocked();
   if(verifyOnly)return NextResponse.json({ok:true});
   const {data:changed,error}=await ctx.admin.from("message_logs").update({status:"sent",sent_by:ctx.userId,sent_at:new Date().toISOString(),metadata:{...log.metadata,delivery_confirmation:"staff_confirmed"}}).eq("organization_id",ctx.organizationId).eq("id",log.id).eq("status","prepared").select("id").maybeSingle();
   if(error||!changed)return NextResponse.json({ok:false,error:"Mesaj durumu kaydedilemedi. Kontrol edip tekrar deneyin."},{status:409});
