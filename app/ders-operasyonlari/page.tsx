@@ -88,7 +88,7 @@ export default async function LessonOperationsPage({
       .eq("is_active", true),
     supabase
       .from("student_enrollments")
-      .select("id,student_id,group_id,start_date,start_confirmation_required,actual_started_at,lesson_weekdays,created_at")
+      .select("id,student_id,group_id,start_date,planned_end_date,start_confirmation_required,actual_started_at,lesson_weekdays,created_at")
       .eq("organization_id", organizationId)
       .eq("status", "active"),
     supabase.from("student_attendance_plans")
