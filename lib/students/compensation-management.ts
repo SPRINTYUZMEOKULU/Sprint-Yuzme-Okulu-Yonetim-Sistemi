@@ -21,3 +21,10 @@ export function filterMakeups(items:ManagedMakeup[],tab:string,query:string,bran
   (!search||[item.student?.first_name,item.student?.last_name,item.student?.student_number,item.note].filter(Boolean).join(" ").toLocaleLowerCase("tr-TR").includes(search)));
  return ["planned","notifications"].includes(tab)?rows.sort((a,b)=>String(a.lesson_date||"").localeCompare(String(b.lesson_date||""))):rows;
 }
+
+// Announced pool closures also apply before individual cancellation logs exist.
+export function poolClosed(branch:string|undefined,date:string,start:string,end:string){
+ if(!branch?.includes("Süleyman Erol"))return false;
+ if(date==="2026-12-22")return true;
+ return date==="2026-12-26"&&start.slice(0,5)<"20:00"&&end.slice(0,5)>"19:00";
+}
