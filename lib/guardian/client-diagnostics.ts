@@ -1,4 +1,4 @@
-export const portalScreens=['/veli-paneli','/veli-devam','/veli-gelisim','/veli-odemeler','/veli-mesajlar','/veli-duyurular','/veli-belgeler','/veli-talepleri','/veli-hesabim','/login'] as const;
+export const portalScreens=['/ders-operasyonlari','/ders-operasyonlari/gecmis','/telafi-yonetimi','/veli-paneli','/veli-devam','/veli-gelisim','/veli-odemeler','/veli-mesajlar','/veli-duyurular','/veli-belgeler','/veli-talepleri','/veli-hesabim','/login'] as const;
 export const portalErrorCategories=['chunk','storage','realtime','dom','unsupported','render','other'] as const;
 export type PortalClientDiagnostic={screen:string;category:string;reactCode:number|null;browser:'safari'|'chromium'|'firefox'|'other'};
 export function portalDiagnostic(error:unknown,path:string,userAgent=''):PortalClientDiagnostic|null{
