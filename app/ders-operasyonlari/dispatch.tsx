@@ -6,7 +6,7 @@ import "./dispatch.css";
 const fmt=(d?:string|null)=>d?d.split("-").reverse().join("."):"—";
 const key=(r:Row)=>r.studentId+r.message;
 const phone=(r:Row)=>r.recipient?.replace(/\D/g,"").slice(-10);
-export function Dispatch({rows,sent,opened,busy,open,confirm,feedback,starts,groups,reload}:{rows:Row[];sent:string[];opened:string[];busy:boolean;open:(r:Row)=>Promise<unknown>;confirm:(r:Row)=>Promise<unknown>;feedback:string;starts:number;groups:{id:string;name:string}[];reload:()=>void}){
+export function Dispatch({plannerHref,rows,sent,opened,busy,open,confirm,feedback,starts,groups,reload}:{plannerHref?:string;rows:Row[];sent:string[];opened:string[];busy:boolean;open:(r:Row)=>Promise<unknown>;confirm:(r:Row)=>Promise<unknown>;feedback:string;starts:number;groups:{id:string;name:string}[];reload:()=>void}){
  const [tab,setTab]=useState("pending"),[query,setQuery]=useState(""),[filter,setFilter]=useState(""),[selected,setSelected]=useState(""),[skips,skip]=useState<string[]>([]),[opening,setOpening]=useState(false);
  const [temporary,temp]=useState(false);
  const slot=(i:Row)=>"sprintos:later:"+i.queueId;
@@ -45,7 +45,7 @@ export function Dispatch({rows,sent,opened,busy,open,confirm,feedback,starts,gro
  <button className="soBlue" disabled={locked||!r.recipient} onClick={async()=>{if(await confirm(r)){defer(r,false);next()}}}>Gönderdim, sıradaki →</button></div>
  <button className="soGreen" disabled={locked||!r.recipient} onClick={async()=>{setOpening(true);try{await open(r)}finally{setOpening(false)}}}>{r.opened||opened.includes(key(r))?"Gönderilmediyse tekrar aç":"WhatsApp’ta aç"}</button></>}
  </>:<p>Bu filtrede kayıt yok. Diğer mesajlar için Tüm bildirimler’i seçin.</p>}
- <p role="status">{feedback}</p><a href="/telafi-yonetimi" style={{display:"inline-flex",alignItems:"center",gap:9,padding:"12px 16px",borderRadius:12,background:"#105dc4",color:"white",textDecoration:"none"}}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-11 5h6m-3-3v6"/></svg>Toplu telafi planla</a></div></div></section>
+ <p role="status">{feedback}</p><a href={plannerHref || "/telafi-yonetimi"} target="_blank" rel="noopener" style={{display:"inline-flex",alignItems:"center",gap:9,padding:"12px 16px",borderRadius:12,background:"#105dc4",color:"white",textDecoration:"none"}}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-11 5h6m-3-3v6"/></svg>Toplu telafi planla</a><small>Yeni sekmede yalnızca kayıtlı haklar açılır. İlk ders mesajlarını ayrı hazırlayın.</small></div></div></section>
 }
 function dates(start:string,days:number[],limit:number){
  const out:string[]=[];const d=new Date(start+"T12:00:00Z");
@@ -68,7 +68,7 @@ export function FirstDesk({items,date,reason,prepared,prepare,disabled,status}:{
  save(old=>({...old,[k]:{message:j.whatsapp.message,recipient:j.whatsapp.primaryRecipient,end:j.plannedEndDate,start:j.startDate}}));say("Başlangıç kaydedildi. Yeni mesajı kontrol edin.");
  }catch(e){say(e instanceof Error?e.message:"Kayıt durumunu kontrol edin.")}finally{gate.current=false;lock(false)}
  }
- return <section id="ilk-ders" className="soPanel"><small>04　/　İLK DERSLER</small><h2>İlk ders planlaması · {items.length}</h2>
+ return <section id="ilk-ders" className="soPanel"><small>04　/　İLK DERSLER</small><h2>İlk ders planlaması · {items.length}</h2><p>Henüz başlamayanlar için telafi hakkı oluşturulmaz. Her kursiyerin başlangıç tarihini ayrı seçin. İptal mesajı ve yeni tarih bildirimi ayrı hazırlanır.</p>
  <div className="soGrid"><div className="soBlock"><div className="soList">{items.map(i=><button disabled={busy} key={i.enrollmentId} className={item===i?"picked":""} onClick={()=>{pick(i.enrollmentId);say("")}}><b>{i.studentName}<small>{i.groupName}</small></b><span className="soBadge">{saved[i.enrollmentId]?"Güncellendi":fmt(choices[i.enrollmentId]||dates(date,i.days,1)[0])}</span></button>)}</div><p>{status}</p>
  {!done&&<button disabled={disabled||busy} onClick={prepare}>Başlangıç iptal mesajlarını hazırla</button>}</div>
  <div className="soBlock"><h3>{item.studentName} · {item.total} ders</h3><small>{item.groupName}</small>
