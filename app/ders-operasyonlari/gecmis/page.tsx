@@ -27,5 +27,5 @@ export default async function CancellationHistoryPage(){
   for(const s of students.data||[])names.set(s.id,`${s.first_name||""} ${s.last_name||""}`.trim());
  }
  const sessions=buildCancellationHistory(logs.data||[],messages.data||[],names,new Map((schedules.data||[]).map(s=>[s.id,s])),new Map((groups.data||[]).map(g=>[g.id,g.name])),changes.data||[]);
- return <HistoryClient firstError={!!first.error} first={(first.data||[]).filter(m=>m.student_id&&m.status!=="cancelled").map(m=>({id:m.id,studentId:m.student_id!,name:names.get(m.student_id!)||"Kursiyer",date:String((m.metadata as any)?.cancelled_date||""),status:m.status,body:m.message_body||"",recipient:m.recipient||""}))} sessions={sessions} truncated={(logs.data||[]).length>=1000||(messages.data||[]).length>=1000||(changes.data||[]).length>=1000}/>;
+ return <HistoryClient actor={profile.id} firstError={!!first.error} first={(first.data||[]).filter(m=>m.student_id&&m.status!=="cancelled").map(m=>({id:m.id,studentId:m.student_id!,name:names.get(m.student_id!)||"Kursiyer",date:String((m.metadata as any)?.cancelled_date||""),status:m.status,body:m.message_body||"",recipient:m.recipient||""}))} sessions={sessions} truncated={(logs.data||[]).length>=1000||(messages.data||[]).length>=1000||(changes.data||[]).length>=1000}/>;
 }

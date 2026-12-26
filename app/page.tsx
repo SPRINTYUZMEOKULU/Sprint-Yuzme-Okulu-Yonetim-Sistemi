@@ -1,3 +1,4 @@
+import Resume from "./components/telafi-resume";
 import {getMenu} from "./components/management-menu";
 import Arrival,{TeamHub} from "./personel-puantaj/arrival";
 import VoiceDesk from "./yapay-zeka/voice-desk";
@@ -740,7 +741,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
         </header>
 
-        <div className="dashboardContent">
+        <div className="dashboardContent"><Resume actor={profile.id}/>
           
           <style>{`#osSearch{display:flex;align-items:center;gap:9px;min-width:0}
 #osSearch>div:first-child{flex:1;min-width:0}

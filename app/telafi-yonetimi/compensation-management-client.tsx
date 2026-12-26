@@ -1,4 +1,6 @@
 "use client";
+import Resume,{recall,remember,forget} from "@/app/components/telafi-resume";
+
 import {compatibleMakeupGroups} from "@/lib/lesson-operations/course";
 import {landTime,landNote,landLabel,validTime} from "@/lib/students/land-session";
 import Family from "../ders-operasyonlari/family";
@@ -161,33 +163,38 @@ export default function CompensationManagementClient(){
  const count=(t:Tab)=>filterMakeups(data.items,t,'','',data.groups).length;
  const history='/ders-operasyonlari/gecmis';
  const summary=screen==='ozet',messages=screen==='mesajlar'||screen==='hatirlatmalar',planner=screen==='planla';
- const draftKey=data.actor?'telafi:v3:'+data.actor+':'+(typeof window==='undefined'?'':window.location.search):'';
+ const actor=data.actor||'';
+ const cleared=useRef(false);
  const [draftReady,setDraftReady]=useState(false);
+ const [draftNotice,setDraftNotice]=useState('');
  useEffect(()=>{
-  if(!loaded||!draftKey||draftReady)return;
-  setDraftReady(true);
-  try{
-   const raw=sessionStorage.getItem(draftKey);
-   if(!raw||!['planla','ogrenciler'].includes(screen))return;
-   const d=JSON.parse(raw);
-   if(Date.now()-d.time>3600000||!['planned','reserved'].includes(d.tab)||!Array.isArray(d.selected)||!d.selected.length)return;
-   const ids=data.items.filter(i=>i.status===d.tab&&d.selected.includes(i.id)&&d.versions?.[i.id]===JSON.stringify([origin(i),i.target_group_id,i.target_schedule_id])).map(i=>i.id);
-   setTab(d.tab);setSource(d.source);setProgramDay(d.programDay);setBranch(d.branch);setGroupIds(d.groupIds);
-   if(!ids.length){setMessage('Önceki seçim artık geçerli değil. Listeyi kontrol edin.');return}
-   setSelected(ids);setDay(d.day);setSchedule(d.schedule);setSessions(d.sessions);setLand(d.land||"");setStart(d.start);setEnd(d.end);setPrepare(d.prepare);
-   setMessage('Taslak geri yüklendi. '+ids.length+' geçerli hak seçildi. Kaydetmeden önce listeyi kontrol edin.');
-  }catch{}
- },[loaded,draftKey,draftReady,screen,data]);
+   if(!loaded||!actor||draftReady)return;
+   setDraftReady(true);
+   try{
+    const d=recall(actor,'plan');
+    if(!d||!['planned','reserved'].includes(d.tab)||!Array.isArray(d.selected))return;
+    const u=new URL(d.href,location.origin);
+    if(u.search!==location.search||(!['planla','ogrenciler'].includes(screen)&&location.hash))return;
+    if(!location.hash)setScreen(u.hash==='#ogrenciler'?'ogrenciler':'planla');
+    const ids=data.items.filter(i=>i.status===d.tab&&d.selected.includes(i.id)&&d.versions?.[i.id]===JSON.stringify([origin(i),i.target_group_id,i.target_schedule_id])).map(i=>i.id);
+    setTab(d.tab);setSource(d.source);setProgramDay(d.programDay);setBranch(d.branch);setGroupIds(d.groupIds);
+    setSelected(ids);setDay(d.day);setSchedule(d.schedule);setSessions(d.sessions);setLand(d.land||'');setStart(d.start);setEnd(d.end);setPrepare(d.prepare);
+    setDraftNotice('Taslak geri yüklendi. '+ids.length+' hak seçili. '+(ids.length!==d.selected.length?'Değişen kayıtlar çıkarıldı. ':'')+'Kaydetmeden önce kontrol edin.');
+   }catch{}
+ },[loaded,actor,draftReady,screen,data]);
  useEffect(()=>{
-  if(!draftReady||!draftKey||busy||loading)return;
-  try{
-   if(!selectedRows.length||!bulk){sessionStorage.removeItem(draftKey);return}
+   if(!draftReady||!actor||busy||loading||!bulk||!['planla','ogrenciler'].includes(screen))return;
+   if(cleared.current&&!selectedRows.length&&!day)return;
+   cleared.current=false;
+   const href='/telafi-yonetimi'+location.search+'#'+screen;
+   if(!selectedRows.length&&!day&&!branch&&!source&&!programDay&&!groupIds){
+    if(recall(actor,'plan')?.href===href)forget(actor,'plan');return
+   }
    const versions=Object.fromEntries(selectedRows.map(i=>[i.id,JSON.stringify([origin(i),i.target_group_id,i.target_schedule_id])]));
-   sessionStorage.setItem(draftKey,JSON.stringify({time:Date.now(),versions,selected:selectedRows.map(i=>i.id),tab,source,programDay,branch,groupIds,day,schedule,sessions,start,end,land,prepare}));
-  }catch{}
- },[draftReady,draftKey,selected,tab,source,programDay,branch,groupIds,day,schedule,sessions,start,end,land,prepare,busy,loading,data]);
+   if(!remember(actor,'plan',href,{versions,selected:selectedRows.map(i=>i.id),tab,source,programDay,branch,groupIds,day,schedule,sessions,start,end,land,prepare}))setDraftNotice('Tarayıcı taslağı saklayamadı.');
+ },[draftReady,actor,selected,tab,source,programDay,branch,groupIds,day,schedule,sessions,start,end,land,prepare,busy,loading,data,screen,query]);
  const readyToPlan=!problem&&!busy&&!loading&&!!selectedRows.length&&!!schedule&&!incomplete&&day>=today&&(!special||!!start&&!!end&&start<end);
- return <main className="cmShell" translate="no">
+ return <main className="cmShell" translate="no">{message.includes("Oturumunuz")&&<a className="tfAction" href={"/login?next="+encodeURIComponent(typeof window==="undefined"?"/telafi-yonetimi":location.pathname+location.search+location.hash)}>Yeniden giriş yap ve devam et</a>}{summary&&actor&&<Resume actor={actor}/>}{!summary&&draftNotice&&<p role="status" className="tfPanel">{draftNotice}</p>}
  <Desk active={messages?'mesajlar':screen} change={key=>{if(key==='planla'&&!bulk)list('reserved','',null,'planla');else change(key)}} locked={busy}/>
  {summary&&<div className="tfHome">
  <h2>Telafi özeti</h2>
@@ -251,7 +258,7 @@ export default function CompensationManagementClient(){
  {Array.from(new Set(rows.map(i=>i.target_group_id))).map(id=>id&&<button key={id} disabled={busy} onClick={()=>{setGroupIds([id]);resetSelection()}}>{data.groups.find(g=>g.id===id)?.name||'Grup'} · {rows.filter(i=>i.target_group_id===id).length}</button>)}
  <button disabled={busy} onClick={()=>{setGroupIds(null);resetSelection()}}>Tüm gruplar</button></details>}
  {bulk&&!planner&&<button className="tfAction" disabled={busy} onClick={()=>change('planla')}>Seçilenleri planla · {selectedRows.length}</button>}
- {planner&&bulk&&selectedRows.length>0&&<div className="tfPanel"><button type="button" disabled={busy} onClick={()=>{resetSelection();setDay('');setStart('');setEnd('');setMessage('Taslak temizlendi. Kayıtlı haklara dokunulmadı.')}}>Taslağı temizle</button><strong>{selectedRows.length} hak · {selectedGroups.length} grup</strong><small>Her öğrenci için bir hak seçin.</small><a href="#ogrenci-listesi">Seçimi düzenle</a></div>}
+ {planner&&bulk&&selectedRows.length>0&&<div className="tfPanel"><button type="button" disabled={busy} onClick={()=>{resetSelection();setDay('');setStart('');setEnd('');setDraftNotice('');cleared.current=true;forget(actor,'plan');setMessage('Taslak temizlendi. Kayıtlı haklara dokunulmadı.')}}>Taslağı temizle</button><strong>{selectedRows.length} hak · {selectedGroups.length} grup</strong><small>Her öğrenci için bir hak seçin.</small><a href="#ogrenci-listesi">Seçimi düzenle</a></div>}
    {planner&&bulk&&loaded&&<section className="cmPlanner" id="toplu-plan"><div><h2>{moving?'Toplu tarih değiştir':'Toplu telafi planla'}</h2><p>Tarihi seçerek seansları görebilirsiniz. Planı önizlemek için öğrenci listesinden kişi başına bir hak seçin.</p>
  {!loading&&!rows.length&&<aside className="cmWarning" role="status">
  <strong>{data.branches.find(b=>b.id===branch)?.name||'Tüm şubeler'} · Bu filtrelerde {moving?'taşınacak plan':'bekleyen hak'} yok.</strong>

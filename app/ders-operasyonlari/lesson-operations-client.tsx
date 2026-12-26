@@ -1,4 +1,5 @@
 "use client";
+import {recall,remember,forget} from "@/app/components/telafi-resume";
 import {checkExistingCancellations} from "./actions";
 import Desk from "../telafi-yonetimi/desk";
 
@@ -24,6 +25,7 @@ type Schedule = {
 };
 
 type Props = {
+ actor?:string;
   branches: Branch[];
   groups: Group[];
   schedules: Schedule[];
@@ -76,7 +78,7 @@ function formatDate(value?: string | null) {
   return y && m && d ? `${d}.${m}.${y}` : value;
 }
 
-export default function LessonOperationsClient({ branches, groups, schedules, memberCounts: totalMemberCounts, participation, initialCancellation }: Props) {
+export default function LessonOperationsClient({ actor="",branches, groups, schedules, memberCounts: totalMemberCounts, participation, initialCancellation }: Props) {
   const [startingMessages, setStartingMessages] = useState<StartingCancellationMessage[]>([]);
   const [startingStatus, setStartingStatus] = useState("");
   const [startingPrepared, setStartingPrepared] = useState(false);
@@ -249,6 +251,26 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
   const [verified,setVerified]=useState({key:'',count:0});
   const [allowNew,setAllowNew]=useState(false);
   const existingCount=existingKey&&verified.key===existingKey?verified.count:null;
+  const [resumeReady,setResumeReady]=useState(false);
+  const [resumeNote,setResumeNote]=useState("");
+  useEffect(()=>{
+    setResumeReady(true);
+    if(!actor||new URLSearchParams(location.search).has("studentIds"))return;
+    const d=recall(actor,"cancel");
+    if(!d||new URL(d.href,location.origin).search!==location.search||!Array.isArray(d.groupIds)||!Array.isArray(d.extraLessons))return;
+    if(!branches.some(b=>b.id===d.branchId)||![...d.groupIds,d.groupId,...d.extraLessons.map((r:any)=>r.groupId)].filter(Boolean).every(id=>groups.some(g=>g.id===id&&g.branch_id===d.branchId))){
+      setResumeNote("Kaydedilen grup değişmiş. Şube ve grubu yeniden seçin.");return
+    }
+    setBranchId(d.branchId);setGroupId(d.groupId);setGroupIds(d.groupIds);setScheduleId(d.scheduleId);setSourceSchedules(d.sourceSchedules);
+    setCancelledDate(d.cancelledDate);setMode(d.mode);setCustomTargets(d.customTargets);setExtraLessons(d.extraLessons);
+    nextExtraLesson.current=Math.max(0,...d.extraLessons.map((r:any)=>Number(r.key)||0));setPrepareMessages(d.prepareMessages);
+    setResumeNote("Önceki seçimler geri yüklendi. İptal gerekçesini, açıklamayı ve öğrenci listesini yeniden kontrol edin.");
+  },[actor]);
+  useEffect(()=>{
+    if(!resumeReady||!actor||submitting||!branchId||!cancelledDate)return;
+    if(outcomes.length||preparedMessages.length){forget(actor,"cancel");return}
+    if(!remember(actor,"cancel","/ders-operasyonlari"+location.search,{branchId,groupId,groupIds,scheduleId,sourceSchedules,cancelledDate,mode,customTargets,extraLessons,prepareMessages}))setResumeNote("Bu cihazda taslak saklanamadı.");
+  },[actor,resumeReady,branchId,groupId,groupIds,scheduleId,sourceSchedules,cancelledDate,mode,customTargets,extraLessons,prepareMessages,submitting,outcomes.length,preparedMessages.length]);
   const recorded=existingCount!==null&&existingCount>0;
   const recordedUrl='/telafi-yonetimi?'+new URLSearchParams({sube:branchId,iptal:cancelledDate,gruplar:startingGroupKey}).toString();
   useEffect(()=>{
@@ -416,7 +438,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
 
   return (
     <div className="lessonOpsShell">
-      <Desk active="iptal" planHref={cancelledDate&&branchId&&startingGroupKey?recordedUrl+"#planla":undefined} locked={submitting}/><div className="tfHome"><h2>Yeni ders iptali</h2><p>İptal daha önce yapıldıysa tekrar kaydetmeyin. Mevcut haklar için Planla sekmesini açın.</p><a className="tfLine tfMint" href={"/ders-operasyonlari/gecmis?tarih="+cancelledDate}><span>Önceki işlemi aç<small>Öğrenci listesini ve mesajları iptali tekrarlamadan gör</small></span></a></div>
+      <Desk active="iptal" planHref={cancelledDate&&branchId&&startingGroupKey?recordedUrl+"#planla":undefined} locked={submitting}/><div className="tfHome"><h2>Yeni ders iptali</h2>{resumeNote&&<p role="status">{resumeNote}</p>}<p>İptal daha önce yapıldıysa tekrar kaydetmeyin. Mevcut haklar için Planla sekmesini açın.</p><a className="tfLine tfMint" href={"/ders-operasyonlari/gecmis?tarih="+cancelledDate}><span>Önceki işlemi aç<small>Öğrenci listesini ve mesajları iptali tekrarlamadan gör</small></span></a></div>
 
 
 

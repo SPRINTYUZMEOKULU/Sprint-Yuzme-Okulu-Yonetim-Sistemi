@@ -1,4 +1,6 @@
 "use client";
+import Resume,{recall,remember,forget} from "@/app/components/telafi-resume";
+
 import {openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
 import Family from "../family";
 import Link from "next/link";
@@ -14,8 +16,9 @@ const date=(value:string)=>{
  const parsed=new Date(typeof value==="string"&&value.length===10?value+"T12:00:00+03:00":value);
  return Number.isFinite(parsed.getTime()) ? new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",year:"numeric"}).format(parsed) : "Tarih doğrulanamadı";
 };
-export default function HistoryClient({sessions,truncated,first,firstError,simulation=false}:{simulation?:boolean;firstError:boolean;first:{id:string;studentId:string;name:string;date:string;status:string;body:string;recipient:string}[];sessions:HistorySession[];truncated:boolean}){
+export default function HistoryClient({sessions,truncated,first,firstError,simulation=false,actor=""}:{actor?:string;simulation?:boolean;firstError:boolean;first:{id:string;studentId:string;name:string;date:string;status:string;body:string;recipient:string}[];sessions:HistorySession[];truncated:boolean}){
  const router=useRouter();
+ const [resumeReady,setResumeReady]=useState(false);
  const [expand,setExpand]=useState(simulation);
  const [later,setLater]=useState<string[]>([]);
  const [example,setExample]=useState<HistoryStudent|null>(null);
@@ -24,7 +27,12 @@ export default function HistoryClient({sessions,truncated,first,firstError,simul
  useEffect(()=>{if(simulation){setFilter("ready");return}const p=new URLSearchParams(window.location.search),f=p.get('durum')||'',d=p.get('tarih')||'';
  if(['ready','opened','missing','first','sent','processed','skipped','pending'].includes(f))setFilter(f);
  if(/^\d{4}-\d\d-\d\d$/.test(d))setSelectedDate(d);
- setExpand(!!f||!!d)},[]);
+ const saved=recall(actor,'queue');
+ if(saved&&Array.isArray(saved.later)){
+   const restored=sessions.flatMap(s=>s.students.map(r=>({id:s.key+'|'+r.studentId,k:messageKey(r)}))).filter(x=>saved.later.includes(x.id)).sort((a,b)=>saved.later.indexOf(a.id)-saved.later.indexOf(b.id));
+   setLater(restored.map(x=>x.k));
+ }
+ setExpand(!!f||!!d);setResumeReady(true)},[]);
 
  const [selectedDate,setSelectedDate]=useState("");const [filter,setFilter]=useState("all");const [query,setQuery]=useState("");const [feedback,setFeedback]=useState("");const [busy,setBusy]=useState<string|null>(null);const [confirmed,setConfirmed]=useState<string[]>([]);
  const [rowFeedback,setRowFeedback]=useState<Record<string,string>>({});
@@ -73,6 +81,15 @@ export default function HistoryClient({sessions,truncated,first,firstError,simul
   }catch(error){const text=error instanceof Error?error.message:"Güncel telefon doğrulanamadı.";setFeedback(text);setRowFeedback(prev=>({...prev,[messageKey(row)]:text}));}finally{setBusy(null);}
  }
 
+ useEffect(()=>{
+  if(!resumeReady||simulation||!actor||busy)return;
+  const params=new URLSearchParams({durum:filter});if(selectedDate)params.set('tarih',selectedDate);
+  const href='/ders-operasyonlari/gecmis?'+params.toString();
+  const order=later.flatMap(k=>sessions.flatMap(s=>s.students.filter(r=>messageKey(r)===k&&!wasOpened(r)&&!isSent(r)).map(r=>s.key+'|'+r.studentId)));
+  if(filter==='all'&&!selectedDate&&!later.length){if(location.search.includes('durum='))window.history.replaceState(null,'',location.pathname);return;}
+  if(!remember(actor,'queue',href,{later:order}))setFeedback("Bu cihazda sıra saklanamadı.");
+  if(location.search!=='?'+params.toString())window.history.replaceState(null,'',href);
+ },[resumeReady,actor,busy,later,selectedDate,filter,opened,confirmed,simulation]);
  const visible=sessions.filter(s=>!selectedDate||s.date===selectedDate).map(session=>({...session,visible:session.students.filter(row=>(!query||`${row.name} ${session.groupName}`.toLocaleLowerCase("tr-TR").includes(query.toLocaleLowerCase("tr-TR")))&&(filter==="all"||filter==="skipped"&&row.status==="skipped"||filter==="processed"&&row.status==="processed"||filter==="pending"&&Boolean(row.message)&&!isSent(row)||filter==="ready"&&Boolean(row.message&&row.recipient)&&!isSent(row)&&!wasOpened(row)||filter==="missing"&&Boolean(row.message&&!row.recipient)&&!isSent(row)||filter==="opened"&&Boolean(row.message)&&!isSent(row)&&wasOpened(row)||filter==="sent"&&isSent(row)))})).filter(s=>s.visible.length);
  const scope=sessions.filter(s=>!selectedDate||s.date===selectedDate).flatMap(s=>s.students.filter(r=>!query||`${r.name} ${s.groupName}`.toLocaleLowerCase('tr-TR').includes(query.toLocaleLowerCase('tr-TR'))));
  const unique=(rows:HistoryStudent[])=>Array.from(new Map(rows.map(r=>[messageKey(r),r])).values());

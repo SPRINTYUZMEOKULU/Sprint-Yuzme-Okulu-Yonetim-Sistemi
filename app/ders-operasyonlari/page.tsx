@@ -189,7 +189,7 @@ export default async function LessonOperationsPage({
           </section>
         ) : null}
 
-        <LessonOperationsClient
+        <LessonOperationsClient actor={selectedMode||requestedStudentIds.length?"":profile.id}
           key={initialCancellation ? `${initialCancellation.date}:${query.seans}` : "manual"}
           initialCancellation={initialCancellation}
           branches={branchesResult.data || []}
