@@ -1,4 +1,4 @@
-export type HistoryStudent = {studentId:string;name:string;status:"processed"|"skipped";reason:string;compensationDate:string|null;message:string|null;recipient:string|null;messageStatus:string;sentAt:string|null};
+export type HistoryStudent = {studentId:string;name:string;status:"processed"|"skipped";reason:string;compensationDate:string|null;message:string|null;recipient:string|null;messageStatus:string;opened?:boolean;sentAt:string|null};
 export type HistorySession = {key:string;date:string;scheduleId:string;groupName:string;time:string;performedAt:string;hasSkippedRecords:boolean;students:HistoryStudent[]};
 export function buildCancellationHistory(logs:any[],messages:any[],names:Map<string,string>,schedules:Map<string,any>,groups:Map<string,string>,changes:any[]=[]):HistorySession[]{
  const sessions=new Map<string,HistorySession>();
@@ -28,7 +28,7 @@ export function buildCancellationHistory(logs:any[],messages:any[],names:Map<str
   if(!compensationId && matches[0]?.metadata?.compensation_date)compensationDate=matches[0].metadata.compensation_date;
   const message=matches.find(m=>m.status!=="cancelled" && (m.metadata?.notice_type!=="makeup_conflict_cancellation" || log.activity_type==="lesson_cancellation_skipped") && (m.metadata?.compensation_date===compensationDate || (!compensationId && !m.metadata?.compensation_date)));
 
-  session.students.push({studentId:log.student_id,name:names.get(log.student_id)||"Kursiyer",status:log.activity_type==="lesson_cancellation_skipped"?"skipped":"processed",reason:log.description||log.new_value?.reason||"",compensationDate,message:message?.message_body||null,recipient:message?.recipient||null,messageStatus:message?.status||"none",sentAt:message?.sent_at||null});
+  session.students.push({studentId:log.student_id,name:names.get(log.student_id)||"Kursiyer",status:log.activity_type==="lesson_cancellation_skipped"?"skipped":"processed",reason:log.description||log.new_value?.reason||"",compensationDate,message:message?.message_body||null,recipient:message?.recipient||null,messageStatus:message?.status||"none",opened:Boolean(message?.metadata?.opened_at),sentAt:message?.sent_at||null});
  }
  return [...sessions.values()].sort((a,b)=>b.date.localeCompare(a.date)||b.performedAt.localeCompare(a.performedAt));
 }
