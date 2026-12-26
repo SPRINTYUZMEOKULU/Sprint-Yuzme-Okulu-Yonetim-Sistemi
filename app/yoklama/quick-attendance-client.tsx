@@ -1,4 +1,6 @@
 "use client";
+import { poolClosed } from "@/lib/students/compensation-management";
+
 import {TeamButton} from "../ekip/inbox";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import type { CSSProperties } from "react";
@@ -133,13 +135,16 @@ export default function QuickAttendanceClient(p:Props){
  }
  const schedulesAtTime=useMemo(()=>schedulesForDay.filter(s=>tm(s.start_time)===time),[schedulesForDay,time]);
 
- const groups=useMemo(()=>schedulesAtTime.map(schedule=>{
+ const venue=p.branches.find(b=>b.id===branchId);
+ const isClosed=(s:Schedule)=>poolClosed(venue?.name||venue?.short_name||"",date,s.start_time||"",s.end_time||"");
+ const closedSession=schedulesAtTime.length>0&&schedulesAtTime.every(isClosed);
+ const groups=useMemo(()=>schedulesAtTime.filter(s=>!isClosed(s)).map(schedule=>{
    const group=p.groups.find(g=>g.id===schedule.group_id);if(!group)return null;
    const {students,enrollmentByStudent,compensationIds}=attendanceRoster(schedule.makeup_date?{...p,memberships:[]}:p,group.id,schedule.id,date,day);
    const allowed=p.allowedStudentIdsBySchedule?.[schedule.id];
    const cancelled = new Set(p.cancellations?.[`${date}:${schedule.id}`]);
    return {group,schedule,students:students.filter(s=>!cancelled.has(s.id)&&(!allowed||allowed.includes(s.id))),enrollmentByStudent,compensationIds};
- }).filter(Boolean) as Array<{group:Group;schedule:Schedule;students:Student[];enrollmentByStudent:Map<string,Enrollment>;compensationIds:Set<string>}> ,[schedulesAtTime,p.groups,p.enrollments,p.memberships,p.compensationLessons,p.students,p.allowedStudentIdsBySchedule,p.cancellations,date,day]);
+ }).filter(Boolean) as Array<{group:Group;schedule:Schedule;students:Student[];enrollmentByStudent:Map<string,Enrollment>;compensationIds:Set<string>}> ,[schedulesAtTime,venue,p.groups,p.enrollments,p.memberships,p.compensationLessons,p.students,p.allowedStudentIdsBySchedule,p.cancellations,date,day]);
 
  const draftKey=`sprintos:quick-attendance:v2:${p.viewerId}:${date}:${branchId}:${time}`;
  const ready=loaded&&loadedKey===draftKey;
@@ -353,6 +358,7 @@ export default function QuickAttendanceClient(p:Props){
      {navigating&&<p role="status">Seans yükleniyor…</p>}
    </section>
 
+   {closedSession ? <section className="qaMessage" role="status"><strong>Bu seans iptal edildi.</strong><p>Yoklama alınamaz. Başka bir saat veya tarih seçin.</p></section> : <>
    {ready && times.length > 0 && <section className="qaOverview" aria-labelledby="qaOverviewHeading">
      <h2 id="qaOverviewHeading">Genel Yoklama Özeti</h2>
      <AttendanceCounts counts={sessionCounts} total={total} label="Seans geneli yoklama sayıları"/>
@@ -425,6 +431,7 @@ export default function QuickAttendanceClient(p:Props){
    {ready&&<p className="qaSyncRow" role="status">{syncing?"Senkronize ediliyor…":syncMessage|| (lastSyncedAt ? `Son senkronizasyon ${lastSyncedAt}` : "")}</p>}
    {message&&ready&&<div className="qaMessage" role="status" aria-live="polite">{message}</div>}
    <div className="qaSticky"><div className="qaStickyInner"><div><b>{marked} / {total}</b><span>{groups.some(g=>p.trials?.[g.schedule.id]?.length)?"İşaretlenen · Deneme hariç":"İşaretlenen"}</span></div><progress value={marked} max={total||1} aria-label="Yoklama ilerlemesi"/><strong>%{percent}</strong><button disabled={offline||syncing||controlsDisabled||!ready||total===0} onClick={saveAll}>✓ {pending?"Kaydediliyor…":total===0?"Kaydedilecek öğrenci yok":"Yoklamayı Kaydet"}</button></div></div>
+ </>}
  </main>
 }
 

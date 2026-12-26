@@ -1,4 +1,6 @@
 "use server";
+import { poolClosed } from "@/lib/students/compensation-management";
+
 
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import { resolveAttendanceWarning } from "@/lib/notifications/resolve-attendance-warning";
@@ -247,7 +249,7 @@ export async function saveAttendance(input: SaveAttendanceInput) {
       error: scheduleError,
     } = await supabase
       .from("lesson_schedules")
-      .select("id, branch_id, group_id, coach_id, weekday, is_active, makeup_date")
+      .select("id, branch_id, group_id, coach_id, weekday, is_active, makeup_date, start_time, end_time")
       .eq("id", input.scheduleId)
       .eq("group_id", input.groupId)
       .eq("organization_id", organizationId)
@@ -261,6 +263,14 @@ export async function saveAttendance(input: SaveAttendanceInput) {
       };
     }
 
+    const venueId = schedule.branch_id ?? group.branch_id;
+    if (venueId) {
+      const venue = await supabase.from("branches").select("name").eq("organization_id",organizationId).eq("id",venueId).maybeSingle();
+      if (venue.error || !venue.data) return {ok:false,count:0,message:"Şube doğrulanamadı. Yoklama kaydedilmedi."};
+      if (poolClosed(venue.data.name || "",input.lessonDate,schedule.start_time || "",schedule.end_time || "")) {
+        return {ok:false,count:0,message:"Havuz bu seansta kapalı. Yoklama kaydedilmedi. Telafi tarihini kontrol edin."};
+      }
+    }
     const requestedDay = new Date(`${input.lessonDate}T12:00:00Z`).getUTCDay();
     if (schedule.makeup_date ? schedule.makeup_date !== input.lessonDate : schedule.is_active === false || (Number(schedule.weekday) === 7 ? 0 : Number(schedule.weekday)) !== requestedDay) {
       return {ok:false,count:0,message:"Seçilen tarih bu seansın ders günüyle eşleşmiyor."};

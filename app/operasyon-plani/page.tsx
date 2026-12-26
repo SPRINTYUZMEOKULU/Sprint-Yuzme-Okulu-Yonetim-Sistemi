@@ -1,3 +1,4 @@
+import { poolClosed } from "@/lib/students/compensation-management";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import { assignStudentLevel } from "@/lib/students/assign-level";
 import "./session-assignment.css";
@@ -392,7 +393,9 @@ async function DailyPlan({ organizationId, date, params }: {
     db.from("lesson_shared_session_preferences").select("schedule_id,lane_label,mode").eq("organization_id", organizationId),
     db.from("operation_session_plans").select("schedule_id,lane_label,note,published_at").eq("organization_id", organizationId).eq("lesson_date", date),
   ]);
-  const sessions = (sessionsResult || []).filter((session) => !params.sube || session.branch_id === params.sube)
+  const scopedSessions = (sessionsResult || []).filter((session) => !params.sube || session.branch_id === params.sube);
+  const closedSlots = scopedSessions.filter(s=>poolClosed(s.branch.name||s.branch.short_name||"",date,s.start_time,s.end_time));
+  const sessions = scopedSessions.filter(session=>!closedSlots.includes(session))
     .sort((a, b) => a.start_time.localeCompare(b.start_time) || a.group.name.localeCompare(b.group.name, "tr") || a.id.localeCompare(b.id));
   const preferenceById = new Map((preferences.data || []).map((row) => [row.schedule_id, row]));
   const planById = new Map((plans.data || []).map((row) => [row.schedule_id, row]));
@@ -435,6 +438,7 @@ async function DailyPlan({ organizationId, date, params }: {
   });
   return <>
     <UstGezinme />
+    {closedSlots.length>0 && <aside role="status" style={{padding:"12px 16px",background:"#fff6df",color:"#714100"}}><b>İptal edilen seanslar</b> · {Array.from(new Set(closedSlots.map(s=>s.branch.name+" "+s.start_time.slice(0,5)+"–"+s.end_time.slice(0,5)))).join(", ")} · <Link href="/telafi-yonetimi">Çakışan telafileri kontrol et</Link></aside>}
     <DailyWorkspace date={date} slots={slots} branchId={params.sube} slotId={params.oturum}
       onlyPresent={params.yoklama === "gelen"}
       branches={(branches.data || []).map((branch) => ({ id: branch.id, name: branch.short_name || branch.name }))}
