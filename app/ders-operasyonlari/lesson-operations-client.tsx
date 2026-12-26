@@ -32,6 +32,29 @@ type Props = {
 type CustomTarget = {date: string; scheduleId: string; start?: string; end?: string};
 const newSession = "one_off";
 
+function scheduleWarning(target: CustomTarget, members: {id: string}[], schedules: Schedule[], participation: Props["participation"]) {
+  if (!target.date || !target.scheduleId || !members.length) return "";
+  const day = participationWeekday(new Date(target.date + "T12:00:00Z").getUTCDay());
+  const slot = schedules.find(s => s.id === target.scheduleId);
+  const start = (target.scheduleId === newSession ? target.start : slot?.start_time)?.slice(0,5);
+  const end = (target.scheduleId === newSession ? target.end : slot?.end_time)?.slice(0,5);
+  if (!start || !end || end <= start) return "";
+  const overlaps = new Set(schedules.filter(s => s.is_active !== false && s.group_id &&
+    participationWeekday(s.weekday) === day && s.start_time && s.end_time &&
+    s.start_time.slice(0,5) < end && start < s.end_time.slice(0,5)).map(s => s.group_id));
+  const ids = new Set(members.map(m => m.id));
+  const conflicts = new Set<string>();
+  for (const e of participation.enrollments) {
+    if (!ids.has(e.student_id) || !overlaps.has(e.group_id) || e.start_date > target.date ||
+        (e.planned_end_date && e.planned_end_date < target.date) ||
+        (e.start_confirmation_required && !e.actual_started_at) || e.actual_started_at?.slice(0,10) > target.date) continue;
+    const plan = participation.plans.find(p => p.enrollment_id === e.id && p.student_id === e.student_id && p.group_id === e.group_id);
+    if (participationDays(plan?.selected_weekdays, e.lesson_weekdays, [day]).includes(day)) conflicts.add(e.student_id);
+  }
+  return conflicts.size ? conflicts.size + " kursiyerin normal ders programıyla saat çakışması olabilir. Başka bir gün veya saat seçebilirsiniz." : "";
+}
+
+
 type Mode = "append_end" | "custom" | "reserve";
 
 const DAY_NAMES: Record<number, string> = {
@@ -256,6 +279,10 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
       setResult("İptal zaten kayıtlı. Gerekçeyi değiştirdiyseniz “Bekleyen mesajları güncelle” düğmesine basın.");return;
     }
 
+    const warnings = mode === "custom" ? selectedIds.map(id => {
+      const warning = scheduleWarning(customTargets[id] || {date:"",scheduleId:""}, participatingStudents[id] || [], schedules, participation);
+      return warning ? (groups.find(g => g.id === id)?.name || "Grup") + " · " + warning : "";
+    }).filter(Boolean) : [];
     const modeText =
       mode === "append_end"
         ? "telafileri kayıt sonuna ekleyip bitiş tarihlerini güncellemek"
@@ -263,7 +290,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
           ? "telafileri seçilen özel tarih/seansa planlamak"
           : "telafi haklarını saklı tutup daha sonra planlamak";
 
-    if (!window.confirm(`${jobs.map(job=>`${groups.find(g=>g.id===job.groupId)?.name} · ${formatDate(job.cancelledDate)} · ${scheduleText(schedules.find(s=>s.id===job.scheduleId))}${mode==="custom"?` → ${formatDate(job.customDate)} · ${(job.oneOff ? `${job.oneOff.start}–${job.oneOff.end} · Tek seferlik telafi` : scheduleText(schedules.find(s=>s.id===job.customScheduleId)))}`:""}`).join("\n")}\n\n${jobs.length} iptal dersi için ${modeText} istiyorsunuz. Devam edilsin mi?`)) {
+    if (!window.confirm(`${warnings.length ? warnings.join("\n") + "\n\n" : ""}${jobs.map(job=>`${groups.find(g=>g.id===job.groupId)?.name} · ${formatDate(job.cancelledDate)} · ${scheduleText(schedules.find(s=>s.id===job.scheduleId))}${mode==="custom"?` → ${formatDate(job.customDate)} · ${(job.oneOff ? `${job.oneOff.start}–${job.oneOff.end} · Tek seferlik telafi` : scheduleText(schedules.find(s=>s.id===job.customScheduleId)))}`:""}`).join("\n")}\n\n${jobs.length} iptal dersi için ${modeText} istiyorsunuz. Devam edilsin mi?`)) {
       return;
     }
 
@@ -538,6 +565,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
               const target = customTargets[id] || {date:"", scheduleId:""};
               const day = target.date ? new Date(`${target.date}T12:00:00Z`).getUTCDay() || 7 : 0;
               const options = schedules.filter(s => s.is_active !== false && compatibleTarget(id, s.group_id) && participationWeekday(s.weekday) === day);
+              const warning = scheduleWarning(target, participatingStudents[id] || [], schedules, participation);
               return <fieldset key={id} className="customTarget">
                 <legend>{groups.find(g => g.id === id)?.name}</legend>
                 <div className="fieldGrid customFields">
@@ -557,6 +585,15 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
                     const end = event.target.value;
                     setCustomTargets(prev=>({...prev,[id]:{...target,end}}));
                   }}/></label>
+                </div>}
+                {warning && <div role="alert" className="startingWarning">
+                  <strong>Telafi çakışması</strong>
+                  <p>{warning}</p>
+                  <button type="button" disabled={submitting} onClick={event => {
+                    const date = event.currentTarget.closest("fieldset")?.querySelector<HTMLInputElement>('input[type="date"]');
+                    setCustomTargets(prev => ({...prev, [id]: {date: "", scheduleId: ""}}));
+                    date?.focus();
+                  }}>Başka gün seç</button>
                 </div>}
                 {target.date && !options.length && target.scheduleId !== newSession && <p role="status">Bu tarihte uygun seans yok. Tek seferlik telafi seansı oluşturabilirsiniz.</p>}
               </fieldset>;
