@@ -3,9 +3,9 @@ import {useEffect,useState,useMemo,useRef} from "react";
 import type {PreparedCancellationMessage as Row,StartingCancellationMessage as Start} from "./actions";
 import {openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
 import "./dispatch.css";
-const fmt=(d?:string|null)=>d?d.split("-").reverse().join("."):"—";
+const fmt=(d?:string|null)=>typeof d==="string"&&d?d.split("-").reverse().join("."):"—";
 const key=(r:Row)=>r.studentId+r.message;
-const phone=(r:Row)=>r.recipient?.replace(/\D/g,"").slice(-10);
+const phone=(r:Row)=>String(r.recipient||"").replace(/\D/g,"").slice(-10);
 export function Dispatch({plannerHref,rows,sent,opened,busy,open,confirm,feedback,starts,groups,reload}:{plannerHref?:string;rows:Row[];sent:string[];opened:string[];busy:boolean;open:(r:Row)=>Promise<unknown>;confirm:(r:Row)=>Promise<unknown>;feedback:string;starts:number;groups:{id:string;name:string}[];reload:()=>void}){
  const [tab,setTab]=useState("pending"),[query,setQuery]=useState(""),[filter,setFilter]=useState(""),[selected,setSelected]=useState(""),[skips,skip]=useState<string[]>([]),[opening,setOpening]=useState(false);
  const [temporary,temp]=useState(false);
@@ -19,16 +19,17 @@ export function Dispatch({plannerHref,rows,sent,opened,busy,open,confirm,feedbac
  try{if(!i.queueId)throw Error();if(on)window.localStorage.setItem(slot(i),"1");else window.localStorage.removeItem(slot(i))}catch{temp(true)}
  }
  const done=(r:Row)=>sent.includes(key(r))||r.sent;
+ const wasOpened=(i:Row)=>i.opened||opened.includes(key(i));
  const wait=rows.filter(r=>!done(r)),flag=(r:Row)=>skips.includes(key(r))&&!done(r);
  const shared=(r:Row)=>phone(r)?rows.filter(i=>phone(i)===phone(r)):[];
  const visible=rows.filter(r=>(tab==="all"|| (tab==="sent"?done(r):tab==="skip"?flag(r):tab==="missing"?!r.recipient:!done(r)))&&(!filter||filter===r.groupLabel||filter==="shared"&&shared(r).length>1)&&(r.studentName+" "+r.recipient).toLocaleLowerCase("tr").includes(query.trim().toLocaleLowerCase("tr"))).sort((a,b)=>Number(flag(a))-Number(flag(b)));
  const r=visible.find(i=>key(i)===selected)||visible[0];
  const count=wait.filter(flag).length;
  const locked=busy||opening;
- function next(){const n=visible.find(v=>!done(v)&&!flag(v)&&v!==r);setSelected(n?key(n):"");if(!n&&tab==="pending"&&count)setTab("skip")}
+ function next(){const n=visible.find(v=>!done(v)&&!flag(v)&&!wasOpened(v)&&v!==r);setSelected(n?key(n):"");if(!n&&tab==="pending"&&count)setTab("skip")}
  const state=(i:Row)=>done(i)?i.delivery||"Onaylı":!i.recipient?"Telefon eksik":flag(i)?"Atlandı":i.opened||opened.includes(key(i))?"Onay bekliyor":"Hazır";
  const active=(k:string)=>tab===k?"chosen":"";
- return <section id="iptal-mesajlari" className="soPanel">
+ return <section translate="no" id="iptal-mesajlari" className="soPanel">
  <div className="soHead"><div><small>03　/　VELİ BİLGİLENDİRME</small><h2>Mesaj gönderim merkezi</h2></div><button disabled={locked} onClick={reload}>Listeyi yenile</button></div>
  <div className="soMetrics">{[["pending",wait.length,"Kontrol bekliyor"],["sent",rows.length-wait.length,"Onaylı"],["start",starts,"İlk ders"],["all",rows.length,"Tüm bildirimler"]].map(([k,n,label])=><button key={k} className={active(String(k))} onClick={()=>{if(k==="start"){document.getElementById("ilk-ders")?.scrollIntoView();return}setTab(String(k));setFilter("");setQuery("");setSelected("")}}><b>{n}</b>{label}</button>)}</div>
  <div className="soGrid"><div className="soBlock"><div className="soBar"><input aria-label="Kursiyer ara" placeholder="İsim veya telefon ara" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Grup" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Tüm gruplar</option><option value="shared">Ortak telefon</option>{groups.filter(g=>rows.some(i=>i.groupLabel===g.id)).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
@@ -40,7 +41,7 @@ export function Dispatch({plannerHref,rows,sent,opened,busy,open,confirm,feedbac
  <small>Normal bitiş {fmt(r.oldNormalEndDate)} · Güncel bitiş {fmt(r.newCompensationEndDate)} · Telafi {fmt(r.compensationDate)}</small>
  <div className="soBody">{r.message}</div>
  {done(r)?<p className="soGreen">{r.delivery==="Okundu"||r.delivery==="Teslim edildi"?r.delivery:"Gönderim onaylı · Teslim doğrulanmadı"}</p>:<>
- <small>WhatsApp açma isteği gönderim onayı değildir. Sohbeti kontrol edin.</small>
+ <small>{wasOpened(r)?"Bu mesaj daha önce açıldı. Tekrar göndermeden önce WhatsApp sohbetini kontrol edin.":"WhatsApp açma isteği gönderim onayı değildir. Sohbeti kontrol edin."}</small>
  <div className="soBar"><button disabled={locked} onClick={()=>{if(flag(r)){defer(r,false);setTab("pending");setSelected(key(r))}else{defer(r,true);next()}}}>{flag(r)?"Sıraya geri al":"Sonra bak"}</button>
  <button className="soBlue" disabled={locked||!r.recipient} onClick={async()=>{if(await confirm(r)){defer(r,false);next()}}}>Gönderdim, sıradaki →</button></div>
  <button className="soGreen" disabled={locked||!r.recipient} onClick={async()=>{setOpening(true);try{await open(r)}finally{setOpening(false)}}}>{r.opened||opened.includes(key(r))?"Gönderilmediyse tekrar aç":"WhatsApp’ta aç"}</button></>}
