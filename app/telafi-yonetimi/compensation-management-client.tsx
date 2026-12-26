@@ -1,4 +1,5 @@
 "use client";
+import {compatibleMakeupGroups} from "@/lib/lesson-operations/course";
 import Desk from "./desk";
 import MakeupReminders from "../ders-operasyonlari/makeup-reminders";
 import { Icons as SprintIcons } from "@/app/components/dashboard-icons";
@@ -9,7 +10,7 @@ import CompensationPlanEditor from "../ogrenciler/[id]/compensation-plan-editor"
 import {poolClosed,filterMakeups,type ManagedMakeup,type MakeupSchedule,type MakeupGroup,type MakeupBranch} from "@/lib/students/compensation-management";
 const tabs=[['reserved','Telafi bekleyenler'],['planned','Planlı'],['notifications','Mesajlar'],['completed','Tamamlanan'],['cancelled','İptal Edilen']] as const;
 type Tab=typeof tabs[number][0];
-type Data={closures?:string[];items:ManagedMakeup[];schedules:MakeupSchedule[];groups:MakeupGroup[];branches:MakeupBranch[];canDelete:boolean;truncated?:boolean};
+type Data={actor?:string;closures?:string[];items:ManagedMakeup[];schedules:MakeupSchedule[];groups:MakeupGroup[];branches:MakeupBranch[];canDelete:boolean;truncated?:boolean};
 const empty:Data={items:[],schedules:[],groups:[],branches:[],canDelete:false};
 const name=(item:ManagedMakeup)=>[item.student?.first_name,item.student?.last_name].filter(Boolean).join(' ')||'Kursiyer';
 async function request(url:string,options?:RequestInit){
@@ -82,9 +83,10 @@ export default function CompensationManagementClient(){
    .filter(item=>(!programDay&&groupIds===null)||activeIds.includes(item.target_group_id||''));
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul'}).format(new Date());
  const weekday=day?new Date(day+'T12:00:00Z').getUTCDay():-1;
- const choices=data.schedules.filter(s=>!closed(s,day)&&!s.makeup_date&&s.weekday!=null&&Number(s.weekday)%7===weekday&&data.groups.some(g=>g.id===s.group_id&&(!branch||g.branch_id===branch)));
+ const candidates=data.schedules.filter(s=>!closed(s,day)&&!s.makeup_date&&s.weekday!=null&&Number(s.weekday)%7===weekday&&data.groups.some(g=>g.id===s.group_id&&(!branch||g.branch_id===branch)));
  const selectedRows=rows.filter(item=>item.status===tab&&selected.includes(item.id));
  const selectedGroups=Array.from(new Set(selectedRows.map(r=>r.target_group_id||'')));
+ const choices=candidates.filter(s=>selectedGroups.length===1?compatibleMakeupGroups(data.groups.find(g=>g.id===selectedGroups[0]),data.groups.find(g=>g.id===s.group_id)):selectedGroups.includes(s.group_id));
  const separate=selectedGroups.length>1;
  const ownChoices=(id:string)=>choices.filter(s=>s.group_id===id);
  function ownSession(id:string){
@@ -97,6 +99,7 @@ export default function CompensationManagementClient(){
  const problem=!selectedRows.length?'':new Set(selectedRows.map(r=>r.student_id)).size!==selectedRows.length?
    'Bir kursiyerin birden fazla hakkı seçildi. İptal tarihini seçin veya fazla seçimi kaldırın.':
    !moving&&day&&selectedRows.some(r=>origin(r)>=day)?'Telafi tarihi iptalden sonra olmalı.':
+   special&&start&&end&&start>=end?'Bitiş saati başlangıçtan sonra olmalı.':
    special&&day&&start&&end&&selectedGroups.some(id=>poolClosed(branchNameFor(id),day,start,end))?'Bu saatte havuz kapalı. Başka bir saat seçin.':
    separate&&schedule&&!special&&!byGroup?'Birden fazla grup seçtiniz. Her grup için seans seçin.':'';
  function toggle(id:string){setSelected(ids=>ids.includes(id)?ids.filter(value=>value!==id):[...ids,id]);}
@@ -136,6 +139,31 @@ export default function CompensationManagementClient(){
  const count=(t:Tab)=>filterMakeups(data.items,t,'','',data.groups).length;
  const history='/ders-operasyonlari/gecmis';
  const summary=screen==='ozet',messages=screen==='mesajlar'||screen==='hatirlatmalar',planner=screen==='planla';
+ const draftKey=data.actor?'telafi:v3:'+data.actor+':'+(typeof window==='undefined'?'':window.location.search):'';
+ const [draftReady,setDraftReady]=useState(false);
+ useEffect(()=>{
+  if(!loaded||!draftKey||draftReady)return;
+  setDraftReady(true);
+  try{
+   const raw=sessionStorage.getItem(draftKey);
+   if(!raw||!['planla','ogrenciler'].includes(screen))return;
+   const d=JSON.parse(raw);
+   if(Date.now()-d.time>3600000||!['planned','reserved'].includes(d.tab)||!Array.isArray(d.selected)||!d.selected.length)return;
+   const ids=data.items.filter(i=>i.status===d.tab&&d.selected.includes(i.id)&&d.versions?.[i.id]===JSON.stringify([origin(i),i.target_group_id,i.target_schedule_id])).map(i=>i.id);
+   setTab(d.tab);setSource(d.source);setProgramDay(d.programDay);setBranch(d.branch);setGroupIds(d.groupIds);
+   if(!ids.length){setMessage('Önceki seçim artık geçerli değil. Listeyi kontrol edin.');return}
+   setSelected(ids);setDay(d.day);setSchedule(d.schedule);setSessions(d.sessions);setStart(d.start);setEnd(d.end);setPrepare(d.prepare);
+   setMessage('Taslak geri yüklendi. '+ids.length+' geçerli hak seçildi. Kaydetmeden önce listeyi kontrol edin.');
+  }catch{}
+ },[loaded,draftKey,draftReady,screen,data]);
+ useEffect(()=>{
+  if(!draftReady||!draftKey||busy||loading)return;
+  try{
+   if(!selectedRows.length||!bulk){sessionStorage.removeItem(draftKey);return}
+   const versions=Object.fromEntries(selectedRows.map(i=>[i.id,JSON.stringify([origin(i),i.target_group_id,i.target_schedule_id])]));
+   sessionStorage.setItem(draftKey,JSON.stringify({time:Date.now(),versions,selected:selectedRows.map(i=>i.id),tab,source,programDay,branch,groupIds,day,schedule,sessions,start,end,prepare}));
+  }catch{}
+ },[draftReady,draftKey,selected,tab,source,programDay,branch,groupIds,day,schedule,sessions,start,end,prepare,busy,loading,data]);
  const readyToPlan=!problem&&!busy&&!loading&&!!selectedRows.length&&!!schedule&&!incomplete&&day>=today&&(!special||!!start&&!!end&&start<end);
  return <main className="cmShell" translate="no">
  <Desk active={messages?'mesajlar':screen} change={key=>{if(key==='planla'&&!bulk)list('reserved','',null,'planla');else change(key)}} locked={busy}/>
@@ -168,10 +196,11 @@ export default function CompensationManagementClient(){
   {data.truncated&&<p className="cmWarning">Liste en yeni 1.000 kayıtla sınırlı olabilir. Eski kayıtlar için kursiyer dosyasını kontrol edin; sayaçlar bu listedeki kayıtları gösterir.</p>}
  {!summary&&!messages&&<><div className="tfHome"><h2>{planner?'Planlama':'Öğrenciler ve haklar'}</h2></div>
  {clashDates.filter(d=>d===source||moving&&!source).map(date=>{
-    const conflicts=clashes.filter(r=>origin(r)===date);
+    const conflicts=filterMakeups(clashes,'planned',query,branch,data.groups).filter(r=>origin(r)===date&&((!programDay&&groupIds===null)||activeIds.includes(r.target_group_id||'')));
+    if(!conflicts.length)return null;
     return <aside className="cmWarning" key={date}><strong>{date.split('-').reverse().join('.')} · İptal edilen seans</strong>
-      <p>{conflicts.length} planlı telafi için yeni tarih seçin. Eski saat için mesaj göndermeyin.</p>
-      <button type="button" disabled={busy||loading} onClick={()=>{change('planla');setQuery('');setGroupIds(null);setProgramDay('');setSessions({});setBranch('');setSource(date);setTab('planned');setDay('');setSchedule('');setSelected(conflicts.map(r=>r.id));setResults([])}}>Çakışanları seç</button></aside>;
+      <p>{conflicts.length} planlı telafi için yeni tarih seçin. Eski saat için mesaj göndermeyin.</p><small>{Array.from(new Set(conflicts.map(r=>data.groups.find(g=>g.id===r.target_group_id)?.name))).join(' · ')}</small>
+      <button type="button" disabled={busy||loading} onClick={()=>{change('planla');setSessions({});setSource(date);setTab('planned');setDay('');setSchedule('');setSelected(conflicts.map(r=>r.id));setResults([])}}>Çakışanları seç</button></aside>;
   })}
   <nav className="cmTabs" aria-label="Telafi durumları">{tabs.map(([key,label])=><button type="button" key={key} aria-current={tab===key?'page':undefined} className={tab===key?'active':''} disabled={busy} onClick={()=>{if(key!=='reserved'&&key!=='planned')change('ogrenciler');setTab(key);setSessions({});setSelected([]);setSource('');setSchedule('');setDay('');setResults([]);}}><span>{label}</span><strong>{loaded?filterMakeups(data.items,key,'','',data.groups).length:'—'}</strong></button>)}</nav>
   <section className="cmFilters" aria-label="Telafi filtreleri"><label>Kursiyer ara<input type="search" value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);resetSelection();}} placeholder="Ad, soyad veya kursiyer numarası"/></label><label>Şube<select value={branch} disabled={busy} onChange={e=>{setBranch(e.target.value);setGroupIds(null);setProgramDay('');setSessions({});setSelected([]);setSchedule('');}}><option value="">Tüm şubeler</option>{data.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Grubun ders günü
@@ -200,8 +229,8 @@ export default function CompensationManagementClient(){
  {Array.from(new Set(rows.map(i=>i.target_group_id))).map(id=>id&&<button key={id} disabled={busy} onClick={()=>{setGroupIds([id]);resetSelection()}}>{data.groups.find(g=>g.id===id)?.name||'Grup'} · {rows.filter(i=>i.target_group_id===id).length}</button>)}
  <button disabled={busy} onClick={()=>{setGroupIds(null);resetSelection()}}>Tüm gruplar</button></details>}
  {bulk&&!planner&&<button className="tfAction" disabled={busy} onClick={()=>change('planla')}>Seçilenleri planla · {selectedRows.length}</button>}
- {planner&&bulk&&selectedRows.length>0&&<div className="tfPanel"><strong>{selectedRows.length} hak · {selectedGroups.length} grup</strong><small>Her öğrenci için bir hak seçin.</small><a href="#ogrenci-listesi">Seçimi düzenle</a></div>}
-   {planner&&bulk&&loaded&&<section className="cmPlanner" id="toplu-plan"><div><h2>{moving?'Toplu tarih değiştir':'Toplu telafi planla'}</h2><p>Aşağıdan kursiyerleri seçin. Her seçim mevcut bir telafi hakkını tarihlendirir; ilave ders hakkı oluşturmaz.</p></div><div className="cmPlanFields"><label>Telafi tarihi<input type="date" min={today} value={day} disabled={busy} onChange={e=>{setDay(e.target.value);setSchedule('');setSessions({});}}/></label><label>Şube, grup ve seans<select value={separate&&!byGroup&&!special?'':schedule} disabled={busy||!day} onChange={e=>setSchedule(e.target.value)}><option value="">Seans seçin</option><option value="by_group">Her grubu kendi seansına planla</option>{!moving&&<option value="one_off">Her gruba aynı saatte tek seferlik seans oluştur</option>}{!separate&&choices.map(s=>{const g=data.groups.find(g=>g.id===s.group_id);return <option key={s.id} value={s.id}>{s.start_time.slice(0,5)}–{s.end_time.slice(0,5)} · {g?.name} · {data.branches.find(b=>b.id===g?.branch_id)?.name}</option>;})}</select></label>{byGroup&&<small>Normal dersle aynı seansa telafi eklenemez. Gerekirse ayrı bir saat seçin.</small>}{byGroup&&selectedGroups.map(id=>{
+ {planner&&bulk&&selectedRows.length>0&&<div className="tfPanel"><button type="button" disabled={busy} onClick={()=>{resetSelection();setDay('');setStart('');setEnd('');setMessage('Taslak temizlendi. Kayıtlı haklara dokunulmadı.')}}>Taslağı temizle</button><strong>{selectedRows.length} hak · {selectedGroups.length} grup</strong><small>Her öğrenci için bir hak seçin.</small><a href="#ogrenci-listesi">Seçimi düzenle</a></div>}
+   {planner&&bulk&&loaded&&<section className="cmPlanner" id="toplu-plan"><div><h2>{moving?'Toplu tarih değiştir':'Toplu telafi planla'}</h2><p>Aşağıdan kursiyerleri seçin. Her seçim mevcut bir telafi hakkını tarihlendirir; ilave ders hakkı oluşturmaz.</p></div><div className="cmPlanFields"><label>Telafi tarihi<input type="date" min={today} value={day} disabled={busy} onChange={e=>{setDay(e.target.value);setSchedule('');setSessions({});}}/></label><label>Şube, grup ve seans<select value={separate&&!byGroup&&!special?'':schedule} disabled={busy||!day||!selectedRows.length} onChange={e=>setSchedule(e.target.value)}><option value="">Seans seçin</option><option value="by_group">Her grubu kendi seansına planla</option>{!moving&&<option value="one_off">Her gruba aynı saatte tek seferlik seans oluştur</option>}{!separate&&choices.map(s=>{const g=data.groups.find(g=>g.id===s.group_id);return <option key={s.id} value={s.id}>{s.start_time.slice(0,5)}–{s.end_time.slice(0,5)} · {g?.name} · {data.branches.find(b=>b.id===g?.branch_id)?.name}</option>;})}</select></label>{byGroup&&<small>Normal dersle aynı seansa telafi eklenemez. Gerekirse ayrı bir saat seçin.</small>}{byGroup&&selectedGroups.map(id=>{
     const options=ownChoices(id);
     return <label key={id}>{data.groups.find(g=>g.id===id)?.name||'Grup bulunamadı'}
       <select disabled={busy||!options.length} value={ownSession(id)} onChange={e=>setSessions({...sessions,[id]:e.target.value})}>
@@ -210,8 +239,8 @@ export default function CompensationManagementClient(){
       </select>
     </label>;
   })}
-  {special&&<><label>Başlangıç saati<input type="time" value={start} disabled={busy} onChange={e=>setStart(e.target.value)}/></label><label>Bitiş saati<input type="time" value={end} disabled={busy} onChange={e=>setEnd(e.target.value)}/></label></>}</div>{day&&!choices.length&&!special&&<p className="cmWarning">Bu gün ve şube için normal seans bulunmuyor. {!moving&&'Tek seferlik telafi oluşturabilirsiniz.'}</p>}<label className="cmCheck"><input type="checkbox" checked={prepare} disabled={busy} onChange={e=>setPrepare(e.target.checked)}/>WhatsApp bilgilendirme mesajını hazırla</label>{problem&&<p className="cmWarning" role="alert">{problem}</p>}<div className="cmPlanActions"><span>{selectedGroups.length} grup · {selectedRows.length} hak seçildi</span><button type="button" disabled={!!problem||busy||loading||!selectedRows.length||!schedule||incomplete||day<today||(special&&(!start||!end||start>=end))} onClick={()=>setPreview(true)}>{busy?'Planlanıyor…':'Planı önizle'}</button></div><small>Mesajlar kendiliğinden gönderilmez. Planlama sonrası içerikleri kontrol ederek WhatsApp üzerinden gönderebilirsiniz.</small>{byGroup&&selectedGroups.some(id=>!ownChoices(id).length)&&<p className="cmWarning">{selectedGroups.filter(id=>!ownChoices(id).length).length} grupta uygun seans yok. Başka bir tarih veya saat seçin.</p>}
- {preview&&readyToPlan&&<div className="tfPanel"><h3>Plan önizlemesi · {formatDisplayDate(day)}</h3><p>{selectedRows.length} mevcut hak · Yeni hak eklenmez</p>{selectedGroups.map(id=>{const slot=choices.find(s=>s.id===(byGroup?ownSession(id):schedule));return <p key={id}>{data.groups.find(g=>g.id===id)?.name} → {special?start+'–'+end:(data.groups.find(g=>g.id===slot?.group_id)?.name||'')+' '+slot?.start_time.slice(0,5)}<small>{selectedRows.filter(i=>i.target_group_id===id).map(name).join(', ')}</small></p>})}<button type="button" onClick={()=>setPreview(false)}>Düzenle</button><button type="button" onClick={()=>{setPreview(false);void plan()}}>{moving?'Seçilenleri taşı':'Seçilen hakları planla'}</button></div>}</section>}
+  {special&&<><label>Başlangıç saati<input type="time" value={start} disabled={busy} onChange={e=>setStart(e.target.value)}/></label><label>Bitiş saati<input type="time" value={end} disabled={busy} onChange={e=>setEnd(e.target.value)}/></label></>}</div>{day&&selectedRows.length>0&&!choices.length&&!special&&<p className="cmWarning">Bu tarihte aynı şube ve programa uygun seans yok. {!moving&&'Tek seferlik telafi oluşturabilirsiniz.'}</p>}<label className="cmCheck"><input type="checkbox" checked={prepare} disabled={busy} onChange={e=>setPrepare(e.target.checked)}/>WhatsApp bilgilendirme mesajını hazırla</label>{problem&&<p className="cmWarning" role="alert">{problem}</p>}<div className="cmPlanActions"><span>{selectedGroups.length} grup · {selectedRows.length} hak seçildi</span><button type="button" disabled={!!problem||busy||loading||!selectedRows.length||!schedule||incomplete||day<today||(special&&(!start||!end||start>=end))} onClick={()=>setPreview(true)}>{busy?'Planlanıyor…':'Planı önizle'}</button></div><small>Mesajlar kendiliğinden gönderilmez. Planlama sonrası içerikleri kontrol ederek WhatsApp üzerinden gönderebilirsiniz.</small>{byGroup&&selectedGroups.some(id=>!ownChoices(id).length)&&<p className="cmWarning">{selectedGroups.filter(id=>!ownChoices(id).length).length} grupta uygun seans yok. Başka bir tarih veya saat seçin.</p>}
+ {preview&&readyToPlan&&<div className="tfPanel"><h3>Plan önizlemesi · {formatDisplayDate(day)}</h3><p>{selectedRows.length} mevcut hak · Yeni hak eklenmez</p><small>İptal edilen dersler · {Array.from(new Set(selectedRows.map(i=>formatDisplayDate(origin(i))))).join(', ')} · {prepare?'Mesaj taslağı hazırlanacak':'Mesaj hazırlanmayacak'}</small>{selectedGroups.map(id=>{const slot=choices.find(s=>s.id===(byGroup?ownSession(id):schedule));return <p key={id}>{data.groups.find(g=>g.id===id)?.name} → {special?start+'–'+end:(data.groups.find(g=>g.id===slot?.group_id)?.name||'')+' '+slot?.start_time.slice(0,5)+'–'+slot?.end_time.slice(0,5)}<small>{selectedRows.filter(i=>i.target_group_id===id).map(name).join(', ')}</small></p>})}<button type="button" onClick={()=>setPreview(false)}>Düzenle</button><button type="button" onClick={()=>{setPreview(false);void plan()}}>{moving?'Seçilenleri taşı':'Seçilen hakları planla'}</button></div>}</section>}
   {results.length>0&&<section className="cmResults" aria-label="Planlama sonuçları"><h2>Planlama sonuçları</h2>{results.map(row=><p key={row.id} className={row.ok?'success':'failure'}><strong>{row.name}</strong> · {row.message}</p>)}</section>}
   <section id="ogrenci-listesi" className="cmList" aria-busy={loading||busy}>
    {loading&&!loaded?<p className="cmEmpty">Telafiler yükleniyor…</p>:!loaded?<p className="cmEmpty">Liste alınamadı. Listeyi Yenile ile tekrar deneyin.</p>:<>

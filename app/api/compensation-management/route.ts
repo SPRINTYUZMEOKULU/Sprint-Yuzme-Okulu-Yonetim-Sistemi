@@ -1,3 +1,4 @@
+import {compatibleMakeupGroups} from "@/lib/lesson-operations/course";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
 import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
@@ -113,7 +114,7 @@ export async function GET(){
       ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status,note,created_at,updated_at").eq("organization_id",org).in("status",["planned","cancelled","completed"]).order("lesson_date",{ascending:false}).limit(1000),
       ctx.admin.from("student_activity_logs").select("id,student_id,old_value,new_value,description").eq("organization_id",org).eq("activity_type","lesson_cancellation_compensation").eq("new_value->>compensation_mode","reserve").order("performed_at",{ascending:false}).limit(1000),
       ctx.admin.from("lesson_schedules").select("id,group_id,weekday,start_time,end_time,makeup_date").eq("organization_id",org).or("is_active.eq.true,makeup_date.not.is.null"),
-      ctx.admin.from("training_groups").select("id,name,branch_id").eq("organization_id",org).eq("is_active",true),
+      ctx.admin.from("training_groups").select("id,name,branch_id,course_type").eq("organization_id",org).eq("is_active",true),
       ctx.admin.from("branches").select("id,name").eq("organization_id",org).eq("is_active",true),
       ctx.admin.from("message_logs").select("id,message_body,recipient,status,metadata").eq("organization_id",org).eq("template_key","compensation_plan_change").in("status",["prepared","sent"]).order("prepared_at",{ascending:false}).limit(1000),
       ctx.admin.from("student_activity_logs").select("source_id").eq("organization_id",org).in("activity_type",["compensation_rescheduled","compensation_cancelled","compensation_reserved_planned"]).limit(1000),
@@ -132,7 +133,7 @@ export async function GET(){
     }
     const activeBranches=new Set((branches.data||[]).map((row:any)=>row.id));
     const activeGroups=(groups.data||[]).filter((row:any)=>activeBranches.has(row.branch_id));
-    return NextResponse.json({ok:true,canDelete:deleteRoles.includes(ctx.role),closures:Array.from(new Set((closures.data||[]).map((r:any)=>r.old_value?.cancelled_lesson_date+"|"+r.source_id))),schedules:schedules.data,groups:activeGroups,branches:branches.data,
+    return NextResponse.json({ok:true,actor:ctx.userId,canDelete:deleteRoles.includes(ctx.role),closures:Array.from(new Set((closures.data||[]).map((r:any)=>r.old_value?.cancelled_lesson_date+"|"+r.source_id))),schedules:schedules.data,groups:activeGroups,branches:branches.data,
       truncated:[lessons,reserves,logs,changes].some(result=>(result.data||[]).length>=1000),
       items:all.map((row:any)=>({...row,student:names.get(String(row.student_id))||null,notification:currentMakeupNotice(row,logs.data||[]),canPrepare:(changes.data||[]).some((event:any)=>event.source_id===row.id)}))});
   }catch(e){return NextResponse.json({ok:false,error:e instanceof Error?e.message:"Telafiler alınamadı."},{status:500});}
@@ -167,6 +168,7 @@ export async function PATCH(request:NextRequest){
       if(!schedule || (Number(schedule.weekday)%7)!==parsed.getUTCDay()) return NextResponse.json({ok:false,error:"Seans seçilen günle eşleşmiyor."},{status:400});
       const {data:group}=await ctx.admin.from("training_groups").select("id").eq("id",schedule.group_id).eq("organization_id",ctx.organizationId).eq("is_active",true).maybeSingle();
       if(!group) return NextResponse.json({ok:false,error:"Aktif grup bulunamadı."},{status:400});
+      if(!await validPair(ctx.admin,ctx.organizationId,current.target_group_id,schedule.group_id))return mismatch();
       if(await unavailable(ctx,date,scheduleId))return blocked();
       const {data:duplicate,error:duplicateError}=await ctx.admin.from("student_compensation_lessons").select("id").eq("organization_id",ctx.organizationId).eq("student_id",current.student_id).eq("lesson_date",date).eq("target_schedule_id",scheduleId).in("status",["planned","completed"]).neq("id",id).limit(1);
       if(duplicateError) throw duplicateError;
@@ -229,6 +231,13 @@ export async function DELETE(request:NextRequest){
   }catch(e){return NextResponse.json({ok:false,error:e instanceof Error?e.message:"Silme işlemi başarısız."},{status:500});}
 }
 
+async function validPair(db:any,org:string,source:string,target:string){
+ if(!source||!target)return false;
+ const {data,error}=await db.from('training_groups').select('id,branch_id,name,course_type,is_active').eq('organization_id',org).in('id',[source,target]);
+ if(error||!data)return false;
+ return compatibleMakeupGroups(data.find((g:any)=>g.id===source),data.find((g:any)=>g.id===target&&g.is_active));
+}
+function mismatch(){return NextResponse.json({ok:false,error:"Aynı şubede ve aynı program türünde bir seans seçin."},{status:409})}
 export async function POST(request:NextRequest){
  try{
   const ctx=await context();
@@ -241,7 +250,14 @@ export async function POST(request:NextRequest){
     const checkedDate=new Date(date+"T12:00:00Z");
     if(!Number.isFinite(checkedDate.getTime())||checkedDate.toISOString().slice(0,10)!==date||date<new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date()))
       return NextResponse.json({ok:false,error:"Geçerli bir telafi tarihi seçin."},{status:400});
-    if(!body.one_off&&await unavailable(ctx,date,schedule))return blocked();
+    if(!body.one_off){
+      const [log,slot]=await Promise.all([
+        ctx.admin.from('student_activity_logs').select('new_value').eq('organization_id',ctx.organizationId).eq('id',id).eq('activity_type','lesson_cancellation_compensation').maybeSingle(),
+        ctx.admin.from('lesson_schedules').select('group_id').eq('organization_id',ctx.organizationId).eq('id',schedule).eq('is_active',true).maybeSingle()
+      ]);
+      if(!await validPair(ctx.admin,ctx.organizationId,log.data?.new_value?.group_id,slot.data?.group_id))return mismatch();
+      if(await unavailable(ctx,date,schedule))return blocked();
+    }
     if(body.one_off){
       const {start,end}=body.one_off;
       if(typeof start!=="string" || typeof end!=="string" || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || start>=end)

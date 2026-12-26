@@ -147,6 +147,8 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
       const enrollment = participation.enrollments.filter(e => e.student_id === member.student_id && e.group_id === member.group_id && e.start_date && e.start_date <= cancelledDate && (!e.start_confirmation_required || e.actual_started_at) && (!e.actual_started_at || e.actual_started_at.slice(0,10) <= cancelledDate)).sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
       if (!enrollment) continue;
       const plan = participation.plans.find(p => p.student_id === member.student_id && p.enrollment_id === enrollment.id && p.group_id === member.group_id);
+      const normalEnd=plan?.normal_planned_end_date||enrollment.planned_end_date;
+      if(normalEnd&&cancelledDate>normalEnd)continue;
       const sessions = schedules.filter(s => s.group_id === member.group_id);
       if (sessions.some(s => participationWeekday(s.weekday) === day) && participationDays(plan?.selected_weekdays, enrollment.lesson_weekdays, sessions.map(s => s.weekday)).includes(day)) (members[member.group_id] ||= []).push({id: member.student_id, name: participation.students.find(s => s.id === member.student_id)?.name || "İsmi bulunamayan kursiyer"});
     }
@@ -243,6 +245,19 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
     return compatibleMakeupGroups(source, target);
   }
 
+  const existingKey=cancelledDate&&selectedIds.length&&selectedIds.every(id=>sourceFor(id))?JSON.stringify(selectedIds.map(id=>({scheduleId:sourceFor(id)!.id,cancelledDate}))):'';
+  const [verified,setVerified]=useState({key:'',count:0});
+  const [allowNew,setAllowNew]=useState(false);
+  const existingCount=existingKey&&verified.key===existingKey?verified.count:null;
+  const recorded=existingCount!==null&&existingCount>0;
+  const recordedUrl='/telafi-yonetimi?'+new URLSearchParams({sube:branchId,iptal:cancelledDate,gruplar:startingGroupKey}).toString();
+  useEffect(()=>{
+    setAllowNew(false);setVerified({key:'',count:0});
+    if(!existingKey)return;
+    let stale=false;
+    const timer=setTimeout(()=>{void checkExistingCancellations(JSON.parse(existingKey)).then(count=>{if(!stale)setVerified({key:existingKey,count})}).catch(()=>{if(!stale)setVerified({key:existingKey,count:-1})})},220);
+    return()=>{stale=true;clearTimeout(timer)};
+  },[existingKey,outcomes.length]);
   async function submitOperation() {
     if(operationLock.current)return;
     if (!selectedIds.length || !cancelledDate || !reason.trim() || selectedIds.some((id) => !sourceFor(id))) {
@@ -462,7 +477,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
                 <option value="">Grup seçin</option>
                 {visibleGroups.map((group) => (
                   <option key={group.id} value={group.id}>
-                    {group.name} · {cancelledDate ? `${memberCounts[group.id] || 0} seçilen gün katılacak kursiyer` : "Önce iptal tarihini seçin"}
+                    {group.name} · {cancelledDate ? `${memberCounts[group.id] || 0} programa uygun aday` : "Önce iptal tarihini seçin"}
                   </option>
                 ))}
               </select>
@@ -492,7 +507,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
                     <span>{group.name}</span>
                   </label>
                   <details className="participantDetails" key={`${group.id}:${cancelledDate}`}>
-                    <summary>{cancelledDate ? `${memberCounts[group.id] || 0} seçilen gün katılacak kursiyer` : "Önce iptal tarihini seçin"}<span> Listeyi aç / kapat</span></summary>
+                    <summary>{cancelledDate ? `${memberCounts[group.id] || 0} programa uygun aday` : "Önce iptal tarihini seçin"}<span> Listeyi aç / kapat</span></summary>
                     {(participatingStudents[group.id] || []).length ? <ol>{participatingStudents[group.id].map(student => <li key={student.id}>{student.name}</li>)}</ol> : <p>{cancelledDate ? "Seçilen gün katılacak kursiyer bulunmuyor." : "Kursiyerleri görmek için iptal tarihini seçin."}</p>}
                   </details>
                   </div>
@@ -513,7 +528,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
           </div>
 
           {multiple && <div className="sourcePreview">
-            <strong>{selectedIds.length} grup seçili · {memberCount} seçilen gün katılacak kursiyer</strong>
+            <strong>{selectedIds.length} grup seçili · {memberCount} programa uygun aday</strong>
             {selectedIds.map((id) => <label key={id}>
               <span>{groups.find((g) => g.id === id)?.name}</span>
               <select disabled={submitting || !cancelledDate} value={sourceFor(id)?.id || ""} onChange={(event) => setSourceSchedules((prev) => ({...prev, [id]: event.target.value}))}>
@@ -547,10 +562,16 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
             <div className="sourcePreview">
               <strong>{selectedGroup.name}</strong>
               <span>{scheduleText(selectedSchedule)}</span>
-              <span>{memberCount} seçilen gün katılacak kursiyer · seçili ders gününe kayıtlı kursiyerler server tarafında doğrulanır.</span>
+              <span>{memberCount} programa uygun aday · Mevcut telafiler ayrıca kontrol edilir.</span>
             </div>
           )}
-<a className="tfAction" href="#soMethod">Telafi yöntemine geç →</a>        </div>
+{existingKey&&existingCount===null&&<p role="status">Önceki iptaller kontrol ediliyor…</p>}
+{existingCount===-1&&<p role="alert">Önceki işlemler alınamadı. Bağlantıyı kontrol edin.</p>}
+{recorded?<div className="tfPanel" role="status"><strong>Bu seçimde {existingCount} kayıt zaten işlendi.</strong>
+<p>Yeni bir iptal oluşturmadan kayıtlı haklara tarih verin. Daha önce planlananlar için Planlı bölümünü kontrol edin.</p>
+<a className="tfAction" href={recordedUrl}>Mevcut hakları aç ve planla →</a>
+<a className="tfLine" href={'/ders-operasyonlari/gecmis?tarih='+cancelledDate}>İşlem dışı kalanları ve mesajları gör →</a>
+<label><input type="checkbox" checked={allowNew} onChange={e=>setAllowNew(e.target.checked)}/> Yalnızca yeni uygun kayıtlar için iptal işlemini sürdür</label></div>:<a className="tfAction" href="#soMethod">Telafi yöntemine geç →</a>}        </div>
 
         <div className="lessonOpsCard">
           {startingMessages.length>0&&<a className="soJump" href="#ilk-ders">İlk ders · {startingMessages.length} kişi için ayrı mesaj ve başlangıç planla →</a>}
@@ -657,13 +678,16 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
           <button type="button" className="applyButton" disabled={submitting} onClick={()=>void updateDrafts(true)}>Kayıtlı mesajları aç · İptali tekrarlama</button>
           <button type="button" className="soJump" disabled={submitting} onClick={()=>void updateDrafts()}>Bekleyen mesajları güncelle</button>
           <p role="status">{draftStatus||"Gerekçeyi değiştirdiğinizde yalnızca mesajları güncelleyin. İptali tekrar uygulamanız gerekmez."}</p>
-<div className="tfPanel"><strong>İşlem özeti · {selectedIds.length} grup</strong><small>{memberCount} katılımcı · {cancelledDate?formatDate(cancelledDate):'Tarih seçin'} · {reason}</small>
+<div className="tfPanel"><strong>İşlem özeti · {selectedIds.length} grup</strong><small>{recorded?existingCount+' kayıt işlendi':memberCount+' uygun aday'} · {cancelledDate?formatDate(cancelledDate):'Tarih seçin'} · {reason}</small>
  {selectedIds.map(id=><small key={id}>{groups.find(g=>g.id===id)?.name} · {scheduleText(sourceFor(id))}</small>)}
- <p>{mode==='append_end'?'Dönem sonuna ekle':mode==='custom'?'Tarih ve seans belirle':'Hakkı sakla'}</p></div>          <button type="button" className="applyButton" aria-busy={submitting} disabled={submitting} onClick={() => void submitOperation()}>
-            {submitting ? "İşlem uygulanıyor…" : "Ders İptalini Uygula + Telafiyi İşle"}
+ {mode==='custom'&&selectedIds.map(id=>{const target=customTargets[id];return <p key={id}><b>{groups.find(g=>g.id===id)?.name}</b><br/>Yeni ders · {target?.date?formatDate(target.date):'Tarih seçin'} · {target?.scheduleId===newSession?(target.start||'Başlangıç')+'–'+(target.end||'Bitiş'):scheduleText(schedules.find(s=>s.id===target?.scheduleId))}</p>})}
+ {extraLessons.map(r=><p key={r.key}>Ek ders · {formatDate(r.cancelledDate)} → {formatDate(r.customDate)} · {scheduleText(schedules.find(s=>s.id===r.customScheduleId))}</p>)}
+ <p>{mode==='append_end'?'Dönem sonuna ekle':mode==='custom'?'Tarih ve seans belirle':'Hakkı sakla'}</p></div>          <button type="button" className="applyButton" aria-busy={submitting} disabled={submitting||!!existingKey&&(existingCount===null||recorded&&!allowNew)} onClick={() => void submitOperation()}>
+            {submitting ? "İşlem uygulanıyor…" : recorded&&!allowNew?"İptal zaten kayıtlı":"Ders İptalini Uygula + Telafiyi İşle"}
           </button>
 
-{result&&<div className="tfPanel"><a href={"/ders-operasyonlari/gecmis?tarih="+cancelledDate}>Öğrenci listesini tekrar aç</a><a href="#iptal-mesajlari">Gönderim sırasına geç</a></div>}          {result && <div className="resultBox" role="status">{result}</div>}
+{result&&<div className="tfPanel"><a href={"/ders-operasyonlari/gecmis?tarih="+cancelledDate}>Öğrenci listesini tekrar aç</a><a href="#iptal-mesajlari">Gönderim sırasına geç</a></div>}          {recorded&&!allowNew&&<a className="tfAction" href={recordedUrl}>Kayıtlı hakları aç →</a>}
+          {result && <div className="resultBox" role="status">{result}</div>}
           {result && (pendingCount > 0 || missingPhoneCount > 0) && (
             <div className="resultBox" role="status">
               <strong>Veli bilgilendirmesi bekliyor</strong>
