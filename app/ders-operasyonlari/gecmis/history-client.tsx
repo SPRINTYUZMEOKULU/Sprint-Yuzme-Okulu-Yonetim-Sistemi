@@ -17,7 +17,7 @@ const date=(value:string)=>{
  const parsed=new Date(typeof value==="string"&&value.length===10?value+"T12:00:00+03:00":value);
  return Number.isFinite(parsed.getTime()) ? new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",year:"numeric"}).format(parsed) : "Tarih doğrulanamadı";
 };
-export default function HistoryClient({sessions,truncated,first,firstError,simulation=false,actor=""}:{actor?:string;simulation?:boolean;firstError:boolean;first:{plan?:{enrollmentId:string;groupId:string;groupName:string;days:number[];total:number;end:string|null};id:string;studentId:string;name:string;date:string;status:string;body:string;recipient:string}[];sessions:HistorySession[];truncated:boolean}){
+export default function HistoryClient({sessions,truncated,first,firstError,simulation=false,actor=""}:{actor?:string;simulation?:boolean;firstError:boolean;first:{plan?:{enrollmentId:string;groupId:string;groupName:string;slots?:{day:number;time:string}[];days:number[];total:number;end:string|null};id:string;studentId:string;name:string;date:string;status:string;body:string;recipient:string}[];sessions:HistorySession[];truncated:boolean}){
  const router=useRouter();
  const [editing,setEditing]=useState("");
  const [updated,setUpdated]=useState<string[]>([]);
