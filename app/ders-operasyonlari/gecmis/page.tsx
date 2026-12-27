@@ -28,7 +28,7 @@ export default async function CancellationHistoryPage(){
   for(const s of students.data||[])if(s.is_active&&!s.is_deleted&&s.status!=="passive")eligibleStudents.add(s.id);
   for(const s of students.data||[])names.set(s.id,`${s.first_name||""} ${s.last_name||""}`.trim());
  }
- const plans=new Map<string,{enrollmentId:string;groupId:string;groupName:string;days:number[];total:number;end:string|null}>();
+ const plans=new Map<string,{enrollmentId:string;groupId:string;groupName:string;slots?:{day:number;time:string}[];days:number[];total:number;end:string|null}>();
  let checkFailed=false;
  const firstRows=(first.data||[]).filter(m=>m.student_id&&m.status!=="cancelled");
  const keys=[...new Set(firstRows.map(m=>String((m.metadata as any)?.enrollment_id||"")).filter(id=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)))];
@@ -44,7 +44,7 @@ export default async function CancellationHistoryPage(){
      for(const row of firstRows){
        const meta=row.metadata as any;
        if(meta?.enrollment_id===e.id&&row.student_id===e.student_id&&meta.group_id===group.id&&meta.cancelled_date===e.start_date)
-         plans.set(row.id,{enrollmentId:e.id,groupId:group.id,groupName:group.name,days,total:e.total_lessons,end:e.planned_end_date});
+         plans.set(row.id,{slots:(schedules.data||[]).filter(s=>s.group_id===group.id&&s.is_active&&!s.makeup_date).map(s=>({day:Number(s.weekday)||7,time:String(s.start_time).slice(0,5)})),enrollmentId:e.id,groupId:group.id,groupName:group.name,days,total:e.total_lessons,end:e.planned_end_date});
      }
    }
  }
