@@ -45,7 +45,12 @@ export default function CompensationManagementClient(){
  function change(key:string){
   if(busy)return;
   setScreen(key);setPreview(false);
-  if(window.location.hash!=='#'+key)window.location.hash=key;
+  if(window.location.hash!=='#'+key){
+    const url=new URL(window.location.href);
+    url.hash=key;
+    url.searchParams.delete('liste');
+    window.history.pushState(null,'',url.href);
+  }
   window.scrollTo(0,0);
  }
  function list(t:Tab,d='',g:string[]|null=null,view='ogrenciler'){
@@ -61,6 +66,8 @@ export default function CompensationManagementClient(){
  },[]);
  useEffect(()=>{
    const params=new URLSearchParams(window.location.search);
+   const restoreTab=tabs.find(([key])=>key===params.get('liste'));
+   if(restoreTab&&location.hash==='#ogrenciler'&&!params.has('gruplar'))setTab(restoreTab[0]);
    const date=params.get('iptal')||'', branchId=params.get('sube')||'', ids=params.get('gruplar');
    if(ids===null && date && /^\d{4}-\d{2}-\d{2}$/.test(date)){
      setSource(date);setBranch(branchId);
@@ -74,6 +81,13 @@ export default function CompensationManagementClient(){
    }
    void load();
  },[load]);
+ useEffect(()=>{
+   if(!loaded||screen!=='ogrenciler'||location.hash!=='#ogrenciler')return;
+   const url=new URL(location.href);
+   if(url.searchParams.has('gruplar')||url.searchParams.get('liste')===tab)return;
+   url.searchParams.set('liste',tab);
+   window.history.replaceState(null,'',url.href);
+ },[loaded,screen,tab]);
  const moving=tab==='planned',bulk=moving||tab==='reserved';
  const origin=(r:ManagedMakeup)=>r.lesson_date||(r as ManagedMakeup & {source_date?:string}).source_date||'';
  const dates=Array.from(new Set(data.items.filter(r=>r.status===tab).map(origin).filter(Boolean))).sort().reverse();
@@ -292,9 +306,9 @@ export default function CompensationManagementClient(){
     const locationLabel = branchName && group?.name?.startsWith(branchName+' · ') ? group.name : [branchName,group?.name].filter(Boolean).join(' · ');
     return <article className="compensationCard cmCard"  key={item.id}>
      <div className="cmCardHead"><div>{bulk&&item.status===tab&&<label className="cmCheck"><input type="checkbox" aria-label={name(item)+' telafi hakkını seç'} disabled={busy||loading} checked={selected.includes(item.id)} onChange={()=>toggle(item.id)}/>{moving?'Planı seç':String(data.items.filter(r=>r.status==='reserved'&&r.student_id===item.student_id).length)+' toplam bekleyen hak · Bu iptal '+(origin(item).split('-').reverse().join('.')||'Tarih yok')}</label>}<small>{item.student?.student_number||'Kursiyer'}</small><h2><Link href={`/ogrenciler/${item.student_id}?tab=lessons#ders-hareketleri`}>{name(item)}</Link> <span className="sprintAge">{(item.student as {ageText?:string}|null)?.ageText || "Yaş belirtilmedi"}</span></h2><p><SprintIcons.calendar width={19} height={19} aria-hidden="true" /> {item.lesson_date?formatDisplayDate(new Date(item.lesson_date+'T12:00:00')):'Henüz tarih belirlenmedi'}{session?` · ${session.start_time.slice(0,5)}–${session.end_time.slice(0,5)}`:''}</p>{locationLabel && <p className="cmMuted"><SprintIcons.branch width={19} height={19} aria-hidden="true" /> {locationLabel}</p>}</div><span className={'compensationStatus '+item.status}>{tabs.find(([key])=>key===item.status)?.[1]||item.status}</span></div>
-<details key={tab} open={tab==='notifications'}><summary>Dosya, yoklama ve işlemler</summary>     <nav aria-label={name(item)+" için hızlı erişim"} className="cmQuickLinks"><Link prefetch={false} href={`/ogrenciler/${item.student_id}?tab=lessons#ders-hareketleri`}><SprintIcons.note width={19} height={19} aria-hidden="true" /> Kursiyer Dosyası</Link>
-      {item.lesson_date && item.target_schedule_id && (item.status==='planned'||item.status==='completed') && <Link prefetch={false} href={`/yoklama?date=${item.lesson_date}&scheduleId=${item.target_schedule_id}`}><SprintIcons.calendar width={19} height={19} aria-hidden="true"/> Seans Yoklaması</Link>}
-      <Link prefetch={false} href={`/odemeler?student=${item.student_id}`}><SprintIcons.wallet width={19} height={19} aria-hidden="true"/> Ödeme Merkezi</Link></nav>
+<details key={tab} open={tab==='notifications'}><summary>Dosya, yoklama ve işlemler</summary>     <nav aria-label={name(item)+" için hızlı erişim"} className="cmQuickLinks"><a href={`/ogrenciler/${item.student_id}?tab=lessons#ders-hareketleri`}><SprintIcons.note width={19} height={19} aria-hidden="true" /> Kursiyer Dosyası</a>
+      {item.lesson_date && item.target_schedule_id && (item.status==='planned'||item.status==='completed') && <a href={`/yoklama?date=${item.lesson_date}&scheduleId=${item.target_schedule_id}`}><SprintIcons.calendar width={19} height={19} aria-hidden="true"/> Seans Yoklaması</a>}
+      <a href={`/odemeler?student=${item.student_id}`}><SprintIcons.wallet width={19} height={19} aria-hidden="true"/> Ödeme Merkezi</a></nav>
      {item.status==='planned'&&landTime(item.note,item.lesson_date,item.target_schedule_id)&&<p className="tfPanel">{landLabel(landTime(item.note,item.lesson_date,item.target_schedule_id))}</p>}
  {item.note&&<details className="compensationSource"><summary>Kaynak ders ve açıklama</summary><p>{landNote(item.note,"","","")}</p></details>}
      {item.status==='planned' && item.lesson_date && item.lesson_date<today && <p className="cmWarning">Plan tarihi geçti. Yeni tarih vermeden önce yoklamayı kontrol edin.</p>}
