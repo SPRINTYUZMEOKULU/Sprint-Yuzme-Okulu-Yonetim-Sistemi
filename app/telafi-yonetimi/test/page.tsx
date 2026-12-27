@@ -14,7 +14,7 @@ async function manager(){
 }
 function preview(land:boolean){
  const slot={branch:"Test Havuzu",group:"Takım",time:"19:00–20:00"};
- return compensationChangeMessage("Örnek Sporcu",{...slot,date:"2026-12-26"},{...slot,date:"2026-12-27"},true,land?"18:00":"");
+ return compensationChangeMessage("Örnek Sporcu",{...slot,date:"2026-12-26"},{...slot,date:"2026-12-27"},true,land?"18:00":"",["*Normal paket bitişi:* 26.12.2026","*Son planlanan telafi:* 27.12.2026","*Telafi dahil planlanan bitiş:* 27.12.2026"]);
 }
 export default async function Page(){
  await manager();
