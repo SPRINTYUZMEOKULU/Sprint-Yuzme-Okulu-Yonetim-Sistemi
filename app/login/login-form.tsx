@@ -51,7 +51,10 @@ function Icon({ name }: { name: "crown" | "coach" | "family" | "mail" | "phone" 
 
 export default function LoginForm() {
   const searchParams = useSearchParams();
-  const [role, setRole] = useState<LoginRole>("guardian");
+  const [role, setRole] = useState<LoginRole>(() => {
+    const path=loginDestination("admin",searchParams.get("next")).split(/[?#]/)[0];
+    return /^\/(telafi-yonetimi|ders-operasyonlari|operasyon-plani)(\/|$)/.test(path)?"admin":"guardian";
+  });
   const [method, setMethod] = useState<LoginMethod>("phone");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -142,7 +145,10 @@ export default function LoginForm() {
         if (sessionError || !session) throw new Error("Oturum oluşturulamadı. Lütfen tekrar giriş yapın.");
       }
       try{if (!rememberMe) sessionStorage.setItem("sprintos-session-only", "true"); else sessionStorage.removeItem("sprintos-session-only");}catch{/* Optional browser storage must not turn a valid sign-in into an authentication error. */}
-      window.location.assign(loginDestination(role,searchParams.get("next")));
+      const destination=loginDestination(role,searchParams.get("next"));
+      const section=window.location.hash;
+      const restore=/^\/telafi-yonetimi(?:\?|$)/.test(destination)&&!destination.includes("#")&&/^#(ozet|ogrenciler|planla|mesajlar|hatirlatmalar)$/.test(section);
+      window.location.assign(destination+(restore?section:""));
     } catch (loginError) {
       try { await supabase.auth.signOut(); } catch {}
       const message = loginError instanceof Error ? loginError.message : "Giriş sırasında beklenmeyen bir hata oluştu.";
