@@ -52,11 +52,13 @@ export function Dispatch({openedFamily,plannerHref,rows,sent,opened,busy,open,co
 }
 function dates(start:string,days:number[],limit:number){
  const out:string[]=[];const d=new Date(start+"T12:00:00Z");
+ const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date());
+ if(start<today)d.setTime(new Date(today+"T12:00:00Z").getTime()-86400000);
  if(!days.length||!Number.isFinite(+d))return out;
  for(let i=0;i<730&&out.length<limit;i++){d.setUTCDate(d.getUTCDate()+1);if(days.includes(d.getUTCDay()||7))out.push(d.toISOString().slice(0,10))}
  return out
 }
-export function FirstDesk({items,date,reason,prepared,prepare,disabled,status}:{items:Start[];date:string;reason:string;prepared:boolean;prepare:()=>void;disabled:boolean;status:string}){
+export function FirstDesk({items,date,reason,prepared,prepare,disabled,status,historyMode=false,onSaved}:{historyMode?:boolean;onSaved?:()=>void;items:Start[];date:string;reason:string;prepared:boolean;prepare:()=>void;disabled:boolean;status:string}){
  const [id,pick]=useState(""),[choices,set]=useState<Record<string,string>>({}),[saved,save]=useState<Record<string,{message:string;recipient:string;end:string;start:string}>>({}),[hint,say]=useState(""),[busy,lock]=useState(false);
  const gate=useRef(false);
  const item=items.find(i=>i.enrollmentId===id)||items[0];
@@ -68,18 +70,18 @@ export function FirstDesk({items,date,reason,prepared,prepare,disabled,status}:{
  gate.current=true;lock(true);say("");
  try{const res=await fetch("/api/starting-students/reschedule",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({studentId:item.studentId,startDate:value,expectedEnrollment:k,expectedDate:date,reason})});
  const j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||"Başlangıç doğrulanamadı.");
- save(old=>({...old,[k]:{message:j.whatsapp.message,recipient:j.whatsapp.primaryRecipient,end:j.plannedEndDate,start:j.startDate}}));say("Başlangıç kaydedildi. Yeni mesajı kontrol edin.");
+ onSaved?.();save(old=>({...old,[k]:{message:j.whatsapp.message,recipient:j.whatsapp.primaryRecipient,end:j.plannedEndDate,start:j.startDate}}));say("Başlangıç kaydedildi. Yeni mesajı kontrol edin.");
  }catch(e){say(e instanceof Error?e.message:"Kayıt durumunu kontrol edin.")}finally{gate.current=false;lock(false)}
  }
  return <section id="ilk-ders" className="soPanel"><small>04　/　İLK DERSLER</small><h2>İlk ders planlaması · {items.length}</h2><p>Henüz başlamayanlar için telafi hakkı oluşturulmaz. Her kursiyerin başlangıç tarihini ayrı seçin. İptal mesajı ve yeni tarih bildirimi ayrı hazırlanır.</p>
  <div className="soGrid"><div className="soBlock"><div className="soList">{items.map(i=><button disabled={busy} key={i.enrollmentId} className={item===i?"picked":""} onClick={()=>{pick(i.enrollmentId);say("")}}><b>{i.studentName}<small>{i.groupName}</small></b><span className="soBadge">{saved[i.enrollmentId]?"Güncellendi":fmt(choices[i.enrollmentId]||dates(date,i.days,1)[0])}</span></button>)}</div><p>{status}</p>
- {!done&&<button disabled={disabled||busy} onClick={prepare}>Başlangıç iptal mesajlarını hazırla</button>}</div>
+ {!historyMode&&!done&&<button disabled={disabled||busy} onClick={prepare}>Başlangıç iptal mesajlarını hazırla</button>}</div>
  <div className="soBlock"><h3>{item.studentName} · {item.total} ders</h3><small>{item.groupName}</small>
  {!done&&<><label>Yeni başlangıç önerisi<select value={value||""} disabled={busy} onChange={e=>set({...choices,[k]:e.target.value})}>{days.slice(0,10).map(d=><option key={d} value={d}>{fmt(d)}</option>)}</select></label>
  <small>Mevcut bitiş {fmt(item.end)} · Tahmini bitiş {fmt(end)}. Seans uygunluğunu kontrol edin.</small>
- <button className="soBlue" disabled={!value||disabled||busy} onClick={apply}>Tarihi kaydet ve mesajı yenile</button></>}
+ <button className="soBlue" disabled={!value||!end||disabled||busy} onClick={apply}>Tarihi kaydet ve mesajı yenile</button></>}
  <div className="soBody">{done?.message||item.message}</div>
  <small>{done?"Güncel başlangıç bildirimi":"Mevcut iptal taslağı · Yeni tarih kaydedilince mesaj yenilenir."}</small>
- <button className="soGreen" disabled={busy||disabled||!(done?done.recipient:prepared&&item.recipient)} onClick={()=>void openCurrentWhatsapp(item.studentId,done?done.recipient:item.recipient,done?done.message:item.message,{rejectChangedRecipient:true}).catch(e=>say(e.message))}>WhatsApp’ta aç</button>
+ {(!historyMode||done)&&<button className="soGreen" disabled={busy||disabled||!(done?done.recipient:prepared&&item.recipient)} onClick={()=>void openCurrentWhatsapp(item.studentId,done?done.recipient:item.recipient,done?done.message:item.message,{rejectChangedRecipient:true}).catch(e=>say(e.message))}>WhatsApp’ta aç</button>}
  <p role="status">{hint}</p></div></div></section>
 }
