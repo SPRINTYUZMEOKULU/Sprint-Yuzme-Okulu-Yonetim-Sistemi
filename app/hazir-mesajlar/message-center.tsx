@@ -212,7 +212,15 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   const incompleteFields = requiredFields.filter(key => !fieldValues[key]?.trim());
   const missingDates = templateKey === "compensation" && selectedFields.includes("telafi_bitis_tarihi")
     ? activeStudents.filter(student => !compensationDates[student.id]?.telafi_bitis_tarihi) : [];
+  const makeupMissing = !bulletin && templateKey==="compensation" ? [
+    selectedFields.includes("telafi_grubu")&&!selectedGroup?"grup":"",
+    selectedFields.includes("telafi_saati")&&(!selectedSchedule||selectedSchedule.group_id!==selectedGroup?.id)?"seans":"",
+    ...incompleteFields.map(k=>fieldExamples[k]?.[0]||k.replaceAll("_"," ")),
+    missingDates.length?"öğrencinin planlanan telafi tarihi":""
+  ].filter(Boolean) : [];
+  const makeupBlocked=makeupMissing.length>0;
   function validateMessage(){
+    if(makeupBlocked){window.alert("Eksik telafi bilgileri · "+makeupMissing.join(", "));return false;}
     if(bulletin&&(/[{}]/.test(message)||mediaUrl)){window.alert("Veli duyurusunda yalnızca ortak metin kullanın.");return false;}
     if (activeStudents.some(student => brokenMessage(composeFor(student)))) {
       window.alert("Mesajda bozuk karakter var (�). İlgili simgeyi silip yeniden ekleyin.");
@@ -553,12 +561,13 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
         </div>
         {hasConflict()&&<p role="alert">Aynı numarada farklı veya eksik veli adları var. Ayrı seçim yapın.</p>}
         <div className={styles.sendBox}><div><b>{direct?"WhatsApp Business API hazır":"Manuel gönderim kuyruğu hazır"}</b><small>{sendableCount} gönderilebilir · {missingPhoneCount} telefon eksik</small></div></div>
-        <button className={styles.primary} disabled={portalSending || !activeStudents.length || (bulletin&&!!queue.length)} onClick={sendToPortal}>
+        {makeupBlocked&&<p className={styles.error} role="status">Göndermek için tamamlayın · {makeupMissing.join(", ")}. <a href="/telafi-yonetimi#mesajlar">Planlanmış telafi mesajlarını aç</a></p>}
+        <button className={styles.primary} disabled={makeupBlocked || portalSending || !activeStudents.length || (bulletin&&!!queue.length)} onClick={sendToPortal}>
           {portalSending ? "Uygulamaya gönderiliyor…" : "Uygulamadan Gönder"}
         </button>
         {portalResult && <p className={styles.note} role="status">{portalResult}</p>}
         <p className={styles.note}>WhatsApp açıldığında ilgili öğrenci için portal kopyası da gönderilir. WhatsApp’ta gönderdiğinizi ayrıca onaylayın.</p>
-        {direct ? <button className={styles.whatsapp} disabled={apiSending||!sendableCount} onClick={sendViaApi}>{apiSending?"Toplu gönderiliyor…":`${sendableCount} Kişiye Toplu Gönder`}</button> : <button className={styles.whatsapp} onClick={buildQueue} disabled={queue.length>0||!sendableCount||hasConflict()}>{sendableCount} Kişilik WhatsApp Kuyruğu Oluştur</button>}
+        {direct ? <button className={styles.whatsapp} disabled={makeupBlocked||apiSending||!sendableCount} onClick={sendViaApi}>{apiSending?"Toplu gönderiliyor…":`${sendableCount} Kişiye Toplu Gönder`}</button> : <button className={styles.whatsapp} onClick={buildQueue} disabled={makeupBlocked||queue.length>0||!sendableCount||hasConflict()}>{sendableCount} Kişilik WhatsApp Kuyruğu Oluştur</button>}
         {apiResult&&<div className={apiResult.includes("başarısız")?styles.error:styles.success}>{apiResult}</div>}
         <p className={styles.note}>{direct?"API aktif olduğunda gönderim sunucu üzerinden yapılır. Meta'nın müşteri hizmeti penceresi ve onaylı şablon kuralları yine geçerlidir.":"Gerçek tek-tuş toplu gönderim için Meta WhatsApp Business Cloud API telefon numarası ve erişim anahtarı Vercel ortam değişkenlerine bağlanmalıdır. API hazır olana kadar güvenli gönderim kuyruğu kullanılabilir."}</p>
       </aside>
