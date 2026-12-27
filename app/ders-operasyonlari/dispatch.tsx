@@ -50,10 +50,13 @@ export function Dispatch({openedFamily,plannerHref,rows,sent,opened,busy,open,co
  </>:<p>Bu filtrede kayıt yok. Açılanları Sohbet kontrolü bölümünden inceleyebilirsiniz.</p>}
  <p role="status">{feedback}</p><a href={plannerHref || "/telafi-yonetimi"} target="_blank" rel="noopener" style={{display:"inline-flex",alignItems:"center",gap:9,padding:"12px 16px",borderRadius:12,background:"#105dc4",color:"white",textDecoration:"none"}}><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-11 5h6m-3-3v6"/></svg>Toplu telafi planla</a><small>Yeni sekmede yalnızca kayıtlı haklar açılır. İlk ders mesajlarını ayrı hazırlayın.</small></div></div></section>
 }
-function dates(start:string,days:number[],limit:number){
+function dates(start:string,days:number[],limit:number,slots:Start["slots"]=[],now=new Date()){
  const out:string[]=[];const d=new Date(start+"T12:00:00Z");
- const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date());
- if(start<today)d.setTime(new Date(today+"T12:00:00Z").getTime()-86400000);
+ const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(now);
+ const time=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now);
+ const day=new Date(today+"T12:00:00Z").getUTCDay()||7;
+ const available=slots.some(s=>s.day===day&&/^([01]\d|2[0-3]):[0-5]\d$/.test(s.time)&&s.time>time);
+ if(start<today)d.setTime(new Date(today+"T12:00:00Z").getTime()-(available?86400000:0));
  if(!days.length||!Number.isFinite(+d))return out;
  for(let i=0;i<730&&out.length<limit;i++){d.setUTCDate(d.getUTCDate()+1);if(days.includes(d.getUTCDay()||7))out.push(d.toISOString().slice(0,10))}
  return out
@@ -62,10 +65,11 @@ export function FirstDesk({items,date,reason,prepared,prepare,disabled,status,hi
  const [id,pick]=useState(""),[choices,set]=useState<Record<string,string>>({}),[saved,save]=useState<Record<string,{message:string;recipient:string;end:string;start:string}>>({}),[hint,say]=useState(""),[busy,lock]=useState(false);
  const gate=useRef(false);
  const item=items.find(i=>i.enrollmentId===id)||items[0];
- const days=useMemo(()=>item?dates(date,item.days,Math.max(12,item.total+10)):[],[item,date]);
+ const days=useMemo(()=>item?dates(date,item.days,Math.max(12,item.total+10),item.slots):[],[item,date]);
  if(!item)return <div id="ilk-ders" className="soPanel"><small>{status||"Seçili derslerde başlangıç bekleyen kayıt yok."}</small></div>;
  const k=item.enrollmentId,done=saved[k],value=choices[k]||days[0],end=days[days.indexOf(value)+item.total-1];
  async function apply(){
+ if(!dates(date,item.days,10,item.slots).includes(value)){say("Seans saati geçti. Yeni bir tarih seçin.");return}
  if(gate.current||!value||!window.confirm(item.studentName+" için ilk ders "+fmt(value)+" olarak değiştirilsin mi? Paket ve bitiş tarihi yeniden hesaplanacak. Mesaj gönderilmez."))return;
  gate.current=true;lock(true);say("");
  try{const res=await fetch("/api/starting-students/reschedule",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({studentId:item.studentId,startDate:value,expectedEnrollment:k,expectedDate:date,reason})});
@@ -74,7 +78,7 @@ export function FirstDesk({items,date,reason,prepared,prepare,disabled,status,hi
  }catch(e){say(e instanceof Error?e.message:"Kayıt durumunu kontrol edin.")}finally{gate.current=false;lock(false)}
  }
  return <section id="ilk-ders" className="soPanel"><small>04　/　İLK DERSLER</small><h2>İlk ders planlaması · {items.length}</h2><p>Henüz başlamayanlar için telafi hakkı oluşturulmaz. Her kursiyerin başlangıç tarihini ayrı seçin. İptal mesajı ve yeni tarih bildirimi ayrı hazırlanır.</p>
- <div className="soGrid"><div className="soBlock"><div className="soList">{items.map(i=><button disabled={busy} key={i.enrollmentId} className={item===i?"picked":""} onClick={()=>{pick(i.enrollmentId);say("")}}><b>{i.studentName}<small>{i.groupName}</small></b><span className="soBadge">{saved[i.enrollmentId]?"Güncellendi":fmt(choices[i.enrollmentId]||dates(date,i.days,1)[0])}</span></button>)}</div><p>{status}</p>
+ <div className="soGrid"><div className="soBlock"><div className="soList">{items.map(i=><button disabled={busy} key={i.enrollmentId} className={item===i?"picked":""} onClick={()=>{pick(i.enrollmentId);say("")}}><b>{i.studentName}<small>{i.groupName}</small></b><span className="soBadge">{saved[i.enrollmentId]?"Güncellendi":fmt(choices[i.enrollmentId]||dates(date,i.days,1,i.slots)[0])}</span></button>)}</div><p>{status}</p>
  {!historyMode&&!done&&<button disabled={disabled||busy} onClick={prepare}>Başlangıç iptal mesajlarını hazırla</button>}</div>
  <div className="soBlock"><h3>{item.studentName} · {item.total} ders</h3><small>{item.groupName}</small>
  {!done&&<><label>Yeni başlangıç önerisi<select value={value||""} disabled={busy} onChange={e=>set({...choices,[k]:e.target.value})}>{days.slice(0,10).map(d=><option key={d} value={d}>{fmt(d)}</option>)}</select></label>
