@@ -633,6 +633,7 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
 }
 
 export type StartingCancellationMessage = {
+  slots?:{day:number;time:string}[];
   enrollmentId:string; days:number[]; total:number; end:string|null; groupId:string;
   studentId: string;
   studentName: string;
@@ -664,7 +665,7 @@ export async function startingCancellationMessages(input: {
     supabase.from("training_groups").select("id,name,course_type,branch_id")
       .eq("organization_id", organizationId).eq("is_active", true).in("id", groupIds),
     supabase.from("lesson_schedules").select("group_id,weekday,start_time")
-      .eq("organization_id", organizationId).eq("is_active", true).in("group_id", groupIds),
+      .eq("organization_id", organizationId).eq("is_active", true).is("makeup_date",null).in("group_id", groupIds),
   ]);
   const error = enrollments.error || groups.error || schedules.error;
   if (error) return { ok: false, message: error.message, messages: [] as StartingCancellationMessage[] };
@@ -711,7 +712,7 @@ export async function startingCancellationMessages(input: {
           metadata:{cancelled_date:input.date,group_id:group.id,enrollment_id:enrollment.id,reason:input.reason,starting_student:true}});
       if (saved.error) return { ok: false, message: saved.error.message, messages };
     }
-    messages.push({studentId:student.id,studentName,groupName:group.name,recipient,message,enrollmentId:enrollment.id,groupId:group.id,total:Number(enrollment.total_lessons),end:enrollment.planned_end_date,days:participationDays(null,days,(schedules.data||[]).filter(s=>s.group_id===group.id).map(s=>s.weekday))});
+    messages.push({slots:(schedules.data||[]).filter(s=>s.group_id===group.id).map(s=>({day:Number(s.weekday)||7,time:String(s.start_time).slice(0,5)})),studentId:student.id,studentName,groupName:group.name,recipient,message,enrollmentId:enrollment.id,groupId:group.id,total:Number(enrollment.total_lessons),end:enrollment.planned_end_date,days:participationDays(null,days,(schedules.data||[]).filter(s=>s.group_id===group.id).map(s=>s.weekday))});
   }
   return {ok:true,message:input.prepare ? `${messages.length} başlangıç bilgilendirme mesajı hazırlandı.` : "",messages};
 }
