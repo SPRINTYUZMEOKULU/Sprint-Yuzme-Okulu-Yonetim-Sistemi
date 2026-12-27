@@ -464,7 +464,7 @@ export async function saveAttendance(input: SaveAttendanceInput) {
 
     const { data: previousAttendance, error: previousError } = await supabase
       .from("attendance_records")
-      .select("student_id,status,coach_note,recorded_by")
+      .select("student_id,status,coach_note,recorded_by,coach_id,enrollment_id")
       .eq("organization_id", organizationId)
       .eq("group_id", input.groupId)
       .eq("schedule_id", input.scheduleId)
@@ -502,6 +502,7 @@ export async function saveAttendance(input: SaveAttendanceInput) {
       schedule_id: input.scheduleId,
 
       coach_id:
+        previousRows.get(record.studentId)?.coach_id ??
         schedule.coach_id ??
         input.coachId ??
         group.primary_coach_id ??
@@ -535,7 +536,7 @@ export async function saveAttendance(input: SaveAttendanceInput) {
     }
 
     const {data: written, error: verifyError} = await supabase.from("attendance_records")
-      .select("student_id,status").eq("organization_id",organizationId)
+      .select("student_id,status,coach_id,enrollment_id,schedule_id,group_id,lesson_date,recorded_by,updated_by,coach_note,edited_at,organization_id,branch_id,updated_at").eq("organization_id",organizationId)
       .eq("group_id",input.groupId).eq("schedule_id",input.scheduleId)
       .eq("lesson_date",input.lessonDate).in("student_id",studentIds);
     if(verifyError||!verifyAttendanceRows(rows,written)) {
@@ -548,7 +549,7 @@ export async function saveAttendance(input: SaveAttendanceInput) {
       console.error("Yoklama uyarısı kapatılamadı:", notificationError);
     }
 
-    const auditOk=await auditAttendance(profile,"save",input.scheduleId,{lessonDate:input.lessonDate,groupId:input.groupId,before:previousAttendance||[],after:rows,count:rows.length});
+    const auditOk=await auditAttendance(profile,"save",input.scheduleId,{lessonDate:input.lessonDate,groupId:input.groupId,before:previousAttendance||[],after:written,count:rows.length});
 
     /*
      * -------------------------------------------------------
@@ -564,7 +565,7 @@ export async function saveAttendance(input: SaveAttendanceInput) {
     const syncResult = await syncEnrollmentUsedLessons({
       supabase,
       organizationId,
-      enrollmentIds,
+      enrollmentIds: uniqueStrings([...enrollmentIds,...(written||[]).map((r:any)=>r.enrollment_id),...(previousAttendance||[]).map((r:any)=>r.enrollment_id)]),
     });
 
     if (!syncResult.ok) {

@@ -1783,7 +1783,9 @@ function closeLessonAction() {
   }, [students, referenceDate, passiveCount]);
 
   const filteredStudents = useMemo(() => {
-    const query = normalizeText(search);
+    const foldSearch = (value?: string | null) => normalizeText(value).replace(/ı/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ");
+    const query = foldSearch(search);
+    const digits = /^[+\d()\s.-]+$/.test(query) ? query.replace(/\D/g,"") : "";
 
     const result = students.filter((student) => {
       const fullName = `${student.first_name || ""} ${
@@ -1792,11 +1794,9 @@ function closeLessonAction() {
 
       const searchMatch =
         !query ||
-        normalizeText(fullName).includes(query) ||
-        normalizeText(student.branch_name).includes(query) ||
-        normalizeText(student.group_name).includes(query) ||
-        normalizeText(student.phone).includes(query) ||
-        normalizeText(student.guardian_phone).includes(query);
+        [fullName,student.guardian_name,student.student_number,student.branch_name,student.group_name,student.phone,student.guardian_phone]
+          .some(value => foldSearch(value).includes(query)) ||
+        (digits.length >= 4 && [student.phone,student.guardian_phone,student.student_number].some(value => String(value||"").replace(/\D/g,"").includes(digits)));
 
       const branchMatch =
         branch === "all" || student.branch_name === branch;
@@ -2960,7 +2960,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Öğrenci, telefon, şube veya grup ara..."
+            placeholder="Ad, veli, öğrenci no, telefon, şube veya grup"
           />
         </div>
 
