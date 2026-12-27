@@ -17,8 +17,11 @@ export function packageMatchesCourse(packageType?: string | null, groupType?: st
 export function publicPackageMatches(pack: { course_type?: string | null; name: string }, course?: string | null): boolean {
   const kind = normalizeCourseType(course);
   
-  if (kind !== "child" && kind !== "adult") return true;
+  if (kind !== "child" && kind !== "adult" && kind !== "team") return true;
   const name = pack.name.trim().toLocaleLowerCase("tr-TR");
   const fallback = /^çocuk(?:\s|$)/.test(name) ? "child" : /^yetişkin(?:\s|$)/.test(name) ? "adult" : "";
-  return packageMatchesCourse(pack.course_type?.trim() || fallback, kind);
+  const packageKind = normalizeCourseType(pack.course_type?.trim() || fallback);
+  // Public team registration is for the youth squad. Keep dedicated team packages eligible.
+  if (kind === "team") return packageKind === "child" || packageKind === "team";
+  return packageMatchesCourse(packageKind, kind);
 }
