@@ -1,3 +1,5 @@
+import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
+import { activeCoach } from "@/app/personel-puantaj/ogrenci-takibi/data";
 import { sprintAge } from "@/lib/sprint-age";
 import { paymentPresentation } from "@/lib/guardian/payment-summary";
 import { paymentMethodLabel } from "@/lib/guardian/payment-display";
@@ -206,7 +208,6 @@ export default async function StudentFile({
     lessonLedgerResult,
     paymentSummaryResult,
     paymentsResult,
-    monthlyResult,
     coachReportsResult,
     enrollmentHistoryResult,
     attendanceResult,
@@ -298,10 +299,6 @@ export default async function StudentFile({
       .order("received_at", { ascending: false })
       .limit(30),
 
-    supabase.from("coach_monthly_reviews")
-      .select("body,review_month,author:profiles!coach_monthly_reviews_author_id_fkey(full_name)")
-      .eq("organization_id",profile.organization_id).eq("student_id",id)
-      .not("approved_at","is",null).order("review_month",{ascending:false}).order("approved_at",{ascending:false}).limit(1).maybeSingle(),
     supabase
       .from("student_coach_reports")
       .select("*")
@@ -381,7 +378,22 @@ export default async function StudentFile({
   const paymentNotes = canReadFinance
     ? payments.filter((payment) => payment.description?.trim())
     : [];
-  const review=monthlyResult.data;
+  // Approved reports use the same role, organization and author scope as coach tracking.
+  const monthlyResult=await (async()=>{
+    const org=profile.organization_id;
+    if(!org || !profile.is_active || !student || student.is_deleted || student.organization_id!==org ||
+      !["owner","admin","coach"].includes(profile.base_role)) return null;
+    const db=attendanceOperationsDb();
+    const query=db.from("coach_monthly_reviews")
+      .select("body,review_month,author:profiles!coach_monthly_reviews_author_id_fkey(full_name)")
+      .eq("organization_id",org).eq("student_id",id).not("approved_at","is",null);
+    if(profile.base_role==="coach"){
+      if(!(await activeCoach(db,org,profile.id)))return null;
+      query.eq("author_id",profile.id);
+    }
+    return await query.order("review_month",{ascending:false}).order("approved_at",{ascending:false}).limit(1).maybeSingle();
+  })().catch(()=>({data:null,error:true}));
+  const review=monthlyResult?.data;
   const grades=["Başlanmadı","Gelişiyor","İyi","Çok iyi"];
   const skillLines=String(review?.body||"").split(/\r?\n/).map(line=>line.trim().split(" · ")).filter(parts=>parts.length===2 && grades.includes(parts[1]));
   const coachReports = coachReportsResult.data ?? [];
@@ -1509,13 +1521,13 @@ export default async function StudentFile({
           ===================================================== */}
 
       <section className="panel" id="gelisim" data-file-panel="growth">
-        <div className="scData">Seviye<b>{student.swimming_level||"Değerlendirilmedi"}</b><a href="#scLevel">Seviyeye git</a></div>
+        <div className="scData">Seviye<b>{student.swimming_level||"Değerlendirilmedi"}</b><a href="#scLevel">Seviyeyi göster</a></div>
         <h2>Beceri takibi</h2>
         {review ? <>
           <div className="scObservation">{fmtDate(review.review_month)} · {[review.author].flat()[0]?.full_name || "Onaylı değerlendirme"}</div>
-          {skillLines.map(([skill,value],index)=><div key={index} className="scGrade"><span>{skill}</span><progress value={grades.indexOf(value)+1} max={4}/><b>{value}</b></div>)}
+          {skillLines.map(([skill,value],index)=><div key={index} className="scGrade"><span>{skill}</span><progress value={grades.indexOf(value)} max={3}/><b>{value}</b></div>)}
           <p style={{whiteSpace:"pre-wrap"}}>{review.body}</p>
-        </> : <p>{monthlyResult.error?"Değerlendirme yüklenemedi.":"Henüz onaylı beceri değerlendirmesi yok."}</p>}
+        </> : <p>{!monthlyResult?"Aylık değerlendirmeleri yetkili yöneticiler ve ilgili eğitmen görebilir.":monthlyResult.error?"Değerlendirme yüklenemedi.":"Henüz onaylı beceri değerlendirmesi yok."}</p>}
         <a className="scNote" href="#gelisim-notu">Gelişim notu ekle →</a>
         <div className="panelHead">
           <div>

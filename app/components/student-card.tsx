@@ -7,6 +7,17 @@ import "./student-card.css";
 type Detail={contacts?:Linked[];rights?:{normal:number;compensation:number;total:number;used:number};packageSize?:number;normalEnd?:string;makeupEnd?:string;balance?:number;next?:string;coach?:string;error?:string};
 function useDetail(id:string,contactsOnly=false){
  const [detail,set]=useState<Detail>();
+ const [revision,bump]=useState(0);
+ useEffect(()=>{
+   if(!contactsOnly)return;
+   const refresh=()=>bump(n=>n+1);
+   window.addEventListener("guardian-portal-linked",refresh);
+   window.addEventListener("student-profile-saved",refresh);
+   return ()=>{
+     window.removeEventListener("guardian-portal-linked",refresh);
+     window.removeEventListener("student-profile-saved",refresh);
+   };
+ },[contactsOnly]);
  useEffect(()=>{
    const ctrl=new AbortController();
    set(undefined);
@@ -15,15 +26,15 @@ function useDetail(id:string,contactsOnly=false){
     .then(data=>{if(!ctrl.signal.aborted)set(data)})
     .catch(()=>{if(!ctrl.signal.aborted)set({error:"Bilgiler yüklenemedi"})});
    return ()=>ctrl.abort();
- },[id,contactsOnly]);
+ },[id,contactsOnly,revision]);
  return detail;
 }
 function Phone(){
  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="19" height="19" aria-hidden="true"><path d="M5 3h3l2 5-2 2q2 4 6 6l2-2 5 2v3q0 2-2 2A18 18 0 0 1 3 5q0-2 2-2Z"/></svg>
 }
-export function ResultRow({s,select}:{s:Identity & {branchName?:string|null;studentNumber?:string|null};select:()=>void}){
+export function ResultRow({s,select,status}:{status:string;s:Identity & {branchName?:string|null;studentNumber?:string|null};select:()=>void}){
  const p=people(s)[0];
- return <div className="scRow"><button type="button" onClick={select}><strong>{s.name}</strong><small>{[s.branchName,s.studentNumber].filter(Boolean).join(" · ")}</small>
+ return <div className="scRow"><button type="button" onClick={select}><strong>{s.name} <small>{status}</small></strong><small>{[s.branchName,s.studentNumber].filter(Boolean).join(" · ")}</small>
  {p&&<span>{p.name} · {p.role} · {display(p.number)}</span>}</button>
  {p&&<a data-student-action="" aria-label={p.name+" "+display(p.number)+" ara"} href={"tel:+"+p.number}><Phone/>Ara</a>}</div>
 }
@@ -32,10 +43,10 @@ function Contacts({s,links,onMessage}:{s:Identity;links?:Linked[];onMessage?:(p:
  const [chosen,pick]=useState("");
  const [more,toggle]=useState(false);
  const [draft,write]=useState<string|null>(null);
- const p=list.find(item=>item.number===chosen)??list[0];
+ const p=chosen?list.find(item=>item.number===chosen):list[0];
  return <div className="scBox scContact">
  <div className="scLine"><Icons.child/><div><b>{p?.name||s.guardianName||"İletişim"}</b> <small>{p?.role}</small><strong>{p?display(p.number):"Geçerli telefon yok"}</strong></div>
- {list.length>1&&<button type="button" aria-expanded={more} onClick={()=>toggle(!more)}>Kişiler ({list.length})</button>}</div>
+ {(list.length>1||(!p&&list.length>0))&&<button type="button" aria-expanded={more} onClick={()=>toggle(!more)}>Kişiler ({list.length})</button>}</div>
  {more&&list.map(item=><button type="button" key={item.number} onClick={()=>{pick(item.number);toggle(false);write(null)}}>{item.name} · {item.role} · {display(item.number)}</button>)}
  <div className="scPair">{p?<a data-student-action="" href={"tel:+"+p.number} aria-label={(p.name||p.role)+" "+display(p.number)+" ara"}><Phone/>Ara</a>:<button type="button" disabled>Ara</button>}
  <button type="button" data-student-action="" disabled={!p?.message} onClick={()=>onMessage?onMessage(p):write(draft===null?"Merhaba, "+s.name+" için Sprint Yüzme Okulundan iletişime geçiyoruz.":null)}><Icons.message/>Mesaj Gönder</button></div>

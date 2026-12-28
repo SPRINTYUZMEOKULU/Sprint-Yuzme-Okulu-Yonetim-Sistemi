@@ -532,7 +532,7 @@ export default function GlobalSearch() {
                   </div>
                 ) : (
                   results.map(result=><PassiveStudentGuard key={result.id} name={result.name} status={result.status} explicitOnly>
-                    <ResultRow s={result} select={()=>selectResult(result)}/>
+                    <ResultRow s={result} status={durumMetni(result.status)} select={()=>selectResult(result)}/>
                   </PassiveStudentGuard>)
                 )}
               </div>
