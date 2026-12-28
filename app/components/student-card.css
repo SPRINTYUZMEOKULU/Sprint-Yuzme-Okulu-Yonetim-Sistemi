@@ -1,8 +1,8 @@
 .scMenu,.scQuick,.scContact,.scRow{font:14px/1.4 system-ui,sans-serif;color:#092b52;overflow-wrap:anywhere}
 .scMenu{position:fixed;z-index:2147483000;overflow-y:auto;overscroll-behavior:contain;background:#f2f6fc;border:1px solid #dae4f1;border-radius:18px;box-shadow:0 24px 65px #09254b38;max-width:calc(100vw - 20px)}
-.scMenu *,.scContact *,.scContact{box-sizing:border-box;min-width:0}
-.scMenu :is(a,button),.scContact :is(a,button),.studentFilePage .scNote{border:0;background:none;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font:inherit;font-weight:700;color:#075edb;cursor:pointer;padding:4px}
-.scMenu svg,.scContact svg{width:19px;height:19px;flex-shrink:0}
+.scMenu *,.scFileDialog *,.scContact *,.scContact{box-sizing:border-box;min-width:0}
+.scMenu :is(a,button),.scFileDialog :is(a,button),.scContact :is(a,button),.studentFilePage .scNote{border:0;background:none;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font:inherit;font-weight:700;color:#075edb;cursor:pointer;padding:4px}
+.scMenu svg,.scFileDialog svg,.scContact svg{width:19px;height:19px;flex-shrink:0}
 .scQuick,.scBox,.scRow,.scHero{padding:14px}
 .scQuick{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:4px}
 .scTop,.scLine,.scData,.scRow,.scHero>div{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -72,3 +72,27 @@ main.studentFilePage .metricGrid article :is(strong,span){white-space:normal!imp
 }
 @media(max-width:370px){.scQuick,.scBox,.scHero{padding:9px}.scContact .scLine>svg{display:none}.scPair button:last-child{font-size:12px}.scLine{gap:6px}.scStats{font-size:11px}.scTiles button{font-size:11px}}
 @media print{.scContact,.scMenu,.scToggle,.scNote{display:none!important}}
+
+.scTop button:last-child{justify-content:flex-end}
+.scJump{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#e1ebf7;border-radius:14px;padding:4px;margin:10px 0}
+.scJump button{background:transparent;border:0;color:#36577b;font:700 13px system-ui;min-height:44px;cursor:pointer;border-radius:10px}
+.scJump button:hover,.scJump button:focus-visible{background:white;color:#075edb}
+main.studentFilePage dialog.scFileDialog{margin:auto;padding:0;border:0;border-radius:18px;background:#f2f6fc;width:min(420px,96vw);max-width:96vw;max-height:94dvh;overflow-y:auto;overscroll-behavior:contain}
+.scFileDialog::backdrop{background:#09264775}
+main.studentFilePage #scActions h3{grid-column:1/-1;margin:8px 0 2px;color:#0b335f;font-size:16px}
+main.studentFilePage #islemler[data-expanded=true] #scActions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));padding:12px;background:white;border-radius:18px}
+main.studentFilePage #scActions :is(button,a){min-width:0;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:850px){
+ main.studentFilePage #islemler[data-expanded=true] #scActions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+ .scJump button{font-size:12px}
+ main.studentFilePage .heroTopActions{flex-wrap:wrap!important;overflow:visible!important}
+ main.studentFilePage .heroTopActions .heroTopAction{flex:1 1 28%!important;justify-content:center!important;white-space:normal!important}
+}
+@media print{.scJump,.scFileDialog{display:none!important}}
+main.studentFilePage #scActions a.scDirect{display:flex;align-items:center;justify-content:center;gap:7px;background:#075edb;color:#fff;border-radius:13px;text-decoration:none;text-align:center;padding:9px;font:700 13px/1.5 system-ui}
+main.studentFilePage #scActions a.scDirect svg{width:18px;height:18px}
+main.studentFilePage .scJump button:last-child{display:none}
+main.studentFilePage .scJump{grid-template-columns:1fr 1fr}
+main.studentFilePage[data-active-tab=gelisim] .scJump button:last-child{display:block}
+main.studentFilePage[data-active-tab=gelisim] .scJump{grid-template-columns:repeat(3,1fr)}
+main.studentFilePage[data-active-tab=gelisim] #islemler[data-expanded=false] .scToggle{display:none}

@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     .then(({data})=>(data || []).flatMap((r:any)=>[r.guardians].flat().filter(Boolean).map(g=>({name:g.full_name,phone:g.phone,message:r.receives_messages!==false && g.whatsapp_permission!==false}))));
   if(params.has("contacts")) return json({contacts:await contacts});
   const [en,plan,makeups,logs,finance] = await Promise.all([
-    db.from("student_enrollments").select("id,group_id,start_date,planned_end_date,total_lessons,package_id")
+    db.from("student_enrollments").select("id,group_id,start_date,planned_end_date,lesson_weekdays,total_lessons,package_id")
       .eq("student_id",id).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle(),
     db.from("student_attendance_plans").select("enrollment_id,normal_planned_end_date,selected_weekdays")
       .eq("student_id",id).eq("is_active",true).order("created_at",{ascending:false}).limit(1).maybeSingle(),
@@ -42,7 +42,8 @@ export async function GET(request: Request) {
   const rows=(makeups.data||[]).filter(r=>r.enrollment_id===e.id);
   const rights=studentLessonRights({total:Number(total),scheduledUsed:Number(usage.data),legacyCompensation:0,enrollment:e,compensations:rows,cancellations:logs.data||[],schedules:schedules.data||[],today,time});
   const normalEnd=plan.data?.normal_planned_end_date??e.planned_end_date;
-  const days=plan.data?.selected_weekdays;
+  const days:number[]=(plan.data?.selected_weekdays?.length ? plan.data.selected_weekdays : e.lesson_weekdays||[]).map((n:number)=>Number(n)||7);
+  const weekdays=days.map(day=>["","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi","Pazar"][day]).filter(Boolean).join(", ");
   let next="";
   if(rights.normal && days?.length && normalEnd && e.start_date){
     const day=new Date((today>e.start_date?today:e.start_date)+"T00:00:00Z");
@@ -56,5 +57,5 @@ export async function GET(request: Request) {
       if(slot)next=date+" "+slot.start_time.slice(0,5);
     }
   }
-  return json({...base,rights,packageSize:Number(total),normalEnd,makeupEnd:latestPlannedMakeupDate(rows),next,coach:[group.data?.coach].flat()[0]?.full_name});
+  return json({...base,rights,packageSize:Number(total),normalEnd,weekdays,makeupEnd:latestPlannedMakeupDate(rows),next,coach:[group.data?.coach].flat()[0]?.full_name});
 }

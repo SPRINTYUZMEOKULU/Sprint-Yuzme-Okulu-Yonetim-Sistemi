@@ -17,3 +17,15 @@ test("invalid contacts have no dial target",()=>{
  for(const raw of [null,"","0500 000","0 500 000 00 00#","tel:123","00000000000","+90500000000"])assert.equal(api.dial(raw),"");
  assert.equal(api.people({...s,phone:null,guardianPhone:null}).length,0);
 });
+test("matching a student's own number does not select the guardian",()=>{
+ const rows=api.people({...s,phone:"05000000002",searchDigits:"5000000002"});
+ assert.equal(rows[0].name,"Ada");
+ assert.equal(rows[0].role,"Öğrenci");
+});
+test("matched linked guardian comes first and keeps the message restriction",()=>{
+ const match={name:"Elif",phone:"05000000003",message:false};
+ const rows=api.people({...s,matchedGuardian:match},[match]);
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].name,"Elif");
+ assert.equal(rows[0].message,false);
+});

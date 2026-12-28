@@ -55,8 +55,28 @@ export async function GET(request: NextRequest) {
       .filter(Boolean);
 
     const searchValue = words.join(" ");
+    const numeric = /^[+0-9 .-]+$/.test(searchValue) ? searchValue.replace(/\D/g,"") : "";
+    const digits = numeric.length>=10 ? numeric.slice(-10) : numeric;
+    const phoneFilter = digits.length>=3 ? JSON.stringify(digits.split("").join("[^0-9]*")) : "";
+    const filter = (columns:string[]) => [searchOrFilter(columns,searchValue),
+      ...columns.filter(c=>phoneFilter && c.endsWith("phone")).map(c=>c+".match."+phoneFilter)].join(",");
+    const matches=new Map<string,{name:string;phone:string;message:boolean}>();
+    async function linkedStudents(){
+      const {data}=await supabase.from("guardians").select("full_name,phone,whatsapp_permission,guardian_students(student_id,receives_messages)")
+        .eq("organization_id",organizationId).eq("is_active",true).or(filter(["full_name","phone"])).limit(15);
+      for(const guardian of data||[]){
+        for(const link of guardian.guardian_students||[]){
+          if(!matches.has(link.student_id)) matches.set(link.student_id,{name:guardian.full_name,phone:guardian.phone,
+            message:link.receives_messages!==false&&guardian.whatsapp_permission!==false});
+        }
+      }
+      if(!matches.size)return [];
+      const result=await supabase.from("students").select("id,first_name,last_name,student_number,birth_date,phone,guardian_phone,guardian_name,email,guardian_email,swimming_level,branch_id,preferred_group_id,status,created_at")
+        .eq("organization_id",organizationId).eq("is_deleted",false).in("id",[...matches.keys()].slice(0,45)).limit(15);
+      return result.data||[];
+    }
 
-    const [{ data: students, error: studentsError }, extra] = await Promise.all([
+    const [{ data: students, error: studentsError }, extra, linked] = await Promise.all([
       supabase
       .from("students")
       .select(`
@@ -77,10 +97,10 @@ export async function GET(request: NextRequest) {
       `)
       .eq("organization_id", organizationId)
       .eq("is_deleted", false)
-      .or(searchOrFilter([
+      .or(filter([
         "first_name", "last_name", "student_number", "phone", "guardian_phone",
         "guardian_name", "email", "guardian_email",
-      ], searchValue))
+      ]))
       .order("created_at", {
         ascending: false,
       })
@@ -107,7 +127,8 @@ export async function GET(request: NextRequest) {
         .eq("is_deleted", false)
         .filter("first_name", "match", searchPattern(words[0]))
         .filter("last_name", "match", searchPattern(words.slice(1).join(" ")))
-        .limit(10) : Promise.resolve({data:[]})
+        .limit(10) : Promise.resolve({data:[]}),
+      linkedStudents()
     ]);
     const extraStudents = extra.data || [];
     if (studentsError) {
@@ -126,6 +147,7 @@ export async function GET(request: NextRequest) {
     for (const student of [
       ...(students || []),
       ...extraStudents,
+      ...linked,
     ]) {
       studentMap.set(student.id, student);
     }
@@ -293,6 +315,8 @@ export async function GET(request: NextRequest) {
 
         return {
           id: student.id,
+          matchedGuardian:matches.get(student.id),
+          searchDigits:digits.length>=3?digits:"",
           age: sprintAge(student.birth_date),
 
           type: "student",

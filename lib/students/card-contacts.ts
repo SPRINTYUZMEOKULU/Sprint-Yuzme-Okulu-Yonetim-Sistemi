@@ -1,6 +1,6 @@
 export type Contact={name:string; role:string; number:string; message:boolean};
 export type Linked={name:string;phone:string;message:boolean};
-export type Identity={id:string; name:string; phone?:string|null; guardianName?:string|null; guardianPhone?:string|null};
+export type Identity={matchedGuardian?:Linked;searchDigits?:string;id:string; name:string; phone?:string|null; guardianName?:string|null; guardianPhone?:string|null};
 export function dial(raw?:string|null){
   const value=raw?.trim()||"";
   if(!/^\+?[\d ().-]+$/.test(value))return "";
@@ -24,7 +24,12 @@ export function people(s:Identity,links:Linked[]=[]){
     }else map.set(number,{number,name,role,message});
   }
   add(s.guardianPhone,s.guardianName?.trim()||"","Veli");
+  if(s.matchedGuardian)add(s.matchedGuardian.phone,s.matchedGuardian.name,"Veli",s.matchedGuardian.message);
   links.forEach(l=>add(l.phone,l.name,"Veli",l.message));
   add(s.phone,s.name,"Öğrenci");
-  return [...map.values()];
+  const items=[...map.values()];
+  const preferred=dial(s.matchedGuardian?.phone);
+  const index=items.findIndex(c=>preferred?c.number===preferred:!!s.searchDigits&&("0"+c.number.slice(-10)).includes(s.searchDigits));
+  if(index>0)items.unshift(...items.splice(index,1));
+  return items;
 }

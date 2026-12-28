@@ -1,6 +1,6 @@
 "use client";
 
-import {FileContacts} from "../../components/student-card";
+import {FileContacts,QuickStudent} from "../../components/student-card";
 import {display,type Contact} from "@/lib/students/card-contacts";
 import { reviewCollection } from "@/lib/payments/collection-review";
 
@@ -46,6 +46,11 @@ type Props = {
   noteCount?: number;
   student: {
     id: string;
+    age?:number|null;
+    studentNumber?:string|null;
+    swimmingLevel?:string|null;
+    allowLevel?:boolean;
+    allowStatus?:boolean;
     first_name?: string | null;
     last_name?: string | null;
     phone?: string | null;
@@ -389,7 +394,29 @@ export default function StudentFileOperations({
 
   const [recipient,choose]=useState<Contact|null>(null);
   const messagePhone=recipient?.number||phone;
+  const [currentContact,setCurrentContact]=useState<Contact|null>(null);
   const [expanded,expand]=useState(false);
+  const [quick,showQuick]=useState(false);
+  const quickDialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{if(quick)quickDialog.current?.showModal()},[quick]);
+  const identity={id:student.id,name:fullName,phone:student.phone,guardianName:student.guardian_name,guardianPhone:student.guardian_phone,
+    age:student.age,studentNumber:student.studentNumber,swimmingLevel:student.swimmingLevel,branchName:student.branch_name,groupName:student.group_name};
+  function navigateFile(path:string){
+    setResult("");
+    quickDialog.current?.close();
+    showQuick(false);
+    const target=path.split("#")[1]||"genel-bilgiler";
+    if(target==="islemler")expand(true);
+    else if(target==="genel-bilgiler")expand(false);
+    window.history.replaceState(null,"","#"+target);
+    window.dispatchEvent(new Event("hashchange"));
+    if(target==="genel-bilgiler")requestAnimationFrame(()=>document.querySelector(".studentHero")?.scrollIntoView({block:"start"}));
+  }
+  function triggerHero(selector:string){
+    const target=document.querySelector<HTMLButtonElement>(".studentHero "+selector);
+    if(target && !target.disabled)target.click();
+    else document.querySelector(".studentHero")?.scrollIntoView({block:"start"});
+  }
   useEffect(()=>{
     function reveal(){
       if(location.hash==="#islemler"){
@@ -605,12 +632,38 @@ export default function StudentFileOperations({
 
   return (
     <>
-      <FileContacts s={{id:student.id,name:fullName,phone:student.phone,guardianName:student.guardian_name,guardianPhone:student.guardian_phone}} onMessage={openMessage}/>
+      <div className="scJump">
+        <button type="button" onClick={()=>navigateFile("")}>Dijital dosya</button>
+        <button type="button" onClick={()=>showQuick(true)}>Hızlı kart</button>
+        <button type="button" onClick={()=>navigateFile("#islemler")}>Tüm işlemler</button>
+      </div>
+      {quick&&<dialog aria-label="Hızlı kart" ref={quickDialog} className="scFileDialog" onClose={()=>showQuick(false)}>
+        <QuickStudent s={identity} inFile status={document.querySelector(".studentHero .studentStatusButton")?.textContent?.replace(" ⇄","")||student.status||""}
+          go={navigateFile} back={()=>quickDialog.current?.close()}/>
+      </dialog>}
+      <FileContacts s={identity} onMessage={openMessage} onContact={setCurrentContact}/>
       <section className="fileCommandBar" id="islemler" data-expanded={expanded}>
         <button className="scToggle" type="button" aria-expanded={expanded} aria-controls="scActions" onClick={()=>expand(!expanded)}>
           <FileIcon name="plus"/> {expanded?"İşlemleri kapat":"Tüm işlemler"}
         </button>
         <div className="fileCommandActions" id="scActions">
+          <h3>İletişim</h3>
+          {currentContact?<a className="scDirect" href={"tel:+"+currentContact.number}><FileIcon name="users"/><span>Ara · {currentContact.name||currentContact.role}<br/>{display(currentContact.number)}</span></a>:<button type="button" disabled>Ara · Numara yok</button>}
+          <button type="button" className="orange" disabled={!currentContact?.message} onClick={()=>currentContact && openMessage(currentContact)}>
+            <FileIcon name="message" /> Mesaj / WhatsApp
+          </button>
+
+          {guardianCenterHref && (
+            <button type="button" className="blue" onClick={() => router.push(guardianCenterHref)}>
+              <FileIcon name="users" /> Veli Merkezi
+            </button>
+          )}
+
+          {student.status === "active" && <button type="button" className="portalLaunch" onClick={() => setPortalOpen(true)}>
+            <FileIcon name="key" /> Giriş Bilgilerini Gönder
+          </button>}
+
+          <h3>Ödeme ve kasa</h3>
           <button
             type="button"
             className="payment"
@@ -632,6 +685,16 @@ export default function StudentFileOperations({
           </button>
 
           <PaymentInfoShortcut studentId={student.id} />
+          <button
+            type="button"
+            data-student-finance-action="history"
+            onClick={() => router.push(`/odemeler?student=${student.id}`)}
+          >
+            <FileIcon name="wallet" /> Ödeme Geçmişi
+          </button>
+
+          <button type="button" data-student-finance-action="due"><FileIcon name="wallet"/> Vade Belirle</button>
+          <h3>Kayıt ve öğrenci dosyası</h3>
           <StudentRenewalButton />
           <button type="button" onClick={() => selectTab("general", "duzenle")}>
             <FileIcon name="edit" /> Bilgileri Düzenle
@@ -661,28 +724,8 @@ export default function StudentFileOperations({
             <FileIcon name="freeze" /> Kayıt Dondur / Başlat
           </button>}
 
-          <button type="button" className="orange" onClick={()=>openMessage()}>
-            <FileIcon name="message" /> Mesaj / WhatsApp
-          </button>
-
-          {guardianCenterHref && (
-            <button type="button" className="blue" onClick={() => router.push(guardianCenterHref)}>
-              <FileIcon name="users" /> Veli Merkezi
-            </button>
-          )}
-
-          {student.status === "active" && <button type="button" className="portalLaunch" onClick={() => setPortalOpen(true)}>
-            <FileIcon name="key" /> Giriş Bilgilerini Gönder
-          </button>}
-
-          <button
-            type="button"
-            data-student-finance-action="history"
-            onClick={() => router.push(`/odemeler?student=${student.id}`)}
-          >
-            <FileIcon name="wallet" /> Ödeme Geçmişi
-          </button>
-
+          {student.allowLevel&&<button type="button" onClick={()=>triggerHero(".planLevelButton")}><FileIcon name="edit"/> Seviye Değiştir</button>}
+          {student.allowStatus&&<button type="button" onClick={()=>triggerHero(".studentStatusButton")}><FileIcon name="transfer"/> Durumu Değiştir</button>}
           <button type="button" onClick={() => window.print()}>
             <FileIcon name="print" /> A4 Çıktı Al
           </button>

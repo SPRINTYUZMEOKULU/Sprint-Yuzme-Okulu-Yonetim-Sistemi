@@ -4,7 +4,7 @@ import {Icons} from "./dashboard-icons";
 import {people,display,type Linked,type Identity,type Contact} from "@/lib/students/card-contacts";
 import "./student-card.css";
 
-type Detail={contacts?:Linked[];rights?:{normal:number;compensation:number;total:number;used:number};packageSize?:number;normalEnd?:string;makeupEnd?:string;balance?:number;next?:string;coach?:string;error?:string};
+type Detail={weekdays?:string;contacts?:Linked[];rights?:{normal:number;compensation:number;total:number;used:number};packageSize?:number;normalEnd?:string;makeupEnd?:string;balance?:number;next?:string;coach?:string;error?:string};
 function useDetail(id:string,contactsOnly=false){
  const [detail,set]=useState<Detail>();
  const [revision,bump]=useState(0);
@@ -38,14 +38,15 @@ export function ResultRow({s,select,status}:{status:string;s:Identity & {branchN
  {p&&<span>{p.name} · {p.role} · {display(p.number)}</span>}</button>
  {p&&<a data-student-action="" aria-label={p.name+" "+display(p.number)+" ara"} href={"tel:+"+p.number}><Phone/>Ara</a>}</div>
 }
-function Contacts({s,links,onMessage}:{s:Identity;links?:Linked[];onMessage?:(p:Contact)=>void}){
+function Contacts({s,links,onMessage,onContact}:{onContact?:(p:Contact|null)=>void;s:Identity;links?:Linked[];onMessage?:(p:Contact)=>void}){
  const list=people(s,links);
  const [chosen,pick]=useState("");
  const [more,toggle]=useState(false);
  const [draft,write]=useState<string|null>(null);
  const p=chosen?list.find(item=>item.number===chosen):list[0];
- return <div className="scBox scContact">
- <div className="scLine"><Icons.child/><div><b>{p?.name||s.guardianName||"İletişim"}</b> <small>{p?.role}</small><strong>{p?display(p.number):"Geçerli telefon yok"}</strong></div>
+ useEffect(()=>{onContact?.(p??null)},[onContact,p?.name,p?.number,p?.message,p?.role]);
+ return <div className="scBox scContact" data-contact-card="">
+ <div className="scLine"><Icons.child/><div><b>{p?.name||(p?p.role:s.guardianName)||"İletişim"}</b> <small>{p?.role}</small><strong>{p?display(p.number):"Geçerli telefon yok"}</strong></div>
  {(list.length>1||(!p&&list.length>0))&&<button type="button" aria-expanded={more} onClick={()=>toggle(!more)}>Kişiler ({list.length})</button>}</div>
  {more&&list.map(item=><button type="button" key={item.number} onClick={()=>{pick(item.number);toggle(false);write(null)}}>{item.name} · {item.role} · {display(item.number)}</button>)}
  <div className="scPair">{p?<a data-student-action="" href={"tel:+"+p.number} aria-label={(p.name||p.role)+" "+display(p.number)+" ara"}><Phone/>Ara</a>:<button type="button" disabled>Ara</button>}
@@ -54,15 +55,15 @@ function Contacts({s,links,onMessage}:{s:Identity;links?:Linked[];onMessage?:(p:
  {draft!==null&&p?.message&&<><textarea aria-label="Mesaj metni" rows={4} value={draft} onChange={e=>write(e.target.value)}/>{draft.trim()&&<a data-student-action="" href={"https://wa.me/"+p.number+"?text="+encodeURIComponent(draft)} target="_blank" rel="noopener noreferrer">WhatsApp’ta aç · {display(p.number)}</a>}</>}
  </div>
 }
-export function FileContacts({s,onMessage}:{s:Identity;onMessage:(p:Contact)=>void}){
+export function FileContacts({s,onMessage,onContact}:{onContact?:(p:Contact|null)=>void;s:Identity;onMessage:(p:Contact)=>void}){
  const data=useDetail(s.id,true);
- return <Contacts s={s} links={data?.contacts} onMessage={onMessage}/>;
+ return <Contacts s={s} links={data?.contacts} onMessage={onMessage} onContact={onContact}/>;
 }
 function date(d?:string){
  return d?new Date(d.slice(0,10)+"T12:00:00Z").toLocaleDateString("tr-TR",{day:"numeric",month:"short",year:"numeric",timeZone:"Europe/Istanbul"}):"—";
 }
 const tiles=[["Dijital dosya","note",""],["Yoklama","approval","#yoklama"],["Ödemeler","wallet","#odeme"],["Gelişim","chart","#gelisim"],["Telafi","calendar","#ders-hareketleri"],["Tüm işlemler","dashboard","#islemler"]] as const;
-export function QuickStudent({s,back,go,status}:{s:Identity&{branchName?:string|null;groupName?:string|null;age?:number|null;studentNumber?:string|null;swimmingLevel?:string|null};back:()=>void;go:(path:string)=>void;status:string}){
+export function QuickStudent({s,back,go,status,inFile}:{s:Identity&{branchName?:string|null;groupName?:string|null;age?:number|null;studentNumber?:string|null;swimmingLevel?:string|null};back:()=>void;go:(path:string)=>void;status:string;inFile?:boolean}){
  const data=useDetail(s.id);
  const r=data?.rights;
  const count=data?.packageSize||0;
@@ -71,9 +72,9 @@ export function QuickStudent({s,back,go,status}:{s:Identity&{branchName?:string|
  const [loading,wait]=useState("");
  function open(hash:string,title:string){wait(title);go("/ogrenciler/"+encodeURIComponent(s.id)+hash)}
  return <div className="scQuick">
- <div className="scTop"><button type="button" onClick={back}>‹ Sonuçlar</button>Hızlı kart<small>{loading?"Açılıyor…":""}</small></div>
+ <div className="scTop"><button type="button" onClick={back}>{inFile?"‹ Geri":"‹ Sonuçlar"}</button>Hızlı kart<button type="button" aria-label="İşlem menüsü" data-student-action="" onClick={()=>open("#islemler","Tüm işlemler")}>{loading?"Açılıyor…":"•••"}</button></div>
  <div className="scHero"><div className="scLine"><b>{s.name.split(/\s+/).filter(Boolean).map(x=>x[0]).filter((_,i,a)=>!i||i===a.length-1).join("").toLocaleUpperCase("tr")}</b><div><strong>{s.name}</strong><small>{[s.age!=null?s.age+" yaş":"",s.studentNumber].filter(Boolean).join(" · ")}</small></div><em data-active={status.startsWith("Aktif")}>{status.replace(" Öğrenci","")}</em></div>
- <div><Icons.branch/>{s.branchName||"Şube atanmadı"}</div><div><Icons.clock/>{label||group}</div></div>
+ <div><Icons.branch/>{s.branchName||"Şube atanmadı"}</div><div><Icons.clock/>Grup · {label||group}</div>{data?.weekdays&&<div><Icons.calendar/>Katılım · {data.weekdays}</div>}</div>
  <Contacts s={s} links={data?.contacts}/>
  <div className="scBox" role="status">{r?<><div className="scStats"><div>Kalan ders<strong>{r.normal}<small> / {count}</small></strong></div><div>Telafi hakkı<strong>{r.compensation}</strong></div><div>Toplam kalan<strong>{r.total}</strong></div></div>
  <div className="scBar" aria-hidden="true">{Array.from({length:Math.min(32,count)},(_,i)=><i key={i} style={{background:i<r.used*Math.min(32,count)/count?"#0965ee":"#dbe8fb"}}/>)}</div>

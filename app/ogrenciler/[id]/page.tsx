@@ -902,7 +902,7 @@ export default async function StudentFile({
               groupName={activeGroupName || "Kursiyer dosyası"}
               students={[{ id: student.id, name: `${student.first_name} ${student.last_name || ""}`.trim(), level: student.swimming_level }]}
               levels={[...new Set(levelsResult.data.map(({ name }) => name))]} />}
-            {programMismatch ? <span>Katılım: {attendanceDays}</span> : null}
+            {attendanceDays!=="—" && <span>Katılım · {attendanceDays}</span>}
           </div>
         </div>
 
@@ -933,6 +933,8 @@ export default async function StudentFile({
           : undefined}
         student={{
           id: student.id,
+          age: studentAge, studentNumber: student.student_number, swimmingLevel: student.swimming_level,
+          allowLevel: !!levelsResult.data?.length, allowStatus: !showActivationApproval && ["active","aktif","passive","pasif"].includes(student.status),
           first_name: student.first_name,
           last_name: student.last_name,
           phone: student.phone,
