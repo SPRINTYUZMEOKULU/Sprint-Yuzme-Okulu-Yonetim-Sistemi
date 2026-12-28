@@ -1,4 +1,7 @@
 export const fieldExamples: Record<string, [label: string, example: string]> = {
+  antrenman_tarihi: ["Kara antrenmanı tarihi", "03.01.2027"],
+  antrenman_saati: ["Buluşma saati", "18:00"],
+  bulusma_yeri: ["Havuz ve buluşma yeri", "Alt kat spor salonu"],
   ogrenci_adi: ["Öğrenci adı", "Ece Yılmaz"],
   sube: ["Şube", "Muratpaşa"],
   grup: ["Grup", "Başlangıç"],
