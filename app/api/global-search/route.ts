@@ -1,3 +1,4 @@
+import { sprintAge } from "@/lib/sprint-age";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/profile";
@@ -55,13 +56,14 @@ export async function GET(request: NextRequest) {
 
     const searchValue = words.join(" ");
 
-    const { data: students, error: studentsError } = await supabase
+    const [{ data: students, error: studentsError }, extra] = await Promise.all([
+      supabase
       .from("students")
       .select(`
         id,
         first_name,
         last_name,
-        student_number,
+        student_number, birth_date,
         phone,
         guardian_phone,
         guardian_name,
@@ -82,32 +84,14 @@ export async function GET(request: NextRequest) {
       .order("created_at", {
         ascending: false,
       })
-      .limit(15);
-
-    if (studentsError) {
-      console.error(
-        "Genel arama öğrenci hatası:",
-        studentsError
-      );
-    }
-
-    /*
-     * "Ali Yılmaz" gibi ad + soyad aramalarını da destekle.
-     */
-
-    let extraStudents: any[] = [];
-
-    if (words.length >= 2) {
-      const firstWord = words[0];
-      const lastWords = words.slice(1).join(" ");
-
-      const { data, error } = await supabase
+      .limit(15),
+      words.length >= 2 ? supabase
         .from("students")
         .select(`
           id,
           first_name,
           last_name,
-          student_number,
+          student_number, birth_date,
           phone,
           guardian_phone,
           guardian_name,
@@ -121,13 +105,16 @@ export async function GET(request: NextRequest) {
         `)
         .eq("organization_id", organizationId)
         .eq("is_deleted", false)
-        .filter("first_name", "match", searchPattern(firstWord))
-        .filter("last_name", "match", searchPattern(lastWords))
-        .limit(10);
-
-      if (!error && data) {
-        extraStudents = data;
-      }
+        .filter("first_name", "match", searchPattern(words[0]))
+        .filter("last_name", "match", searchPattern(words.slice(1).join(" ")))
+        .limit(10) : Promise.resolve({data:[]})
+    ]);
+    const extraStudents = extra.data || [];
+    if (studentsError) {
+      console.error(
+        "Genel arama öğrenci hatası:",
+        studentsError
+      );
     }
 
     /*
@@ -306,6 +293,7 @@ export async function GET(request: NextRequest) {
 
         return {
           id: student.id,
+          age: sprintAge(student.birth_date),
 
           type: "student",
 

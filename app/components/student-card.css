@@ -1,0 +1,74 @@
+.scMenu,.scQuick,.scContact,.scRow{font:14px/1.4 system-ui,sans-serif;color:#092b52;overflow-wrap:anywhere}
+.scMenu{position:fixed;z-index:2147483000;overflow-y:auto;overscroll-behavior:contain;background:#f2f6fc;border:1px solid #dae4f1;border-radius:18px;box-shadow:0 24px 65px #09254b38;max-width:calc(100vw - 20px)}
+.scMenu *,.scContact *,.scContact{box-sizing:border-box;min-width:0}
+.scMenu :is(a,button),.scContact :is(a,button),.studentFilePage .scNote{border:0;background:none;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font:inherit;font-weight:700;color:#075edb;cursor:pointer;padding:4px}
+.scMenu svg,.scContact svg{width:19px;height:19px;flex-shrink:0}
+.scQuick,.scBox,.scRow,.scHero{padding:14px}
+.scQuick{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:4px}
+.scTop,.scLine,.scData,.scRow,.scHero>div{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.scTop{color:#587294;font-size:13px;font-weight:700}
+.scTop>*{flex:1}.scTop button{justify-content:start}.scTop small{text-align:right}
+.scRow{border-bottom:1px solid #dae4f1;background:white;gap:4px;padding:10px}
+.scRow button{display:grid;text-align:left;justify-content:start;flex:1;gap:2px}
+.scRow strong{font-size:16px;color:#08294d}.scRow small,.scContact small{color:#526e90;font-weight:500}
+.scRow span{font-size:12px}.scRow a{flex-shrink:0}
+.scHero,main.studentFilePage header.studentHero{background:repeating-radial-gradient(ellipse 130px 100px at 108% 132%,transparent 0 6px,#4ad5ff38 7px,transparent 8px 11px) 100% 100%/35% 95% no-repeat,linear-gradient(118deg,#061e40,#084881)!important;border:0!important;color:white;border-radius:21px!important}
+.scHero>div{justify-content:start;font-size:13px;font-weight:650}
+.scHero>div+div{margin-top:9px}.scHero svg{color:#ffb240;width:16px}
+.scHero .scLine>b{padding:13px 0;flex:0 0 53px;background:#ffac37;color:#08294d;text-align:center;border-radius:17px;font-size:19px}
+.scHero .scLine>div,.scContact .scLine>div{flex:1}
+.scHero strong{display:block;font-size:21px;line-height:1.2}
+.scHero small{display:block;margin-top:5px;font-size:12px;color:#dbeafe;font-weight:500}
+.scHero em{font-size:11px;font-style:normal;border-radius:12px;padding:5px 8px;background:#843348;max-width:28%}
+.scHero em[data-active=true]{background:#006954;color:#bfffe7}
+.scBox,.scTiles button{border-radius:18px;background:white;border:1px solid #dbe5f2;box-shadow:0 4px 12px #0b366206}
+.scContact .scLine>svg{width:40px;height:40px;color:#065de0;border-radius:50%;background:#eaf3ff;padding:10px}
+.scContact strong{display:block;font-size:17px}.scContact b,.scBox b{color:#092b52}
+.scContact button:disabled{opacity:.55;cursor:default}
+.scContact textarea{font:16px system-ui;width:100%;margin-top:12px;border:1px solid #bdcee2;border-radius:12px;padding:10px}
+.scPair,.scStats,.scTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.scPair{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:11px}
+.scPair :is(a,button),main.studentFilePage #islemler .scToggle{border:0;border-radius:12px;background:#095fd8;color:white;min-height:46px;font-size:14px}
+.scPair button:last-child{color:#006344;background:#e1f8ed;border:1px solid #bfeada}
+.scStats,.scData{color:#506b8d;font-size:12px}
+.scStats>div+div{border-left:1px solid #dbe5f2;padding-left:10px}
+.scStats strong{display:block;font-size:21px;color:#0b2c52}.scStats>div:first-child strong{color:#075edb}.scStats small{font-size:14px;color:#587294}
+.scBar{display:flex;gap:4px;margin:12px 0 4px}.scBar i{flex:1;height:6px;border-radius:5px}
+.scData{padding:11px 0}.scData b{text-align:right;font-size:13px}.scData+.scData{border-top:1px solid #e6edf4}.scData:last-child{padding-bottom:1px}
+.scTiles button{border-radius:13px;flex-direction:column;min-height:69px;color:#08294d;font-size:12px}.scTiles svg{color:#075edb}
+.scTiles button:last-child{background:#092e55;color:white}.scTiles button:last-child svg{color:#ffae35}
+main.studentFilePage #islemler{display:block!important;padding:0!important;margin:10px 0!important;border:0!important;background:none!important;box-shadow:none!important}
+main.studentFilePage #islemler .scToggle{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;cursor:pointer}
+main.studentFilePage #islemler[data-expanded=false] #scActions{display:none!important}
+main.studentFilePage #scActions{margin-top:10px}
+main.studentFilePage [id]{scroll-margin-top:170px}
+main.studentFilePage[data-active-file-tab=growth] #gelisim:not([hidden]){display:block!important}
+.scGrade{display:grid;align-items:center;gap:8px;grid-template-columns:1fr 1fr 1fr;font-size:13px;padding:10px 0;border-bottom:1px solid #dae4f1}
+.scGrade progress{width:100%;accent-color:#075edb}.scGrade b{text-align:right}
+.scObservation,.studentFilePage .scNote{background:#edf5ff;padding:13px;color:#0951a8;border-radius:12px}
+@media screen{
+main.studentFilePage .studentFileTabsHost{position:static!important;overflow:visible!important}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs{position:static!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px!important;white-space:normal!important;overflow:visible!important;padding:12px!important;border-radius:18px!important}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs:before{content:"Dosya bölümleri";grid-column:1/-1;color:#092b52;font-weight:750;font-size:16px;padding:4px 0 7px}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button{width:100%!important;min-width:0!important;min-height:48px!important;white-space:normal!important;justify-content:flex-start!important;gap:6px!important;padding:7px!important;font-size:13px!important;border:1px solid #dae4f1!important;border-radius:11px!important;text-align:left}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button svg{flex:0 0 17px}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button em{margin-left:auto;flex-shrink:0}
+}
+@media screen and (max-width:850px){
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:9px!important}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button span{white-space:normal!important;font-size:12px!important;overflow-wrap:anywhere}
+main.studentFilePage header.studentHero{display:grid!important;grid-template-columns:54px minmax(0,1fr)!important;gap:10px!important;padding:15px!important;margin-bottom:10px!important}
+main.studentFilePage header.studentHero .avatar{width:54px!important;height:54px!important;border-radius:16px!important;font-size:20px!important;color:#08294d!important}
+main.studentFilePage header.studentHero .heroText{min-width:0!important}
+main.studentFilePage header.studentHero h1{font-size:22px!important;margin:3px 0!important;overflow-wrap:anywhere}
+main.studentFilePage header.studentHero p{font-size:10px!important;letter-spacing:.04em!important}
+main.studentFilePage header.studentHero .heroBadges{gap:5px!important;margin:9px 0 0 -64px!important;flex-wrap:wrap!important}
+main.studentFilePage header.studentHero .heroBadges>span{white-space:normal!important;font-size:12px!important;padding:5px 8px!important}
+main.studentFilePage header.studentHero .heroTopActions,main.studentFilePage header.studentHero .backButton{grid-column:1/-1;margin:0!important;min-height:34px!important}
+main.studentFilePage header.studentHero .heroTopAction{font-size:12px!important;padding:7px!important;min-height:36px!important}
+main.studentFilePage .metricGrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;overflow:visible!important}
+main.studentFilePage .metricGrid article{min-width:0!important;white-space:normal!important}
+main.studentFilePage .metricGrid article :is(strong,span){white-space:normal!important;overflow-wrap:anywhere}
+}
+@media(max-width:370px){.scQuick,.scBox,.scHero{padding:9px}.scContact .scLine>svg{display:none}.scPair button:last-child{font-size:12px}.scLine{gap:6px}.scStats{font-size:11px}.scTiles button{font-size:11px}}
+@media print{.scContact,.scMenu,.scToggle,.scNote{display:none!important}}

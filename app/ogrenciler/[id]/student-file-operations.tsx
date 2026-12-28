@@ -1,5 +1,7 @@
 "use client";
 
+import {FileContacts} from "../../components/student-card";
+import {display,type Contact} from "@/lib/students/card-contacts";
 import { reviewCollection } from "@/lib/payments/collection-review";
 
 import PaymentInfoShortcut from "../../components/payment-info-shortcut";
@@ -385,11 +387,26 @@ export default function StudentFileOperations({
     }
   }
 
-  function openMessage() {
+  const [recipient,choose]=useState<Contact|null>(null);
+  const messagePhone=recipient?.number||phone;
+  const [expanded,expand]=useState(false);
+  useEffect(()=>{
+    function reveal(){
+      if(location.hash==="#islemler"){
+        expand(true);
+        requestAnimationFrame(()=>document.getElementById("islemler")?.scrollIntoView({block:"start"}));
+      }
+    }
+    reveal();
+    window.addEventListener("hashchange",reveal);
+    return ()=>window.removeEventListener("hashchange",reveal);
+  },[student.id]);
+  function openMessage(person:Contact|null=null) {
+    choose(person);
     setResult("");
     setMessage(
-      `*SPRİNT YÜZME OKULU*\n\nSayın Velimiz,\n\n` +
-        `${fullName} isimli öğrencimizin aktif kurs kaydıyla ilgili bilgilendirme için iletişime geçiyoruz.\n\n` +
+      `*SPRİNT YÜZME OKULU*\n\nSayın ${person?.name || (student.guardian_phone ? "Velimiz" : fullName)},\n\n` +
+        `${fullName} için kurs kaydıyla ilgili bilgilendirme için iletişime geçiyoruz.\n\n` +
         `Detaylı bilgi ve program desteği için bize ulaşabilirsiniz.\n\n` +
         `*Sprint Yüzme Okulu Yönetimi*`,
     );
@@ -578,9 +595,9 @@ export default function StudentFileOperations({
   }
 
   function openWhatsApp() {
-    if (!phone || !message.trim()) return;
+    if (!messagePhone || !message.trim()) return;
     window.open(
-      `https://wa.me/${phone}?text=${encodeURIComponent(message)}`,
+      `https://wa.me/${messagePhone}?text=${encodeURIComponent(message)}`,
       "_blank",
       "noopener,noreferrer",
     );
@@ -588,17 +605,12 @@ export default function StudentFileOperations({
 
   return (
     <>
-      <section className="fileCommandBar">
-        <div className="fileCommandIntro">
-          <span>KURSİYER İŞLEM MERKEZİ</span>
-          <strong>Dosya üzerinde hızlı işlem</strong>
-          <small>
-            Bilgileri düzenleyin, programı aktarın, telafi oluşturun, mesaj
-            gönderin veya yönetici onaylı arşivleme başlatın.
-          </small>
-        </div>
-
-        <div className="fileCommandActions">
+      <FileContacts s={{id:student.id,name:fullName,phone:student.phone,guardianName:student.guardian_name,guardianPhone:student.guardian_phone}} onMessage={openMessage}/>
+      <section className="fileCommandBar" id="islemler" data-expanded={expanded}>
+        <button className="scToggle" type="button" aria-expanded={expanded} aria-controls="scActions" onClick={()=>expand(!expanded)}>
+          <FileIcon name="plus"/> {expanded?"İşlemleri kapat":"Tüm işlemler"}
+        </button>
+        <div className="fileCommandActions" id="scActions">
           <button
             type="button"
             className="payment"
@@ -649,7 +661,7 @@ export default function StudentFileOperations({
             <FileIcon name="freeze" /> Kayıt Dondur / Başlat
           </button>}
 
-          <button type="button" className="orange" onClick={openMessage}>
+          <button type="button" className="orange" onClick={()=>openMessage()}>
             <FileIcon name="message" /> Mesaj / WhatsApp
           </button>
 
@@ -1016,7 +1028,7 @@ export default function StudentFileOperations({
 
                   <label>
                     <span>Alıcı</span>
-                    <input value={phone || "Telefon bilgisi yok"} readOnly />
+                    <input value={recipient?recipient.name+" · "+display(recipient.number):phone || "Telefon bilgisi yok"} readOnly />
                   </label>
 
                   <label>
@@ -1117,7 +1129,7 @@ export default function StudentFileOperations({
                 <button
                   type="button"
                   className="primary whatsapp"
-                  disabled={!phone || !message.trim()}
+                  disabled={!messagePhone || !message.trim()}
                   onClick={openWhatsApp}
                 >
                   WhatsApp'ta Gönder ↗

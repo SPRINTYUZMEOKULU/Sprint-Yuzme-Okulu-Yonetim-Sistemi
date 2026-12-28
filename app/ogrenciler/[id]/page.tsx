@@ -206,6 +206,7 @@ export default async function StudentFile({
     lessonLedgerResult,
     paymentSummaryResult,
     paymentsResult,
+    monthlyResult,
     coachReportsResult,
     enrollmentHistoryResult,
     attendanceResult,
@@ -297,6 +298,10 @@ export default async function StudentFile({
       .order("received_at", { ascending: false })
       .limit(30),
 
+    supabase.from("coach_monthly_reviews")
+      .select("body,review_month,author:profiles!coach_monthly_reviews_author_id_fkey(full_name)")
+      .eq("organization_id",profile.organization_id).eq("student_id",id)
+      .not("approved_at","is",null).order("review_month",{ascending:false}).order("approved_at",{ascending:false}).limit(1).maybeSingle(),
     supabase
       .from("student_coach_reports")
       .select("*")
@@ -376,6 +381,9 @@ export default async function StudentFile({
   const paymentNotes = canReadFinance
     ? payments.filter((payment) => payment.description?.trim())
     : [];
+  const review=monthlyResult.data;
+  const grades=["Başlanmadı","Gelişiyor","İyi","Çok iyi"];
+  const skillLines=String(review?.body||"").split(/\r?\n/).map(line=>line.trim().split(" · ")).filter(parts=>parts.length===2 && grades.includes(parts[1]));
   const coachReports = coachReportsResult.data ?? [];
   const enrollmentHistory = enrollmentHistoryResult.data ?? [];
   const attendanceRecords = attendanceResult.data ?? [];
@@ -857,7 +865,7 @@ export default async function StudentFile({
         </div>
 
         <div className="heroText">
-          <p>DİJİTAL KURSİYER DOSYASI</p>
+          <p>DİJİTAL DOSYA · {student.student_number}</p>
 
           <h1>
             {student.first_name} {student.last_name}
@@ -876,8 +884,8 @@ export default async function StudentFile({
 
             <span>{branchInfo?.name || "Şube atanmadı"}</span>
 
-            <span>{activeGroupName || "Grup atanmadı"}</span>
-            <span>Seviye · {student.swimming_level?.trim() || "Atanmadı"}</span>
+            <span>{(branchInfo?.name && activeGroupName?.startsWith(branchInfo.name) ? activeGroupName.slice(branchInfo.name.length).replace(/^[ ·–-]+/,"") : activeGroupName) || activeGroupName || "Grup atanmadı"}</span>
+            <span id="scLevel">Seviye · {student.swimming_level?.trim() || "Atanmadı"}</span>
             {!!levelsResult.data?.length && <LevelAssignment compact
               groupName={activeGroupName || "Kursiyer dosyası"}
               students={[{ id: student.id, name: `${student.first_name} ${student.last_name || ""}`.trim(), level: student.swimming_level }]}
@@ -1500,7 +1508,15 @@ export default async function StudentFile({
           ANTRENÖR RAPORLARI
           ===================================================== */}
 
-      <section className="panel" data-file-panel="lessons">
+      <section className="panel" id="gelisim" data-file-panel="growth">
+        <div className="scData">Seviye<b>{student.swimming_level||"Değerlendirilmedi"}</b><a href="#scLevel">Seviyeye git</a></div>
+        <h2>Beceri takibi</h2>
+        {review ? <>
+          <div className="scObservation">{fmtDate(review.review_month)} · {[review.author].flat()[0]?.full_name || "Onaylı değerlendirme"}</div>
+          {skillLines.map(([skill,value],index)=><div key={index} className="scGrade"><span>{skill}</span><progress value={grades.indexOf(value)+1} max={4}/><b>{value}</b></div>)}
+          <p style={{whiteSpace:"pre-wrap"}}>{review.body}</p>
+        </> : <p>{monthlyResult.error?"Değerlendirme yüklenemedi.":"Henüz onaylı beceri değerlendirmesi yok."}</p>}
+        <a className="scNote" href="#gelisim-notu">Gelişim notu ekle →</a>
         <div className="panelHead">
           <div>
             <p>ANTRENÖR RAPORLARI</p>

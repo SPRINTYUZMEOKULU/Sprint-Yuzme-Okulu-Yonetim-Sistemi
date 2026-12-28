@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Icons } from "../../components/dashboard-icons";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 
@@ -14,6 +15,7 @@ const tabs = [
   { id: "notlar", label: "Notlar" },
   { id: "mesajlar", label: "Mesajlar" },
   { id: "islem-gecmisi", label: "İşlem Geçmişi" },
+  { id: "gelisim", label: "Gelişim" },
 ] as const;
 
 type TabId = (typeof tabs)[number]["id"];
@@ -22,6 +24,8 @@ type TabMeta = Partial<Record<TabId, { count?: number; ready?: boolean }>>;
 const targetToTab: Record<string, TabId> = {
   "tum-bilgiler": "genel-bilgiler",
   "genel-bilgiler": "genel-bilgiler",
+  gelisim: "gelisim",
+  odemeler: "odeme",
   duzenle: "genel-bilgiler",
   "kurs-kaydi": "kurs-kaydi",
   odeme: "odeme",
@@ -34,6 +38,7 @@ const targetToTab: Record<string, TabId> = {
 };
 
 const panelToTab: Record<string, TabId> = {
+  growth: "gelisim",
   general: "genel-bilgiler",
   registration: "kurs-kaydi",
   finance: "odeme",
@@ -46,6 +51,7 @@ const panelToTab: Record<string, TabId> = {
 };
 
 const tabToLegacyPanel: Record<TabId, string> = {
+  gelisim: "growth",
   "genel-bilgiler": "general",
   "kurs-kaydi": "registration",
   odeme: "finance",
@@ -206,7 +212,8 @@ export default function StudentFileTabs() {
   const nav = useMemo(
     () => (
       <nav className="studentFileTabs" aria-label="Öğrenci dosyası bölümleri">
-        {tabs.map((tab) => {
+        {tabs.map((tab,index) => {
+          const Icon=[Icons.child,Icons.calendar,Icons.wallet,Icons.approval,Icons.clock,Icons.shield,Icons.note,Icons.message,Icons.clock,Icons.chart][index];
           const item = meta[tab.id];
           const hasCount = typeof item?.count === "number";
           const badge = hasCount
@@ -233,7 +240,7 @@ export default function StudentFileTabs() {
                 });
               }}
             >
-              <span>{tab.label}</span>
+              <Icon width={18} height={18}/><span>{tab.label}</span>
               {badge !== null ? (
                 <em
                   className={
@@ -261,7 +268,7 @@ export default function StudentFileTabs() {
 
     const portalHost = document.createElement("div");
     portalHost.className = "studentFileTabsHost";
-    const alerts = root.querySelector(".smartAlertPanel");
+    const alerts = root.querySelector(".fileCommandBar") || root.querySelector(".smartAlertPanel");
     if (alerts) alerts.insertAdjacentElement("afterend", portalHost);
     else root.querySelector(".studentHero")?.insertAdjacentElement("afterend", portalHost);
     if (!portalHost.parentElement) root.prepend(portalHost);
@@ -291,7 +298,18 @@ export default function StudentFileTabs() {
     };
 
     const syncFromHash = () => {
+      if(window.location.hash==="#islemler"){applyVisibility(root,activeTab);return;}
       const target = window.location.hash.replace(/^#/, "") || entryTab;
+      if(target==="gelisim-notu"){
+        applyTab("notlar","notlar");
+        const form=root.querySelector<HTMLFormElement>("#notlar form.noteForm");
+        if(form && !form.querySelector("textarea")?.value){
+          const select=form.querySelector("select");
+          if(select)select.value="coach";
+          form.querySelector("textarea")?.focus({preventScroll:true});
+        }
+        return;
+      }
       applyTab(tabForHash(target), target === "tum-bilgiler" ? "genel-bilgiler" : target || undefined);
     };
 
