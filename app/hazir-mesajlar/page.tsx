@@ -10,7 +10,8 @@ import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
 
-export default async function ReadyMessagesPage() {
+export default async function ReadyMessagesPage({searchParams}:{searchParams:Promise<{tur?:string|string[]}>}) {
+  const initialLand = (await searchParams).tur === "kara";
   const profile = await requireProfile(["owner","admin","branch_manager","registration_staff","accounting","coach"]);
   const organizationId = profile.organization_id;
   if (!organizationId) throw new Error("Organizasyon bilgisi bulunamadı.");
@@ -85,6 +86,7 @@ export default async function ReadyMessagesPage() {
         <div className={styles.error}>Veriler yüklenemedi: {loadError.message}</div>
       ) : (
         <MessageCenter
+          key={initialLand?"kara":"standard"} initialLand={initialLand}
           verified={verified} allowBulletins={canDirectWhatsApp}
           assistantUserId={profile.role === "owner" ? profile.id : undefined}
           templates={templates}
