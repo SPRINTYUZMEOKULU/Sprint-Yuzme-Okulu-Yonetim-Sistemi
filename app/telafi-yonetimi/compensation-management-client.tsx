@@ -155,7 +155,7 @@ export default function CompensationManagementClient(){
   const outcomes:typeof results=[];
   try{
    for(const item of selectedRows){
-    try{const result=await request('/api/compensation-management',{method:moving?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:moving?'reschedule':'plan_reserved',id:item.id,lesson_date:day,target_schedule_id:special?null:byGroup?ownSession(item.target_group_id||''):schedule,one_off:special?{start,end}:undefined,land:land||undefined,prepare_message:prepare})});if(result.notification)preparedCount++;outcomes.push({id:item.id,name:name(item),ok:!result.duplicate&&!result.partial,message:result.message+(result.messageWarning||'')});}
+    try{const result=await request('/api/compensation-management',{method:moving?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:selectedRows.length>1?'group':'individual',action:moving?'reschedule':'plan_reserved',id:item.id,lesson_date:day,target_schedule_id:special?null:byGroup?ownSession(item.target_group_id||''):schedule,one_off:special?{start,end}:undefined,land:land||undefined,prepare_message:prepare})});if(result.notification)preparedCount++;outcomes.push({id:item.id,name:name(item),ok:!result.duplicate&&!result.partial,message:result.message+(result.messageWarning||'')});}
     catch(error){outcomes.push({id:item.id,name:name(item),ok:false,message:error instanceof Error?error.message:'Sonuç doğrulanamadı; yeniden denemeden önce listeyi yenileyin.'});}
     setResults([...outcomes]);
    }
@@ -227,6 +227,7 @@ export default function CompensationManagementClient(){
  </>}</div>}
  {messages&&<div className="tfHome">
  <h2>Mesaj Merkezi</h2>
+ <a className="tfLine" href="/hazir-mesajlar?tur=kara"><span>Sadece kara antrenmanı<small>Grup veya kişi seçin. Yüzme dersi oluşturulmaz.</small></span></a>
  <a className="tfLine tfMint" href={history+'?durum=ready'}><span>Gönderim sırası<small>Yalnızca açılmamış, telefonlu mesajlar</small></span></a>
  <a className="tfLine" href={history+'?durum=opened'}><span>Sohbeti kontrol edilecekler<small>Açılmış mesajlar tekrar sıraya girmez.</small></span></a>
  <a className="tfLine" href={history+'?durum=sent'}>Gönderim kayıtları</a>
