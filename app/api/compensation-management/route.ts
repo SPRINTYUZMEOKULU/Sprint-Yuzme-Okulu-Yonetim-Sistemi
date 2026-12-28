@@ -34,7 +34,7 @@ async function context(){
   return {admin,userId:user.id,role:String(profile.role) as Role,organizationId:String(profile.organization_id)};
 }
 
-async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof context>>>, current: any, changes: any) {
+async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof context>>>, current: any, changes: any, scope:"group"|"individual"|"swim"="swim") {
   const {data:student,error:studentError}=await ctx.admin.from("students").select("id,first_name,last_name,guardian_phone,phone").eq("organization_id",ctx.organizationId).eq("id",current.student_id).maybeSingle();
   if(studentError||!student) throw new Error("Mesaj için öğrenci bilgileri okunamadı.");
   async function plan(date:string,scheduleId:string|null,groupId:string|null){
@@ -89,7 +89,7 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
    land=landTime(stored.note,stored.lesson_date,stored.target_schedule_id);
    if(land&&message)message+='\n\n'+landLabel(land);
   }
-  if(!message)message=compensationChangeMessage([student.first_name,student.last_name].filter(Boolean).join(" "),previous,next,Boolean(current.reserved),land,periodLines);
+  if(!message)message=compensationChangeMessage([student.first_name,student.last_name].filter(Boolean).join(" "),previous,next,Boolean(current.reserved),land,periodLines,scope);
   let recipient=String((adult?student.phone||student.guardian_phone:student.guardian_phone||student.phone)||"").replace(/\D/g,"");
   if(recipient.length===11&&recipient.startsWith("0"))recipient=`90${recipient.slice(1)}`;
   else if(recipient.length===10)recipient=`90${recipient}`;
@@ -320,7 +320,7 @@ export async function POST(request:NextRequest){
      }
     }
     if(body.prepare_message!==false&&!data.duplicate){
-      try{notification=await prepareChangeMessage(ctx,data.previous,data.current);}catch{messageWarning=" Plan kaydedildi; mesaj hazırlanamadı. Son değişikliğin mesajını tekrar hazırlayabilirsiniz.";}
+      try{notification=await prepareChangeMessage(ctx,data.previous,data.current,body.scope==="group"?"group":body.scope==="individual"?"individual":"swim");}catch{messageWarning=" Plan kaydedildi; mesaj hazırlanamadı. Son değişikliğin mesajını tekrar hazırlayabilirsiniz.";}
     }
     revalidateStudentSurfaces(data.student_id);
     return NextResponse.json({ok:true,duplicate:!!data.duplicate,notification,messageWarning,message:data.duplicate?"Bu hak zaten planlanmış. Güncel telafiyi kontrol edin.":"Saklı telafi hakkı planlandı. Toplam ders hakkı korunmuştur."});
