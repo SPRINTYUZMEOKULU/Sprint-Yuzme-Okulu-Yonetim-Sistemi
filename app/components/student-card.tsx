@@ -49,7 +49,7 @@ function Contacts({s,links,onMessage}:{s:Identity;links?:Linked[];onMessage?:(p:
  {(list.length>1||(!p&&list.length>0))&&<button type="button" aria-expanded={more} onClick={()=>toggle(!more)}>Kişiler ({list.length})</button>}</div>
  {more&&list.map(item=><button type="button" key={item.number} onClick={()=>{pick(item.number);toggle(false);write(null)}}>{item.name} · {item.role} · {display(item.number)}</button>)}
  <div className="scPair">{p?<a data-student-action="" href={"tel:+"+p.number} aria-label={(p.name||p.role)+" "+display(p.number)+" ara"}><Phone/>Ara</a>:<button type="button" disabled>Ara</button>}
- <button type="button" data-student-action="" disabled={!p?.message} onClick={()=>onMessage?onMessage(p):write(draft===null?"Merhaba, "+s.name+" için Sprint Yüzme Okulundan iletişime geçiyoruz.":null)}><Icons.message/>Mesaj Gönder</button></div>
+ <button type="button" data-student-action="" disabled={!p?.message} onClick={()=>p&& (onMessage?onMessage(p):write(draft===null?"Merhaba, "+s.name+" için Sprint Yüzme Okulundan iletişime geçiyoruz.":null))}><Icons.message/>Mesaj Gönder</button></div>
  {p&&!p.message&&<small>Bu kişi için mesaj izni kapalı.</small>}
  {draft!==null&&p?.message&&<><textarea aria-label="Mesaj metni" rows={4} value={draft} onChange={e=>write(e.target.value)}/>{draft.trim()&&<a data-student-action="" href={"https://wa.me/"+p.number+"?text="+encodeURIComponent(draft)} target="_blank" rel="noopener noreferrer">WhatsApp’ta aç · {display(p.number)}</a>}</>}
  </div>
