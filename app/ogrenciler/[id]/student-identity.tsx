@@ -21,6 +21,10 @@ type Props = {
 
 export default function StudentIdentity({ firstName,lastName,number,age,status,active,level,changeLevel,branch,group,days }:Props){
   const program=(branch && group.startsWith(branch) ? group.slice(branch.length).replace(/^[ ·–-]+/,"") : group) || group;
+  const normalizedDays=(value:string)=>
+    (value.toLocaleLowerCase("tr-TR").match(/pazartesi|salı|çarşamba|perşembe|cuma(?:rtesi)?|pazar/gu)||[]).sort().join(",");
+  const sameDays=Boolean(normalizedDays(days)) && normalizedDays(days)===normalizedDays(program)
+    && days.replace(/pazartesi|salı|çarşamba|perşembe|cuma(?:rtesi)?|pazar|[ •]/giu,"")==="";
   const initials=(firstName?.[0]||"")+(lastName?.[0]||"");
   const metadata=[number,age!=null ? age+" yaş" : "Yaş bilgisi yok"].filter(Boolean);
   return <header className="studentHero" data-identity="">
@@ -35,7 +39,7 @@ export default function StudentIdentity({ firstName,lastName,number,age,status,a
     <div className="identitySchedule">
       <div><Icons.branch/><span>{branch||"Şube atanmadı"}</span></div>
       <div><Icons.clock/><span>{program||"Grup atanmadı"}</span></div>
-      {days && days!=="—" && <div><Icons.calendar/><span>Katılım · {days}</span></div>}
+      {days && days!=="—" && !sameDays && <div><Icons.calendar/><span>Katılım · {days}</span></div>}
     </div>
     <div className="identityLevel" id="scLevel">
       <div><small>YÜZME SEVİYESİ</small><strong>{level?.trim()||"Atanmadı"}</strong></div>

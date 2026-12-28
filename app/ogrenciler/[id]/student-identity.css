@@ -48,8 +48,9 @@ main.studentFilePage header.studentHero[data-identity] {
 }
 [data-identity] .identityLevel small{display:block;color:#bdd6ef;font-size:10px;font-weight:700;letter-spacing:.09em}
 [data-identity] .identityLevel strong{display:block;margin-top:2px;font-size:16px;color:white}
-.studentHero[data-identity] .identityLevel>.planLevelButton{
-  min-height:44px;width:auto;padding:8px 13px;background:#ffffff12;color:#fff;
+main.studentFilePage header.studentHero[data-identity] #scLevel.identityLevel>.planLevelButton{
+  grid-column:2!important;grid-row:1!important;justify-self:end;width:auto!important;
+  min-height:44px;padding:8px 13px;background:#ffffff12;color:#fff;
   border:1px solid #ffffff57;border-radius:12px;box-shadow:none;font-size:13px;font-weight:650;cursor:pointer;
 }
 [data-identity] .identityLevel>.planLevelStatus{grid-column:1/-1;color:#fff}
