@@ -1,3 +1,4 @@
+import StudentIdentity from "./student-identity";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import { activeCoach } from "@/app/personel-puantaj/ogrenci-takibi/data";
 import { sprintAge } from "@/lib/sprint-age";
@@ -870,46 +871,19 @@ export default async function StudentFile({
         <p style={{margin:"6px 0 0"}}>Yeni kayıt ve kayıt yenileme için önceki dönem borcu ödenmelidir.</p>
       </aside>}
 
-      <header className="studentHero">
-        <div className="avatar">
-          {student.first_name?.[0]}
-          {student.last_name?.[0]}
-        </div>
-
-        <div className="heroText">
-          <p>DİJİTAL DOSYA · {student.student_number}</p>
-
-          <h1>
-            {student.first_name} {student.last_name}
-          </h1>
-
-          <div className="heroBadges">
-            {showActivationApproval ? <span>Pasif</span> :
+      <StudentIdentity firstName={student.first_name||""} lastName={student.last_name||""}
+        number={student.student_number} age={studentAge} branch={branchInfo?.name}
+        group={activeGroupName} days={attendanceDays} level={student.swimming_level}
+        active={!showActivationApproval && ["active","aktif"].includes(student.status)}
+        status={showActivationApproval ? <span>Pasif</span> :
               <StudentStatusButton key={`${student.id}:${student.status}`} studentId={student.id}
                 name={`${student.first_name} ${student.last_name}`} status={student.status}
                 canApprove={canManageDestructiveActions} />}
-
-
-            <span className="ageBadge">
-              {studentAge != null ? `${studentAge} yaş` : "Yaş bilgisi yok"}
-            </span>
-
-            <span>{branchInfo?.name || "Şube atanmadı"}</span>
-
-            <span>{(branchInfo?.name && activeGroupName?.startsWith(branchInfo.name) ? activeGroupName.slice(branchInfo.name.length).replace(/^[ ·–-]+/,"") : activeGroupName) || activeGroupName || "Grup atanmadı"}</span>
-            <span id="scLevel">Seviye · {student.swimming_level?.trim() || "Atanmadı"}</span>
-            {!!levelsResult.data?.length && <LevelAssignment compact
+        changeLevel={!!levelsResult.data?.length && <LevelAssignment compact
               groupName={activeGroupName || "Kursiyer dosyası"}
               students={[{ id: student.id, name: `${student.first_name} ${student.last_name || ""}`.trim(), level: student.swimming_level }]}
               levels={[...new Set(levelsResult.data.map(({ name }) => name))]} />}
-            {attendanceDays!=="—" && <span>Katılım · {attendanceDays}</span>}
-          </div>
-        </div>
-
-        <Link className="backButton" href="/ogrenciler">
-          ← Öğrencilere Dön
-        </Link>
-      </header>
+      />
 
       {messageType && <section className="panel" aria-label="Bildirim işlemi">
         {reminderTemplate && reminderMessage && (messageType === "payment" ? financeEnrollment?.id : enrollment?.id) ? <NotificationMessage

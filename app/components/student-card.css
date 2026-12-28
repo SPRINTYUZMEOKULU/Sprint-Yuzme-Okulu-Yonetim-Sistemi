@@ -12,7 +12,7 @@
 .scRow button{display:grid;text-align:left;justify-content:start;flex:1;gap:2px}
 .scRow strong{font-size:16px;color:#08294d}.scRow small,.scContact small{color:#526e90;font-weight:500}
 .scRow span{font-size:12px}.scRow a{flex-shrink:0}
-.scHero,main.studentFilePage header.studentHero{background:repeating-radial-gradient(ellipse 130px 100px at 108% 132%,transparent 0 6px,#4ad5ff38 7px,transparent 8px 11px) 100% 100%/35% 95% no-repeat,linear-gradient(118deg,#061e40,#084881)!important;border:0!important;color:white;border-radius:21px!important}
+.scHero{background:repeating-radial-gradient(ellipse 130px 100px at 108% 132%,transparent 0 6px,#4ad5ff38 7px,transparent 8px 11px) 100% 100%/35% 95% no-repeat,linear-gradient(118deg,#061e40,#084881)!important;border:0!important;color:white;border-radius:21px!important}
 .scHero>div{justify-content:start;font-size:13px;font-weight:650}
 .scHero>div+div{margin-top:9px}.scHero svg{color:#ffb240;width:16px}
 .scHero .scLine>b{padding:13px 0;flex:0 0 53px;background:#ffac37;color:#08294d;text-align:center;border-radius:17px;font-size:19px}
@@ -57,15 +57,6 @@ main.studentFilePage .studentFileTabsHost nav.studentFileTabs button em{margin-l
 @media screen and (max-width:850px){
 main.studentFilePage .studentFileTabsHost nav.studentFileTabs{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:9px!important}
 main.studentFilePage .studentFileTabsHost nav.studentFileTabs button span{white-space:normal!important;font-size:12px!important;overflow-wrap:anywhere}
-main.studentFilePage header.studentHero{display:grid!important;grid-template-columns:54px minmax(0,1fr)!important;gap:10px!important;padding:15px!important;margin-bottom:10px!important}
-main.studentFilePage header.studentHero .avatar{width:54px!important;height:54px!important;border-radius:16px!important;font-size:20px!important;color:#08294d!important}
-main.studentFilePage header.studentHero .heroText{min-width:0!important}
-main.studentFilePage header.studentHero h1{font-size:22px!important;margin:3px 0!important;overflow-wrap:anywhere}
-main.studentFilePage header.studentHero p{font-size:10px!important;letter-spacing:.04em!important}
-main.studentFilePage header.studentHero .heroBadges{gap:5px!important;margin:9px 0 0 -64px!important;flex-wrap:wrap!important}
-main.studentFilePage header.studentHero .heroBadges>span{white-space:normal!important;font-size:12px!important;padding:5px 8px!important}
-main.studentFilePage header.studentHero .heroTopActions,main.studentFilePage header.studentHero .backButton{grid-column:1/-1;margin:0!important;min-height:34px!important}
-main.studentFilePage header.studentHero .heroTopAction{font-size:12px!important;padding:7px!important;min-height:36px!important}
 main.studentFilePage .metricGrid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;overflow:visible!important}
 main.studentFilePage .metricGrid article{min-width:0!important;white-space:normal!important}
 main.studentFilePage .metricGrid article :is(strong,span){white-space:normal!important;overflow-wrap:anywhere}
@@ -85,8 +76,6 @@ main.studentFilePage #scActions :is(button,a){min-width:0;overflow-wrap:anywhere
 @media(max-width:850px){
  main.studentFilePage #islemler[data-expanded=true] #scActions{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
  .scJump button{font-size:12px}
- main.studentFilePage .heroTopActions{flex-wrap:wrap!important;overflow:visible!important}
- main.studentFilePage .heroTopActions .heroTopAction{flex:1 1 28%!important;justify-content:center!important;white-space:normal!important}
 }
 @media print{.scJump,.scFileDialog{display:none!important}}
 main.studentFilePage #scActions a.scDirect{display:flex;align-items:center;justify-content:center;gap:7px;background:#075edb;color:#fff;border-radius:13px;text-decoration:none;text-align:center;padding:9px;font:700 13px/1.5 system-ui}
