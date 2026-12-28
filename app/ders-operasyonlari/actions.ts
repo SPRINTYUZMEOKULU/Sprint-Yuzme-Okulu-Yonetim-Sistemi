@@ -1,6 +1,6 @@
 "use server";
 
-import {displayLessonDay} from "@/lib/students/compensation-message";
+import {displayLessonDay,operationNotice} from "@/lib/students/compensation-message";
 import { dayTrials } from "@/lib/attendance/day-trials";
 import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
 import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
@@ -472,7 +472,9 @@ export async function applyLessonCancellation(input: LessonCancellationInput) {
         }
       }
 
-      const message=["*SPRİNT YÜZME OKULU | DERS İPTALİ*","*"+studentName+"*","• *"+displayLessonDay(input.cancelledDate)+" · "+sourceTime+"* dersi iptal edildi.","Neden · "+input.reason.trim(),"",compensationText].join("\n");
+      const message=operationNotice({name:studentName,adult,source:displayLessonDay(input.cancelledDate)+" · "+sourceTime,
+        reason:input.reason.trim(),detail:compensationText,kind:mode,previousEnd:currentCompensationEndDate,end:newCompensationEndDate,
+        group:selectedStudentIds.length!==1,moving:!!sourceMakeup});
 
       const activity = {
         organization_id: organizationId,
@@ -695,7 +697,7 @@ export async function startingCancellationMessages(input: {
       : cleanPhone(student.guardian_phone) || cleanPhone(student.phone) || null;
     const studentName = `${student.first_name} ${student.last_name}`.trim();
     const time = [...new Set(groupSessions.map((s) => String(s.start_time).slice(0,5)))].join(" / ");
-    const message=["*SPRİNT YÜZME OKULU | İLK DERS ERTELEMESİ*","Değerli "+(adult?"Kursiyerimiz":"Velimiz")+",","*"+studentName+"* için planlanan ilk yüzme dersi ertelendi.",displayLessonDay(input.date)+" · "+time+"\n*Erteleme nedeni* · "+(input.reason.trim()||"Ders iptali"),"Eğitim henüz başlamadığı için paketinizden ders düşülmeyecek. Yeni başlangıç tarihini sizinle ayrıca paylaşacağız.","Anlayışınız için teşekkür ederiz.\n*Sprint Yüzme Okulu Yönetimi*"].join("\n\n");
+    const message=["*SPRİNT YÜZME OKULU | İLK DERS ERTELEMESİ*","Değerli "+(adult?"Kursiyerimiz":"Velimiz")+",","*"+studentName+"* için planlanan ilk yüzme dersi ertelendi.","📍 *"+group.name+"*\n"+displayLessonDay(input.date)+" · "+time+"\n*Erteleme nedeni* · "+(input.reason.trim()||"Ders iptali"),"Yeni başlangıç tarihinizi kesinleştiğinde ayrıca paylaşacağız.","Anlayışınız için teşekkür ederiz.\n*Sprint Yüzme Okulu Yönetimi*"].join("\n\n");
     if (input.prepare) {
       const existing = await supabase.from("message_logs").select("id,status,metadata")
         .eq("organization_id", organizationId).eq("student_id", student.id)
