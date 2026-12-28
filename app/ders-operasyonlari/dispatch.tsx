@@ -2,7 +2,7 @@
 import {useEffect,useState,useMemo,useRef} from "react";
 import Family from "./family";
 import type {PreparedCancellationMessage as Row,StartingCancellationMessage as Start} from "./actions";
-import {openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
+import {reviewNotice,openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
 import "./dispatch.css";
 const fmt=(d?:string|null)=>typeof d==="string"&&d?d.split("-").reverse().join("."):"—";
 const key=(r:Row)=>r.studentId+r.message;
@@ -86,6 +86,6 @@ export function FirstDesk({items,date,reason,prepared,prepare,disabled,status,hi
  <button className="soBlue" disabled={!value||!end||disabled||busy} onClick={apply}>Tarihi kaydet ve mesajı yenile</button></>}
  <div className="soBody">{done?.message||item.message}</div>
  <small>{done?"Güncel başlangıç bildirimi":"Mevcut iptal taslağı · Yeni tarih kaydedilince mesaj yenilenir."}</small>
- {(!historyMode||done)&&<button className="soGreen" disabled={busy||disabled||!(done?done.recipient:prepared&&item.recipient)} onClick={()=>void openCurrentWhatsapp(item.studentId,done?done.recipient:item.recipient,done?done.message:item.message,{rejectChangedRecipient:true}).catch(e=>say(e.message))}>WhatsApp’ta aç</button>}
+ {(!historyMode||done)&&<button className="soGreen" disabled={busy||disabled||!(done?done.recipient:prepared&&item.recipient)} onClick={async()=>{const outgoing=await reviewNotice(done?done.message:item.message,done?done.recipient:item.recipient);if(!outgoing)return;void openCurrentWhatsapp(item.studentId,done?done.recipient:item.recipient,outgoing,{rejectChangedRecipient:true}).catch(e=>say(e.message))}}>WhatsApp’ta aç</button>}
  <p role="status">{hint}</p></div></div></section>
 }
