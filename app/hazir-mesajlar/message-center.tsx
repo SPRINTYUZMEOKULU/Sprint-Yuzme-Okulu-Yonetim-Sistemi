@@ -1,5 +1,7 @@
 "use client";
 
+import {landOnlyTemplate,displayLessonDay} from "@/lib/students/compensation-message";
+import {upcomingSession} from "@/lib/compensation-session-clock";
 import { assistantMessageKey } from "@/lib/assistant/message-format";
 
 import TemplateEditor, { type EditableTemplate } from "@/app/ayarlar/template-form";
@@ -54,7 +56,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   ];
   function applyGuide(i:number){
     setTemplateKey("general");setFieldValues({});setMediaUrl("");setPreviewId("");setPortalResult("");setApiResult("");
-    setMessage(guides[i][1]+"\n\n*SPRİNT YÜZME OKULU*");
+    setLandOnly(false);setMessage(guides[i][1]+"\n\n*SPRİNT YÜZME OKULU*");
   }
   const [tab,setTab] = useState<"compose"|"templates"|"media"|"history"|"gift">("compose");
   const [templateSearch,setTemplateSearch]=useState("");
@@ -132,6 +134,13 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
       setSelected(restored.flatMap((q:QueueItem)=>(q.copies||[q]).map(c=>c.studentId)));
     }catch{ /* Ignore an unavailable or invalid saved queue. */ }
   },[students]);
+  const [landOnly,setLandOnly]=useState(false);
+  function chooseLand(){
+    if(queueRef.current.length)return;
+    setLandOnly(true);setBulletin(false);setTab("compose");setTemplateKey("general");
+    setMessage(landOnlyTemplate);setFieldValues({});setMediaUrl("");setApiResult("");setPortalResult("");
+  }
+  useEffect(()=>{if(new URLSearchParams(location.search).get("tur")==="kara")chooseLand()},[]);
   const deliveryDraft = useRef<{ key: string; id: string } | null>(null);
   const portalSendingLock = useRef(false);
   const [portalSending, setPortalSending] = useState(false);
@@ -197,6 +206,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
       hediye_ders: giftCount,
       mesaj: "",
       ...fieldValues,
+      ...(landOnly&&fieldValues.antrenman_tarihi?{antrenman_tarihi:displayLessonDay(fieldValues.antrenman_tarihi)}:{}),
       ...(student && templateKey === "compensation"
         ? Object.fromEntries(Object.entries(compensationDates[student.id] || {}).filter(([, value]) => value))
         : {}),
@@ -212,7 +222,12 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   const incompleteFields = requiredFields.filter(key => !fieldValues[key]?.trim());
   const missingDates = templateKey === "compensation" && selectedFields.includes("telafi_bitis_tarihi")
     ? activeStudents.filter(student => !compensationDates[student.id]?.telafi_bitis_tarihi) : [];
-  const makeupMissing = !bulletin && templateKey==="compensation" ? [
+  const makeupMissing = landOnly ? [
+    ...incompleteFields.map(k=>fieldExamples[k]?.[0]||k),
+    !selectedGroup&&!selected.length?"grup veya kursiyer":"",
+    !["antrenman_tarihi","antrenman_saati","bulusma_yeri"].every(k=>selectedFields.includes(k))?"tarih, saat ve buluşma yeri alanlarını geri ekleyin":"",
+    fieldValues.antrenman_tarihi&&fieldValues.antrenman_saati&&!upcomingSession(fieldValues.antrenman_tarihi,fieldValues.antrenman_saati)?"ileri tarih ve saat":""
+  ].filter(Boolean) : !bulletin && templateKey==="compensation" ? [
     selectedFields.includes("telafi_grubu")&&!selectedGroup?"grup":"",
     selectedFields.includes("telafi_saati")&&(!selectedSchedule||selectedSchedule.group_id!==selectedGroup?.id)?"seans":"",
     ...incompleteFields.map(k=>fieldExamples[k]?.[0]||k.replaceAll("_"," ")),
@@ -268,7 +283,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
       return;
     }
     const t=templates.find(x=>x.key===key); if(!t)return;
-    setTemplateKey(key); setMessage(t.body); setTab("compose"); setQueue([]); setApiResult("");
+    setLandOnly(false);setTemplateKey(key); setMessage(t.body); setTab("compose"); setQueue([]); setApiResult("");
   }
 
   function toggleStudent(id:string){ setSelected(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id]); setQueue([]); }
@@ -459,7 +474,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
     {allowBulletins&&<section className={styles.card} style={{marginBottom:14,borderTop:"4px solid #008568"}}>
       <div className={styles.cardHead}><div><h2>Veli duyuruları</h2></div>
       <button type="button" className={styles.primary} disabled={!!queue.length||(!verified&&!bulletin)||portalSending||apiSending} onClick={()=>{
-        setSelected([]);setTab("compose");setBulletin(!bulletin);setBranchId("");setGroupId("");setScheduleId("");
+        setSelected([]);setLandOnly(false);setTab("compose");setBulletin(!bulletin);setBranchId("");setGroupId("");setScheduleId("");
         if(!bulletin)applyGuide(0);else chooseTemplate("registration");
       }}>{bulletin?"Standart mesajlara dön":"Veli duyurusu hazırla"}</button></div>
       <p className={styles.note}>{verified?Object.keys(verified).length+" doğrulanmış çocuk kaydı · "+new Set(Object.values(verified)).size+" farklı veli numarası":"İzinler doğrulanamadı. Veli duyuruları kapalı."}</p>
@@ -505,12 +520,14 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
           <div className={styles.cardHead}><div><span>2</span><h2>Mesaj İçeriği</h2></div></div>
           {!bulletin&&<><p className={styles.sectionHint}>Hazır bir mesaj seçin, bilgileri tamamlayın ve alıcıya özel önizlemeyi kontrol edin.</p>
           <div className={styles.templateTools}><input aria-label="Hazır mesaj ara" placeholder="Mesaj şablonu ara…" value={templateSearch} onChange={e=>setTemplateSearch(e.target.value)}/><select aria-label="Mesaj kategorisi" value={category} onChange={e=>setCategory(e.target.value)}><option value="">Tüm kategoriler</option>{Object.entries(CATEGORY_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></div>
+          {!bulletin&&<button type="button" className={styles.primary} disabled={!!queue.length} onClick={chooseLand}>Sadece kara antrenmanı</button>}
+          {landOnly&&<p role="status">Yalnızca bilgilendirme yapılır. Grup veya kursiyer seçin. Ders hakkı değişmez.</p>}
           <div className={styles.quickTemplates}>{filteredTemplates.map(t=><button key={t.key} aria-pressed={templateKey===t.key} className={templateKey===t.key?styles.chipActive:""} onClick={()=>chooseTemplate(t.key)}><i><TemplateIcon category={t.category}/></i><span><b>{t.title}</b><small>{CATEGORY_LABELS[t.category]}</small></span></button>)}</div>
           {!filteredTemplates.length&&<p className={styles.muted}>Aramanıza uygun şablon bulunamadı.</p>}
           {assistantDraft && <p role="status">
             Asistan taslağı hazır. {queue.length > 0 && !queueComplete ? "Mevcut gönderim kuyruğu tamamlanınca aktarabilirsiniz." :
               <button type="button" onClick={() => {
-                setMessage(assistantDraft);setAssistantDraft("");setQueue([]);setFieldValues({});setMediaUrl("");
+                setLandOnly(false);setMessage(assistantDraft);setAssistantDraft("");setQueue([]);setFieldValues({});setMediaUrl("");
                 try { if (assistantUserId) sessionStorage.removeItem(assistantMessageKey(assistantUserId)); } catch {}
               }}>Taslağı düzenleyiciye al</button>}
           </p>}</>}
@@ -521,7 +538,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
             Planlanan telafi tarihi bulunamadı: {missingDates.slice(0, 5).map(studentName).join(", ")}
             {missingDates.length > 5 ? ` ve ${missingDates.length - 5} kişi daha` : ""}.
           </p>}
-          {requiredFields.length>0&&<div className={styles.messageFields}>{requiredFields.map(key=><label key={key}>{fieldExamples[key]?.[0] ?? key.replaceAll("_"," ")}<input value={fieldValues[key]||""} onChange={e=>{setFieldValues(prev=>({...prev,[key]:e.target.value}));setQueue([]);}} placeholder="Gönderim için doldurun"/></label>)}</div>}
+          {requiredFields.length>0&&<div className={styles.messageFields}>{requiredFields.map(key=><label key={key}>{fieldExamples[key]?.[0] ?? key.replaceAll("_"," ")}<input type={landOnly&&key==="antrenman_tarihi"?"date":landOnly&&key==="antrenman_saati"?"time":"text"} value={fieldValues[key]||""} onChange={e=>{setFieldValues(prev=>({...prev,[key]:e.target.value}));setQueue([]);}} placeholder="Gönderim için doldurun"/></label>)}</div>}
           {!bulletin&&<><div className={styles.variables}><b>Akıllı alanlar:</b> <code>{`{ogrenci_adi}`}</code> <code>{`{sube}`}</code> <code>{`{grup}`}</code> <code>{`{program}`}</code> <code>{`{bitis_tarihi}`}</code> <code>{`{kalan_ders}`}</code></div>
           <label className={styles.mediaField}>Afiş / görsel bağlantısı<input value={mediaUrl} onChange={e=>{setMediaUrl(e.target.value);setQueue([]);}} placeholder="https://... görsel bağlantısı"/></label></>}
         </div> : null}
