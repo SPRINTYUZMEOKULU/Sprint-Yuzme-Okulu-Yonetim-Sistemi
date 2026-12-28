@@ -1,6 +1,6 @@
 "use client";
 import {useRef,useState} from "react";
-import {currentRecipient,openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
+import {reviewNotice,currentRecipient,openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
 import {verifyCancellationMessage,recordCancellationMessageOpened} from "./message-status";
 type Entry={studentId:string;name:string;message:string;recipient:string;plan?:string;log?:string};
 function number(s:string){const n=s.replace(/\D/g,"");return /^05\d{9}$/.test(n)?"9"+n:/^5\d{9}$/.test(n)?"90"+n:n}
@@ -31,7 +31,8 @@ export default function Family({rows,opened,refresh,disabled}:{rows:Entry[];open
     let n=0;for(const row of list){try{await planAction(row,'confirm_sent');n++}catch{}}
     say(n+' / '+list.length+' gönderim kaydı doğrulandı. Eksik kalanları yeniden göndermeden önce kontrol edin.');show([]);refresh?.();return;
    }
-   await openCurrentWhatsapp(list[0].studentId,list[0].recipient,body,{rejectChangedRecipient:true,verify:async()=>{
+   const outgoing=await reviewNotice(body,list[0].recipient);if(!outgoing)return;
+   await openCurrentWhatsapp(list[0].studentId,list[0].recipient,outgoing,{rejectChangedRecipient:true,verify:async()=>{
     for(const r of list){
      if(r.plan)await planAction(r,'verify_message');
      else {const v=await verifyCancellationMessage(r);if(!v.ok)throw Error(v.message)}
