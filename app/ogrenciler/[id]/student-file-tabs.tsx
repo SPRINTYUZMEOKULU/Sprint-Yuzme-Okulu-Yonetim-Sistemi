@@ -234,9 +234,12 @@ export default function StudentFileTabs() {
                 if (root) applyVisibility(root, tab.id);
                 window.history.replaceState(null, "", `#${tab.id}`);
                 window.requestAnimationFrame(() => {
-                  document
-                    .querySelector<HTMLElement>(".studentFileTabsHost")
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  const tabsHost = root?.querySelector<HTMLElement>(".studentFileTabsHost");
+                  if (!tabsHost) return;
+                  const headerHeight = document.querySelector<HTMLElement>(".proTopNav")?.offsetHeight || 0;
+                  const mobileInset = window.matchMedia("(max-width: 850px)").matches ? 170 : 0;
+                  tabsHost.style.scrollMarginTop = Math.max(mobileInset, headerHeight + 12) + "px";
+                  tabsHost.scrollIntoView({ behavior: "instant", block: "start" });
                 });
               }}
             >
