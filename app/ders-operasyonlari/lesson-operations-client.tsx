@@ -4,7 +4,7 @@ import {checkExistingCancellations} from "./actions";
 import Desk from "../telafi-yonetimi/desk";
 
 import { Dispatch,FirstDesk } from "./dispatch";
-import { openCurrentWhatsapp } from "@/lib/messaging/current-recipient";
+import {reviewNotice, openCurrentWhatsapp } from "@/lib/messaging/current-recipient";
 import { compatibleMakeupGroups } from "@/lib/lesson-operations/course";
 import { participationDays, participationWeekday } from "@/lib/lesson-operations/participation";
 import type { CancellationOutcome } from "@/lib/lesson-operations/outcomes";
@@ -408,9 +408,9 @@ export default function LessonOperationsClient({ actor="",branches, groups, sche
 
   async function openWhatsapp(item: PreparedCancellationMessage) {
     if (operationLock.current || sentMessageKeys.includes(item.studentId + item.message)) return;
-    if (!window.confirm(`${item.studentName} · ${item.recipient}\n\n${item.message}\n\nBu mesaj WhatsApp’ta açılsın mı?`)) return;
+    const outgoing=await reviewNotice(item.message,item.recipient);if(!outgoing)return;
     try {
-    const recipient = await openCurrentWhatsapp(item.studentId,item.recipient,item.message, { rejectChangedRecipient: true, verify: async () => {
+    const recipient = await openCurrentWhatsapp(item.studentId,item.recipient,outgoing, { rejectChangedRecipient: true, verify: async () => {
       const check = await verifyCancellationMessage({ studentId: item.studentId, message: item.message });
       if (!check.ok) throw new Error(check.message);
     } });
