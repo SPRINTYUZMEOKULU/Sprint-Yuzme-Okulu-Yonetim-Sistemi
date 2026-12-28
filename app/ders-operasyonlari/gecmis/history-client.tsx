@@ -1,7 +1,7 @@
 "use client";
 import Resume,{recall,remember,forget} from "@/app/components/telafi-resume";
 
-import {openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
+import {reviewNotice,openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
 import {FirstDesk} from "../dispatch";
 import Family from "../family";
 import Link from "next/link";
@@ -62,11 +62,11 @@ export default function HistoryClient({sessions,truncated,first,firstError,simul
   if(busy||!row.message || isSent(row))return;
   if(simulation){setFeedback("");setExample(row);setOpened(prev=>[...prev,messageKey(row)]);return}
   const message = row.message;
-  if(!window.confirm(`${row.name} · ${row.recipient}\n\n${message}\n\nBu mesaj WhatsApp’ta açılsın mı?`))return;
+  const outgoing=await reviewNotice(message,row.recipient);if(!outgoing)return;
   setBusy("opening:"+messageKey(row));
   setRowFeedback(prev=>({...prev,[messageKey(row)]:"WhatsApp açılıyor…"}));
   try{
-   await openCurrentWhatsapp(row.studentId,row.recipient,message,{
+   await openCurrentWhatsapp(row.studentId,row.recipient,outgoing,{
      rejectChangedRecipient:true,
     beforeNavigate:async()=>{
      const recorded=await recordCancellationMessageOpened({studentId:row.studentId,message});
@@ -117,7 +117,7 @@ export default function HistoryClient({sessions,truncated,first,firstError,simul
  {r.plan&&editing===r.id?<FirstDesk historyMode key={r.id} items={[{...r.plan,studentId:r.studentId,studentName:r.name,message:r.body,recipient:r.recipient}]} date={r.date} reason="İptal edilen ilk dersin başlangıcı değiştirildi." prepared={false} prepare={()=>{}} disabled={!!busy} status="" onSaved={()=>setUpdated(old=>[...old,r.id])}/>:<>
  {r.plan&&!updated.includes(r.id)&&<button disabled={!!busy} onClick={()=>setEditing(r.id)}>Başlangıç tarihini düzenle</button>}
  <p className="preview">{r.body}</p></>}
- {r.plan&&!updated.includes(r.id)&&r.status==="prepared"&&r.recipient&&<button disabled={!!busy} onClick={async()=>{if(!window.confirm(r.name+' için bu ilk ders mesajı güncel mi? WhatsApp açılsın mı?'))return;setBusy(r.id);try{await openCurrentWhatsapp(r.studentId,r.recipient,r.body,{rejectChangedRecipient:true,verify:async()=>{if(!await verifyFirstDraft(r.id,r.body,r.studentId))throw Error('Taslak güncel değil.')}});setFeedback('İlk ders sohbeti açıldı. Gönderim doğrulanmadı.')}catch{setFeedback('Taslak veya alıcı doğrulanamadı. Dosyayı kontrol edin.')}finally{setBusy(null)}}}>WhatsApp’ta aç</button>}</details>)}</>:<>
+ {r.plan&&!updated.includes(r.id)&&r.status==="prepared"&&r.recipient&&<button disabled={!!busy} onClick={async()=>{const outgoing=await reviewNotice(r.body,r.recipient);if(!outgoing)return;setBusy(r.id);try{await openCurrentWhatsapp(r.studentId,r.recipient,outgoing,{rejectChangedRecipient:true,verify:async()=>{if(!await verifyFirstDraft(r.id,r.body,r.studentId))throw Error('Taslak güncel değil.')}});setFeedback('İlk ders sohbeti açıldı. Gönderim doğrulanmadı.')}catch{setFeedback('Taslak veya alıcı doğrulanamadı. Dosyayı kontrol edin.')}finally{setBusy(null)}}}>WhatsApp’ta aç</button>}</details>)}</>:<>
  {!simulation&&<Family disabled={!!busy} rows={queue.map(r=>({studentId:r.studentId,name:r.name,message:r.message||"",recipient:r.recipient||""}))} opened={ids=>setOpened(p=>[...p,...ids])}/>}<strong>{ready.length} sırada · {review.length} sohbet kontrol bekliyor</strong>
  {queue.length>0&&<button disabled={!!busy} onClick={()=>void open(queue[0])}>Sıradaki · {queue[0].name} →</button>}
  <button onClick={()=>setExpand(!expand)}>{expand?'Listeleri kapat':'Tüm öğrenci listelerini aç'}</button>
