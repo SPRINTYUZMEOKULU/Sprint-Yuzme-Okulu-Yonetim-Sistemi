@@ -24,7 +24,7 @@ type Schedule = { id:string; group_id:string; branch_id:string; weekday:number; 
 type Student = { guardian_name?:string|null; id:string; first_name:string; last_name:string; phone?:string|null; guardian_phone?:string|null; branch_id?:string|null; preferred_group_id?:string|null; status:string };
 type Membership = { student_id:string; group_id:string; is_active:boolean };
 type AttendancePlan = { student_id:string; group_id?:string|null; selected_weekdays?:number[]|null; is_active:boolean };
-type Props = { verified?:Record<string,string>|null; allowBulletins?:boolean; assistantUserId?: string; editableTemplates: EditableTemplate[] | null; compensationDates: Record<string, Record<string, string | null>>; templates?:SprintMessageTemplate[]; branches:Branch[]; groups:Group[]; schedules:Schedule[]; students:Student[]; memberships:Membership[]; attendancePlans:AttendancePlan[]; whatsappApiReady?:boolean };
+type Props = { initialLand?: boolean; verified?:Record<string,string>|null; allowBulletins?:boolean; assistantUserId?: string; editableTemplates: EditableTemplate[] | null; compensationDates: Record<string, Record<string, string | null>>; templates?:SprintMessageTemplate[]; branches:Branch[]; groups:Group[]; schedules:Schedule[]; students:Student[]; memberships:Membership[]; attendancePlans:AttendancePlan[]; whatsappApiReady?:boolean };
 type QueueItem = { copies?:QueueItem[]; draft?:string; bulletin?:boolean; interactionId?:string; portalDeliveryId?:string; templateKey?:string; templateTitle?:string; studentId:string; studentName:string; phone:string; message:string; status:"waiting"|"opened"|"sent"|"error" };
 
 const STATUS_LABELS:Record<string,string>={sent:"Gönderildi",confirmed:"Gönderim onaylandı",opened:"WhatsApp açıldı · Onay bekliyor",failed:"Gönderilemedi",prepared:"Hazırlandı"};
@@ -46,7 +46,7 @@ function cleanPhone(v?:string|null){
   return digits;
 }
 
-export default function MessageCenter({verified,allowBulletins,templates=SPRINT_MESSAGE_TEMPLATES,branches,groups,schedules,students,memberships,attendancePlans,editableTemplates,compensationDates,assistantUserId,whatsappApiReady=false}:Props){
+export default function MessageCenter({initialLand=false,verified,allowBulletins,templates=SPRINT_MESSAGE_TEMPLATES,branches,groups,schedules,students,memberships,attendancePlans,editableTemplates,compensationDates,assistantUserId,whatsappApiReady=false}:Props){
   const [bulletin,setBulletin]=useState(false);
   const guides=[
    ["Veli paneli ve bildirimler","Çocuğunuzun ders tarihlerini, yoklama durumunu, kalan haklarını ve ödeme bilgilerini artık tek ekranda takip edebilirsiniz.\n\n1. https://kayit.sprintyuzmekursu.com/veli-paneli bağlantısından veli hesabınıza giriş yapın.\n2. Telefonunuzda “Bildirimleri Aç” seçeneğini gördüğünüzde dokunun ve izin verin.\n3. Ders ve telafi duyuruları için paneldeki bildirim zilini kontrol edin.\n\nGirişte yardıma ihtiyacınız olursa bu mesaja yanıt verebilirsiniz."],
@@ -80,7 +80,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   const [groupId,setGroupId] = useState("");
   const [scheduleId,setScheduleId] = useState("");
   const [selected,setSelected] = useState<string[]>([]);
-  const [templateKey,setTemplateKey] = useState<SprintMessageKey>("registration");
+  const [templateKey,setTemplateKey] = useState<SprintMessageKey>(initialLand?"general":"registration");
   const [assistantDraft,setAssistantDraft] = useState("");
   useEffect(() => {
     if (!assistantUserId) return;
@@ -89,7 +89,8 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
       if (draft?.trim() && draft.length <= 12000) setAssistantDraft(draft);
     } catch { /* The message editor still accepts pasted text. */ }
   }, [assistantUserId]);
-  const [message,setMessage] = useState(templates[0].body);
+  const [landOnly,setLandOnly]=useState(initialLand);
+  const [message,setMessage] = useState(initialLand?landOnlyTemplate:templates[0].body);
   const [mediaUrl,setMediaUrl] = useState("");
   const [giftCount,setGiftCount] = useState(1);
   const [giftNote,setGiftNote] = useState("");
@@ -101,14 +102,14 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   const [queueBusy,setQueueBusy] = useState(false);
   const [queueError,setQueueError] = useState("");
   const queueStorageReady = useRef(false);
-  const queueStorageKey = "sprintos-ready-message-queue-v2";
+  const queueStorageKey = initialLand ? "sprintos-land-message-queue-v2" : "sprintos-ready-message-queue-v2";
   function setQueue(next:QueueItem[]){
     queueRef.current=next;
     updateQueue(next);
     setQueueError("");
     // Persist before leaving for WhatsApp, even if Android unloads this page.
     try{
-      if(next.length) sessionStorage.setItem(queueStorageKey,JSON.stringify({savedAt:Date.now(),queue:next}));
+      if(next.length) sessionStorage.setItem(queueStorageKey,JSON.stringify({savedAt:Date.now(),queue:next,landOnly,templateKey,landDraft:landOnly?{message,fieldValues,mediaUrl}:undefined}));
       else sessionStorage.removeItem(queueStorageKey);
     }catch{ /* The in-memory queue remains usable when storage is unavailable. */ }
   }
@@ -130,17 +131,24 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
       if(restored.length!==saved.queue.length){sessionStorage.removeItem(queueStorageKey);return;}
       queueRef.current=restored;
       updateQueue(restored);
-      if(restored[0]?.bulletin){setBulletin(true);setTemplateKey("general");setMessage(restored[0].draft||restored[0].message);}
+      if(saved.landOnly===true && typeof saved.landDraft?.message==="string"){
+        setLandOnly(true);setTemplateKey("general");setMessage(saved.landDraft.message);
+        const fields = saved.landDraft.fieldValues;
+        if(fields && typeof fields==="object" && !Array.isArray(fields) && Object.values(fields).every(v=>typeof v==="string")) setFieldValues(fields);
+        if(typeof saved.landDraft.mediaUrl==="string")setMediaUrl(saved.landDraft.mediaUrl);
+      }else if(saved.landOnly===false && initialLand){
+        const previous=templates.find(t=>t.key===saved.templateKey) || templates[0];
+        setLandOnly(false);setTemplateKey(previous.key);setMessage(previous.body);
+      }
+      if(restored[0]?.bulletin){setLandOnly(false);setBulletin(true);setTemplateKey("general");setMessage(restored[0].draft||restored[0].message);}
       setSelected(restored.flatMap((q:QueueItem)=>(q.copies||[q]).map(c=>c.studentId)));
     }catch{ /* Ignore an unavailable or invalid saved queue. */ }
   },[students]);
-  const [landOnly,setLandOnly]=useState(false);
   function chooseLand(){
     if(queueRef.current.length)return;
     setLandOnly(true);setBulletin(false);setTab("compose");setTemplateKey("general");
     setMessage(landOnlyTemplate);setFieldValues({});setMediaUrl("");setApiResult("");setPortalResult("");
   }
-  useEffect(()=>{if(new URLSearchParams(location.search).get("tur")==="kara")chooseLand()},[]);
   const deliveryDraft = useRef<{ key: string; id: string } | null>(null);
   const portalSendingLock = useRef(false);
   const [portalSending, setPortalSending] = useState(false);
@@ -176,7 +184,8 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
   }),[students,branchId,groupId,membershipMap,attendancePlanMap,selectedSchedule]);
 
   const eligible=bulletin?audience.filter(s=>verified?.[s.id]):audience;
-  const activeIds = bulletin?eligible.filter(s=>selected.includes(s.id)).map(s=>s.id):selected.length ? selected.filter(id=>audience.some(s=>s.id===id)) : audience.map(s=>s.id);
+  const needsLandRecipient = landOnly && !groups.some(g=>g.id===groupId) && !selected.length;
+  const activeIds = needsLandRecipient ? [] : bulletin?eligible.filter(s=>selected.includes(s.id)).map(s=>s.id):selected.length ? selected.filter(id=>audience.some(s=>s.id===id)) : audience.map(s=>s.id);
   const activeStudents = audience.filter(s=>activeIds.includes(s.id));
   const selectedBranch = branches.find(b=>b.id===branchId);
   const selectedGroup = groups.find(g=>g.id===groupId);
@@ -497,7 +506,7 @@ export default function MessageCenter({verified,allowBulletins,templates=SPRINT_
             <label>Seans<select value={scheduleId} onChange={e=>{setScheduleId(e.target.value);setSelected([]);setQueue([]);}}><option value="">Tüm seanslar</option>{visibleSchedules.map(s=><option key={s.id} value={s.id}>{DAYS[s.weekday]} {s.start_time.slice(0,5)}-{s.end_time.slice(0,5)}</option>)}</select></label>
           </div>
           <div className={styles.summaryBox}><span>{bulletin?"Seçilen öğrenci":"Hedef kitle"} <b>{activeIds.length}</b></span><span>WhatsApp hazır <b>{sendableCount}</b></span><span>{bulletin?"Ortak numara":"Telefon eksik"} <b>{bulletin?activeIds.length-sendableCount:missingPhoneCount}</b></span></div>
-          <div className={styles.audienceHead}><span>{bulletin?"İzinli veliler · alıcı seçin":"Aktif kursiyerler · seçim yoksa filtredeki herkes"}</span><div><button onClick={()=>setSelected(eligible.map(s=>s.id))}>Tümünü işaretle</button><button onClick={()=>setSelected([])}>{bulletin?"Seçimi temizle":"Filtredeki herkesi kullan"}</button></div></div>
+          <div className={styles.audienceHead}><span>{bulletin?"İzinli veliler · alıcı seçin":landOnly?"Kara antrenmanı · grup veya kursiyer seçin":"Aktif kursiyerler · seçim yoksa filtredeki herkes"}</span><div><button onClick={()=>setSelected(eligible.map(s=>s.id))}>Tümünü işaretle</button><button onClick={()=>setSelected([])}>{bulletin?"Seçimi temizle":"Filtredeki herkesi kullan"}</button></div></div>
           <div className={styles.people}>
             {eligible.map(s=><label key={s.id} className={styles.person}><input type="checkbox" checked={selected.includes(s.id)} onChange={()=>toggleStudent(s.id)}/><div><b>{studentName(s)}</b><small>{s.guardian_phone||s.phone||"Telefon eksik"}</small></div></label>)}
             {!eligible.length && <p className={styles.muted}>Bu şube / grup / seans filtresinde aktif kursiyer bulunamadı.</p>}
