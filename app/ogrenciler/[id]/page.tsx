@@ -1,3 +1,5 @@
+import { Icons } from "../../components/dashboard-icons";
+import "./profile-disclosure.css";
 import StudentIdentity from "./student-identity";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import { activeCoach } from "@/app/personel-puantaj/ogrenci-takibi/data";
@@ -1049,11 +1051,18 @@ export default async function StudentFile({
 
       <div className="twoColumn" id="genel-bilgiler">
         <section className="panel" id="duzenle" data-file-panel="general">
-          <div className="panelHead">
-            <div>
-              <h2>Öğrenci ve veli bilgileri</h2>
-            </div>
-          </div>
+          <h2 className="profileDisclosure">
+            <button type="button" aria-expanded="false" aria-controls="profileOverview">
+              <span className="pdIcon" aria-hidden="true"><Icons.group/></span>
+              <span className="pdText">Öğrenci ve veli bilgileri
+                <small>Kimlik, iletişim ve acil durum</small>
+              </span>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+          </h2>
 
           <form action={updateStudentProfile} className="formGrid">
             {["first_name","last_name","birth_date","email","guardian_email"].map(name=><input key={name} type="hidden" name={name} value={student[name] || ""} />)}

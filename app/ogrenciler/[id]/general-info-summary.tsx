@@ -83,6 +83,15 @@ export default function GeneralInfoSummary() {
     const form = panel?.querySelector<HTMLFormElement>("form.formGrid");
     const adultCourse = isAdultCourse();
 
+    const toggle = panel?.querySelector<HTMLButtonElement>(".profileDisclosure button");
+    const expand = (open: boolean) => toggle?.setAttribute("aria-expanded", String(open));
+    const onToggle = () => expand(toggle?.getAttribute("aria-expanded") !== "true");
+    const onTarget = () => {
+      if (window.location.hash === "#duzenle") expand(true);
+    };
+    toggle?.addEventListener("click", onToggle);
+    window.addEventListener("hashchange", onTarget);
+    onTarget();
     adaptAdultLabels(adultCourse);
     const adultLabelTimer = window.setTimeout(() => adaptAdultLabels(adultCourse), 300);
 
@@ -98,6 +107,7 @@ export default function GeneralInfoSummary() {
         ["Acil Durum Telefonu", "emergency_contact_phone", "emergencyContactPhone"],
       ];
       const summary = document.createElement("div");
+      summary.id = "profileOverview";
       summary.className = "professionalGeneralSummary";
       summary.innerHTML = `<div class="professionalSummaryHead"><button type="button" data-open-profile-center="1">Bilgileri Düzenle</button></div><div class="professionalSummaryGrid">${rows.map(([label, name, field]) => { const raw=valueOf(form,name); const value=name==="birth_date"&&raw!=="—"?dateText(raw):raw; return `<button type="button" data-open-profile-center="1" data-profile-field="${field}" aria-label="${escapeHtml(label)} düzenle"><span>${escapeHtml(label)} <i aria-hidden="true">✎</i></span><strong>${escapeHtml(value==="—"?"Bilgi ekle":value)}</strong></button>`; }).join("")}</div><button type="button" class="professionalSummaryNote" data-open-profile-center="1" data-profile-field="generalNote"><span>Genel Yönetim Notu · Düzenle</span><p>${escapeHtml(valueOf(form, "general_note"))}</p></button>`;
       const shortcuts=document.createElement("div");
@@ -149,6 +159,8 @@ export default function GeneralInfoSummary() {
     window.addEventListener("student-profile-saved",syncSavedProfile);
     document.addEventListener("click", openProfileForMissingPhone, true);
     return () => {
+      toggle?.removeEventListener("click", onToggle);
+      window.removeEventListener("hashchange", onTarget);
       panel?.querySelector(".professionalGeneralSummary")?.remove();
       if(panel) delete panel.dataset.professionalSummary;
       if(form){form.hidden=false;form.removeAttribute("aria-hidden");}

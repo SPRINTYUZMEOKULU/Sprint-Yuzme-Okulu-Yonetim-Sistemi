@@ -1,0 +1,54 @@
+main.studentFilePage #duzenle.panel {
+  --pd-pad:clamp(14px,4vw,22px);
+  padding:0!important;
+  border:1px solid #d6e3f2;
+  border-radius:18px;
+  box-shadow:0 4px 16px #102d5310;
+  min-width:0;
+  align-self:start;
+}
+main.studentFilePage #duzenle h2.profileDisclosure {
+  margin:0!important;padding:0!important;border:0!important;display:block;
+  font-size:clamp(16px,3.9vw,19px);line-height:1.3;letter-spacing:normal;
+}
+#duzenle .profileDisclosure::before,#duzenle .profileDisclosure::after{content:none!important}
+#duzenle .profileDisclosure button{
+  display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;
+  gap:12px;width:100%;padding:var(--pd-pad);border:0;border-radius:17px;
+  background:#fff;color:#0a3058;text-align:left;cursor:pointer;font:inherit;font-weight:750;
+}
+#duzenle .profileDisclosure button:focus-visible{outline:3px solid #1464c2;outline-offset:-3px}
+#duzenle .profileDisclosure button:is(:hover,[aria-expanded=true]){background:#f6faff}
+#duzenle .profileDisclosure button[aria-expanded=true]{border-radius:17px 17px 0 0;border-bottom:1px solid #dce8f5}
+#duzenle .pdIcon{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#e7f1ff;color:#0c5fc9}
+#duzenle .pdIcon svg{width:23px;height:23px}
+#duzenle .pdText{min-width:0;overflow-wrap:anywhere}
+#duzenle .pdText small{display:block;margin-top:4px;font-size:12px;font-weight:500;color:#506781}
+#duzenle .profileDisclosure button>svg{color:#165da9}
+#duzenle .profileDisclosure button[aria-expanded=true]>svg{transform:rotate(180deg)}
+#duzenle #profileOverview{padding:var(--pd-pad);gap:12px;grid-template-columns:minmax(0,1fr)}
+#duzenle #profileOverview .professionalSummaryHead{padding:0;border:0;background:none}
+#duzenle #profileOverview .professionalSummaryHead button{
+  width:100%;min-height:44px;background:#095ccf;border:0;color:#fff;font-size:14px;font-weight:650;
+}
+#duzenle #profileOverview .professionalSummaryGrid button span,
+#duzenle #profileOverview .professionalSummaryNote>span{color:#526b87;font-size:10px}
+#duzenle #profileOverview :is(strong,p,a){overflow-wrap:anywhere;white-space:normal}
+#duzenle #profileOverview .professionalSummaryNote p{white-space:pre-wrap}
+#duzenle #profileOverview .studentSettingsShortcuts{padding-top:12px;border-top:1px solid #dce8f5}
+#duzenle #profileOverview .studentSettingsShortcuts a{min-height:44px;display:flex;align-items:center}
+#duzenle #profileOverview .studentSettingsShortcuts a:last-child{grid-column:1/-1}
+@media screen {
+  #duzenle:has(.profileDisclosure button[aria-expanded=false])>:is(#profileOverview,form.formGrid){display:none!important}
+}
+@media(max-width:380px){
+  #duzenle .profileDisclosure button{gap:8px;padding:13px 10px}
+  #duzenle .pdIcon{width:34px;height:38px;border-radius:11px}
+  #duzenle #profileOverview .studentSettingsShortcuts{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:no-preference){
+  #duzenle .profileDisclosure button>svg{transition:transform .16s ease}
+}
+@media print{
+  #duzenle .profileDisclosure button>svg{display:none}
+}
