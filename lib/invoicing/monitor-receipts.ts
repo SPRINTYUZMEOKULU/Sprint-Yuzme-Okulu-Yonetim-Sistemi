@@ -5,7 +5,7 @@ import { IsnetEsmmLiveClient } from "./isnet-esmm-test";
 import { retrieveReceipt } from "./retrieve-receipt";
 
 export async function monitorReceipts(){
-  const org=process.env.ISNET_LIVE_ORGANIZATION_ID;
+  const org=process.env.ISNET_LIVE_ORGANIZATION_ID || "";
   const issuer=process.env.ISNET_LIVE_ISSUER_TAX_CODE?.trim();
   if(!org)return;
   const db=documentAdmin();
