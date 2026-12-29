@@ -348,10 +348,22 @@ export default function MessageCenter({records={},verified,allowBulletins,templa
     return { title, messages, deliveryId: deliveryDraft.current.id };
   }
 
-  async function sendToPortal(){
+  const attemptedApi = useRef(new Set<string>());
+  const queuePanel = useRef<HTMLDivElement>(null);
+  async function sendToPortal(both=false){
     if (portalSendingLock.current || !validateMessage() || !activeStudents.length) return;
     const { title, messages, deliveryId } = portalPayload();
-    if (!window.confirm(`${messages.length} kursiyerin bağlı portal hesaplarına mesaj gönderilsin mi?`)) return;
+    if (both && (!checkFamily() || !sendableCount || queueRef.current.length)) return;
+    if (both && direct && attemptedApi.current.has(deliveryId)) {
+      window.alert("Bu mesaj için WhatsApp gönderimi zaten denendi. Geçmişi kontrol edin ve yalnızca eksik alıcıları seçin.");
+      return;
+    }
+    const action = !both ? "Yalnızca uygulamaya gönderilecek." : direct
+      ? `${sendableCount} numaraya WhatsApp üzerinden de gönderilecek.`
+      : `${sendableCount} numara için WhatsApp kuyruğu hazırlanacak. Her mesajı WhatsApp’ta göndermeniz gerekir.`;
+    if (!window.confirm(`${messages.length} kursiyerin bağlı uygulama hesaplarına mesaj gönderilsin mi?\n${action}${both && missingPhoneCount ? "\nTelefonu eksik olanlar yalnızca uygulamadan alabilir." : ""}`)) return;
+    setPortalResult("");
+    setApiResult("");
     portalSendingLock.current = true;
     setPortalSending(true);
     const total = { saved: 0, push: 0, skipped: 0, failed: 0 };
@@ -363,6 +375,7 @@ export default function MessageCenter({records={},verified,allowBulletins,templa
           if(batch.some(id=>!current[id]||current[id]!==verified?.[id]))throw Error("İzin veya telefon değişti. Sayfayı yenileyin.");
         }
       }
+      if (both && !direct) buildQueue(true);
       for (let index = 0; index < messages.length; index += 20) {
         const response = await fetch("/api/message-center/portal", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -375,18 +388,20 @@ export default function MessageCenter({records={},verified,allowBulletins,templa
         total.skipped += result.skipped;
         total.failed += result.failed;
       }
-      setPortalResult(`${total.saved} portal mesajı · ${total.push} cihaz bildirimi · ${total.skipped} atlandı · ${total.failed} işlem hatası`);
+      setPortalResult(`${total.saved} uygulama mesajı · ${total.push} cihaz bildirimi · ${total.skipped} atlandı (hesap veya kayıt uygun değil) · ${total.failed} işlem hatası`);
+      if (both && direct) await sendViaApi(deliveryId);
     } catch (error) {
       setPortalResult(`${total.saved} portal mesajı işlendi. ${error instanceof Error ? error.message : "Gönderim tamamlanamadı."}`);
     } finally {
       portalSendingLock.current = false;
       setPortalSending(false);
+      if (both && !direct && queueRef.current.length) requestAnimationFrame(()=>queuePanel.current?.scrollIntoView({block:"center"}));
     }
   }
 
-  function buildQueue(){
+  function buildQueue(confirmedBoth=false){
     if(!validateMessage()||!checkFamily())return;
-    if(bulletin&&!window.confirm(sendableCount+" farklı veli numarası için kuyruk hazırlansın mı? Mesajlar WhatsApp’ta tek tek gönderilir."))return;
+    if(!confirmedBoth&&bulletin&&!window.confirm(sendableCount+" farklı veli numarası için kuyruk hazırlansın mı? Mesajlar WhatsApp’ta tek tek gönderilir."))return;
     const previous=queueRef.current;
     if(previous.length){
       const confirmed=previous.filter(q=>q.status==="sent").length;
@@ -401,13 +416,13 @@ export default function MessageCenter({records={},verified,allowBulletins,templa
       studentId:s.id,
       studentName:studentName(s),
       phone:bulletin?(verified?.[s.id]||""):cleanPhone(s.guardian_phone)||cleanPhone(s.phone),
-      message:composeFor(s) + (mediaUrl?`\n\n📎 Görsel / Afiş: ${mediaUrl}`:""),
+      message:composeFor(s) + (mediaUrl?`\n\n${mediaUrl}`:""),
       status:"waiting" as const,
     })).filter(x=>Boolean(x.phone));
     const prepared:QueueItem[]=recipients.flatMap(s=>{
       const group=family(s),copies=individual.filter(q=>group.some(x=>x.id===q.studentId));
       if(!copies.length)return [];
-      return [{...copies[0],nameOnly,draft:bulletin||nameOnly?message:undefined,...(copies.length>1?{copies,studentName:group.map(participant).join(" ve "),message:combined(group)+(mediaUrl?"\n\n📎 Görsel / Afiş: "+mediaUrl:"")}:{})}];
+      return [{...copies[0],nameOnly,draft:bulletin||nameOnly?message:undefined,...(copies.length>1?{copies,studentName:group.map(participant).join(" ve "),message:combined(group)+(mediaUrl?"\n\n"+mediaUrl:"")}:{})}];
     });
     if(!prepared.length){ window.alert("Seçili kursiyerlerde WhatsApp için geçerli telefon numarası bulunamadı."); return; }
     const unique=new Set<string>();
@@ -481,23 +496,23 @@ export default function MessageCenter({records={},verified,allowBulletins,templa
     }finally{queueBusyRef.current=false;setQueueBusy(false);}
   }
 
-  async function sendViaApi(){
-    if(!validateMessage())return;
-    if(!whatsappApiReady){ buildQueue(); return; }
+  async function sendViaApi(deliveryId:string){
+    attemptedApi.current.add(deliveryId);
     const payload = activeStudents.map(s=>({
       studentId:s.id,
       recipient:cleanPhone(s.guardian_phone)||cleanPhone(s.phone),
       message:composeFor(s) + (mediaUrl?`\n\n${mediaUrl}`:""),
     })).filter(x=>Boolean(x.recipient));
     if(!payload.length){ window.alert("Gönderilebilir telefon numarası bulunamadı."); return; }
-    if(!window.confirm(`${payload.length} kişiye WhatsApp Business API üzerinden gönderim başlatılsın mı?`)) return;
+
     setApiSending(true); setApiResult("");
     try{
-      const res=await fetch("/api/whatsapp/bulk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:payload,templateKey,mediaUrl:mediaUrl||null,portalDeliveryId:portalPayload().deliveryId})});
+      const res=await fetch("/api/whatsapp/bulk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:payload,templateKey,mediaUrl:mediaUrl||null,portalDeliveryId:deliveryId})});
       const data=await res.json();
       if(!res.ok) throw new Error(data?.message||"WhatsApp gönderimi başarısız.");
       setApiResult(`${data.sent||0} WhatsApp mesajı gönderildi${data.failed?`, ${data.failed} başarısız`:""}.`);
-      if (data.portalFailed) setPortalResult(`${data.portalFailed} uygulama kopyası veya cihaz bildirimi tamamlanamadı.`);
+      if (data.rejected) setApiResult(data.message);
+      if (data.portalFailed) setPortalResult(prev=>prev+" · "+data.portalFailed+" bildirim veya kopya hatası");
     }catch(error){ setApiResult(error instanceof Error?error.message:"WhatsApp gönderimi başarısız."); }
     finally{ setApiSending(false); }
   }
@@ -518,7 +533,7 @@ export default function MessageCenter({records={},verified,allowBulletins,templa
   const sentCount=queue.filter(q=>q.status==="sent").length;
   const queueComplete=queue.length>0 && sentCount===queue.length;
 
-  const direct=whatsappApiReady&&!bulletin&&recipients.length===activeStudents.length;
+  const direct=whatsappApiReady&&sendableCount<=200&&!bulletin&&recipients.length===activeStudents.length;
   return <section className={styles.workspace}>
     {allowBulletins&&<section className={styles.card} style={{marginBottom:14,borderTop:"4px solid #008568"}}>
       <div className={styles.cardHead}><div><h2>Veli duyuruları</h2></div>
@@ -529,15 +544,15 @@ export default function MessageCenter({records={},verified,allowBulletins,templa
       <p className={styles.note}>{verified?Object.keys(verified).length+" doğrulanmış çocuk kaydı · "+new Set(Object.values(verified)).size+" farklı veli numarası":"İzinler doğrulanamadı. Veli duyuruları kapalı."}</p>
       {bulletin&&<>
       <p>Yalnızca kurs bilgilendirmeleri için kullanın. Ortak numaralara tek WhatsApp mesajı hazırlanır. Kişisel bilgi eklemeyin.</p>
-      <div className={styles.quickTemplates}>{guides.map(([title],i)=><button type="button" disabled={!!queue.length} key={title} onClick={()=>applyGuide(i)}><b>{title}</b></button>)}</div>
+      <div className={styles.quickTemplates}>{guides.map(([title],i)=><button type="button" disabled={portalSending||!!queue.length} key={title} onClick={()=>applyGuide(i)}><b>{title}</b></button>)}</div>
       </>}
     </section>}
-    {!bulletin&&<nav className={styles.tabs}>
+    {!bulletin&&<nav className={styles.tabs} inert={portalSending}>
       {[["compose","Toplu Mesaj Merkezi"],["templates","Mesaj Şablonları"],["media","Afiş / Görsel"],["gift","Hediye Ders"],["history","Geçmiş"]].map(([key,label])=><button key={key} className={tab===key?styles.activeTab:""} onClick={()=>setTab(key as any)}>{label}</button>)}
     </nav>}
 
     <div className={styles.grid}>
-      <div className={styles.leftCol}>
+      <div className={styles.leftCol} inert={portalSending}>
         <div className={styles.card}>
           <div className={styles.cardHead}><div><span>1</span><h2>Alıcıları Belirle</h2></div><strong>{activeIds.length} kişi</strong></div>
           <fieldset disabled={bulletin&&!!queue.length} style={{border:0,minWidth:0,margin:0,padding:0}}><div className={styles.filters}>
@@ -613,7 +628,7 @@ export default function MessageCenter({records={},verified,allowBulletins,templa
           <label className={styles.mediaField}>Afiş / görsel bağlantısı<input value={mediaUrl} onChange={e=>{setMediaUrl(e.target.value);setQueue([]);}} placeholder="https://... görsel bağlantısı"/></label></>}
         </div> : null}
 
-        {queue.length>0 && <div className={styles.card}>
+        {queue.length>0 && <div ref={queuePanel} className={styles.card}>
           <div className={styles.cardHead}><div><span>3</span><h2>WhatsApp Gönderim Kuyruğu</h2></div><strong>{queue.filter(q=>q.status==="sent").length}/{queue.length}</strong></div>
           <div className={styles.summaryBox}><span>Sıradaki <b>{currentQueueItem?.studentName||"—"}</b></span><span>Telefon <b>{currentQueueItem?.phone||"—"}</b></span><span>Durum <b>{currentQueueItem?.status==="opened"?"Gönderim onayı bekleniyor":currentQueueItem?.status==="error"?"Tekrar deneyin":queueComplete?"Tamamlandı":"Hazır"}</b></span></div>
           <progress className={styles.queueProgress} value={sentCount} max={queue.length} aria-label="Onaylanan gönderimler" />
@@ -653,14 +668,15 @@ export default function MessageCenter({records={},verified,allowBulletins,templa
         </div>
         {hasConflict()&&<p role="alert">Aynı numarada farklı veya eksik veli adları var. Ayrı seçim yapın.</p>}
         <div className={styles.sendBox}><div><b>{direct?"WhatsApp Business API hazır":"Manuel gönderim kuyruğu hazır"}</b><small>{sendableCount} gönderilebilir · {missingPhoneCount} telefon eksik</small></div></div>
-        <button className={styles.primary} disabled={!!missingRecords.length || portalSending || !activeStudents.length || (bulletin&&!!queue.length)} onClick={sendToPortal}>
-          {portalSending ? "Uygulamaya gönderiliyor…" : "Uygulamadan Gönder"}
+        <button className={styles.whatsapp} disabled={!!missingRecords.length||portalSending||apiSending||!!queue.length||!sendableCount||hasConflict()} onClick={()=>sendToPortal(true)}>
+          {portalSending?"İşleniyor…":direct?"Uygulama + WhatsApp ile Gönder":"Uygulamaya Gönder + WhatsApp Hazırla"}
         </button>
+        <p className={styles.note}>{direct?"Mesaj bağlı uygulama hesaplarına ve WhatsApp numaralarına gönderilir.":"Uygulama mesajı hemen gönderilir. Ardından kuyruktan her alıcı için WhatsApp’ı açıp Gönder’e basın."}</p>
         {portalResult && <p className={styles.note} role="status">{portalResult}</p>}
-        <p className={styles.note}>WhatsApp açıldığında ilgili öğrenci için portal kopyası da gönderilir. WhatsApp’ta gönderdiğinizi ayrıca onaylayın.</p>
-        {direct ? <button className={styles.whatsapp} disabled={!!missingRecords.length||apiSending||!sendableCount} onClick={sendViaApi}>{apiSending?"Toplu gönderiliyor…":`${sendableCount} Kişiye Toplu Gönder`}</button> : <button className={styles.whatsapp} onClick={buildQueue} disabled={!!missingRecords.length||queue.length>0||!sendableCount||hasConflict()}>{sendableCount} Kişilik WhatsApp Kuyruğu Oluştur</button>}
-        {apiResult&&<div className={apiResult.includes("başarısız")?styles.error:styles.success}>{apiResult}</div>}
-        <p className={styles.note}>{direct?"API aktif olduğunda gönderim sunucu üzerinden yapılır. Meta'nın müşteri hizmeti penceresi ve onaylı şablon kuralları yine geçerlidir.":"Gerçek tek-tuş toplu gönderim için Meta WhatsApp Business Cloud API telefon numarası ve erişim anahtarı Vercel ortam değişkenlerine bağlanmalıdır. API hazır olana kadar güvenli gönderim kuyruğu kullanılabilir."}</p>
+        {apiResult&&<div role="status" className={apiResult.includes("başarısız")?styles.error:styles.success}>{apiResult}</div>}
+        <button className={styles.primary} disabled={!!missingRecords.length || portalSending || !activeStudents.length || !!queue.length} onClick={()=>sendToPortal(false)}>Yalnızca Uygulamadan Gönder</button>
+        {!direct&&<><button className={styles.primary} onClick={()=>buildQueue()} disabled={portalSending||!!missingRecords.length||queue.length>0||!sendableCount||hasConflict()}>{sendableCount} Kişilik WhatsApp Kuyruğu Oluştur</button>
+        <p className={styles.note}>Kuyrukla başlarsanız uygulama kopyası her alıcı için WhatsApp açıldığında gönderilir.</p></>}
       </aside>
     </div>
   </section>;
