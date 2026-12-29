@@ -32,23 +32,24 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
     ["yakinda","Son 24 saat",scoped.filter(r=>progress(r,now).endingSoon)],
     ["sure","Süresi doldu",scoped.filter(r=>!r.complete && progress(r,now).expired && !progress(r,now).issued)],
     ["kontrol","Tahsilat kontrolü",scoped.filter(r=>r.mismatch)],
-    ["makbuz","Makbuz kontrolü",scoped.filter(r=>r.complete && r.paid && !r.mismatch && !r.manual && !r.approval && !r.provider_document_id && r.document_status==="not_created" && r.status==="payment_received" && !r.document_number)]
+    ["makbuz","Makbuz kontrolü",scoped.filter(r=>r.complete && r.paid && !r.mismatch && !r.manual && (!r.approval || r.approval==="not_sent") && !r.provider_document_id && r.document_status==="not_created" && r.status==="payment_received" && !r.document_number)]
   ] as const;
   const visible = groups.find(g=>g[0]===filter)?.[2] ?? scoped.filter(row => matchesForm(row.complete,filter));
   return <main className="sprint-forms">
     <FinanceShell active="secure" title="Güvenli Ödeme"/>
-    <Link href={"?"+new URLSearchParams({arsiv:archive?"0":"1",q,sube,durum:filter})}>{archive?"Güncel döneme dön":"Geçmiş talepleri göster"}</Link>
-    <div className="form-counts">{[["","Tümü",scoped.length+matching.length],["eksik","Form bekliyor",scoped.length+matching.length-complete],["tam","Form tamam",complete]].map(([value,label,count])=><Link key={value} aria-current={filter===value?"page":undefined} href={"?"+params(String(value))}>{label}<strong>{count}</strong></Link>)}</div>
-    <nav aria-label="Takip durumu" style={{display:"flex",flexWrap:"wrap",gap:8}}>
-      {groups.map(([value,label,list])=><Link key={value} href={"?"+params(value)} aria-current={filter===value?"page":undefined} style={{padding:"10px 12px",background:filter===value?"#114f92":"#eff5fc",color:filter===value?"white":"#164678",borderRadius:10,fontWeight:600,fontSize:14}}>{label} · {list.length}</Link>)}
-    </nav>
-    {filter==="makbuz" && <Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Makbuzlar ve yönetici onayı</Link>}
+    <div className="bill-tools"><Link className="bill-link" href={"/fatura-merkezi/guvenli?"+params("makbuz")}>e-SMM kesim listesi · {groups.find(g=>g[0]==="makbuz")?.[2].length}</Link>
+    <Link href={"/fatura-merkezi/guvenli?"+new URLSearchParams({arsiv:archive?"0":"1",q,sube,durum:filter})}>{archive?"Güncel döneme dön":"Geçmiş talepleri göster"}</Link></div>
+    <div className="form-counts">{[["","Tümü",scoped.length+matching.length],["eksik","Form bekliyor",scoped.length+matching.length-complete],["tam","Form tamam",complete]].map(([value,label,count])=><Link key={value} aria-current={filter===value?"page":undefined} href={"/fatura-merkezi/guvenli?"+params(String(value))}>{label}<strong>{count}</strong></Link>)}</div>
+    <details className="bill-filters" open={!!filter}><summary>İşlem durumuna göre filtrele</summary><nav aria-label="Takip durumu" style={{display:"flex",flexWrap:"wrap",gap:8}}>
+      {groups.map(([value,label,list])=><Link key={value} href={"/fatura-merkezi/guvenli?"+params(value)} aria-current={filter===value?"page":undefined} style={{padding:"10px 12px",background:filter===value?"#114f92":"#eff5fc",color:filter===value?"white":"#164678",borderRadius:10,fontWeight:600,fontSize:14}}>{label} · {list.length}</Link>)}
+    </nav></details>
+    {filter==="makbuz" && <p>Ödemesi eşleşen ve alıcı formu tamamlanan talepler. Belge türünü ve önceki makbuzları her işlem için kontrol edin.</p>}
     {filter==="acildi" && <p>Form açılışı kaydedildi. WhatsApp teslimatı ayrıca doğrulanmalıdır.</p>}
     <form className="form-search" action="/fatura-merkezi/guvenli">
       <input type="hidden" name="arsiv" value={archive?"1":"0"}/><input type="hidden" name="durum" value={filter}/>
       <input type="search" aria-label="Kursiyer veya veli ara" placeholder="Kursiyer veya veli ara" name="q" defaultValue={q}/>
       <select name="sube" aria-label="Şube" defaultValue={sube}><option value="">Tüm şubeler</option>{Array.from(branches).sort((a,b)=>a[1].localeCompare(b[1],"tr")).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
-      <button type="submit">Ara</button>{(q || sube) && <Link href={"?arsiv="+(archive?"1":"0")+"&durum="+encodeURIComponent(filter)}>Aramayı sıfırla</Link>}
+      <button type="submit">Ara</button>{(q || sube) && <Link href={"/fatura-merkezi/guvenli?arsiv="+(archive?"1":"0")+"&durum="+encodeURIComponent(filter)}>Aramayı sıfırla</Link>}
     </form>
     <div className="form-tools"><Link className="form-send" href="/ogrenciler">Bağlantı için kursiyer seç</Link>{!archive && !groups.some(g=>g[0]===filter) && <details><summary>Excel’e aktar</summary><a href={"/fatura-merkezi/guvenli/excel?"+params(filter)}>Filtrelenen kayıtlar</a><a href="/fatura-merkezi/guvenli/excel">Tüm kayıtlar</a></details>}{!archive && ["owner","admin"].includes(profile.role) && <ClearPeriod/>}</div>
     {(await searchParams).kontrol==="1" && <p role="alert">Yeni form açılmadı. Mevcut talebi ve tahsilat durumunu kontrol edin.</p>}
@@ -75,7 +76,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
         <button className="form-send" type="submit">Bağlantıyı yenile · {row.paid?30:7} gün</button>
       </form>}
       {state.endingSoon && <p role="note" style={{background:"#fff4c5",color:"#754600",border:"1px solid #edcc68",borderRadius:10,padding:"10px 12px",fontWeight:600}}>Son 24 saat · {stamp(row.expires_at)} tarihinde sona eriyor.</p>}
-      <div className="actions"><Link href={"/odeme-bilgileri/belgeler?requestId="+row.id}>Talebi incele</Link>{!archive && state.share && <Link className="primary" href={"/odeme-bilgileri?studentId="+row.student_id+"&requestId="+row.id}>{row.sentAt||row.form_opened_at?"Bağlantıyı incele":row.paid?"Belge bilgisi iste":"Bağlantıyı paylaş"}</Link>}</div>
+      <div className="actions"><Link className={row.complete && row.paid?"primary":""} href={"/odeme-bilgileri/belgeler?requestId="+row.id}>{row.complete && row.paid && !state.issued && !row.manual?"Makbuzu incele":"Talebi incele"}</Link>{!archive && state.share && <Link className="primary" href={"/odeme-bilgileri?studentId="+row.student_id+"&requestId="+row.id}>{row.sentAt||row.form_opened_at?"Bağlantıyı incele":row.paid?"Belge bilgisi iste":"Bağlantıyı paylaş"}</Link>}</div>
       {(row.complete||row.customer_completed_at||row.recipient_name||row.address) && <RecipientInfo fields={recipientFields(row)}/>}</article>;
     })}</RequestSelection></section>
     {unlinked.length>0 && <section className="tracking"><h2>Bağlantı ve eşleştirme bekleyenler · {unlinked.length}</h2><div className="gap-list">

@@ -5,10 +5,11 @@ import { runLiveReceipt } from "./live-esmm-actions";
 export default function LiveReceipt({id, sent}: {id:string; sent:boolean}) {
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(false);
-  return <form onSubmit={async event => {
+  return <form className="receipt-step" onSubmit={async event => {
     event.preventDefault();
     if (busy) return;
     const data = new FormData(event.currentTarget);
+    if(!sent&&!window.confirm("Gerçek e-SMM düzenlenmesi için bu tahsilat İşNet’e gönderilecek. Devam edilsin mi?")) return;
     setBusy(true);
     try { setMessage(await runLiveReceipt(id,data)); }
     catch { setMessage("Bağlantı kesildi. Sayfayı yenileyip gönderim durumunu kontrol edin."); }

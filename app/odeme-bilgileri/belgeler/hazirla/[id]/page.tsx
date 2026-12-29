@@ -42,7 +42,7 @@ export default async function PortalHandoff({params}:{params:Promise<{id:string}
  const name=[student?.first_name,student?.last_name].filter(Boolean).join(" ");
  return <main className="portal-handoff">
   <FinanceShell active="receipts" title="NetteFatura Hazırlığı"/><div>
-    <span>Bu sayfa yalnızca doğrulanmış kayıtları kopyalamaya yardımcı olur. NetteFatura'ya otomatik giriş, gönderim veya e-SMM kesimi yapmaz.</span></div>
+    <Link className="bill-link" href={`/odeme-bilgileri/belgeler?requestId=${id}`}>Talebe ve kesim adımlarına dön</Link><p>Bu sayfa yalnızca doğrulanmış kayıtları kopyalamaya yardımcı olur. NetteFatura'ya otomatik giriş, gönderim veya e-SMM kesimi yapmaz.</p></div>
   <section className="handoff-card"><h2>Kursiyer ve talep</h2><p><strong>{name||"Kursiyer kaydı"}</strong> · {r.expected_amount?cash(r.expected_amount):"Tutar eksik"}</p><p>Makbuz alıcısı kursiyer yerine veli olabilir; alıcı bilgileri ayrıca doğrulanmalıdır.</p>
   {ready?<p className="handoff-ok" role="status">Alıcı ve banka tahsilatının kayıt kontrolleri tamam. Portalda düzenlemeden önce vergi profilini ve geçmiş makbuzları ayrıca kontrol edin.</p>:<div className="handoff-warning" role="alert"><strong>Portal aktarımına hazır değil.</strong><ul>{blocked.map((m,i)=><li key={i}>{m}</li>)}</ul></div>}
   </section>
@@ -62,7 +62,7 @@ export default async function PortalHandoff({params}:{params:Promise<{id:string}
     <ol><li>Hizmet açıklaması ve hizmet dönemini kursiyer paketine göre doğrulayın; ödeme açıklamasını tek başına vergi açıklaması kabul etmeyin.</li>
       <li>KDV, stopaj ve tevkifat türünü/oranını mali müşavirinizin onayladığı profile göre NetteFatura'da seçin. Bunları SprintOS varsaymıyor.</li>
       <li>NetteFatura'da aynı dönem ve aynı tahsilat için daha önce kesilmiş makbuz olup olmadığını sorgulayın.</li>
-      <li>Portaldan gerçek e-SMM kesildikten sonra belge numarası, ETTN, tarih ve tutarı <Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Belge Takibi</Link> ekranındaki “Önceden kesilmiş e-SMM'yi ilişkilendir” bölümüne kaydedin.</li></ol>
+      <li>Portaldan gerçek e-SMM kesildikten sonra belge numarası, ETTN, tarih ve tutarı <Link href={`/odeme-bilgileri/belgeler?requestId=${id}`}>Belge Takibi</Link> ekranındaki “Önceden kesilmiş e-SMM'yi ilişkilendir” bölümüne kaydedin.</li></ol>
   </section>
  </main>;
 }
