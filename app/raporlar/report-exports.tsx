@@ -51,88 +51,93 @@ function ExportIcon({path}:{path:string}){
   return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>;
 }
 
-function PdfDownload({ sheet, filename }: { sheet: Sheet; filename: string }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const request = useRef<AbortController | null>(null);
+async function createExcel(sheets:Sheet[],filename:string){
+  const XLSX=await import("xlsx");
+  const workbook=XLSX.utils.book_new();
+  for(const sheet of sheets){
+    const rows=sheet.rows.map(row=>row.map(value=>typeof value==="number"&&!Number.isFinite(value)?null:value));
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"]=rows[0]?.map((_,i)=>({wch:rows.reduce((w,row)=>Math.min(65,Math.max(w,String(row[i]??"").length)),15)}));
+    XLSX.utils.book_append_sheet(workbook,ws,sheet.name);
+  }
+  const bytes=XLSX.write(workbook,{bookType:"xlsx",type:"array",compression:true});
+  return new File([bytes],filename+".xlsx",{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
 
-  useEffect(() => () => { request.current?.abort(); request.current=null; }, []);
-  useEffect(() => {
-    if (!file) return;
-    const download = URL.createObjectURL(file);
-    setUrl(download);
-    if (sheet.name==="Dönem ve Yoklama") {
-      const link=document.createElement("a");
-      link.href=download;
-      link.download=file.name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    }
-    return () => URL.revokeObjectURL(download);
-  }, [file,sheet.name]);
+async function createPdf(sheet:Sheet,filename:string,controller:AbortController){
+  const timeout=window.setTimeout(()=>controller.abort(),15000);
+  const name=filename+"-"+sheet.name+".pdf";
+  try {
+    const data=new FormData();
+    data.set("report",JSON.stringify({sheet,filename}));
+    data.set("format","pdf");
+    const response=await fetch("/raporlar/yazdir",{method:"POST",body:data,signal:controller.signal});
+    if(response.redirected||response.status>=400&&response.status<500)
+      throw new Error("Rapor isteği reddedildi. Oturumu ve filtreleri kontrol edin.");
+    if(!response.ok||!response.headers.get("content-type")?.includes("application/pdf"))throw new Error("PDF");
+    return new File([await response.blob()],name,{type:"application/pdf"});
+  } catch(err){
+    if(err instanceof Error&&err.message.startsWith("Rapor isteği"))throw err;
+    return new File([await localPdf(sheet,filename)],name,{type:"application/pdf"});
+  } finally {window.clearTimeout(timeout);}
+}
 
-  async function prepare() {
-    if (request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    const timeout = window.setTimeout(() => controller.abort(), 15_000);
+function download(file:File){
+  const link=document.createElement("a");
+  const url=URL.createObjectURL(file);
+  link.href=url;
+  link.download=file.name;
+  link.target="_blank";
+  link.rel="noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+function FileAction({kind,sheet,sheets,filename}:{kind:"PDF"|"Excel";sheet:Sheet;sheets:Sheet[];filename:string}){
+  const [ready,setReady]=useState<File|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [saveOnly,setSaveOnly]=useState(false);
+  const request=useRef<AbortController|null>(null);
+  useEffect(()=>{setReady(null);setSaveOnly(false);setBusy(false);setError("");return ()=>{const c=request.current;request.current=null;c?.abort()}},[sheet,sheets]);
+  const pdf=kind==="PDF";
+  async function activate(){
+    if(request.current)return;
+    const c=new AbortController();
+    request.current=c;
     setBusy(true);
-    setFile(null);
-    setUrl("");
     setError("");
-    try {
-      const data = new FormData();
-      data.set("report", JSON.stringify({ sheet, filename }));
-      data.set("format", "pdf");
-      const response = await fetch("/raporlar/yazdir", { method: "POST", body: data, signal: controller.signal });
-      if (response.redirected || (response.status >= 400 && response.status < 500)) {
-        throw new Error("Rapor isteği reddedildi ("+response.status+"). "+(response.redirected || [401,403].includes(response.status) ? "Oturumu ve erişimi kontrol edin." : "Filtreleri daraltıp tekrar deneyin."));
+    try{
+      const file=ready??await (pdf?createPdf(sheet,filename,c):createExcel(sheets,filename));
+      if(request.current!==c)return;
+      if(!saveOnly&&typeof navigator.share==="function"&&navigator.canShare?.({files:[file]})){
+        // A fresh tap keeps iOS user activation intact after asynchronous generation.
+        if(!ready){setReady(file);return;}
+        await navigator.share({files:[file],title:file.name});
+        setReady(null);
+      }else{
+        download(file);
+        setReady(null);
       }
-      if (!response.ok || !response.headers.get("content-type")?.includes("application/pdf")) throw new Error("PDF response");
-      const pdf = await response.blob();
-      setFile(new File([pdf], `${filename}-${sheet.name}.pdf`, { type: "application/pdf" }));
-    } catch (err) {
-      if (request.current !== controller) return;
-      if (err instanceof Error && err.message.startsWith("Rapor isteği")) {
-        setError(err.message);
-        return;
-      }
-      setError("Sunucu PDF üretemedi. Dosya cihazda hazırlanıyor…");
-      try {
-        const pdf = await localPdf(sheet,filename);
-        setFile(new File([pdf], `${filename}-${sheet.name}.pdf`, {type:"application/pdf"}));
-        setError("");
-      } catch {
-        setError("PDF oluşturulamadı. A4 önizlemeyi veya Excel’i deneyin.");
-      }
-    } finally {
-      window.clearTimeout(timeout);
-      request.current = null;
-      setBusy(false);
+    }catch(err){
+      if(err instanceof DOMException&&err.name==="AbortError")return;
+      if(ready){
+        setSaveOnly(true);
+        setError("Paylaşım açılamadı. Kaydetmek için tekrar dokunun.");
+      }else setError(err instanceof Error&&err.message.startsWith("Rapor isteği")?err.message:kind+" hazırlanamadı. Yeniden deneyin.");
+    }finally{
+      if(request.current===c){request.current=null;setBusy(false)}
     }
   }
-
-  async function share(pdf: File) {
-    try {
-      await navigator.share({ files: [pdf], title: sheet.name });
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) setError("Paylaşım açılamadı. PDF’yi indirmeyi deneyin.");
-    }
-  }
-
-  return <div className="pdf">
-    <button type="button" onClick={prepare} disabled={busy}>{sheet.name==="Dönem ve Yoklama"?<><ExportIcon path="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>{busy?"Hazırlanıyor":"PDF indir"}</>:busy?"PDF hazırlanıyor…":"PDF hazırla"}</button>
-    {file && url && <div className="ready">
-      <p role="status"><strong>{sheet.name}</strong> PDF dosyası hazır.</p>
-      <div className="actions">
-        <a href={url} download={file.name}>{sheet.name==="Dönem ve Yoklama"?"Tekrar indir":"PDF indir"}</a>
-        {navigator.canShare?.({ files: [file] }) && <button type="button" onClick={() => void share(file)}>Paylaş / Dosyalara kaydet</button>}
-      </div>
-    </div>}
-    {error && <span role="alert">{error}</span>}
+  return <div className="fileAction">
+    <button className={pdf?"pdfAction":"excel"} type="button" disabled={busy} onClick={activate}>
+      <ExportIcon path={pdf?"M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5":"M3 4h18v16H3zM3 9h18M3 14h18M10 9v11"}/>
+      {busy?(ready?"Açılıyor…":kind+" hazırlanıyor…"):saveOnly?kind+" kaydet":ready?kind+" paylaş / kaydet":kind}
+    </button>
+    {ready&&!busy&&!error&&<small role="status">Hazır. Paylaşmak veya kaydetmek için tekrar dokunun.</small>}
+    {error&&<small role="alert">{error}</small>}
   </div>;
 }
 
@@ -153,86 +158,32 @@ export default function ReportExports({ sheets, filename, initialSelection, mont
     window.history.replaceState(window.history.state, "", url);
   }
 
-  function printSelected() {
-    // A real same-origin document avoids blank popup printing on mobile browsers.
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = "/raporlar/yazdir";
-    form.target = "_self";
-    const input = document.createElement("input");
-    input.type = "hidden";
-    input.name = "report";
-    input.value = JSON.stringify({ sheet, filename });
-    form.appendChild(input);
-    const formatInput = document.createElement("input");
-    formatInput.type = "hidden";
-    formatInput.name = "format";
-    formatInput.value = "html";
-    form.appendChild(formatInput);
-    const returnInput = document.createElement("input");
-    returnInput.type = "hidden";
-    returnInput.name = "returnTo";
-    returnInput.value = window.location.pathname + window.location.search;
-    form.appendChild(returnInput);
-    document.body.appendChild(form);
-    form.submit();
-    form.remove();
-  }
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState("");
-  async function excel() {
-    setBusy(true);setError("");
-    try {
-      const XLSX=await import("xlsx");
-      const workbook=XLSX.utils.book_new();
-      for(const sheet of sheets) {
-        const rows=sheet.rows.map(row=>row.map(value=>typeof value === "number" && !Number.isFinite(value) ? null : value));
-        const ws=XLSX.utils.aoa_to_sheet(rows);
-        ws["!cols"]=rows[0]?.map((_,i)=>({wch:Math.min(65,Math.max(15,...rows.map(row=>String(row[i]??"").length)))}));
-        XLSX.utils.book_append_sheet(workbook,ws,sheet.name);
-      }
-      XLSX.writeFile(workbook,`${filename}.xlsx`);
-    } catch {setError("Excel hazırlanamadı. Lütfen yeniden deneyin.");}
-    finally {setBusy(false);}
-  }
-  return <section className="sprintOut" aria-label={monthly?"Yoklama çıktıları":undefined} aria-labelledby={monthly?undefined:"report-export-heading"}>
+  return <section className="sprintOut" aria-label="Rapor çıktıları">
     <style>{`
-.sprintOut{display:grid;gap:12px;background:linear-gradient(125deg,#102443,#153e78);padding:18px;border-radius:20px;color:white;min-width:0;grid-template-columns:minmax(0,1fr)}
-.sprintOut strong{font-size:19px;color:white}.sprintOut span{display:block;font-size:13px;color:#daeaff;margin-top:5px}
-.sprintOut label{display:grid;gap:6px;color:#deecff;font-size:13px;min-width:0}
-.sprintOut select,.sprintOut button,.sprintOut a{width:100%;min-width:0;min-height:46px;padding:10px;border-radius:11px;border:0;background:white;color:#122c50;font:bold 15px Arial;text-align:center;display:block;white-space:normal}
-.sprintOut .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.sprintOut .pdf>button{background:#2569ed;color:white;font-size:16px}
-.sprintOut .excel{background:#d3f8ee;color:#075845}.sprintOut p{color:white;margin:10px 0}
-.sprintOut button:disabled{opacity:.7}
-`}</style>
-    {monthly&&<>
-      <style>{`
-      .monthlyReport .sprintOut{background:none;padding:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-      .monthlyReport .sprintOut .pdf{display:contents}
-      .monthlyReport .sprintOut button{display:flex;align-items:center;justify-content:center;gap:5px;font:600 clamp(12px,3.5vw,15px) Arial;padding:4px 1px;border-radius:12px}
-      .monthlyReport .sprintOut .print{background:#112e55;color:white;grid-area:1/1}
-      .monthlyReport .sprintOut .pdf>button{grid-area:1/2;background:#225fdd;color:white}
-      .monthlyReport .sprintOut .excel{grid-area:1/3;background:#d3f8ee;color:#065549}
-      .monthlyReport .sprintOut :is(.ready,[role=alert]){grid-column:1/-1;background:#112e55;padding:10px;border-radius:12px}
-      .monthlyReport .sprintOut .ready button{color:#112e55;background:white}
-      @media(max-width:360px){.monthlyReport .sprintOut button{flex-direction:column;gap:3px}}
-      `}</style>
-      <button className="print" type="button" onClick={printSelected}><ExportIcon path="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6zM17 10h1"/>Yazdır</button>
-    </>}
-    {!monthly&&<><div><strong id="report-export-heading">Raporu dışa aktar</strong><span>PDF ve A4 önizleme seçili raporu içerir.</span></div>
+    .sprintOut{display:grid;gap:12px;background:linear-gradient(125deg,#102443,#153e78);padding:18px;border-radius:20px;color:white;min-width:0;grid-template-columns:minmax(0,1fr)}
+    .sprintOut strong{font-size:19px;color:white}
+    .sprintOut label{display:grid;gap:6px;color:#deecff;font-size:13px;min-width:0}
+    .sprintOut select{width:100%;min-width:0;min-height:46px;padding:10px;border-radius:11px;border:0;background:white;color:#122c50;font:bold 15px Arial}
+    .monthlyReport .sprintOut{padding:0;background:none;color:#102449}
+    .sprintOut .fileActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .sprintOut .fileAction button{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;height:100%;max-height:56px;padding:6px;border:0;border-radius:12px;font:600 15px/1.2 Arial;white-space:normal;background:#225fdd;color:white;cursor:pointer}
+    .sprintOut .fileAction svg{flex:none}
+    .sprintOut .fileAction .excel{background:#d3f8ee;color:#065549}
+    .sprintOut .fileAction small{display:block;font-size:13px;line-height:1.35;margin-top:6px;color:inherit}
+    .sprintOut button:disabled{opacity:.75}
+    @media(max-width:380px){.sprintOut .fileAction button{font-size:13px}}
+    `}</style>
+    {!monthly&&<><strong>Raporu dışa aktar</strong>
     <label className="choice">Rapor türü
       <select name="reportType" form="report-filters" value={sheet.name} onChange={event => selectReport(event.target.value)}>
         <option>Dönem ve Yoklama</option>
         {sheets.map(item => <option key={item.name} value={item.name}>{item.name}{item.name === "Yönetici özeti" ? "" : ` (${Math.max(0,item.rows.length-1)} satır)`}</option>)}
       </select>
     </label></>}
-    <PdfDownload key={sheet.name} sheet={sheet} filename={filename} />
-    {monthly?<button type="button" className="excel" onClick={excel} disabled={busy}><ExportIcon path="M3 4h18v16H3zM3 9h18M3 14h18M10 9v11"/>{busy?"Hazırlanıyor":"Excel indir"}</button>:<div className="actions">
-      <button type="button" onClick={printSelected}>A4 önizle</button>
-      <button type="button" className="excel" onClick={excel} disabled={busy}>{busy ? "Excel hazırlanıyor…" : monthly?"Excel indir":"Excel · Tümü"}</button>
-    </div>}
-
-    {error && <span role="alert">{error}</span>}
+    <div className="fileActions" key={sheet.name}>
+      <FileAction kind="PDF" sheet={sheet} sheets={sheets} filename={filename}/>
+      <FileAction kind="Excel" sheet={sheet} sheets={sheets} filename={filename}/>
+    </div>
+    <small>{monthly?"Seçili dönemi paylaşın veya kaydedin.":"PDF seçili raporu, Excel tüm raporları içerir."}</small>
   </section>;
 }
