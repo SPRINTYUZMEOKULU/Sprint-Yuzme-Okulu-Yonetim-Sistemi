@@ -70,8 +70,9 @@ export default async function InvoiceCenter({searchParams}:{
   const ids=(documents.data||[]).map(r=>r.id);
   const approvals=ids.length?await db.from("esmm_issue_approvals").select("request_id,id").eq("organization_id",profile.organization_id).eq("issue_state","issued").in("request_id",ids):{data:[],error:null};
   const keys=(approvals.data||[]).map(a=>a.id);
-  const ledger=keys.length?await db.from("esmm_provider_ledger").select("approval_id,document_number").eq("organization_id",profile.organization_id).eq("state","gib_accepted").in("approval_id",keys):{data:[],error:null};
-  const verified=(id:string,num:string)=>!!approvals.data?.some(a=>a.request_id===id&&ledger.data?.some(l=>l.approval_id===a.id&&l.document_number===num));
+  const ledger=keys.length?await db.from("esmm_provider_ledger").select("approval_id,document_number,state,provider_report_status,last_checked_at").eq("organization_id",profile.organization_id).in("state",["gib_accepted","provider_confirmed"]).in("approval_id",keys):{data:[],error:null};
+  const tracking=(id:string,num:string)=>ledger.data?.find(l=>l.document_number===num&&approvals.data?.some(a=>a.request_id===id&&a.id===l.approval_id));
+  const verified=(id:string,num:string)=>tracking(id,num)?.state==="gib_accepted";
   const studentIds = [...new Set([...(requests.data||[]),...(documents.data||[])].map(x=>x.student_id).filter(Boolean))];
   const students = studentIds.length
     ? await db.from("students").select("id,first_name,last_name")
@@ -142,7 +143,7 @@ export default async function InvoiceCenter({searchParams}:{
 
             {row.document_type!=="e_smm"&&<><dt>Belge durumu</dt><dd>{statusNames[row.status]||"Kontrol gerekli"}</dd></>}
           </dl>
-          {row.document_number && row.document_type==="e_smm" && <ReceiptProgress id={row.id} number={row.document_number} accepted={verified(row.id,row.document_number)} unavailable={!!(ledger.error||approvals.error)} sent={row.status==="document_sent"} files={!!(row.document_pdf_url||row.document_xml_url)}/>}
+          {row.document_number && row.document_type==="e_smm" && <ReceiptProgress tracking={tracking(row.id,row.document_number)} id={row.id} number={row.document_number} accepted={verified(row.id,row.document_number)} unavailable={!!(ledger.error||approvals.error)} sent={row.status==="document_sent"} files={!!(row.document_pdf_url||row.document_xml_url)}/>}
           <div className="invoice-actions">
             {row.document_number&&verified(row.id,row.document_number)&&["owner","admin"].includes(profile.base_role||"")&&<><a href={"/fatura-merkezi/belge/"+row.id+"/pdf?archive=1"}>PDF aç</a><a href={"/fatura-merkezi/belge/"+row.id+"/xml?archive=1"}>XML aç</a></>}
             <Link href={`/ogrenciler/${row.student_id}`}>Kursiyer Dosyası</Link>

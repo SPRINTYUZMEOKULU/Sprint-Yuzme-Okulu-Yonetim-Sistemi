@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { monitorReceipts } from "@/lib/invoicing/monitor-receipts";
 import { runFirstLessonBackground } from "@/lib/notifications/first-lesson-background";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
@@ -25,6 +27,10 @@ export async function GET(request:Request){
    if(check.error||check.data!==true)return denied();
   }
   if(new URL(request.url).searchParams.get("check")==="1")return NextResponse.json({ok:true,configured:true,check:true});
+  after(async()=>{
+    try { await monitorReceipts(); }
+    catch { console.error("e-SMM durum takibi tamamlanamadı."); }
+  });
   const {data:profiles,error}=await client.from('profiles').select('organization_id').eq('is_active',true).in('role',['owner','admin']);
   if(error)throw error;
   const clock=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());

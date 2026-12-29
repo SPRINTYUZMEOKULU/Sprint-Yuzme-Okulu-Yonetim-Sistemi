@@ -51,7 +51,7 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
     : {data:[],error:null};
   const approvals = new Map((approvalsResult.data || []).map(x=>[x.request_id,x]));
   const issuedIds=(approvalsResult.data||[]).filter(a=>a.issue_state==="issued").map(a=>a.id);
-  const archived=issuedIds.length?await db.from("esmm_provider_ledger").select("approval_id").eq("organization_id",profile.organization_id).eq("state","gib_accepted").in("approval_id",issuedIds):{data:[],error:null};
+  const archived=issuedIds.length?await db.from("esmm_provider_ledger").select("approval_id,document_number,state,provider_report_status,last_checked_at").eq("organization_id",profile.organization_id).in("state",["gib_accepted","provider_confirmed"]).in("approval_id",issuedIds):{data:[],error:null};
   const manualResult = requestIds.length
     ? await db.from("manual_esmm_reconciliation")
         .select("request_id,document_number,issue_date,verification_state")
@@ -102,6 +102,7 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
       const missing = !hasDocumentDetails(row) || (row.city?.trim().length||0)<2 || (row.district?.trim().length||0)<2 || (row.address?.trim().length||0)<5 || (row.recipient_name?.trim().length||0)<2 || /^(\d)\1+$/.test(row.tax_identity_number||"");
       const hasDocument = Boolean(row.document_number || row.provider_document_id || row.document_pdf_url || row.document_xml_url) || ["document_created", "document_sent"].includes(row.status);
       const approval = approvals.get(row.id);
+      const tracking=archived.data?.find(l=>l.approval_id===approval?.id&&l.document_number===row.document_number);
       const portalReference = manualReferences.get(row.id);
       const canPreapprove = canMatch && verified && row.status === "payment_received" &&
         row.document_type === "e_smm" && !!row.payment_id &&
@@ -123,7 +124,7 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
         <div className="request-title"><Link href={requestId?`/ogrenciler/${row.student_id}`:href}>{names.get(row.student_id)||"Kursiyer Dosyası"}</Link><strong>{money(row.expected_amount)}</strong></div>
         <div className="receipt-meta">{date(row.created_at)} · {row.recipient_name||"Alıcı bekleniyor"}</div>
         <div className="receipt-summary"><span className="status">{next}</span>{!requestId&&<Link className="bill-link" href={href}>İncele →</Link>}</div>
-        {row.document_number && row.document_type==="e_smm" && <ReceiptProgress id={row.id} number={row.document_number} detail accepted={!!archived.data?.some(l=>l.approval_id===approval?.id)} sent={row.status==="document_sent"} files={!!(row.document_pdf_url||row.document_xml_url)}/>}
+        {row.document_number && row.document_type==="e_smm" && <ReceiptProgress id={row.id} number={row.document_number} detail tracking={tracking} accepted={tracking?.state==="gib_accepted"} sent={row.status==="document_sent"} files={!!(row.document_pdf_url||row.document_xml_url)}/>}
         {requestId&&<>
         {!hasDocument&&<ol className="receipt-track">{["Tahsilat","Alıcı","e-SMM","Ön onay","Kesim"].map((label,i)=><li key={label} data-done={[verified,!missing,row.document_type==="e_smm",!!approval,!!row.document_number][i]}>{label}</li>)}</ol>}
         {paid && !hasDocument && !portalReference && !missing && <div className="receipt-review">
@@ -141,7 +142,7 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
         {!hasDocument && !["cancelled", "error"].includes(row.status) && Date.parse(row.expires_at) <= Date.now() ? <p className="warning">Müşteri bağlantısının süresi dolmuş. Gerekirse kursiyer dosyasından yeni bağlantı oluşturunuz.</p> : null}
         {canMatch && !hasDocument && !portalReference ? <p><Link href={`/odeme-bilgileri/belgeler/hazirla/${row.id}`}>NetteFatura portalı için bilgileri incele</Link></p> : null}
         {portalReference ? <p className="status"><strong>Portaldan kesilmiş e-SMM referansı: {portalReference.document_number}</strong> · {portalReference.issue_date} · PDF/XML ve sağlayıcı doğrulaması bekleniyor. Yeni e-SMM kesilmemeli.</p> : null}
-        {canMatch && approval?.issue_state==="issued" && hasDocument && !portalReference && profile.organization_id===process.env.ISNET_LIVE_ORGANIZATION_ID && <><LiveReceipt id={row.id} sent={true}/>{archived.data?.some(l=>l.approval_id===approval.id)?<p>Özel arşiv · <a href={`/fatura-merkezi/belge/${row.id}/pdf?archive=1`}>PDF</a> · <a href={`/fatura-merkezi/belge/${row.id}/xml?archive=1`}>XML</a></p>:<p>PDF ve XML için rapor durumunu sorgulayın.</p>}</>}
+        {canMatch && approval?.issue_state==="issued" && hasDocument && !portalReference && profile.organization_id===process.env.ISNET_LIVE_ORGANIZATION_ID && <><LiveReceipt id={row.id} sent={true}/>{tracking?.state==="gib_accepted"?<p>Özel arşiv · <a href={`/fatura-merkezi/belge/${row.id}/pdf?archive=1`}>PDF</a> · <a href={`/fatura-merkezi/belge/${row.id}/xml?archive=1`}>XML</a></p>:<p>PDF ve XML için rapor durumunu sorgulayın.</p>}</>}
         {canMatch && (canSend || approval?.issue_state==="uncertain" || approval?.issue_state==="sending") && approval && !portalReference && !hasDocument && profile.organization_id === process.env.ISNET_LIVE_ORGANIZATION_ID && process.env.ISNET_LIVE_ISSUER_TAX_CODE && ["not_sent","sending","uncertain"].includes(approval.issue_state) ? <LiveReceipt id={row.id} sent={approval.issue_state !== "not_sent"} /> : null}
         {!portalReference && !approval && canPreapprove ? <ManualEsmmForm requestId={row.id} /> : null}
                 {approval ? !hasDocument && <p className="status"><strong>e-SMM yönetici ön onayı kayıtlı · {date(approval.approved_at)}</strong> · Durum: {approval.issue_state === "not_sent" ? "İşNet'e gönderilmedi" : "Sağlayıcı durumunu ayrıca kontrol edin"}</p>
