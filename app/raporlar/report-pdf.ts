@@ -1,3 +1,4 @@
+import {readFile} from "node:fs/promises";
 import PdfPrinter from "pdfmake";
 import fonts from "pdfmake/build/vfs_fonts.js";
 import { formatDisplayDateTime } from "@/lib/dates/display";
@@ -24,7 +25,7 @@ export async function reportPdf(sheet: ReportSheet, filename: string): Promise<U
       })))];
   if (!body.length) body.push(["Kayıt bulunamadı", ""] as never);
   const count = summary ? 2 : columns.length || 1;
-  const weights = columns.map(c => /Yapılacak işlemler/.test(String(c)) ? 3 : /Öğrenci|Ek dönem/.test(String(c)) ? 1.8 : /Sıra/.test(String(c)) ? 0.5 : 1);
+  const weights = columns.map(c => /Yapılacak işlemler|Gün · Saat/.test(String(c)) ? 3 : /Öğrenci|Ek dönem/.test(String(c)) ? 1.8 : /Sıra/.test(String(c)) ? 0.5 : 1);
   const available = 841.89 - 48 - count * 7;
   const widths = summary ? [155, "*"] : count === 1 ? ["*"] : weights.map(w => available * w / weights.reduce((a, b) => a + b, 0));
   const doc = printer.createPdfKitDocument({
@@ -32,6 +33,7 @@ export async function reportPdf(sheet: ReportSheet, filename: string): Promise<U
     defaultStyle: { font: "Roboto", fontSize: summary ? 10 : 7, color: "#14243b" },
     info: { title: `${sheet.name} - ${filename}`, author: "Sprint Yüzme Okulu" },
     content: [
+      ...(sheet.name==="Dönem ve Yoklama"?[{image:await readFile(process.cwd()+"/public/sprint-logo.png"),width:44}]:[]),
       { text: "SPRİNT YÜZME OKULU", bold: true, color: "#2457d6", fontSize: 12, margin: [0, 0, 0, 6] },
       { text: sheet.name, bold: true, fontSize: 20, margin: [0, 0, 0, 6] },
       { text: filename, fontSize: 9, margin: [0, 0, 0, 12] },

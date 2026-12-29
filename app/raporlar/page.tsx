@@ -6,6 +6,7 @@ import { readSettings } from "@/lib/settings/server";
 import { indexLessonContext, loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
 import Link from "next/link";
 import { startsAfterToday } from "@/lib/students/start-status";
+import Monthly, {type Entry,type Period} from "./monthly";
 import ReportExports from "./report-exports";
 import { normalizeWeekday } from "@/lib/schedules/weekday";
 import { filterEffectivelyActiveSchedules } from "@/lib/schedules/effective";
@@ -19,7 +20,7 @@ type SearchParams = Record<string, string | undefined>;
 
 type Branch = { id: string; name: string; is_active: boolean };
 type Group = { id: string; branch_id: string | null; name: string; primary_coach_id: string | null; is_active: boolean };
-type Student = { birth_date?:string|null; id: string; first_name: string | null; last_name: string | null; status: string | null; branch_id: string | null; created_at: string };
+type Student = { guardian_name?:string|null; birth_date?:string|null; id: string; first_name: string | null; last_name: string | null; status: string | null; branch_id: string | null; created_at: string };
 type Enrollment = { id: string; student_id: string; branch_id: string | null; group_id: string | null; start_date: string | null; planned_end_date: string | null; total_lessons: number | null; used_lessons: number | null; status: string | null; created_at: string; lesson_weekdays: number[] | null; package_id: string | null; payment_due_date: string | null; start_confirmation_required?: boolean; actual_started_at?: string | null };
 type Attendance = { id: string; enrollment_id?: string | null; student_id: string; group_id: string | null; schedule_id: string | null; coach_id: string | null; lesson_date: string; status: string | null; branch_id: string | null; coach_note: string | null };
 type Payment = { id: string; student_id: string | null; enrollment_id: string | null; amount: number | string | null; payment_status: string | null; payment_method: string | null; received_at: string | null; cancelled_at: string | null; cash_handover_status: string | null };
@@ -65,8 +66,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const today = isoToday();
   const monthStart = `${today.slice(0, 7)}-01`;
-  const from = isIsoDate(params.from) ? params.from! : monthStart;
-  const to = isIsoDate(params.to) ? params.to! : today;
+  const monthly=params.reportType==="Dönem ve Yoklama";
+  const from = monthly && isIsoDate(params.from) ? params.from!.slice(0,7)+"-01" : isIsoDate(params.from) ? params.from! : monthStart;
+  const to = monthly ? new Date(Date.UTC(Number(from.slice(0,4)),Number(from.slice(5,7)),0)).toISOString().slice(0,10) : isIsoDate(params.to) ? params.to! : today;
   const requestedBranch = params.branch || "all";
   if (from > to) return <main className="reportsShell"><div className="reportsError">Başlangıç tarihi bitişten sonra olamaz.<Link href="/raporlar">Tarihleri yeniden seç</Link></div></main>;
 
@@ -97,7 +99,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const [branchesResult, groupsResult, studentsResult, enrollmentsResult, attendanceResult, paymentsResult, profilesResult, schedulesResult, staffResult, assignmentsResult, packagesResult, plansResult, installmentsResult, extraReceiptsResult, rightsContext] = await Promise.all([
     readAll(supabase.from("branches").select("id,name,is_active").eq("organization_id", organizationId).order("name")),
     readAll(supabase.from("training_groups").select("id,branch_id,name,is_active,primary_coach_id").eq("organization_id", organizationId).order("name")),
-    readAll(supabase.from("students").select("id,first_name,last_name,birth_date,status,branch_id,created_at").eq("organization_id", organizationId).eq("is_deleted", false)),
+    readAll(supabase.from("students").select("id,first_name,last_name,guardian_name,birth_date,status,branch_id,created_at").eq("organization_id", organizationId).eq("is_deleted", false)),
     readAll(supabase.from("student_enrollments").select("id,student_id,branch_id,group_id,start_date,planned_end_date,total_lessons,used_lessons,status,created_at,lesson_weekdays,package_id,payment_due_date,start_confirmation_required,actual_started_at").eq("organization_id", organizationId)),
     readAll(supabase.from("attendance_records").select("id,enrollment_id,student_id,group_id,schedule_id,coach_id,lesson_date,status,branch_id,coach_note").eq("organization_id", organizationId).gte("lesson_date", from).lte("lesson_date", to)),
     readAll(supabase.from("student_payments").select("id,student_id,enrollment_id,amount,payment_status,payment_method,received_at,cancelled_at,cash_handover_status").eq("organization_id", organizationId)),
@@ -479,6 +481,50 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     {name:"Eğitmenler",rows:[["Eğitmen","Grup","Yoklamaya işlenen ders","Katılım %"],...coachRows.map(r=>[r.name,r.groups,r.lessons,Math.round(r.attendance)])]},
   ];
 
+  if(monthly){
+    const rows:Period[]=[];
+    const remaining=new Set(filteredAttendance);
+    function append(student:Student,e?:Enrollment){
+      const ctx=forStudent(student.id);
+      const records=(visibleRecords.get(student.id)??[]).filter(a=>remaining.has(a)&&(!e||a.enrollment_id===e.id));
+      const entries:Entry[]=records.map(a=>{
+        remaining.delete(a);
+        return {date:a.lesson_date,time:scheduleMap.get(a.schedule_id||"")?.start_time.slice(0,5)||"",coach:coachMap.get(a.coach_id||"")||"",status:statusIsPresent(a.status)?"Geldi":statusIsAbsent(a.status)?"Gelmedi":a.status==="compensation"?"Telafi":a.status==="cancelled"?"İptal":a.status||"Yoklama yok"};
+      });
+      const days=(e?.lesson_weekdays||[]).map(normalizeWeekday);
+      if(e){
+        const cancelled=new Set(ctx.cancellations.filter(c=>!c.new_value?.source_compensation_id&&ctx.schedules.some((s:{id:string,group_id:string|null})=>s.id===c.source_id&&s.group_id===e.group_id)).map(c=>c.old_value?.cancelled_lesson_date));
+        for(const c of ctx.compensations){
+          if(c.enrollment_id===e.id&&["planned","completed"].includes(c.status)&&c.lesson_date>=from&&c.lesson_date<=to&&!entries.some(a=>a.date===c.lesson_date&&a.status==="Telafi"))
+            entries.push({date:c.lesson_date,status:"Telafi",time:"",coach:""});
+        }
+        if(e.start_date&&e.planned_end_date&&!isWaiting(e)&&Number(e.total_lessons)>0){
+          for(let d=1;d<=Number(to.slice(8));d++){
+            const date=from.slice(0,8)+String(d).padStart(2,"0");
+            const day=new Date(date+"T12:00Z").getUTCDay();
+            if(date<e.start_date||date>e.planned_end_date||!days.includes(day)||entries.some(a=>a.date===date&&a.status!=="Telafi"))continue;
+            const slots=currentSchedules.filter(s=>s.group_id===e.group_id&&normalizeWeekday(s.weekday)===day);
+            entries.push({date,status:cancelled.has(date)?"İptal":"Yoklama yok",time:slots.length===1?slots[0].start_time.slice(0,5):"",coach:""});
+          }
+        }
+      }
+      if(!entries.length)return;
+      const times=Array.from(new Set(entries.map(a=>a.time).filter(Boolean)));
+      rows.push({id:e?.id||"unknown-"+student.id,student:student.id,name:[student.first_name,student.last_name].join(" ").trim(),guardian:student.guardian_name||"",
+        branch:branchMap.get((e?enrollmentBranch(e):records[0]?.branch_id)||"")||"—",group:groupMap.get((e?.group_id||records[0]?.group_id)||"")?.name||"—",
+        days:[days.map(d=>dayNames[d]).join(" – "),times.length===1?times[0]:""].filter(Boolean).join(" • "),
+        period:e?dateLabel(e.start_date)+" – "+dateLabel(e.planned_end_date):"Eşleşmeyen kayıt",total:Number(e?.total_lessons||0),entries:entries.sort((a,b)=>a.date.localeCompare(b.date))});
+    }
+    for(const e of enrollments){
+      const st=studentMap.get(e.student_id);
+      if(st&&(branchId==="all"||enrollmentBranch(e)===branchId))append(st,e);
+    }
+    for(const id of new Set(Array.from(remaining,a=>a.student_id))){
+      const st=studentMap.get(id);
+      if(st)append(st);
+    }
+    return <Monthly key={from} branch={branchMap.get(branchId)} start={from} rows={rows.sort((a,b)=>a.name.localeCompare(b.name,"tr"))} options={exportSheets.map(s=>s.name)}/>;
+  }
   return (
     <main className="reportsShell">
       <div className="reportsWrap">

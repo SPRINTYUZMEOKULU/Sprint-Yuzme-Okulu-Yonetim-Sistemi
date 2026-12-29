@@ -21,7 +21,7 @@ async function localPdf(sheet: Sheet, filename: string): Promise<Blob> {
       })))];
   if (!body.length) body.push(["Kayıt bulunamadı", ""] as never);
   const count = summary ? 2 : columns.length || 1;
-  const weights = columns.map(c => /Yapılacak işlemler/.test(String(c)) ? 3 : /Öğrenci|Ek dönem/.test(String(c)) ? 1.8 : /Sıra/.test(String(c)) ? 0.5 : 1);
+  const weights = columns.map(c => /Yapılacak işlemler|Gün · Saat/.test(String(c)) ? 3 : /Öğrenci|Ek dönem/.test(String(c)) ? 1.8 : /Sıra/.test(String(c)) ? 0.5 : 1);
   const available = 841.89 - 48 - count * 7;
   const widths = summary ? [155, "*"] : count === 1 ? ["*"] : weights.map(w => available * w / weights.reduce((a, b) => a + b, 0));
   const doc = maker.createPdf({
@@ -110,7 +110,7 @@ function PdfDownload({ sheet, filename }: { sheet: Sheet; filename: string }) {
   }
 
   return <div className="pdf">
-    <button type="button" onClick={prepare} disabled={busy}>{busy ? "PDF hazırlanıyor…" : "PDF hazırla"}</button>
+    <button type="button" onClick={prepare} disabled={busy}>{busy ? "PDF hazırlanıyor…" : sheet.name==="Dönem ve Yoklama"?"Aylık PDF hazırla":"PDF hazırla"}</button>
     {file && url && <div className="ready">
       <p role="status"><strong>{sheet.name}</strong> PDF dosyası hazır.</p>
       <div className="actions">
@@ -122,7 +122,8 @@ function PdfDownload({ sheet, filename }: { sheet: Sheet; filename: string }) {
   </div>;
 }
 
-export default function ReportExports({ sheets, filename, initialSelection }: {
+export default function ReportExports({ sheets, filename, initialSelection, monthly }: {
+  monthly?: boolean;
   sheets: Sheet[];
   filename: string;
   initialSelection?: string;
@@ -131,6 +132,7 @@ export default function ReportExports({ sheets, filename, initialSelection }: {
   const sheet = sheets.find(item => item.name === selected) ?? sheets[0];
 
   function selectReport(name: string) {
+    if(name==="Dönem ve Yoklama"){const next=new URL(location.href);next.searchParams.set("reportType",name);location.assign(next.href);return;}
     setSelected(name);
     const url = new URL(window.location.href);
     url.searchParams.set("reportType", name);
@@ -190,16 +192,17 @@ export default function ReportExports({ sheets, filename, initialSelection }: {
 .sprintOut .excel{background:#d3f8ee;color:#075845}.sprintOut p{color:white;margin:10px 0}
 .sprintOut button:disabled{opacity:.7}
 `}</style>
-    <div><strong id="report-export-heading">Raporu dışa aktar</strong><span>PDF ve A4 önizleme seçili raporu içerir.</span></div>
+    {!monthly&&<><div><strong id="report-export-heading">Raporu dışa aktar</strong><span>PDF ve A4 önizleme seçili raporu içerir.</span></div>
     <label className="choice">Rapor türü
       <select name="reportType" form="report-filters" value={sheet.name} onChange={event => selectReport(event.target.value)}>
+        <option>Dönem ve Yoklama</option>
         {sheets.map(item => <option key={item.name} value={item.name}>{item.name}{item.name === "Yönetici özeti" ? "" : ` (${Math.max(0,item.rows.length-1)} satır)`}</option>)}
       </select>
-    </label>
+    </label></>}
     <PdfDownload key={sheet.name} sheet={sheet} filename={filename} />
     <div className="actions">
       <button type="button" onClick={printSelected}>A4 önizle</button>
-      <button type="button" className="excel" onClick={excel} disabled={busy}>{busy ? "Excel hazırlanıyor…" : "Excel · Tümü"}</button>
+      <button type="button" className="excel" onClick={excel} disabled={busy}>{busy ? "Excel hazırlanıyor…" : monthly?"Excel indir":"Excel · Tümü"}</button>
     </div>
 
     {error && <span role="alert">{error}</span>}
