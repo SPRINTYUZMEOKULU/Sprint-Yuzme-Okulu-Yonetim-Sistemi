@@ -330,29 +330,31 @@ export async function loadStudentCenter(organizationId: string) {
       if(result.error||!Array.isArray(result.data))break;
       for(const row of result.data)if(Number.isInteger(row.used_count))counts.set(row.enrollment_id,row.used_count);
     }
-    if(listedEnrollments.every(e=>counts.has(e.id))){
-      for(const e of listedEnrollments)e.used_lessons=counts.get(e.id)!;
-      return;
+    // Retain verified counts, including zero. Only retry missing entries.
+    const missing = listedEnrollments.filter(e => !counts.has(e.id));
+    for (const e of listedEnrollments) {
+      if (counts.has(e.id)) e.used_lessons = counts.get(e.id)!;
     }
-    // Preserve individual verification if the batch is incomplete.
+    if (!missing.length) return;
     let next = 0;
     async function worker() {
-      while (next < listedEnrollments.length) {
-        const enrollment = listedEnrollments[next++];
+      while (next < missing.length) {
+        const enrollment = missing[next++];
         const result = await supabase.rpc("scheduled_used_lessons", { p_enrollment_id: enrollment.id });
         if (result.error) throw new Error("Ders sayacı doğrulanamadı: " + result.error.message);
         enrollment.used_lessons = result.data;
       }
     }
-    await Promise.all(Array.from({ length: Math.min(6, listedEnrollments.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(6, missing.length) }, worker));
   }
-  const [rightsContext, freezeRequests] = await Promise.all([
+  const [rightsContext, freezeRequests, mediaResult] = await Promise.all([
     loadLessonRightsContext(supabase, organizationId, studentIds),
     studentIds.length
       ? supabase.from("approval_requests").select("entity_id,student_id")
         .eq("organization_id", organizationId).eq("request_type", "enrollment_freeze")
         .eq("status", "pending").in("student_id", studentIds)
       : { data: [], error: null },
+    financeSupabase.from("sprint_media_current").select("student_id,choices,recorded_at,source").eq("organization_id",organizationId),
     verifyCounters(),
   ]);
   const pendingFreezeEnrollments = new Set((freezeRequests.data || [])
@@ -455,7 +457,6 @@ export async function loadStudentCenter(organizationId: string) {
     }
   }
 
-  const mediaResult=await financeSupabase.from("sprint_media_current").select("student_id,choices,recorded_at,source").eq("organization_id",organizationId);
   const permissions=new Map((mediaResult.data||[]).map(row=>[row.student_id,row] as const));
   const preparedStudents: StudentListItem[] = students.filter(student => !frozenIds.has(student.id)).map(
     (student) => {

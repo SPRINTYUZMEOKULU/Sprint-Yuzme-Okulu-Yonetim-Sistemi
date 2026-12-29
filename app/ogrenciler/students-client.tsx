@@ -230,10 +230,12 @@ const DAY_NAMES: Record<number, string> = {
   7: "Pazar",
 };
 
-function istanbulToday() {
-  return new Intl.DateTimeFormat("en-CA", {
+const dayFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(new Date());
+  });
+
+function istanbulToday() {
+  return dayFormatter.format(new Date());
 }
 
 
@@ -1584,6 +1586,14 @@ function closeLessonAction() {
         .filter((value): value is string => Boolean(value))
     );
 
+    const slotsByGroup = new Map<string, typeof scheduleOptions>();
+    for (const schedule of scheduleOptions) {
+      if (schedule.group_id == null || schedule.weekday == null) continue;
+      const slots = slotsByGroup.get(schedule.group_id) ?? [];
+      slots.push(schedule);
+      slotsByGroup.set(schedule.group_id, slots);
+    }
+
     return groupOptions
       .filter(
         (item) =>
@@ -1591,13 +1601,7 @@ function closeLessonAction() {
           (!selectedBranchId || item.branch_id === selectedBranchId)
       )
       .map((item) => {
-        const slots = scheduleOptions
-          .filter(
-            (schedule) =>
-              schedule.group_id === item.id &&
-              schedule.weekday != null
-          )
-          .slice()
+        const slots = (slotsByGroup.get(item.id) ?? []).slice()
           .sort((a, b) => {
             const dayDiff = Number(a.weekday || 0) - Number(b.weekday || 0);
             if (dayDiff !== 0) return dayDiff;
@@ -1725,12 +1729,13 @@ function closeLessonAction() {
     [scheduleOptions, targetGroupId]
   );
 
+  const selectedIds = useMemo(() => new Set(selectedStudentIds), [selectedStudentIds]);
   const selectedStudents = useMemo(
     () =>
       students.filter((student) =>
-        selectedStudentIds.includes(student.id)
+        selectedIds.has(student.id)
       ),
-    [students, selectedStudentIds]
+    [students, selectedIds]
   );
 
   // Başlangıç tarihi gelmemiş aktif kayıtlar Başlayacak listesinde tutulur.
@@ -1981,17 +1986,19 @@ function closeLessonAction() {
   }
 
   function selectAllFiltered() {
-    const ids = filteredStudents.map((student) => student.id);
+    const ids = new Set(filteredStudents.map((student) => student.id));
 
     setSelectedStudentIds((current) => {
+      const currentIds = new Set(current);
       const allSelected =
-        ids.length > 0 && ids.every((id) => current.includes(id));
+        ids.size > 0 && filteredStudents.every(student => currentIds.has(student.id));
 
       if (allSelected) {
-        return current.filter((id) => !ids.includes(id));
+        return current.filter((id) => !ids.has(id));
       }
 
-      return Array.from(new Set([...current, ...ids]));
+      ids.forEach(id => currentIds.add(id));
+      return Array.from(currentIds);
     });
   }
 
@@ -2769,7 +2776,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
     if (!window.confirm(`${selectedStudentIds.length} öğrenci için yönetici onaylı arşivleme talebi oluşturulsun mu?`)) return;
     setBulkSubmitting(true);
     setBulkResult("Arşivleme talepleri oluşturuluyor…");
-    const selected = students.filter((student) => selectedStudentIds.includes(student.id));
+    const selected = students.filter((student) => selectedIds.has(student.id));
     const results = await Promise.all(selected.map(async (student) => {
       const response = await fetch("/api/student-status-requests", {
         method: "POST",
@@ -3112,7 +3119,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
             checked={
               filteredStudents.length > 0 &&
               filteredStudents.every((student) =>
-                selectedStudentIds.includes(student.id)
+                selectedIds.has(student.id)
               )
             }
             onChange={selectAllFiltered}
@@ -3153,7 +3160,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
         <strong>{listWindow.end} / {filteredStudents.length}</strong> öğrenci gösteriliyor
       </div>
 
-      <section className="studentGrid">
+      <section className="studentGrid" data-list-render="deferred-v1">
         {listWindow.rows.map((student, index) => {
           const normalLessons = numberValue(student.package_lesson_count);
           const compensation = numberValue(student.compensation_lessons);
@@ -3192,7 +3199,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
             <article
               key={student.id}
               className={`studentCard ${compactCards && expandedCard!==student.id ? "sprintBrief" : ""} ${
-                selectedStudentIds.includes(student.id)
+                selectedIds.has(student.id)
                   ? "selectedStudentCard"
                   : ""
               }`}
@@ -3222,7 +3229,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
                 >
                   <input
                     type="checkbox"
-                    checked={selectedStudentIds.includes(student.id)}
+                    checked={selectedIds.has(student.id)}
                     onChange={() => toggleStudentSelection(student.id)}
                     aria-label={`${student.first_name} ${student.last_name} seç`}
                   />
@@ -6246,6 +6253,13 @@ thead{display:table-header-group}tr{break-inside:avoid}
           cursor: pointer;
           transition: 0.2s ease;
           outline: none;
+        }
+
+        @media screen {
+          .studentCard:nth-child(n+5):not(.sprintBrief):not(:focus-within):not(:has([aria-expanded="true"])) {
+            content-visibility: auto;
+            contain-intrinsic-block-size: auto 480px;
+          }
         }
 
         .studentCard:hover,
