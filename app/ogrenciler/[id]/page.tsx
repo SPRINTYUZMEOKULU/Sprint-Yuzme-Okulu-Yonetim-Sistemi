@@ -1,3 +1,4 @@
+import {timed} from "@/lib/slow-operation";
 import { Icons } from "../../components/dashboard-icons";
 import "./profile-disclosure.css";
 import StudentIdentity from "./student-identity";
@@ -159,7 +160,7 @@ async function loadStudentFileNotes(
   }
 }
 
-export default async function StudentFile({
+async function StudentFile({
   params,
   searchParams,
 }: {
@@ -601,63 +602,11 @@ export default async function StudentFile({
   const branchId =
     groupInfo?.branch_id ?? student.branch_id ?? enrollment?.branch_id ?? null;
 
-  let branchInfo: any = null;
-
-  if (branchId) {
-    const { data } = await supabase
-      .from("branches")
-      .select("*")
-      .eq("id", branchId)
-      .maybeSingle();
-
-    branchInfo = data;
-  }
-
-  /*
-   * =========================================================
-   * PAKET
-   * =========================================================
-   */
-
-  let packageInfo: any = null;
-
-  if (enrollment?.package_id) {
-    const { data } = await supabase
-      .from("course_packages")
-      .select("*")
-      .eq("id", enrollment.package_id)
-      .maybeSingle();
-
-    packageInfo = data;
-  }
-
-  /*
-   * =========================================================
-   * EĞİTMEN
-   * =========================================================
-   */
-
   const coachId = groupInfo?.primary_coach_id ?? enrollment?.coach_id ?? null;
-
-  let coachName = "—";
-
-  if (coachId) {
-    const { data } = await supabase
-      .from("profiles")
-      .select("full_name")
-      .eq("id", coachId)
-      .maybeSingle();
-
-    coachName = data?.full_name || "—";
-  }
-
-  /*
-   * =========================================================
-   * DERS HESAPLARI
-   * =========================================================
-   */
-
-  const [compensationsResult,cancellationsResult,cancellationSchedulesResult,scheduledUsageResult]=await Promise.all([
+  const [branchResult, packageResult, coachResult, compensationsResult, cancellationsResult, cancellationSchedulesResult, scheduledUsageResult] = await Promise.all([
+    branchId ? supabase.from("branches").select("*").eq("id",branchId).maybeSingle() : null,
+    enrollment?.package_id ? supabase.from("course_packages").select("*").eq("id",enrollment.package_id).maybeSingle() : null,
+    coachId ? supabase.from("profiles").select("full_name").eq("id",coachId).maybeSingle() : null,
     supabase.from("student_compensation_lessons").select("id,enrollment_id,lesson_date,status,note,target_schedule_id,target_group_id")
       .eq("organization_id",profile.organization_id).eq("student_id",id).order("lesson_date"),
     supabase.from("student_activity_logs").select("source_id,old_value,new_value")
@@ -665,6 +614,9 @@ export default async function StudentFile({
     supabase.from("lesson_schedules").select("id,group_id,start_time,end_time").eq("organization_id",profile.organization_id),
     enrollment?.id ? supabase.rpc("scheduled_used_lessons",{p_enrollment_id:enrollment.id}) : Promise.resolve({data:0,error:null})
   ]);
+  const branchInfo: any = branchResult?.data ?? null;
+  const packageInfo: any = packageResult?.data ?? null;
+  const coachName = coachResult?.data?.full_name || "—";
   const plannedCompensations=compensationsResult.data||[];
   const rightsAvailable=!compensationsResult.error&&!cancellationsResult.error&&!cancellationSchedulesResult.error&&!scheduledUsageResult.error;
   const clock=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
@@ -2006,4 +1958,8 @@ export default async function StudentFile({
       </div>
     </main></PassiveStudentGuard>
   );
+}
+
+export default async function MeasuredPage(props:Parameters<typeof StudentFile>[0]) {
+  return timed("student-file",()=>StudentFile(props));
 }

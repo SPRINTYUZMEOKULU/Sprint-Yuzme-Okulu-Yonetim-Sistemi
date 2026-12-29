@@ -6239,6 +6239,9 @@ thead{display:table-header-group}tr{break-inside:avoid}
           margin-bottom: 12px;
         }
 
+        .studentGrid :global(button), .studentCard {
+          scroll-margin-block: 180px 92px;
+        }
         .studentGrid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6251,7 +6254,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           border-radius: 18px;
           padding: 18px;
           cursor: pointer;
-          transition: 0.2s ease;
+          transition: box-shadow .2s ease, border-color .2s ease;
           outline: none;
         }
 

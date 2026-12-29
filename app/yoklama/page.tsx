@@ -1,3 +1,4 @@
+import {timed} from "@/lib/slow-operation";
 import { coachBranches } from "@/lib/auth/coach-branches";
 import {dayTrials} from "@/lib/attendance/day-trials";
 import { attendanceRoster } from "@/lib/attendance/roster";
@@ -19,20 +20,21 @@ import "./session-attendance-nav.css";
 import "./quick-attendance.css";
 export const dynamic="force-dynamic";
 const Icon=({name}:{name:"back"|"today"|"month"|"history"})=>{const common={width:20,height:20,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.9,strokeLinecap:"round" as const,strokeLinejoin:"round" as const,"aria-hidden":true};if(name==="back")return <svg {...common}><path d="M15 18l-6-6 6-6"/><path d="M9 12h10"/></svg>;if(name==="today")return <svg {...common}><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M9 15l2 2 4-4"/></svg>;if(name==="month")return <svg {...common}><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg>;return <svg {...common}><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>};
-export default async function AttendancePage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){const params=await searchParams;const todayDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const attendanceDate=isLessonDate(params.date||"")?params.date!:todayDate;const profile=await requireProfile(["owner","admin","branch_manager","registration_staff","accounting","coach"]);const organizationId=profile.organization_id;const supabase=await createClient();if(!organizationId||!profile.is_active)return <main style={{minHeight:"100vh",padding:32,background:"#f4f7fb",color:"#10213a"}}><h1>Yoklama</h1><p>Organizasyon bilgisi bulunamadı.</p><Link href="/">← Yönetim Paneline Dön</Link></main>;
+async function AttendancePage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){const params=await searchParams;const todayDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const attendanceDate=isLessonDate(params.date||"")?params.date!:todayDate;const profile=await requireProfile(["owner","admin","branch_manager","registration_staff","accounting","coach"]);const organizationId=profile.organization_id;const supabase=await createClient();if(!organizationId||!profile.is_active)return <main style={{minHeight:"100vh",padding:32,background:"#f4f7fb",color:"#10213a"}}><h1>Yoklama</h1><p>Organizasyon bilgisi bulunamadı.</p><Link href="/">← Yönetim Paneline Dön</Link></main>;
 const calendarDay = new Date(`${attendanceDate}T12:00:00Z`).getUTCDay();
-const [branches, groups, schedules, compensation] = await Promise.all([
+const [branches, groups, schedules, compensation, scope] = await Promise.all([
   supabase.from("branches").select("id,name,short_name").eq("organization_id",organizationId).eq("is_active",true).order("name"),
   supabase.from("training_groups").select("id,branch_id,name,course_type,primary_coach_id,is_active").eq("organization_id",organizationId).eq("is_active",true).order("sort_order"),
   supabase.from("lesson_schedules").select("id,branch_id,group_id,coach_id,weekday,start_time,end_time,is_active,makeup_date")
     .eq("organization_id",organizationId).or(`makeup_date.eq.${attendanceDate},and(makeup_date.is.null,is_active.eq.true,weekday.in.(${calendarDay || "0,7"}))`).order("start_time"),
   supabase.from("student_compensation_lessons").select("student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status")
     .eq("organization_id",organizationId).eq("lesson_date",attendanceDate).in("status",["planned","completed"]),
+  coachBranches(profile, organizationId),
 ]);
 const error=branches.error||groups.error||schedules.error||compensation.error;
 if(error)return <main style={{minHeight:"100vh",padding:32,background:"#f4f7fb",color:"#10213a"}}><h1>Yoklama</h1><div style={{marginTop:18,padding:18,background:"#fff",border:"1px solid #fecaca",borderRadius:14,color:"#991b1b"}}>Veriler yüklenemedi: {error.message}</div></main>;
 const bookedScheduleIds = new Set((compensation.data||[]).map(row=>row.target_schedule_id));
-const scope = await coachBranches(profile, organizationId);
+
 const visibleSchedules = (schedules.data||[]).filter(row=>!scope || scope.has(row.branch_id)).filter(row=>!row.makeup_date || bookedScheduleIds.has(row.id));
 const effectiveSchedules=filterEffectivelyActiveSchedules(visibleSchedules.map(row=>row.makeup_date?{...row,is_active:true}:row),branches.data||[],groups.data||[]);
 let allowedStudentIdsBySchedule:Record<string,string[]>|undefined;
@@ -119,9 +121,13 @@ const initialAttendance = selectedScheduleIds.length ? Promise.all([
     return [scheduleId, plan ?? null] as const;
   })),
 ]) : undefined;
-const memberships = selectedGroupIds.length ? await supabase.from("student_group_memberships")
+const [attendanceStaff, attendanceProfiles, memberships] = await Promise.all([
+  supabase.from("staff").select("id,auth_user_id,first_name,last_name").eq("organization_id", organizationId).eq("is_active", true),
+  supabase.from("profiles").select("id,full_name").eq("organization_id", organizationId),
+  selectedGroupIds.length ? supabase.from("student_group_memberships")
   .select("student_id,group_id,is_active").eq("organization_id",organizationId).eq("is_active",true)
-  .in("group_id", selectedGroupIds) : {data: [], error: null};
+  .in("group_id", selectedGroupIds) : {data: [], error: null},
+]);
 const rosterIds = [...new Set([...(memberships.data || []).map(row => row.student_id),
   ...selectedCompensation.map(row => row.student_id)].filter(Boolean))];
 const [students, enrollments] = rosterIds.length ? await Promise.all([
@@ -218,10 +224,6 @@ if (params.gorunum === "gelisim" && (selectedStaff || profile.base_role === "coa
     </main>
   );
 }
-const [attendanceStaff, attendanceProfiles] = await Promise.all([
-  supabase.from("staff").select("id,auth_user_id,first_name,last_name").eq("organization_id", organizationId).eq("is_active", true),
-  supabase.from("profiles").select("id,full_name").eq("organization_id", organizationId),
-]);
 const aliases = new Map<string, string>();
 const names = new Map((attendanceProfiles.data || []).filter((row) => row.full_name).map((row) => [row.id, row.full_name]));
 for (const person of attendanceStaff.data || []) {
@@ -303,3 +305,7 @@ return <div className="qaPage"><header className="qaMasthead"><h1>Yoklama</h1></
   <Link href={personnelPanelUrl}>Personel Paneline Dön</Link>
   {selectedStaff ? <strong>{selectedStaff.first_name} {selectedStaff.last_name} · Öğrenci listesi</strong> : null}
 </div> : null}<nav className="saTopNav" aria-label="Yoklama hızlı erişim"><AttendanceBackButton><span className="saTopNavIcon"><Icon name="back"/></span><span><b>Geri</b><small>Önceki ekran</small></span></AttendanceBackButton><Link href={`/yoklama?date=${todayDate}`} className="saTopNavItem active"><span className="saTopNavIcon"><Icon name="today"/></span><span><b>Bugün</b><small>Günlük yoklama</small></span></Link><Link href="/yoklama/aylik" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="month"/></span><span><b>Tüm Ay</b><small>Aylık görünüm</small></span></Link><Link href="/yoklama/gecmis" className="saTopNavItem"><span className="saTopNavIcon"><Icon name="history"/></span><span><b>Geçmiş</b><small>Ders kayıtları</small></span></Link></nav>{trialError&&<p role="alert">Deneme dersleri alınamadı. Sayfayı yenileyin.</p>}<QuickAttendanceClient trials={trialsBySession} markTrial={Boolean(coachStaff&&!selectedStaff&&profile.role==="coach"&&attendanceDate<=todayDate)} key={`${attendanceDate}:${params.branchId||""}:${params.time||""}:${linkedSchedule?.id||""}:${selectedStaff?.id||""}`} initialRows={initialRows} initialFollowups={initialFollowups} coachDisplay={coachDisplay} baseCoachBySchedule={baseCoachBySchedule} studentCoachBySchedule={studentCoachBySchedule} viewerId={selectedStaff ? `${profile.id}:${selectedStaff.id}` : profile.id} cancellations={cancellations} branches={selectableBranches} groups={coachVisibleGroups} schedules={coachVisibleSchedules} allowedStudentIdsBySchedule={allowedStudentIdsBySchedule} reportScope={reportScope} memberships={memberships.data||[]} students={roster.students.filter(row=>displayedIds.includes(row.id))} enrollments={roster.enrollments.filter(row=>displayedIds.includes(row.student_id))} compensationLessons={selectedCompensation} initialBranchId={branchId} initialDate={attendanceDate} initialTime={time} initialScheduleId={linkedSchedule?.id}/></div>}
+
+export default async function MeasuredPage(props:Parameters<typeof AttendancePage>[0]) {
+  return timed("attendance",()=>AttendancePage(props));
+}

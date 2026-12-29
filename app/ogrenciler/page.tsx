@@ -1,3 +1,4 @@
+import {timed} from "@/lib/slow-operation";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth/profile";
 import StudentsClient from "./students-client";
@@ -7,7 +8,7 @@ import "../dashboard.css";
 
 export const dynamic = "force-dynamic";
 
-export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ gorunum?: string; grup?: string; durum?: string; status?: string }> }) {
+async function StudentsPage({ searchParams }: { searchParams: Promise<{ gorunum?: string; grup?: string; durum?: string; status?: string }> }) {
   const profile = await requireProfile([
     "owner",
     "admin",
@@ -74,4 +75,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       )}
     </main>
   );
+}
+
+export default async function MeasuredPage(props:Parameters<typeof StudentsPage>[0]) {
+  return timed("students",()=>StudentsPage(props));
 }
