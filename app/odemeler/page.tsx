@@ -1,6 +1,6 @@
 import { settingsAdmin } from "@/lib/settings/server";
 import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
-import FinanceQuickNav from "@/app/components/finance-quick-nav";
+import PaymentHeader from "./payment-header";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 
@@ -65,18 +65,7 @@ export default async function PaymentsPage({
 
   return (
     <main className="operationPage">
-      <header className="operationHeader">
-        <div>
-          <p>SPRİNTOS · FİNANS YÖNETİMİ</p>
-          <h1>Ödeme Merkezi</h1>
-          <span>
-            Öğrenci ödemelerini, aktif paket tahsilatlarını, kayıt yenilemelerini,
-            WhatsApp bildirimlerini ve kasa teslim süreçlerini tek merkezden yönetin.
-          </span>
-        </div>
-      </header>
-
-      <FinanceQuickNav />
+      <PaymentHeader />
       {canSeeFinance && !finance && <p role="alert">Belge durumu ve işlem kayıtları okunamadı.</p>}
       {finance && !!finance.errors.length && <details className="operationCard"><summary>Son 24 saat · Kontrol gerektiren tahsilatlar ({finance.errors.length}{finance.errors.length===20?"+":""})</summary>
         {finance.errors.map(row=><p key={row.id}>{new Date(row.created_at).toLocaleTimeString("tr-TR",{timeZone:"Europe/Istanbul"})} · {row.reason}</p>)}</details>}
