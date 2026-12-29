@@ -1,3 +1,4 @@
+import ReceiptProgress from "@/app/fatura-merkezi/receipt-progress";
 import FinanceShell from "@/app/fatura-merkezi/finance-shell";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -66,6 +67,11 @@ export default async function InvoiceCenter({searchParams}:{
       .order("created_at",{ascending:false}).limit(15)
   ]);
 
+  const ids=(documents.data||[]).map(r=>r.id);
+  const approvals=ids.length?await db.from("esmm_issue_approvals").select("request_id,id").eq("organization_id",profile.organization_id).eq("issue_state","issued").in("request_id",ids):{data:[],error:null};
+  const keys=(approvals.data||[]).map(a=>a.id);
+  const ledger=keys.length?await db.from("esmm_provider_ledger").select("approval_id,document_number").eq("organization_id",profile.organization_id).eq("state","gib_accepted").in("approval_id",keys):{data:[],error:null};
+  const verified=(id:string,num:string)=>!!approvals.data?.some(a=>a.request_id===id&&ledger.data?.some(l=>l.approval_id===a.id&&l.document_number===num));
   const studentIds = [...new Set([...(requests.data||[]),...(documents.data||[])].map(x=>x.student_id).filter(Boolean))];
   const students = studentIds.length
     ? await db.from("students").select("id,first_name,last_name")
@@ -92,7 +98,7 @@ export default async function InvoiceCenter({searchParams}:{
     </section>
 
     <p className="bill-scope">İşlem bekleyenler, form veya tahsilat bekleyen, belge işlemi süren ve hata alan talepleri kapsar. Kesim için <Link href="/fatura-merkezi/guvenli?durum=makbuz">ödemesi ve formu tamamlananları inceleyin</Link>.</p>
-    {!archive && <section className="invoice-notice" aria-labelledby="integration-status">
+    {!archive && !issued && <section className="invoice-notice" aria-labelledby="integration-status">
       <h2 id="integration-status">İşNet / NetteFatura bağlantı durumu</h2>
       <p><strong>{process.env.ISNET_LIVE_ORGANIZATION_ID === profile.organization_id && process.env.ISNET_LIVE_ISSUER_TAX_CODE?.trim() ? "Bu kurumun canlı servis ayarları tanımlı. İşNet yetkisi ayrıca doğrulanmalı." : "Canlı servis için kurum veya mükellef ayarı eksik."}</strong> Makbuzlar ekranında alıcı bilgileri tamamlanmış, ödemesi doğrulanmış e-SMM talepleri yönetici ön onayına sunulur. Önce İşNet’te daha önce kesim yapılmadığını kontrol edin.</p>
       <p>Banka Excel dosyası ve gönderildi işaretleri kesin tahsilat ya da GİB kabulü anlamına gelmez. İlk gerçek belge için mali müşavir tarafından hizmet ve vergi profili, yönetici tarafından tahsilat ve alıcı bilgileri doğrulanmalıdır. <Link href="/fatura-merkezi/guvenli">Güvenli Ödeme Bilgileri</Link><Link href="/fatura-merkezi/esmm-hazirlik">e-SMM hazırlık ve kontrol ekranı</Link></p>
@@ -127,19 +133,22 @@ export default async function InvoiceCenter({searchParams}:{
         !documents.data?.length ? <div className="invoice-card">{archive?"Henüz numarası doğrulanmış bir belge yok.":issued?"Sistemde gönderildi olarak işaretlenen belge bulunmuyor.":"Sisteme bağlanan belge bulunmuyor. Bekleyen işlemleri yukarıdan inceleyebilirsiniz."}</div> :
         documents.data.map(row=><article key={row.id} className="invoice-card">
           <div className="invoice-document-head"><h3>{row.document_number||"Numara doğrulanmadı"}</h3>
-            <span>{archive && row.status==="document_created"?"Belge numarası alındı":statusNames[row.status]||"Sağlayıcı doğrulaması gerekli"}</span></div>
+            <span>{row.document_number && row.status==="document_created"?"Belge numarası alındı":statusNames[row.status]||"Sağlayıcı doğrulaması gerekli"}</span></div>
           <dl>
             <dt>Kursiyer</dt><dd>{studentNames.get(row.student_id)||"—"}</dd>
             <dt>Talep tutarı</dt><dd>{money(row.expected_amount)}</dd>
             <dt>Belge alıcısı</dt><dd>{row.recipient_name||"Kontrol gerekli"}</dd>
             <dt>Belge türü</dt><dd>{typeNames[row.document_type]||"Belge türü doğrulanmalı"}</dd>
-            <dt>Belge durumu</dt><dd>{row.document_status||"Kontrol gerekli"} · sağlayıcı/GİB kontrolü ayrıca gereklidir</dd>
+
+            {row.document_type!=="e_smm"&&<><dt>Belge durumu</dt><dd>{statusNames[row.status]||"Kontrol gerekli"}</dd></>}
           </dl>
+          {row.document_number && row.document_type==="e_smm" && <ReceiptProgress id={row.id} number={row.document_number} accepted={verified(row.id,row.document_number)} unavailable={!!(ledger.error||approvals.error)} sent={row.status==="document_sent"} files={!!(row.document_pdf_url||row.document_xml_url)}/>}
           <div className="invoice-actions">
+            {row.document_number&&verified(row.id,row.document_number)&&["owner","admin"].includes(profile.base_role||"")&&<><a href={"/fatura-merkezi/belge/"+row.id+"/pdf?archive=1"}>PDF aç</a><a href={"/fatura-merkezi/belge/"+row.id+"/xml?archive=1"}>XML aç</a></>}
             <Link href={`/ogrenciler/${row.student_id}`}>Kursiyer Dosyası</Link>
             {row.payment_id && ["payment_received", "document_pending", "document_created", "document_sent"].includes(row.status) ?
               <Link href={`/odeme-bilgileri/belgeler/paylas/${row.id}`}>Veliye PDF paylaşımı</Link> : null}
-            {row.document_pdf_url?<Link target="_blank" rel="noopener noreferrer" href={`/fatura-merkezi/belge/${row.id}/pdf`}>PDF Aç</Link>:<span>PDF henüz alınmadı</span>}
+            {row.document_pdf_url?<Link target="_blank" rel="noopener noreferrer" href={`/fatura-merkezi/belge/${row.id}/pdf`}>PDF Aç</Link>:null}
             {row.document_xml_url?<Link target="_blank" rel="noopener noreferrer" href={`/fatura-merkezi/belge/${row.id}/xml`}>XML Aç</Link>:null}
           </div>
         </article>)}

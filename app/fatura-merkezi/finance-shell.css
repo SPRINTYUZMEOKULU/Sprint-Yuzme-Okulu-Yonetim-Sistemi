@@ -74,3 +74,15 @@ main:has(>.finance-shell) .form-counts a[aria-current=page]{background:#edf5ff;b
 main:has(>.finance-shell)>.finance-shell nav a:not([aria-current=page]){border:1px solid var(--bill-edge);color:var(--bill-ink);font-weight:650;background:#fff;box-shadow:none}
 main:has(>.finance-shell)>.finance-shell nav a:not([aria-current=page]):is(:hover,:focus-visible){background:#edf5ff;border-color:#7ca9d6}
 main:has(>.finance-shell) .bill-scope{font-size:14px;line-height:1.5;color:#405b79;margin:10px 0 16px;overflow-wrap:anywhere}
+
+main .issue-flow{margin:14px 0;padding:14px;border:1px solid #d3e2f0;background:#f5f9fe;border-radius:16px;text-align:left}
+main .issue-flow .issue-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;color:#103963;margin-bottom:10px;overflow-wrap:anywhere}
+main .issue-flow .issue-bar a{background:#10599f;color:white;padding:0 14px;min-height:44px;display:inline-flex;align-items:center;font-size:14px;border-radius:10px;text-decoration:none}
+main .issue-flow .issue-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+main .issue-grid>div{background:white;border:1px solid #dae5ee;padding:11px;border-radius:10px;overflow-wrap:anywhere}
+main .issue-grid>div span{display:block;color:#506782;font-size:13px;margin-bottom:5px}
+main .issue-grid>div b{color:#804708;font-size:14px;line-height:1.35}
+main .issue-grid>div[data-ok=true] b{color:#04644b}
+main .issue-grid>div[data-ok=true]{background:#e6f8f1;border-color:#b4e6d6}
+main .issue-flow p{margin:10px 0 0;color:#405777;font-size:14px}
+@media(max-width:840px){main .issue-flow .issue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}main .issue-flow{padding:10px}main .issue-grid>div{padding:8px}}

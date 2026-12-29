@@ -17,7 +17,7 @@ export default function LiveReceipt({id, sent}: {id:string; sent:boolean}) {
   }}>
     <input type="hidden" name="mode" value={sent ? "search" : "send"}/>
     {!sent && <label><input type="checkbox" name="confirm" required/> Bu tahsilat için önceki kesimleri, alıcıyı, dekont açıklamasını ve vergi profilini kontrol ettim. KDV %20, stopaj ve tevkifat sıfır.</label>}
-    <button disabled={busy}>{busy ? "İşleniyor…" : sent ? "İşNet durumunu sorgula" : "Canlı e-SMM kes"}</button>
-    <p role="status">{message}</p>
+    <button disabled={busy}>{busy ? "İşNet yanıtı bekleniyor…" : sent ? "İşNet durumunu sorgula" : "Canlı e-SMM kes"}</button>
+    <p role="status">{message || (sent?"Bu sorgu yeni makbuz oluşturmaz.":"")}</p>
   </form>;
 }

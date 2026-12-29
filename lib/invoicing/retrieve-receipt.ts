@@ -15,7 +15,12 @@ export async function retrieveReceipt(client:IsnetEsmmLiveClient,org:string,requ
  const rows=await client.searchByEttn(ettn,true);
  if(rows.length!==1 || rows[0].DocumentNumber!==number || rows[0].ETTN!==ettn)throw Error();
  const doc=rows[0];
- if(!isEsmmReportAccepted(doc.ReportStatus))return "GİB kabulü doğrulanmadı. Tekrar kesmeden durum sorgulayın.";
+ if(!isEsmmReportAccepted(doc.ReportStatus)){
+   if(doc.ReportStatus==="WaitingForSending")return "İşNet, GİB’e gönderim bekliyor. Yeniden kesmeyin.";
+   if(doc.ReportStatus==="Sending")return "GİB’e gönderiliyor. Daha sonra tekrar sorgulayın.";
+   if(doc.ReportStatus==="ErrorOccuredAtGIB")return "GİB raporunda hata var. Yeniden kesmeden İşNet’te inceleyin.";
+   return "GİB kabulü doğrulanmadı. Tekrar kesmeden durum sorgulayın.";
+ }
  if(typeof doc.PdfFile!=="string"||typeof doc.XmlFile!=="string")throw Error();
  const pdf=Buffer.from(doc.PdfFile,"base64"),xml=Buffer.from(doc.XmlFile,doc.XmlFile.trim().startsWith("<")?"utf8":"base64");
  const evidence=verifyEsmmGibTestEvidence({expectedEttn:ettn,searchedEttn:doc.ETTN,expectedDocumentNumber:number,returnedDocumentNumber:doc.DocumentNumber,reportStatus:doc.ReportStatus,xml:xml.toString("utf8"),pdf});
