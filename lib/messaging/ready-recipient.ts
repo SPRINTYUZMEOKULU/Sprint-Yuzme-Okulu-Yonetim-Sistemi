@@ -78,3 +78,26 @@ export function addressedMessage(raw:string,s:Person,role: ReturnType<typeof rea
  const sal=/^(?:Değerli (?:Velimiz|Kursiyerimiz)|Merhaba),$/m;
  return sal.test(body)?body.replace(sal,()=>line):line+"\n\n"+body;
 }
+
+export function recipientName(s: Person) {
+  const role = readyAudience(s);
+  return role === "Veli" ? guardianName(s) : role === "Kursiyer" ? participant(s) : "";
+}
+
+// Keep a shared announcement intact. Replace the template greeting once, even
+// when it follows the school banner or shares a line with the opening sentence.
+export function nameOnlyMessage(raw: string, s: Person) {
+  const name = recipientName(s);
+  const hello = name ? "Sayın " + name + "," : "Merhaba,";
+  const lines = raw.trim().split(/\r?\n/);
+  const start = lines.findIndex(line => line.trim() && !/^\s*[*_]*spr[iİı]nt yüzme okulu/iu.test(line));
+  if (start >= 0) {
+    const first = lines[start];
+    const match = first.match(/^\s*[*_]*(?:(?:sayın|değerli|sevgili)\s+(?:velimiz|velilerimiz|kursiyerimiz|kursiyerlerimiz|öğrencimiz|öğrencilerimiz|sporcumuz|sporcularımız)(?:\s+ve\s+(?:sevgili\s+)?sporcularımız)?|merhaba|(?:sayın|merhaba|sevgili|değerli)\s+[\p{L} .’'-]+(?=,))[*_]*\s*(?:[,!:][*_]*\s*|$)/iu);
+    if (match) {
+      const rest = first.slice(match[0].length);
+      lines[start] = hello + (rest ? "\n\n" + rest : "");
+    } else lines.splice(start, 0, hello, "");
+  } else lines.push(hello);
+  return lines.join("\n").trim();
+}
