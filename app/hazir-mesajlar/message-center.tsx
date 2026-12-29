@@ -1,5 +1,6 @@
 "use client";
 
+import {draftMessage,portalMessage} from "@/lib/messaging/message-subject";
 import MessageText from "@/app/components/message-text";
 import { recordLabels } from "@/lib/messaging/record-fields";
 import { assistantMessageKey } from "@/lib/assistant/message-format";
@@ -282,13 +283,16 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
       window.alert("Mesajda bozuk karakter var (�). İlgili simgeyi silip yeniden ekleyin.");
       return false;
     }
-    if(!message.trim()){window.alert("Mesaj içeriği boş olamaz.");return false;}
+    if(!draft.body.trim()){window.alert("Mesaj içeriği boş olamaz.");return false;}
     if (missingDates.length) { window.alert("Bazı kursiyerlerin kayıt döneminde gerekli telafi tarihi bulunamadı."); return false; }
     if(incompleteFields.length){window.alert("Gönderimden önce mesajdaki bilgi alanlarını doldurun: "+incompleteFields.map(k=>k.replaceAll("_"," ")).join(", "));return false;}
     return true;
   }
+  const selectedTemplate=templates.find(t=>t.key===templateKey);
+  const draft=draftMessage(templateKey,selectedTemplate?.title||"SPRINT Yüzme Okulu",message,selectedTemplate?.body||"");
+  const deliveryKey=templateKey==="registration" && draft.title!==selectedTemplate?.title?"general":templateKey;
   function composeFor(student?: Student) {
-    const raw=bulletin?message.trim():renderSprintMessage(message,variablesFor(student));
+    const raw=bulletin?message.trim():renderSprintMessage(draft.body,variablesFor(student));
     if(student && nameOnly)return nameOnlyMessage(raw,student);
     return student?addressedMessage(raw,student):raw;
   }
@@ -301,7 +305,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
   function combined(group:Student[]){
     const first=group[0];
     if(group.length===1)return composeFor(first);
-    const raw=group.map(s=>bulletin?message.trim():renderSprintMessage(message,variablesFor(s)));
+    const raw=group.map(s=>bulletin?message.trim():renderSprintMessage(draft.body,variablesFor(s)));
     if(nameOnly){
       if(recordKeys.length && !raw.every(v=>v===raw[0]) && !recordKeys.includes("ogrenci_adi")){
         return group.map((s,i)=>{
@@ -351,7 +355,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
   }
 
   function portalPayload(){
-    const title = templates.find(template => template.key === templateKey)?.title || "SPRINT Yüzme Okulu";
+    const title = draft.title;
     const messages = activeStudents.map(student => ({
       studentId: student.id,
       message: composeFor(student) + (mediaUrl ? `\n\n${mediaUrl}` : ""),
@@ -426,7 +430,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
     }
     const { deliveryId } = portalPayload();
     const individual:QueueItem[] = activeStudents.map(s=>({
-      target,targetBranch:branchId,bulletin, portalDeliveryId:deliveryId, interactionId:crypto.randomUUID(), templateKey, templateTitle:templates.find(t=>t.key===templateKey)?.title,
+      target,targetBranch:branchId,bulletin, portalDeliveryId:deliveryId, interactionId:crypto.randomUUID(), templateKey:deliveryKey, templateTitle:draft.title,
       studentId:s.id,
       studentName:studentName(s),
       phone:bulletin?(verified?.[s.id]||""):cleanPhone(s.guardian_phone)||cleanPhone(s.phone),
@@ -524,7 +528,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
 
     setApiSending(true); setApiResult("");
     try{
-      const res=await fetch("/api/whatsapp/bulk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target,targetBranch:branchId,messages:payload,templateKey,mediaUrl:mediaUrl||null,portalDeliveryId:deliveryId})});
+      const res=await fetch("/api/whatsapp/bulk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target,targetBranch:branchId,messages:payload,templateKey:deliveryKey,mediaUrl:mediaUrl||null,portalDeliveryId:deliveryId})});
       const data=await res.json();
       if(!res.ok) throw new Error(data?.message||"WhatsApp gönderimi başarısız.");
       setApiResult(`${data.sent||0} WhatsApp mesajı gönderildi${data.failed?`, ${data.failed} başarısız`:""}.`);
@@ -601,7 +605,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
           <label className={styles.mediaField}>Kursiyer<select value={historyStudentId} onChange={e=>setHistoryStudentId(e.target.value)}><option value="">Kursiyer seçin</option>{students.map(s=><option key={s.id} value={s.id}>{studentName(s)}</option>)}</select></label>
           {historyStudentId&&<a className={styles.fileLink} href={`/ogrenciler/${historyStudentId}#mesajlar`}>Dijital kursiyer dosyasını aç →</a>}
           <p role="status" className={styles.muted}>{historyState||(!historyStudentId?"Geçmişini görmek istediğiniz kursiyeri seçin.":!history.length?"Henüz mesaj kaydı yok.":`${history.length} iletişim kaydı`)}</p>
-          {history.map(item=><article className={styles.historyCard} key={item.id}><header><b>{item.title||"WhatsApp mesajı"}</b><span>{STATUS_LABELS[item.status]||item.status}</span></header><small>{item.recipient} · {item.sentAt?new Date(item.sentAt).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"}):"—"}</small><details><summary>Mesaj içeriğini göster</summary><p><MessageText text={item.body}/></p></details></article>)}
+          {history.map(entry=>{const item={...entry,...portalMessage(entry.title||"WhatsApp mesajı",entry.body||"")};return <article className={styles.historyCard} key={item.id}><header><b>{item.title||"WhatsApp mesajı"}</b><span>{STATUS_LABELS[item.status]||item.status}</span></header><small>{item.recipient} · {item.sentAt?new Date(item.sentAt).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"}):"—"}</small><details><summary>Mesaj içeriğini göster</summary><p><MessageText text={item.body}/></p></details></article>})}
         </div>}
         {tab==="templates" && editableTemplates && <div className={styles.card}><h2>Şablon düzenleyici</h2><TemplateEditor templates={editableTemplates}/></div>}
         {tab==="templates" ? <div className={styles.card}><div className={styles.cardHead}><div><span>2</span><h2>Merkezi Akıllı Mesaj Kütüphanesi</h2></div><strong>{templates.length} şablon</strong></div><p className={styles.muted}>Öğrenci, ödeme, ders operasyonu ve Hazır Mesajlar ekranlarında aynı durum için aynı mesaj dili kullanılacak merkezi katalog budur.</p><div className={styles.templateGrid}>{templates.map(t=><button key={t.key} className={styles.templateCard} onClick={()=>chooseTemplate(t.key)}><i><TemplateIcon category={t.category}/></i><b>{t.title}</b><small>{CATEGORY_LABELS[t.category]} · taslağa aktar</small></button>)}</div></div> : null}
@@ -641,6 +645,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
               <button type="button" key={key} disabled={!!queue.length} onMouseDown={e=>e.preventDefault()} onClick={()=>insertRecordField(key)}>{label}</button>)}</div>}
             <small>Metinde eklemek istediğiniz yere dokunun. Önizlemede her öğrencinin kendi bilgisi görünür. Bitiş tarihi, telafiler hariç normal kayıt bitişidir.</small>
           </div>}
+          <p className={styles.note}>Uygulama başlığı · <strong>{draft.title}</strong></p>
           <textarea ref={editor} disabled={bulletin&&!!queue.length} id="ready-message-body" className={styles.textarea} value={message} onChange={e=>{setMessage(e.target.value);setQueue([]);}} rows={13}/>
           {missingRecords.length>0 && <div className={styles.error} role="alert">
             <b>{missingRecords.length} kayıtta bilgi eksik. Gönderim durduruldu.</b>

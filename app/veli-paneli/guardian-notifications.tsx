@@ -1,4 +1,5 @@
 'use client';
+import {portalMessage} from "@/lib/messaging/message-subject";
 import MessageText from "@/app/components/message-text";
 import UiIcon from "@/app/components/ui-icon";
 import {createClient} from '@/lib/supabase/browser';
@@ -15,7 +16,7 @@ export default function GuardianNotifications({full=false}:{full?:boolean}={}){
  const [profileId,setProfileId]=useState<string|null>(null);
  const markLock=useRef(false);
  const requestVersion=useRef(0),container=useRef<HTMLDivElement>(null);
- const refresh=useCallback(async()=>{const version=++requestVersion.current;try{const res=await fetch('/api/guardian-notifications',{cache:'no-store'});if(!res.ok)throw Error();const data=await res.json();if(version!==requestVersion.current)return;setNotices(Array.isArray(data.notifications)?data.notifications:[]);setProfileId(data.profileId||null);setError('');}catch{if(version===requestVersion.current)setError('Bildirimler yüklenemedi.');}},[]);
+ const refresh=useCallback(async()=>{const version=++requestVersion.current;try{const res=await fetch('/api/guardian-notifications',{cache:'no-store'});if(!res.ok)throw Error();const data=await res.json();if(version!==requestVersion.current)return;setNotices(Array.isArray(data.notifications)?data.notifications.map((n:Notice)=>({...n,...portalMessage(n.title,n.body)})):[]);setProfileId(data.profileId||null);setError('');}catch{if(version===requestVersion.current)setError('Bildirimler yüklenemedi.');}},[]);
  useEffect(()=>{setOpen(false);void refresh();const focus=()=>{if(document.visibilityState==='visible')void refresh();};window.addEventListener('focus',focus);document.addEventListener('visibilitychange',focus);const timer=window.setInterval(focus,20000);return()=>{window.clearInterval(timer);window.removeEventListener('focus',focus);document.removeEventListener('visibilitychange',focus);};},[pathname,refresh]);
  useEffect(()=>{
   if(!profileId)return;

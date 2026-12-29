@@ -1,3 +1,4 @@
+import {portalMessage} from "@/lib/messaging/message-subject";
 import MessageText from "@/app/components/message-text";
 import GuardianSectionHeading from "@/app/veli-paneli/section-heading";
 import { createGuardianRequest } from "@/app/veliler/actions";
@@ -29,15 +30,16 @@ export default async function Page({ searchParams }: {
           <section className="guardianCard">
             {data.messages.map(message => {
               const isNote = message.kind === "note";
+              const display=isNote?message:portalMessage(message.title,message.body);
               return (
                 <article className="messageCard" id={`${isNote ? "not" : "mesaj"}-${message.id}`} key={message.id}>
                   <details className="spThread" open={!message.read_at&&!isNote}><summary><span className="guardianCardHeader">
-                    <strong><MessageText text={message.title}/></strong>
+                    <strong><MessageText text={display.title}/></strong>
                     <StatusPill tone={message.read_at ? "green" : "blue"}>
                       {isNote ? "Paylaşılan not" : message.read_at ? "Okundu" : "Yeni"}
                     </StatusPill>
                   </span></summary>
-                  <p><MessageText text={message.body}/></p>
+                  <p><MessageText text={display.body}/></p>
                   <div className="noteMeta">
                     <span>{formatDate(message.created_at)}</span>
                     <span>{message.channel === "panel" ? "Portal" : message.channel || "Portal"}</span>
