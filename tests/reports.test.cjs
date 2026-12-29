@@ -120,3 +120,13 @@ test('monthly report separates renewals and excludes missing attendance from abs
  assert.equal(sheets[0].rows.slice(1).map(r=>r.slice(4,6).join('/')).sort().join(','),'0/1,1/0');
  assert.match(html,/Yoklama yok/);
 });
+test('attendance header avoids duplicate branch, day and time, with no zero denominator',async()=>{
+ const data=fixture();
+ data.training_groups[0].name='Meltem · Pazar · 19:00 · Çocuk';
+ data.attendance_records=[];
+ const {html}=await render(data,{reportType:'Dönem ve Yoklama'});
+ assert.match(html,/<h3>Meltem · Pazar · 19:00 · Çocuk<\/h3>/);
+ assert.doesNotMatch(html,/0\/0/);
+ assert.match(html,/Normal yoklama yok/);
+ assert.match(html,/monthPicker/);
+});

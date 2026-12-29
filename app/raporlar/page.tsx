@@ -489,20 +489,20 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       const records=(visibleRecords.get(student.id)??[]).filter(a=>remaining.has(a)&&(!e||a.enrollment_id===e.id));
       const entries:Entry[]=records.map(a=>{
         remaining.delete(a);
-        return {date:a.lesson_date,time:scheduleMap.get(a.schedule_id||"")?.start_time.slice(0,5)||"",coach:coachMap.get(a.coach_id||"")||"",status:statusIsPresent(a.status)?"Geldi":statusIsAbsent(a.status)?"Gelmedi":a.status==="compensation"?"Telafi":a.status==="cancelled"?"İptal":a.status||"Yoklama yok"};
+        return {date:a.lesson_date,time:scheduleMap.get(a.schedule_id||"")?.start_time.slice(0,5)||"",coach:coachMap.get(a.coach_id||"")||"",status:statusIsPresent(a.status)?"Geldi":statusIsAbsent(a.status)?"Gelmedi":a.status==="compensation"?"Telafi":a.status==="cancelled"?"İptal":a.status==="excused"?"İzinli":a.status||"Yoklama yok"};
       });
       const days=(e?.lesson_weekdays||[]).map(normalizeWeekday);
       if(e){
         const cancelled=new Set(ctx.cancellations.filter(c=>!c.new_value?.source_compensation_id&&ctx.schedules.some((s:{id:string,group_id:string|null})=>s.id===c.source_id&&s.group_id===e.group_id)).map(c=>c.old_value?.cancelled_lesson_date));
         for(const c of ctx.compensations){
           if(c.enrollment_id===e.id&&["planned","completed"].includes(c.status)&&c.lesson_date>=from&&c.lesson_date<=to&&!entries.some(a=>a.date===c.lesson_date&&a.status==="Telafi"))
-            entries.push({date:c.lesson_date,status:"Telafi",time:"",coach:""});
+            entries.push({date:c.lesson_date,status:c.status==="planned"?"Telafi planı":"Telafi · yoklama eksik",time:"",coach:""});
         }
         if(e.start_date&&e.planned_end_date&&!isWaiting(e)&&Number(e.total_lessons)>0){
           for(let d=1;d<=Number(to.slice(8));d++){
             const date=from.slice(0,8)+String(d).padStart(2,"0");
             const day=new Date(date+"T12:00Z").getUTCDay();
-            if(date<e.start_date||date>e.planned_end_date||!days.includes(day)||entries.some(a=>a.date===date&&a.status!=="Telafi"))continue;
+            if(date<e.start_date||date>e.planned_end_date||!days.includes(day)||entries.some(a=>a.date===date&&!a.status.startsWith("Telafi")))continue;
             const slots=currentSchedules.filter(s=>s.group_id===e.group_id&&normalizeWeekday(s.weekday)===day);
             entries.push({date,status:cancelled.has(date)?"İptal":"Yoklama yok",time:slots.length===1?slots[0].start_time.slice(0,5):"",coach:""});
           }
