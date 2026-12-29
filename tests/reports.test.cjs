@@ -130,3 +130,10 @@ test('attendance header avoids duplicate branch, day and time, with no zero deno
  assert.match(html,/Normal yoklama yok/);
  assert.match(html,/monthPicker/);
 });
+test('Lara uses the branch spelling when the legacy group has Life City',async()=>{
+ const data=fixture();
+ data.branches[0].name='Lara Live City';
+ data.training_groups[0].name='Lara Life City · Pazar · 19:00 · Çocuk';
+ const {html}=await render(data,{reportType:'Dönem ve Yoklama'});
+ assert.match(html,/<h3>Lara Live City · Pazar · 19:00 · Çocuk<\/h3>/);
+});

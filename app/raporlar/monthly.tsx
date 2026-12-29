@@ -5,8 +5,10 @@ export type Entry={date:string,status:string,time:string,coach:string};
 export type Period={id:string,student:string,name:string,guardian:string,branch:string,group:string,days:string,period:string,total:number,entries:Entry[]};
 const symbols:Record<string,string>={Geldi:"✓",Gelmedi:"×",Telafi:"T",İptal:"İ","Telafi planı":"P","Telafi · yoklama eksik":"T?",İzinli:"İz","Yoklama yok":"–"};
 function titleFor(r:Period){
- const group=r.group.trim();
  const branch=r.branch.trim();
+ const group=/^Lara Li[fv]e City$/i.test(branch)
+   ? r.group.trim().replace(/^Lara Li[fv]e City(?=\s|$)/i,branch)
+   : r.group.trim();
  const label=group.startsWith(branch)?group:[branch,group].filter(x=>x&&x!=="—").join(" · ");
  const parts=r.days.split(" • ").filter(Boolean);
  const normalized=label.toLocaleLowerCase("tr").replace(/[ –-]/g,"");
