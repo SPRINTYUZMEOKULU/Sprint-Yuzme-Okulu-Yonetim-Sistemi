@@ -28,7 +28,7 @@ export async function monitorReceipts(){
       .eq("organization_id",org).eq("id",row.approval_id).eq("issue_state","issued").single();
     const id=approval.data?.request_id;
     try {
-      if(!issuer||!id||!row.document_number||!row.ettn)throw Error();
+      if(!org||!issuer||!id||!row.document_number||!row.ettn)throw Error();
       await retrieveReceipt(new IsnetEsmmLiveClient(issuer),org,id,row.ettn,row.document_number);
     } catch {
       const failure=await db.from("esmm_provider_ledger").update({provider_report_status:"CheckFailed"})
@@ -44,7 +44,7 @@ export async function monitorReceipts(){
       .eq("is_active",true).in("role",["owner","admin"]);
     if(!admins.data?.length)throw Error();
     const result=await createNotification({
-      organizationId:org!,recipientProfileIds:admins.data.map(p=>p.id),category:"finance",
+      organizationId:org,recipientProfileIds:admins.data.map(p=>p.id),category:"finance",
       title:String(report).startsWith("Error")?"e-SMM raporunda GİB hatası":"e-SMM kontrolü tamamlanamadı",
       body:"Fatura Merkezi’nde makbuzu inceleyin. Yeniden kesmeyin.",
       targetPath:id?"/odeme-bilgileri/belgeler?requestId="+id:"/fatura-merkezi?tab=created",
