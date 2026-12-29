@@ -17,12 +17,26 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
  const [mode,setMode]=useState<"close"|"start"|"transfer">("close");
  const [source,setSource]=useState(initialBranchId); const [target,setTarget]=useState("");
  const [pending,setPending]=useState(false); const [result,setResult]=useState("");
+ const [closure,setClosure]=useState("");
+ const [opening,setOpening]=useState("");
+ const invalidOpening=!!closure && !!opening && opening<=closure;
+ const openingError="Tahmini açılış tarihi kapanıştan sonra olmalıdır.";
+ function clearDraft(){
+   setClosure(""); setOpening(""); setTarget(""); setResult("");
+ }
+ function chooseBranch(value:string){
+   if(!pending && value!==source){clearDraft();setSource(value);}
+ }
+ function chooseMode(value:typeof mode){
+   if(!pending && value!==mode){clearDraft();setMode(value);}
+ }
  const activePause=pauses.find(p=>p.branch_id===source);
  const branchGroups=useMemo(()=>groups.filter(g=>g.branch_id===(mode==="transfer"?target:source)),[groups,mode,source,target]);
  const current=branches.find(b=>b.id===source);
  async function submit(fd:FormData){
  if(!current||pending)return;
  if(mode==="close"){
+ if(!closure||invalidOpening)return;
  if(!current.plans||!window.confirm(current.name+" · "+current.plans+" aktif plan START verilene kadar duracak. Tahmini açılış otomatik başlatmaz. Mesaj gönderilmez. Sezon kapatılsın mı?"))return;
  fd.set("confirm_branch",source);fd.set("plan_count",String(current.plans));
  }else if(!window.confirm(current.name+" için tüm kapanış kayıtları seçilen tek hedef gruba alınacak. Devam edilsin mi?"))return;
@@ -30,7 +44,7 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
  return <section className="facilityOps">
   <div style={{padding:18,display:"grid",gap:12,color:"#113764"}}>
    <strong style={{fontSize:19}}>Kısa tatil ve duyuru</strong>
-   <label>Şube seçin<select style={{display:"block",width:"100%",minHeight:46,borderRadius:12,marginTop:6}} value={source} onChange={e=>{setSource(e.target.value);setResult("")}}><option value="">Şube seçiniz</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+   <label>Şube seçin<select style={{display:"block",width:"100%",minHeight:46,borderRadius:12,marginTop:6}} value={source} disabled={pending} onChange={e=>chooseBranch(e.target.value)}><option value="">Şube seçiniz</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
    {current&&<><strong>{current.people} aktif kursiyer · {current.plans} aktif paket</strong>
    <a style={{padding:14,background:"#095abb",color:"white",borderRadius:12,textAlign:"center",textDecoration:"none"}} href={"/hazir-mesajlar?duyuru="+encodeURIComponent(source)}>Şubeye mesaj hazırla</a></>}
    <small>Mesaj hazırlamak kayıtları değiştirmez. Ders hakkını korumak için ilgili günün seansını ayrıca iptal edin.</small>
@@ -40,12 +54,13 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
   <details open={!!activePause}><summary style={{padding:18,background:"#fff3e6",color:"#843813",cursor:"pointer",fontWeight:750}}>Uzun süreli sezon kapanışı ve START ({pauses.length} kapalı)</summary>
   <div className="facilityOpsHead"><div><span>TESİS & SEZON YÖNETİMİ</span><h2>Havuz kapanışlarını ve yeniden başlangıçları tek yerden yönetin</h2><p>Kapanışta kalan ders hakları dondurulur. START verildiğinde haklar gerçek ders günlerine göre yeniden planlanır.</p></div><div className="facilityStatus">DERS HAKKI KORUMALI</div></div>
   {pauses.length>0&&<div className="pauseList">{pauses.map(p=><div className="pauseCard" key={p.id}><b>● KAPALI · START BEKLİYOR</b><span>{branches.find(b=>b.id===p.branch_id)?.name||"Tesis"}</span><small>Kapanış: {formatDisplayDate(p.closure_date)}{p.estimated_open_date?` · Tahmini açılış: ${formatDisplayDate(p.estimated_open_date)}`:""}{typeof p.affected==="number"?` · ${p.affected} kursiyer`:""}</small></div>)}</div>}
-  <div className="facilityModes"><button type="button" className={mode==="close"?"active danger":""} onClick={()=>setMode("close")}>● Tesis / Sezonu Kapat</button><button type="button" className={mode==="start"?"active start":""} onClick={()=>setMode("start")}>▶ START Ver</button><button type="button" className={mode==="transfer"?"active transfer":""} onClick={()=>setMode("transfer")}>↗ Aktar + START Ver</button></div>
+  <div className="facilityModes"><button type="button" className={mode==="close"?"active danger":""} disabled={pending} onClick={()=>chooseMode("close")}>● Tesis / Sezonu Kapat</button><button type="button" className={mode==="start"?"active start":""} disabled={pending} onClick={()=>chooseMode("start")}>▶ START Ver</button><button type="button" className={mode==="transfer"?"active transfer":""} disabled={pending} onClick={()=>chooseMode("transfer")}>↗ Aktar + START Ver</button></div>
   {mode==="close"&&current&&<p style={{padding:15}}>{current.name} · {current.plans} aktif paket duracak. Kısa tatil için kullanmayın.</p>}
-  <form action={submit} className="facilityForm">
-   <label>{mode==="transfer"?"Kaynak havuz / şube":"Havuz / şube"}<select name="branch_id" required value={source} onChange={e=>{setSource(e.target.value);setResult("")}}><option value="">Seçiniz</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-   {mode==="close"?<><label>Kapanış tarihi<input type="date" name="closure_date" required/></label><label>Tahmini açılış <small>(opsiyonel)</small><input type="date" name="estimated_open_date"/></label><label className="wide">Yönetici notu<input name="note" placeholder="Bakım, sezon arası, tesis kararı..."/></label></>:<><input type="hidden" name="pause_id" value={activePause?.id||""}/>{mode==="transfer"&&<label>Hedef havuz / şube<select name="target_branch_id" required value={target} onChange={e=>setTarget(e.target.value)}><option value="">Seçiniz</option>{branches.filter(b=>b.id!==source).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>} {mode==="start"&&<input type="hidden" name="target_branch_id" value={source}/>}<label>Hedef grup<select name="target_group_id" required defaultValue=""><option value="" disabled>Grup seçiniz</option>{branchGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label><label>Gerçek START tarihi<input type="date" name="start_date" required/></label>{source&&!activePause&&<div className="warning">Bu tesis için aktif kapanış kaydı bulunamadı.</div>}</>}
-   <button className="facilityPrimary" disabled={pending||(mode==="close"&&(!current?.plans||!!activePause))||(mode!=="close"&&!activePause)}>{pending?"İşlem yapılıyor…":mode==="close"?"Kapanışı Onayla":mode==="start"?"START Ver":"Aktar + START Ver"}</button>
+  <form key={JSON.stringify([source,mode])} action={submit} className="facilityForm">
+   <label>{mode==="transfer"?"Kaynak havuz / şube":"Havuz / şube"}<select name="branch_id" required value={source} disabled={pending} onChange={e=>chooseBranch(e.target.value)}><option value="">Seçiniz</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+   {mode==="close"?<><label>Kapanış tarihi<input type="date" name="closure_date" required value={closure} onChange={e=>setClosure(e.target.value)}/></label><label>Tahmini açılış <small>(opsiyonel)</small><input type="date" name="estimated_open_date" value={opening} onChange={e=>setOpening(e.target.value)} aria-invalid={invalidOpening} aria-describedby={invalidOpening?"opening-error":undefined}/></label>
+   {invalidOpening&&<div className="wide warning" role="alert" id="opening-error">{openingError}</div>}<label className="wide">Yönetici notu<input name="note" placeholder="Bakım, sezon arası, tesis kararı..."/></label></>:<><input type="hidden" name="pause_id" value={activePause?.id||""}/>{mode==="transfer"&&<label>Hedef havuz / şube<select name="target_branch_id" required value={target} onChange={e=>setTarget(e.target.value)}><option value="">Seçiniz</option>{branches.filter(b=>b.id!==source).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>} {mode==="start"&&<input type="hidden" name="target_branch_id" value={source}/>}<label>Hedef grup<select key={target} name="target_group_id" required defaultValue=""><option value="" disabled>Grup seçiniz</option>{branchGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label><label>Gerçek START tarihi<input type="date" key={target} name="start_date" min={activePause?.closure_date} required/></label>{source&&!activePause&&<div className="warning">Bu tesis için aktif kapanış kaydı bulunamadı.</div>}</>}
+   <button className="facilityPrimary" disabled={pending||(mode==="close"&&(!closure||invalidOpening||!current?.plans||!!activePause))||(mode!=="close"&&!activePause)}>{pending?"İşlem yapılıyor…":mode==="close"?"Kapanışı Onayla":mode==="start"?"START Ver":"Aktar + START Ver"}</button>
   </form>{result&&<div className="result">{result}</div>}
   <div className="facilityInfo"><strong>Otomatik koruma:</strong> Kapanış anındaki kullanılan ve kalan ders sayısı sabitlenir. Kapalı dönemde hak tüketilmez. START işleminde kalan hak hedef grubun gerçek ders günlerine göre yeniden hesaplanır; Aktar + START aynı işlemi yeni havuz ve grup üzerinde tek adımda yapar.</div>
   </details>
