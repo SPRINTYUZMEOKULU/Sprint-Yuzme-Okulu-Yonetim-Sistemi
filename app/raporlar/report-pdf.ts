@@ -1,3 +1,4 @@
+import { monthlyPdf } from "./monthly-pdf";
 import {readFile} from "node:fs/promises";
 import PdfPrinter from "pdfmake";
 import fonts from "pdfmake/build/vfs_fonts.js";
@@ -33,7 +34,6 @@ export async function reportPdf(sheet: ReportSheet, filename: string): Promise<U
     defaultStyle: { font: "Roboto", fontSize: summary ? 10 : 7, color: "#14243b" },
     info: { title: `${sheet.name} - ${filename}`, author: "Sprint Yüzme Okulu" },
     content: [
-      ...(sheet.name==="Dönem ve Yoklama"?[{image:await readFile(process.cwd()+"/public/sprint-logo.png"),width:44}]:[]),
       { text: "SPRİNT YÜZME OKULU", bold: true, color: "#2457d6", fontSize: 12, margin: [0, 0, 0, 6] },
       { text: sheet.name, bold: true, fontSize: 20, margin: [0, 0, 0, 6] },
       { text: filename, fontSize: 9, margin: [0, 0, 0, 12] },
@@ -43,6 +43,7 @@ export async function reportPdf(sheet: ReportSheet, filename: string): Promise<U
       } },
     ],
     footer: (page: number, pages: number) => ({ text: `${formatDisplayDateTime(new Date())} · ${page} / ${pages}`, alignment: "right", margin: [24, 8, 24, 0], fontSize: 8, color: "#526179" }),
+    ...(sheet.name==="Dönem ve Yoklama" && columns.length===7 && sheet.rows.length>1 ? monthlyPdf(sheet,filename,await readFile(process.cwd()+"/public/sprint-logo.png")) : {}),
   });
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];

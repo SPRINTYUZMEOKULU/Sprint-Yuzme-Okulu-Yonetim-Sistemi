@@ -1,4 +1,5 @@
 "use client";
+import { monthlyPdf } from "./monthly-pdf";
 import { useEffect, useRef, useState } from "react";
 
 type Sheet = { name: string; rows: (string | number | null | undefined)[][] };
@@ -38,11 +39,16 @@ async function localPdf(sheet: Sheet, filename: string): Promise<Blob> {
       } },
     ],
     footer: (page: number, pages: number) => ({ text: `${new Date().toLocaleString("tr-TR")} · ${page} / ${pages}`, alignment: "right", margin: [24, 8, 24, 0], fontSize: 8, color: "#526179" }),
+    ...(sheet.name==="Dönem ve Yoklama" && columns.length===7 && sheet.rows.length>1 ? monthlyPdf(sheet,filename) : {}),
   }, undefined, undefined, fonts);
   return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(new Error("timeout")),30000);
     doc.getBlob((blob: Blob)=>{clearTimeout(timer);resolve(blob)});
   });
+}
+
+function ExportIcon({path}:{path:string}){
+  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>;
 }
 
 function PdfDownload({ sheet, filename }: { sheet: Sheet; filename: string }) {
@@ -57,8 +63,16 @@ function PdfDownload({ sheet, filename }: { sheet: Sheet; filename: string }) {
     if (!file) return;
     const download = URL.createObjectURL(file);
     setUrl(download);
+    if (sheet.name==="Dönem ve Yoklama") {
+      const link=document.createElement("a");
+      link.href=download;
+      link.download=file.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
     return () => URL.revokeObjectURL(download);
-  }, [file]);
+  }, [file,sheet.name]);
 
   async function prepare() {
     if (request.current) return;
@@ -110,11 +124,11 @@ function PdfDownload({ sheet, filename }: { sheet: Sheet; filename: string }) {
   }
 
   return <div className="pdf">
-    <button type="button" onClick={prepare} disabled={busy}>{busy ? "PDF hazırlanıyor…" : sheet.name==="Dönem ve Yoklama"?"Aylık PDF hazırla":"PDF hazırla"}</button>
+    <button type="button" onClick={prepare} disabled={busy}>{sheet.name==="Dönem ve Yoklama"?<><ExportIcon path="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>{busy?"Hazırlanıyor":"PDF indir"}</>:busy?"PDF hazırlanıyor…":"PDF hazırla"}</button>
     {file && url && <div className="ready">
       <p role="status"><strong>{sheet.name}</strong> PDF dosyası hazır.</p>
       <div className="actions">
-        <a href={url} download={file.name}>PDF indir</a>
+        <a href={url} download={file.name}>{sheet.name==="Dönem ve Yoklama"?"Tekrar indir":"PDF indir"}</a>
         {navigator.canShare?.({ files: [file] }) && <button type="button" onClick={() => void share(file)}>Paylaş / Dosyalara kaydet</button>}
       </div>
     </div>}
@@ -181,7 +195,7 @@ export default function ReportExports({ sheets, filename, initialSelection, mont
     } catch {setError("Excel hazırlanamadı. Lütfen yeniden deneyin.");}
     finally {setBusy(false);}
   }
-  return <section className="sprintOut" aria-labelledby="report-export-heading">
+  return <section className="sprintOut" aria-label={monthly?"Yoklama çıktıları":undefined} aria-labelledby={monthly?undefined:"report-export-heading"}>
     <style>{`
 .sprintOut{display:grid;gap:12px;background:linear-gradient(125deg,#102443,#153e78);padding:18px;border-radius:20px;color:white;min-width:0;grid-template-columns:minmax(0,1fr)}
 .sprintOut strong{font-size:19px;color:white}.sprintOut span{display:block;font-size:13px;color:#daeaff;margin-top:5px}
@@ -192,6 +206,20 @@ export default function ReportExports({ sheets, filename, initialSelection, mont
 .sprintOut .excel{background:#d3f8ee;color:#075845}.sprintOut p{color:white;margin:10px 0}
 .sprintOut button:disabled{opacity:.7}
 `}</style>
+    {monthly&&<>
+      <style>{`
+      .monthlyReport .sprintOut{background:none;padding:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+      .monthlyReport .sprintOut .pdf{display:contents}
+      .monthlyReport .sprintOut button{display:flex;align-items:center;justify-content:center;gap:5px;font:600 clamp(12px,3.5vw,15px) Arial;padding:4px 1px;border-radius:12px}
+      .monthlyReport .sprintOut .print{background:#112e55;color:white;grid-area:1/1}
+      .monthlyReport .sprintOut .pdf>button{grid-area:1/2;background:#225fdd;color:white}
+      .monthlyReport .sprintOut .excel{grid-area:1/3;background:#d3f8ee;color:#065549}
+      .monthlyReport .sprintOut :is(.ready,[role=alert]){grid-column:1/-1;background:#112e55;padding:10px;border-radius:12px}
+      .monthlyReport .sprintOut .ready button{color:#112e55;background:white}
+      @media(max-width:360px){.monthlyReport .sprintOut button{flex-direction:column;gap:3px}}
+      `}</style>
+      <button className="print" type="button" onClick={printSelected}><ExportIcon path="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6zM17 10h1"/>Yazdır</button>
+    </>}
     {!monthly&&<><div><strong id="report-export-heading">Raporu dışa aktar</strong><span>PDF ve A4 önizleme seçili raporu içerir.</span></div>
     <label className="choice">Rapor türü
       <select name="reportType" form="report-filters" value={sheet.name} onChange={event => selectReport(event.target.value)}>
@@ -200,10 +228,10 @@ export default function ReportExports({ sheets, filename, initialSelection, mont
       </select>
     </label></>}
     <PdfDownload key={sheet.name} sheet={sheet} filename={filename} />
-    <div className="actions">
+    {monthly?<button type="button" className="excel" onClick={excel} disabled={busy}><ExportIcon path="M3 4h18v16H3zM3 9h18M3 14h18M10 9v11"/>{busy?"Hazırlanıyor":"Excel indir"}</button>:<div className="actions">
       <button type="button" onClick={printSelected}>A4 önizle</button>
       <button type="button" className="excel" onClick={excel} disabled={busy}>{busy ? "Excel hazırlanıyor…" : monthly?"Excel indir":"Excel · Tümü"}</button>
-    </div>
+    </div>}
 
     {error && <span role="alert">{error}</span>}
   </section>;

@@ -78,6 +78,7 @@ export default function Monthly({rows,start,options,branch}:{branch?:string,rows
  <nav><div className="monthPicker"><button aria-label="Önceki ay" onClick={()=>move(-1)}>‹</button><b>{month.toLocaleDateString("tr-TR",{month:"long",year:"numeric",timeZone:"UTC"})}</b><button aria-label="Sonraki ay" onClick={()=>move(1)}>›</button></div><button aria-expanded={open} onClick={()=>toggle(!open)}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M3 4h18l-7 8v8l-4-2v-6Z"/></svg>Filtrele {Object.values(filters).filter(Boolean).length||""}</button></nav>
  {open&&<>{Object.entries(fields).map(([k,f])=><select key={k} aria-label={k} value={filters[k]||""} onChange={ev=>set({...filters,[k]:ev.target.value})}><option value="">{k} · Tümü</option>{Array.from(new Set(rows.flatMap(r=>r.entries.map(e=>f(r,e))))).filter(Boolean).sort().map(v=><option key={v}>{v}</option>)}</select>)}<button onClick={()=>set({})}>Filtreleri temizle</button></>}
  <label className="lookup"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Öğrenci veya veli ara" value={q} onChange={e=>search(e.target.value)}/></label>
+ {!!visible.length&&<ReportExports key={JSON.stringify([q,filters])} monthly sheets={[sheet]} filename={"Sprint-Yoklama-"+start.slice(0,7)}/>}
  <aside>{[[new Set(visible.map(r=>r.student)).size,"Öğrenci"],[count(all,"Geldi"),"Katılım"],[count(all,"Gelmedi"),"Devamsızlık"]].map(([n,label])=><b key={label}>{n}<small>{label}</small></b>)}</aside>
  {!visible.length&&<p>Bu seçimde ders bulunamadı.</p>}
  {Array.from(new Set(visible.map(r=>titleFor(r)))).map(title=><article key={title}><h3>{title}</h3><div className="keyRow">{Object.entries(symbols).filter(([label])=>label==="Geldi"||label==="Gelmedi"||visible.some(row=>titleFor(row)===title&&row.entries.some(e=>e.status===label))).map(([label,icon])=><span key={label}><i data-state={label}>{icon}</i>{label}</span>)}</div>
@@ -86,6 +87,5 @@ export default function Monthly({rows,start,options,branch}:{branch?:string,rows
  <small>Dönem　{r.period} · {r.total||"—"} ders</small>
  <div className="dates">{r.entries.map((e,i)=><i key={i} data-state={e.status} title={[e.date,e.time,e.status,e.coach].join(" ")}>{e.date.slice(8)}<br/>{symbols[e.status]||"–"}</i>)}</div>
  </section>)}</article>)}
- {!!visible.length&&<ReportExports key={JSON.stringify([q,filters])} monthly sheets={[sheet]} filename={"Sprint-Yoklama-"+start.slice(0,7)}/>}
  </main>
 }
