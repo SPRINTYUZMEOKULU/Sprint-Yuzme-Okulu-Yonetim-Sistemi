@@ -1,4 +1,5 @@
 "use client";
+import MessageText from "@/app/components/message-text";
 import {useEffect,useState,useMemo,useRef} from "react";
 import type {PreparedCancellationMessage as Row,StartingCancellationMessage as Start} from "./actions";
 import {openCurrentWhatsapp} from "@/lib/messaging/current-recipient";
@@ -38,7 +39,7 @@ export function Dispatch({centerHref,rows,sent,opened,busy,open,confirm,feedback
  <div className="soBlock">{r?<><div className="soHead"><h3>{r.studentName}</h3><a href={"/ogrenciler/"+r.studentId} target="_blank" rel="noreferrer">Dosya ↗</a></div><small>{groups.find(g=>g.id===r.groupLabel)?.name}</small>
  {shared(r).length>1&&<p className="soWarn">Ortak numara · {shared(r).map(i=>i.studentName).join(" / ")}</p>}
  <small>Normal bitiş {fmt(r.oldNormalEndDate)} · Güncel bitiş {fmt(r.newCompensationEndDate)} · Telafi {fmt(r.compensationDate)}</small>
- <div className="soBody">{r.message}</div>
+ <div className="soBody"><MessageText text={r.message}/></div>
  {done(r)?<p className="soGreen">{r.delivery==="Okundu"||r.delivery==="Teslim edildi"?r.delivery:"Gönderim onaylı · Teslim doğrulanmadı"}</p>:<>
  <small>WhatsApp açma isteği gönderim onayı değildir. Sohbeti kontrol edin.</small>
  <div className="soBar"><button disabled={locked} onClick={()=>{if(flag(r)){defer(r,false);setTab("pending");setSelected(key(r))}else{defer(r,true);next()}}}>{flag(r)?"Sıraya geri al":"Sonra bak"}</button>

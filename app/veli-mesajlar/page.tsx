@@ -1,3 +1,4 @@
+import MessageText from "@/app/components/message-text";
 import GuardianSectionHeading from "@/app/veli-paneli/section-heading";
 import { createGuardianRequest } from "@/app/veliler/actions";
 import { loadGuardianPage } from "@/lib/guardian/page-context";
@@ -31,12 +32,12 @@ export default async function Page({ searchParams }: {
               return (
                 <article className="messageCard" id={`${isNote ? "not" : "mesaj"}-${message.id}`} key={message.id}>
                   <details className="spThread" open={!message.read_at&&!isNote}><summary><span className="guardianCardHeader">
-                    <strong>{message.title}</strong>
+                    <strong><MessageText text={message.title}/></strong>
                     <StatusPill tone={message.read_at ? "green" : "blue"}>
                       {isNote ? "Paylaşılan not" : message.read_at ? "Okundu" : "Yeni"}
                     </StatusPill>
                   </span></summary>
-                  <p>{message.body}</p>
+                  <p><MessageText text={message.body}/></p>
                   <div className="noteMeta">
                     <span>{formatDate(message.created_at)}</span>
                     <span>{message.channel === "panel" ? "Portal" : message.channel || "Portal"}</span>

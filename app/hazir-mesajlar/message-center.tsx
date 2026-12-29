@@ -1,5 +1,6 @@
 "use client";
 
+import MessageText from "@/app/components/message-text";
 import { recordLabels } from "@/lib/messaging/record-fields";
 import { assistantMessageKey } from "@/lib/assistant/message-format";
 
@@ -600,7 +601,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
           <label className={styles.mediaField}>Kursiyer<select value={historyStudentId} onChange={e=>setHistoryStudentId(e.target.value)}><option value="">Kursiyer seçin</option>{students.map(s=><option key={s.id} value={s.id}>{studentName(s)}</option>)}</select></label>
           {historyStudentId&&<a className={styles.fileLink} href={`/ogrenciler/${historyStudentId}#mesajlar`}>Dijital kursiyer dosyasını aç →</a>}
           <p role="status" className={styles.muted}>{historyState||(!historyStudentId?"Geçmişini görmek istediğiniz kursiyeri seçin.":!history.length?"Henüz mesaj kaydı yok.":`${history.length} iletişim kaydı`)}</p>
-          {history.map(item=><article className={styles.historyCard} key={item.id}><header><b>{item.title||"WhatsApp mesajı"}</b><span>{STATUS_LABELS[item.status]||item.status}</span></header><small>{item.recipient} · {item.sentAt?new Date(item.sentAt).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"}):"—"}</small><details><summary>Mesaj içeriğini göster</summary><p>{item.body}</p></details></article>)}
+          {history.map(item=><article className={styles.historyCard} key={item.id}><header><b>{item.title||"WhatsApp mesajı"}</b><span>{STATUS_LABELS[item.status]||item.status}</span></header><small>{item.recipient} · {item.sentAt?new Date(item.sentAt).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"}):"—"}</small><details><summary>Mesaj içeriğini göster</summary><p><MessageText text={item.body}/></p></details></article>)}
         </div>}
         {tab==="templates" && editableTemplates && <div className={styles.card}><h2>Şablon düzenleyici</h2><TemplateEditor templates={editableTemplates}/></div>}
         {tab==="templates" ? <div className={styles.card}><div className={styles.cardHead}><div><span>2</span><h2>Merkezi Akıllı Mesaj Kütüphanesi</h2></div><strong>{templates.length} şablon</strong></div><p className={styles.muted}>Öğrenci, ödeme, ders operasyonu ve Hazır Mesajlar ekranlarında aynı durum için aynı mesaj dili kullanılacak merkezi katalog budur.</p><div className={styles.templateGrid}>{templates.map(t=><button key={t.key} className={styles.templateCard} onClick={()=>chooseTemplate(t.key)}><i><TemplateIcon category={t.category}/></i><b>{t.title}</b><small>{CATEGORY_LABELS[t.category]} · taslağa aktar</small></button>)}</div></div> : null}
@@ -690,7 +691,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
           <div className={styles.phoneHead}><span>←</span><div className={styles.avatar}>S</div><div><b>SPRİNT YÜZME OKULU</b><small>WhatsApp Business</small></div></div>
           <div className={styles.chat}>
             {mediaUrl && <div className={styles.mediaPreview}><img src={mediaUrl} alt="Mesaj afişi"/><span>SPRİNT duyuru görseli</span></div>}
-            <div className={styles.bubble}>{preview.split("\n").map((line,i)=><span key={i}>{line||" "}</span>)}<small>Şimdi ✓✓</small></div>
+            <div className={styles.bubble}><MessageText text={preview}/><small>Şimdi ✓✓</small></div>
           </div>
         </div>
         {hasConflict()&&<p role="alert">Aynı numarada farklı veya eksik veli adları var. Ayrı seçim yapın.</p>}
