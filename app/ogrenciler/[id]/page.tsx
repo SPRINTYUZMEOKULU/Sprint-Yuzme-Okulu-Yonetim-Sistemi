@@ -410,6 +410,7 @@ export default async function StudentFile({
     operationBranchesResult,
     operationGroupsResult,
     operationSchedulesResult,
+    pauseResult,
   ] = await Promise.all([
     supabase
       .from("branches")
@@ -432,6 +433,12 @@ export default async function StudentFile({
       .eq("is_active", true)
       .order("weekday")
       .order("start_time"),
+    enrollment?.id
+      ? supabase.from("facility_pause_student_snapshots")
+          .select("original_planned_end_date,remaining_lessons,resumed_at,target_group_id")
+          .eq("organization_id",profile.organization_id).eq("student_id",id)
+          .eq("enrollment_id",enrollment.id).order("created_at",{ascending:false}).limit(1).maybeSingle()
+      : Promise.resolve({data:null}),
   ]);
 
   const operationBranches = operationBranchesResult.data ?? [];
@@ -750,6 +757,42 @@ export default async function StudentFile({
   const unmatchedDays = new Set<number>(planDays.map((day: number) => normalizeWeekday(day)));
   for (const day of groupDays) unmatchedDays.delete(day);
   const programMismatch = groupDays.size > 0 && unmatchedDays.size > 0;
+  const pause = pauseResult.data;
+  let returnLabel = "Tarih doğrulanamadı";
+  if (pause) {
+    if (pause.remaining_lessons === 0) returnLabel = "Ders hakkı kalmadı";
+    else if (!pause.resumed_at) returnLabel = "START bekleniyor";
+    else if (enrollment?.freeze_restart_pending) returnLabel = "Dondurma sonrası onay bekliyor";
+    else if (enrollment?.start_confirmation_required && !enrollment.actual_started_at && !enrollment.used_lessons)
+      returnLabel = startDate && startDate > pause.resumed_at ? `${fmtDate(startDate)} · Onay bekliyor` : "İlk ders onayı bekliyor";
+    else if (groupId && pause.target_group_id === groupId && normalEndDate && startDate && !programMismatch) {
+      const first = startDate > pause.resumed_at ? startDate : pause.resumed_at;
+      const days = new Set<number>(planDays.map((day: number) => normalizeWeekday(day)));
+      const regular = operationSchedules.filter((row: {group_id:string;makeup_date:string|null;weekday:number}) => row.group_id === groupId && !row.makeup_date &&
+        row.weekday != null && days.has(normalizeWeekday(row.weekday)));
+      const candidates: {date:string; scheduleId:string}[] = [];
+      const cursor = new Date(first + "T12:00:00Z");
+      for (let i=0; i<42 && Number.isFinite(cursor.getTime()); i++,cursor.setUTCDate(cursor.getUTCDate()+1)) {
+        const date = cursor.toISOString().slice(0,10);
+        if (date > normalEndDate) break;
+        for (const row of regular) {
+          if (normalizeWeekday(row.weekday) === cursor.getUTCDay()) candidates.push({date,scheduleId:row.id});
+        }
+      }
+      if (candidates.length) {
+        const {data: skips,error} = await supabase.from("lesson_session_exceptions")
+          .select("lesson_date,schedule_id").eq("organization_id",profile.organization_id)
+          .eq("group_id",groupId).eq("exception_type","not_held")
+          .gte("lesson_date",first).lte("lesson_date",candidates[candidates.length-1].date);
+        if (!error && skips) {
+          const next = candidates.find(c => !skips.some((row: {lesson_date:string;schedule_id:string|null}) => row.lesson_date === c.date &&
+            (!row.schedule_id || row.schedule_id === c.scheduleId)));
+          if (next) returnLabel = fmtDate(next.date);
+        }
+      }
+    }
+  }
+
 
   /*
    * =========================================================
@@ -1199,6 +1242,20 @@ export default async function StudentFile({
               <strong>{fmtDate(compensationEndDate)}</strong>
             </div>
           </div>
+          {pause && (
+            <details style={{marginTop:12,borderTop:"1px solid #edf2f7"}}>
+              <summary style={{cursor:"pointer",padding:"14px 0",color:"#163456",fontWeight:700}}>
+                Kapanış sonrası ders planı
+              </summary>
+              <div className="infoRows">
+                <div><span>Paket başlangıcı</span><strong>{fmtDate(startDate)}</strong></div>
+                <div><span>Planlanan ilk ders</span><strong>{returnLabel}</strong></div>
+                <div><span>Önceki bitiş</span><strong>{fmtDate(pause.original_planned_end_date)}</strong></div>
+                <div><span>Güncel bitiş</span><strong>{pause.resumed_at ? fmtDate(normalEndDate) : "START bekleniyor"}</strong></div>
+                <div><span>Kapanışta korunan hak</span><strong>{pause.remaining_lessons} ders</strong></div>
+              </div>
+            </details>
+          )}
         </aside>
       </div>
 
