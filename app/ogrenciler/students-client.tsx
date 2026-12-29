@@ -3526,16 +3526,16 @@ thead{display:table-header-group}tr{break-inside:avoid}
       📝 Not {student.note_count ? `(${student.note_count})` : ""}
     </button>
 
-    <button
-      type="button"
+    <a
       className="studentActionButton"
-      onClick={(event) => {
-        event.stopPropagation();
-        router.push(`/ogrenciler/${student.id}`);
-      }}
+      style={{textDecoration:"none",scrollMarginBlock:"180px 92px"}}
+      href={`/ogrenciler/${student.id}`}
+      onClick={event => event.stopPropagation()}
+      onAuxClick={event => event.stopPropagation()}
+      onContextMenu={event => event.stopPropagation()}
     >
       <Icon name="file" /> Dosyayı Aç
-    </button>
+    </a>
 
     <button
       type="button"
