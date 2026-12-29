@@ -25,7 +25,7 @@ type Props = {
   groups: Group[];
   schedules: Schedule[];
   memberCounts: Record<string, number>;
-  initialCancellation?: { date: string; branchId: string; schedules: Record<string, string> };
+  initialCancellation?: { scopeGroups?:string[]; date: string; branchId: string; schedules: Record<string, string> };
   participation: { students: {id: string; name: string}[]; memberships: {student_id: string; group_id: string}[]; enrollments: any[]; plans: any[] };
 };
 
@@ -56,7 +56,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
   const [startingPrepared, setStartingPrepared] = useState(false);
   const [preparingStarting, setPreparingStarting] = useState(false);
   const initialSchedules = initialCancellation?.schedules || {};
-  const initialGroups = Object.keys(initialSchedules);
+  const initialGroups = initialCancellation?.scopeGroups || Object.keys(initialSchedules);
   const [branchId, setBranchId] = useState(initialCancellation?.branchId || "");
   const [groupId, setGroupId] = useState(initialGroups.length === 1 ? initialGroups[0] : "");
   const [groupIds, setGroupIds] = useState<string[]>(initialGroups.length > 1 ? initialGroups : []);
@@ -635,7 +635,7 @@ export default function LessonOperationsClient({ branches, groups, schedules, me
         </div>
       </section>
 
-      <Dispatch rows={preparedMessages} sent={sentMessageKeys} opened={openedStudentIds} busy={submitting||!!confirmingMessage} open={openWhatsapp} confirm={confirmSent} feedback={messageFeedback} starts={startingMessages.length} groups={groups} reload={()=>void updateDrafts(true)}/>
+      <Dispatch centerHref={"/telafi-yonetimi?"+new URLSearchParams({sube:branchId,tarih:cancelledDate,grup:groupIds.length?groupIds.join(","):groupId})} rows={preparedMessages} sent={sentMessageKeys} opened={openedStudentIds} busy={submitting||!!confirmingMessage} open={openWhatsapp} confirm={confirmSent} feedback={messageFeedback} starts={startingMessages.length} groups={groups} reload={()=>void updateDrafts(true)}/>
       <FirstDesk key={cancelledDate+startingGroupKey} items={startingMessages} date={cancelledDate} reason={reason} prepared={startingPrepared} prepare={()=>void prepareStarting()} disabled={preparingStarting||submitting} status={startingStatus}/>
 
       <style jsx>{`

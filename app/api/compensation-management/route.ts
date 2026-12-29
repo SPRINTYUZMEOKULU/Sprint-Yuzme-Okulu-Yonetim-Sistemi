@@ -89,6 +89,13 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
   return {id:log.id,body:message,recipient,status:"prepared"};
 }
 
+async function scopeMatches(ctx:NonNullable<Awaited<ReturnType<typeof context>>>,branch:string,group:string,slot:string){
+ const source=await ctx.admin.from("training_groups").select("id").eq("id",group).eq("organization_id",ctx.organizationId).eq("branch_id",branch).maybeSingle();
+ if(source.error||!source.data)return false;
+ if(!slot)return true;
+ const target=await ctx.admin.from("lesson_schedules").select("id").eq("id",slot).eq("organization_id",ctx.organizationId).eq("branch_id",branch).maybeSingle();
+ return !target.error&&!!target.data;
+}
 async function unavailable(ctx:NonNullable<Awaited<ReturnType<typeof context>>>,date:string,id:string,custom?:{group_id:string;start_time:string;end_time:string}){
   const db=ctx.admin,org=ctx.organizationId;
   const slot=custom||(await db.from("lesson_schedules").select("group_id,start_time,end_time").eq("organization_id",org).eq("id",id).maybeSingle()).data;
@@ -149,6 +156,9 @@ export async function PATCH(request:NextRequest){
     if(!id) return NextResponse.json({ok:false,error:"Telafi kaydı seçilmedi."},{status:400});
     const {data:current}=await ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,status,lesson_date,target_group_id,target_schedule_id,updated_at,students!inner(status,is_active,is_deleted)").eq("id",id).eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",ctx.organizationId).maybeSingle();
     if(!current) return NextResponse.json({ok:false,error:"Telafi kaydı bulunamadı."},{status:404});
+    if("expectedGroup" in body&&(body.expectedGroup!==current.target_group_id||body.expectedDate!==current.lesson_date))
+      return NextResponse.json({ok:false,error:"Plan değişmiş. Listeyi yenileyin."},{status:409});
+    if(body.scopeBranch&&!await scopeMatches(ctx,body.scopeBranch,body.expectedGroup,body.target_schedule_id))return NextResponse.json({ok:false,error:"Şube eşleşmedi. Listeyi yenileyin."},{status:409});
     const restoring=body.action==="restore";
     if(restoring?current.status!=="cancelled":current.status!=="planned") return NextResponse.json({ok:false,error:"Yalnızca bekleyen telafi iptal edilebilir."},{status:409});
     const moving=body.action === "reschedule" || restoring;
@@ -244,8 +254,11 @@ export async function POST(request:NextRequest){
     const checkedDate=new Date(date+"T12:00:00Z");
     if(!Number.isFinite(checkedDate.getTime())||checkedDate.toISOString().slice(0,10)!==date||date<new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date()))
       return NextResponse.json({ok:false,error:"Geçerli bir telafi tarihi seçin."},{status:400});
-    const activeReserve=await ctx.admin.from("student_activity_logs").select("id,students!inner(status,is_active,is_deleted)").eq("organization_id",ctx.organizationId).eq("id",id).eq("activity_type","lesson_cancellation_compensation").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).maybeSingle();
+    const activeReserve=await ctx.admin.from("student_activity_logs").select("id,old_value,new_value,students!inner(status,is_active,is_deleted)").eq("organization_id",ctx.organizationId).eq("id",id).eq("activity_type","lesson_cancellation_compensation").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).maybeSingle();
     if(activeReserve.error||!activeReserve.data)return NextResponse.json({ok:false,error:"Aktif kursiyer için telafi hakkı bulunamadı."},{status:409});
+    if("expectedGroup" in body&&(body.expectedGroup!==activeReserve.data.new_value?.group_id||body.expectedDate!==activeReserve.data.old_value?.cancelled_lesson_date))
+      return NextResponse.json({ok:false,error:"Telafi hakkı değişmiş. Listeyi yenileyin."},{status:409});
+    if(body.scopeBranch&&!await scopeMatches(ctx,body.scopeBranch,body.expectedGroup,schedule))return NextResponse.json({ok:false,error:"Şube eşleşmedi. Listeyi yenileyin."},{status:409});
     if(!body.one_off&&await unavailable(ctx,date,schedule))return blocked();
     if(body.one_off){
       const {start,end}=body.one_off;

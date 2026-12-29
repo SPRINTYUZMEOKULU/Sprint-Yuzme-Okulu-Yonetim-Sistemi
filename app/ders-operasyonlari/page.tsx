@@ -150,18 +150,28 @@ export default async function LessonOperationsPage({
     } : undefined;
   const initialGroupId = selectedGroupIds.length === 1 ? String(selectedGroupIds[0]) : "";
   const initialBranchId = initialGroupId ? String(groupMap.get(initialGroupId)?.branch_id || "") : "";
+  const scopeBranch=initialCancellation?.branchId||query.sube||initialBranchId;
+  const scopeGroups=initialCancellation?Object.keys(initialCancellation.schedules):parseStudentIds(query.grup).filter(id=>!scopeBranch||groupMap.get(id)?.branch_id===scopeBranch);
+  const scope=new URLSearchParams();
+  if(scopeBranch)scope.set("sube",scopeBranch);
+  if(isLessonDate(requestedDate))scope.set("tarih",requestedDate);
+  if(query.oturum)scope.set("oturum",query.oturum);
+  if(query.yoklama==="gelen")scope.set("yoklama","gelen");
+  const planHref="/operasyon-plani?kapsam=gruplar&"+scope;
+  if(scopeGroups.length)scope.set("grup",scopeGroups.join(","));
+  if(query.sekme)scope.set("sekme",query.sekme);
   const selectedMode = selectedStudentIds.length > 0;
 
   return (
     <main className="lessonOpsPage" style={{ minHeight: "100vh", padding: "24px", background: "#f4f7fb" }}>
       {["owner","admin","branch_manager"].includes(profile.role) && (
-        <Link href="/telafi-yonetimi" style={{display:"flex",alignItems:"center",gap:14,maxWidth:1140,margin:"0 auto 16px",padding:"16px 18px",borderRadius:16,background:"#0e55b5",color:"white",textDecoration:"none",boxSizing:"border-box"}}>
+        <Link href={"/telafi-yonetimi?"+scope} style={{display:"flex",alignItems:"center",gap:14,maxWidth:1140,margin:"0 auto 16px",padding:"16px 18px",borderRadius:16,background:"#0e55b5",color:"white",textDecoration:"none",boxSizing:"border-box"}}>
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" style={{flexShrink:0}} aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18m-13 5 3 3 5-5"/></svg>
           <span><strong style={{fontSize:19}}>Telafi Merkezi</strong><span style={{display:"block",marginTop:4,fontSize:14,color:"#ecf5ff"}}>Bekleyen haklar ve toplu tarih değişikliği</span></span>
         </Link>
       )}
-      <nav style={{display:"flex",flexWrap:"wrap",gap:16,maxWidth:1140,margin:"0 auto 16px"}}><Link href="/">Ana Sayfa</Link><Link href="/operasyon-plani">← Operasyon Planı</Link><Link href="/yoklama">Yoklama</Link><Link href="/ogrenciler">Öğrenci Merkezi</Link></nav>
-      <details style={{maxWidth:1140,margin:"0 auto 16px"}}><summary style={{cursor:"pointer",padding:14}}>Bugünkü telafi hatırlatmaları</summary><MakeupReminders /></details>
+      <nav style={{display:"flex",flexWrap:"wrap",gap:16,maxWidth:1140,margin:"0 auto 16px"}}><Link href="/">Ana Sayfa</Link><Link href={planHref}>← Operasyon Planı</Link><Link href="/yoklama">Yoklama</Link><Link href="/ogrenciler">Öğrenci Merkezi</Link></nav>
+      <details style={{maxWidth:1140,margin:"0 auto 16px"}}><summary style={{cursor:"pointer",padding:14}}>Bugünkü telafi hatırlatmaları</summary><MakeupReminders branchId={scopeBranch} groupIds={scopeGroups.length?scopeGroups:undefined} /></details>
       <OperationSelectionCookieGuard selectedMode={selectedMode} />
       <Link href="/ders-operasyonlari/gecmis" style={{display:"block",maxWidth:1140,margin:"0 auto 18px",padding:18,borderRadius:16,background:"#eaf3ff",border:"1px solid #bcd6f6",color:"#125db1",fontWeight:800,textDecoration:"none"}}>İşlem Geçmişi / Sonuçlar →<small style={{display:"block",marginTop:6,fontWeight:400}}>Önceki iptal, telafi, atlanan kursiyer ve mesaj durumlarını işlemi tekrarlamadan görüntüleyin.</small></Link>
       <div style={{ maxWidth: 1180, margin: "0 auto" }}>
@@ -188,8 +198,8 @@ export default async function LessonOperationsPage({
         ) : null}
 
         <LessonOperationsClient
-          key={initialCancellation ? `${initialCancellation.date}:${query.seans}` : "manual"}
-          initialCancellation={initialCancellation}
+          key={initialCancellation ? `${initialCancellation.date}:${query.seans}` : scope.toString()||"manual"}
+          initialCancellation={initialCancellation||(!selectedMode&&scopeBranch&&branchesResult.data?.some(b=>b.id===scopeBranch)?{date:isLessonDate(requestedDate)?requestedDate:"",branchId:scopeBranch,scopeGroups,schedules:{}}:undefined)}
           branches={branchesResult.data || []}
           groups={groupsResult.data || []}
           schedules={activeSchedules}

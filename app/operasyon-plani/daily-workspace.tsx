@@ -68,6 +68,8 @@ export default function DailyWorkspace(p: Props) {
   if (p.branchId) seasonQuery.set("sube", p.branchId);
   if (selected) seasonQuery.set("oturum", selected.id);
   if (p.onlyPresent) seasonQuery.set("yoklama", "gelen");
+  const makeupQuery = new URLSearchParams(seasonQuery);
+  if(groups.length) makeupQuery.set("seans",groups.map(g=>g.id).join(","));
   const shown = (group: PlanGroup) => group.students?.filter((student) => p.onlyPresent ? ["Geldi", "Geldi · Telafi"].includes(student.attendance) : student.expected && !student.registrationState);
   const assignmentQuery = new URLSearchParams({ atama: "1", tarih: p.date });
   if (p.branchId) assignmentQuery.set("sube", p.branchId);
@@ -88,7 +90,7 @@ export default function DailyWorkspace(p: Props) {
   return <main className="dailyWorkspace">
     <aside className="planRail">
       <nav aria-label="Operasyon menüsü">{links.map(([href, label, Icon]) =>
-        <Link key={href} href={href==="/telafi-yonetimi"?href+"?"+seasonQuery:href} aria-current={href === "/operasyon-plani" ? "page" : undefined}><Icon />{label}</Link>
+        <Link key={href} href={href==="/telafi-yonetimi"?href+"?"+makeupQuery:href} aria-current={href === "/operasyon-plani" ? "page" : undefined}><Icon />{label}</Link>
       )}</nav>
     </aside>
     <div className="planMain">
@@ -102,8 +104,8 @@ export default function DailyWorkspace(p: Props) {
               <Link href={`/tesis-sezon-yonetimi?${seasonQuery}`}>Şube duyurusu / Sezon yönetimi</Link>
               <Link href={`/operasyon-plani?kapsam=hafta&tarih=${p.date}`}>Haftalık Planlama</Link>
               <Link href={`/operasyon-plani?kapsam=tumu&tarih=${p.date}&gorunum=ogrenci`}>Kursiyer Yönetimi</Link>
-              <Link href={`/telafi-yonetimi?${seasonQuery}`}>Telafi Merkezi</Link>
-              <Link href="/ders-operasyonlari">Ders iptali</Link>
+              <Link href={`/telafi-yonetimi?${makeupQuery}`}>Telafi Merkezi</Link>
+              <Link href={`/ders-operasyonlari?${seasonQuery}`}>Ders iptali</Link>
               <Link href="/ders-operasyonlari/gecmis">İşlem Geçmişi</Link>
             </div>
           </details>

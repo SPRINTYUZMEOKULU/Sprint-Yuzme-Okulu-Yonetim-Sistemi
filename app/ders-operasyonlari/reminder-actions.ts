@@ -6,7 +6,7 @@ import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
-export type MakeupReminder = { id:string; studentId:string; name:string; time:string; branch:string; message:string; recipient:string|null; messageId:string; sent:boolean };
+export type MakeupReminder = { branchId:string; groupId:string; id:string; studentId:string; name:string; time:string; branch:string; message:string; recipient:string|null; messageId:string; sent:boolean };
 const roles = ["owner","admin","branch_manager","registration_staff"] as const;
 function clock() {
   const parts = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
@@ -42,7 +42,7 @@ async function eligible(db:any, org:string) {
     const message=`*SPRİNT YÜZME OKULU | TELAFİ HATIRLATMASI*\n\nDeğerli ${adult?"Kursiyerimiz":"Velimiz"},\n\n*${name}* için *bugün (${now.date.split("-").reverse().join(".")}) saat ${time}* telafi dersimiz vardır.\n\n*Havuz:* ${branch.name}\n*Grup:* ${group.name}\n\nDers saatinden önce hazır bulunmanızı rica ederiz.\n*Sprint Yüzme Okulu Yönetimi*`;
     const hash=createHash("sha256").update([org,lesson.id,lesson.lesson_date,schedule.id,message].join(":" )).digest("hex");
     const messageId=`${hash.slice(0,8)}-${hash.slice(8,12)}-5${hash.slice(13,16)}-a${hash.slice(17,20)}-${hash.slice(20,32)}`;
-    rows.push({id:lesson.id,studentId:student.id,name,time,branch:branch.name,message,recipient:/^\d{10,15}$/.test(phone)?phone:null,messageId,sent:false});
+    rows.push({branchId:branch.id,groupId:group.id,id:lesson.id,studentId:student.id,name,time,branch:branch.name,message,recipient:/^\d{10,15}$/.test(phone)?phone:null,messageId,sent:false});
   }
   return rows.sort((a,b)=>a.time.localeCompare(b.time)||a.name.localeCompare(b.name,"tr"));
 }
