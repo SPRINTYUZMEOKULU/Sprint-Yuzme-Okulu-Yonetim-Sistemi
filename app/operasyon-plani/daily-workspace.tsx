@@ -42,7 +42,7 @@ const links = [
   ["/", "Ana Panel", Icons.dashboard], ["/ogrenciler", "Öğrenci Merkezi", Icons.users],
   ["/operasyon-plani", "Operasyon Planı", Icons.calendar], ["/yoklama", "Yoklama", Icons.check],
   ["/gruplar", "Gruplar", Icons.group], ["/ders-programi", "Ders Programı", Icons.clock],
-  ["/ders-operasyonlari", "Ders İptali ve Telafi", Icons.calendar],
+  ["/telafi-yonetimi", "Telafi Merkezi", Icons.calendar],
 ] as const;
 
 function plusDays(date: string, days: number) {
@@ -88,7 +88,7 @@ export default function DailyWorkspace(p: Props) {
   return <main className="dailyWorkspace">
     <aside className="planRail">
       <nav aria-label="Operasyon menüsü">{links.map(([href, label, Icon]) =>
-        <Link key={href} href={href} aria-current={href === "/operasyon-plani" ? "page" : undefined}><Icon />{label}</Link>
+        <Link key={href} href={href==="/telafi-yonetimi"?href+"?"+seasonQuery:href} aria-current={href === "/operasyon-plani" ? "page" : undefined}><Icon />{label}</Link>
       )}</nav>
     </aside>
     <div className="planMain">
@@ -99,10 +99,11 @@ export default function DailyWorkspace(p: Props) {
           <details className="planMoreActions">
             <summary>Diğer işlemler</summary>
             <div>
-              <Link href={`/tesis-sezon-yonetimi?${seasonQuery}`}>Sezon Kapanışı ve Dondurma</Link>
+              <Link href={`/tesis-sezon-yonetimi?${seasonQuery}`}>Şube duyurusu / Sezon yönetimi</Link>
               <Link href={`/operasyon-plani?kapsam=hafta&tarih=${p.date}`}>Haftalık Planlama</Link>
               <Link href={`/operasyon-plani?kapsam=tumu&tarih=${p.date}&gorunum=ogrenci`}>Kursiyer Yönetimi</Link>
-              <Link href="/ders-operasyonlari">Ders İptali ve Telafi</Link>
+              <Link href={`/telafi-yonetimi?${seasonQuery}`}>Telafi Merkezi</Link>
+              <Link href="/ders-operasyonlari">Ders iptali</Link>
               <Link href="/ders-operasyonlari/gecmis">İşlem Geçmişi</Link>
             </div>
           </details>

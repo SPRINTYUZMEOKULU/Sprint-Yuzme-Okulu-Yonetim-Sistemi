@@ -392,7 +392,9 @@ async function DailyPlan({ organizationId, date, params }: {
     db.from("lesson_shared_session_preferences").select("schedule_id,lane_label,mode").eq("organization_id", organizationId),
     db.from("operation_session_plans").select("schedule_id,lane_label,note,published_at").eq("organization_id", organizationId).eq("lesson_date", date),
   ]);
-  const sessions = (sessionsResult || []).filter((session) => !params.sube || session.branch_id === params.sube)
+  const excluded=await db.from("lesson_session_exceptions").select("schedule_id,branch_id,reason").eq("organization_id",organizationId).eq("lesson_date",date).eq("exception_type","not_held");
+  const excludedToday=(excluded.data||[]).filter(e=>e.schedule_id&&(!params.sube||e.branch_id===params.sube));
+  const sessions = (sessionsResult || []).filter((session) => (!params.sube || session.branch_id === params.sube)&&!excludedToday.some(e=>e.schedule_id===session.id))
     .sort((a, b) => a.start_time.localeCompare(b.start_time) || a.group.name.localeCompare(b.group.name, "tr") || a.id.localeCompare(b.id));
   const preferenceById = new Map((preferences.data || []).map((row) => [row.schedule_id, row]));
   const planById = new Map((plans.data || []).map((row) => [row.schedule_id, row]));
@@ -435,6 +437,7 @@ async function DailyPlan({ organizationId, date, params }: {
   });
   return <>
     <UstGezinme />
+    {!!excludedToday.length&&<aside style={{maxWidth:980,margin:"12px auto",borderRadius:14,padding:16,background:"#fff2d8",color:"#764217"}}><strong>{formatDisplayDate(date)} · {excludedToday.length} seans yapılmayacak</strong>{[...new Set(excludedToday.map(e=>e.branch_id))].map(id=><div key={id}>{branches.data?.find(b=>b.id===id)?.name} · <Link href={"/hazir-mesajlar?duyuru="+id}>Şubeye mesaj hazırla</Link></div>)}</aside>}
     <DailyWorkspace date={date} slots={slots} branchId={params.sube} slotId={params.oturum}
       onlyPresent={params.yoklama === "gelen"}
       branches={(branches.data || []).map((branch) => ({ id: branch.id, name: branch.short_name || branch.name }))}
@@ -1676,6 +1679,8 @@ export default async function OperasyonPlaniPage({
     .select("id,group_id,branch_id,start_time,end_time,makeup_date,student_compensation_lessons!student_compensation_lessons_target_schedule_id_fkey!inner(id)")
     .eq("organization_id",organizationId).eq("makeup_date",selectedDate)
     .in("student_compensation_lessons.status",["planned","completed"]).order("start_time");
+  const holidaySlots=await supabase.from("lesson_session_exceptions").select("schedule_id,lesson_date").eq("organization_id",organizationId).gte("lesson_date",dateForWeekday(selectedDate,1)).lte("lesson_date",dateForWeekday(selectedDate,7));
+  const unavailableSlots=new Set((holidaySlots.data||[]).map(slot=>slot.lesson_date+"|"+slot.schedule_id));
   const oneOffRows = oneOffResult.data || [];
 
   return (
@@ -1714,8 +1719,8 @@ export default async function OperasyonPlaniPage({
                 <Link href={`/operasyon-plani?${new URLSearchParams({ kapsam: "gruplar", tarih: selectedDate, ...(params.sube ? { sube: params.sube } : {}) })}`} style={secondaryButtonStyle}>
                   Günlük Gruplar
                 </Link>
-                <Link href="/tesis-sezon-yonetimi" style={secondaryButtonStyle}>
-                  Sezon Kapanışı ve Dondurma
+                <Link href={`/tesis-sezon-yonetimi?tarih=${selectedDate}&sube=${encodeURIComponent(params.sube||"")}`} style={secondaryButtonStyle}>
+                  Şube duyurusu / Sezon yönetimi
                 </Link>
               </>
             )}
@@ -1740,9 +1745,9 @@ export default async function OperasyonPlaniPage({
         <details className="opQuickActions" style={operationCenterStyle}>
           <summary>Yoklama, ders iptali ve telafi</summary>
           <div style={operationActionGridStyle}>
-            <Link href="/ders-operasyonlari" style={operationActionStyle}>
+            <Link href={canEdit?`/telafi-yonetimi?sube=${encodeURIComponent(params.sube||"")}`:"/ders-operasyonlari"} style={operationActionStyle}>
               <span style={operationIconStyle}><Icons.calendar /></span>
-              <span style={operationActionTextStyle}><b>Ders Yapılmadı / Telafi</b><small>Seans iptali · hak düşme · telafi planla</small></span>
+              <span style={operationActionTextStyle}><b>Telafi Merkezi</b><small>Bekleyen haklar · ders iptali · planlama</small></span>
               <span style={operationArrowStyle}>→</span>
             </Link>
             <Link href={`/yoklama?date=${selectedDate}`} style={operationActionStyle}>
@@ -2672,7 +2677,7 @@ export default async function OperasyonPlaniPage({
                       </div>
                     </div>
 
-                    {canEdit && (
+                    {canEdit && (holidaySlots.error || unavailableSlots.has(sessionDate+"|"+schedule.id) ? <p role="status">{holidaySlots.error?"Seans durumu doğrulanamadı.":"Bu seans yapılmayacak."}</p> :
                       <section style={sessionOperationBarStyle}>
                         <div style={sessionOperationHeadStyle}>
                           <div>
@@ -2683,18 +2688,18 @@ export default async function OperasyonPlaniPage({
                         </div>
                         <div style={sessionOperationButtonsStyle}>
                           <Link
-                            href={`/ders-operasyonlari?groupId=${schedule.group_id}&scheduleId=${schedule.id}&date=${sessionDate}&mode=cancel`}
+                            href={`/ders-operasyonlari?tarih=${sessionDate}&seans=${schedule.id}`}
                             style={sessionDangerButtonStyle}
                           >
                             <span>×</span>
                             <span><b>Ders Yapılmadı</b><small>Normal hak düşmesin</small></span>
                           </Link>
                           <Link
-                            href={`/ders-operasyonlari?groupId=${schedule.group_id}&scheduleId=${schedule.id}&date=${sessionDate}&mode=compensation`}
+                            href={`/telafi-yonetimi?sube=${branchIdOf(schedule)}&grup=${schedule.group_id}&tarih=${sessionDate}`}
                             style={sessionPurpleButtonStyle}
                           >
                             <span>↻</span>
-                            <span><b>Telafi Planla</b><small>Telafi hakkı / seansı oluştur</small></span>
+                            <span><b>Telafi Planla</b><small>Grubun bekleyen haklarını planla</small></span>
                           </Link>
                           <Link
                             href={`/yoklama?date=${sessionDate}&scheduleId=${schedule.id}`}

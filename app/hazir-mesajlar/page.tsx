@@ -11,7 +11,8 @@ import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
 
-export default async function ReadyMessagesPage() {
+export default async function ReadyMessagesPage({searchParams}:{searchParams:Promise<{duyuru?:string}>}) {
+  const scope=(await searchParams).duyuru;
   const profile = await requireProfile(["owner","admin","branch_manager","registration_staff","accounting","coach"]);
   const organizationId = profile.organization_id;
   if (!organizationId) throw new Error("Organizasyon bilgisi bulunamadı.");
@@ -29,7 +30,7 @@ export default async function ReadyMessagesPage() {
     supabase.from("branches").select("id,name,is_active").eq("organization_id",organizationId).eq("is_active",true).order("name"),
     supabase.from("training_groups").select("id,name,branch_id,course_type,is_active").eq("organization_id",organizationId).eq("is_active",true).order("name"),
     supabase.from("lesson_schedules").select("id,group_id,branch_id,weekday,start_time,end_time,is_active").eq("organization_id",organizationId).eq("is_active",true).order("weekday").order("start_time"),
-    supabase.from("students").select("id,student_number,first_name,last_name,guardian_name,phone,guardian_phone,branch_id,preferred_group_id,status").eq("organization_id",organizationId).eq("status","active").order("first_name"),
+    supabase.from("students").select("id,student_number,first_name,last_name,guardian_name,phone,guardian_phone,branch_id,preferred_group_id,status").eq("organization_id",organizationId).eq("status","active").eq("is_deleted",false).order("first_name"),
     supabase.from("student_group_memberships").select("student_id,group_id,is_active").eq("organization_id",organizationId).eq("is_active",true),
     supabase.from("student_attendance_plans").select("student_id,enrollment_id,group_id,selected_weekdays,is_active,start_date,normal_planned_end_date").eq("organization_id",organizationId).eq("is_active",true).order("created_at",{ascending:false}),
     canEdit ? templateDb.from("message_templates").select("template_key,title,body,version")
@@ -40,7 +41,10 @@ export default async function ReadyMessagesPage() {
   const records: Record<string,Record<string,string|null>> = {};
   const latestPlans = new Map((plansRes.data || []).slice().reverse().map(plan=>[plan.student_id,plan] as const));
   let missingDates = false;
-  const activeIds = (studentsRes.data || []).map(student => student.id);
+  const scopedBranch=scope!==undefined ? branchesRes.data?.find(b=>b.id===scope):undefined;
+  if(scope!==undefined&&!scopedBranch)return <main>Şube doğrulanamadı. <Link href="/tesis-sezon-yonetimi">Şube seçimine dön</Link></main>;
+  const people=(studentsRes.data||[]).filter(s=>!scopedBranch||s.branch_id===scopedBranch.id);
+  const activeIds = people.map(student => student.id);
   for (let offset = 0; offset < activeIds.length; offset += 100) {
     const batch = activeIds.slice(offset, offset + 100);
     const periods = await supabase.from("student_enrollments").select("id,student_id,start_date,planned_end_date,group_id")
@@ -91,17 +95,17 @@ export default async function ReadyMessagesPage() {
       {loadError ? (
         <div className={styles.error}>Veriler yüklenemedi: {loadError.message}</div>
       ) : (
-        <MessageCenter
+        <MessageCenter key={scopedBranch?.id||"general"} noticeBranch={scopedBranch?.id}
           verified={verified} allowBulletins={canDirectWhatsApp}
           assistantUserId={profile.role === "owner" ? profile.id : undefined}
           templates={templates}
           editableTemplates={canEdit ? editRes.data ?? [] : null}
           records={records}
           compensationDates={compensationDates}
-          branches={branchesRes.data || []}
+          branches={scopedBranch?[scopedBranch]:branchesRes.data || []}
           groups={groupsRes.data || []}
           schedules={schedulesRes.data || []}
-          students={studentsRes.data || []}
+          students={people}
           memberships={membershipsRes.data || []}
           attendancePlans={plansRes.data || []}
           whatsappApiReady={whatsappApiReady}

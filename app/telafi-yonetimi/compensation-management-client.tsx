@@ -30,6 +30,12 @@ export default function CompensationManagementClient(){
  const lock=useRef(false);
  const load=useCallback(async()=>{setLoading(true);try{const result=await request('/api/compensation-management');setData(result);setLoaded(true);return true;}catch(error){setMessage(error instanceof Error?error.message:'Telafiler alınamadı.');return false;}finally{setLoading(false);}},[]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{
+   const params=new URLSearchParams(location.search);
+   const b=params.get("sube"),g=params.get("grup");
+   if(b && data.branches.some(row=>row.id===b))setBranch(b);
+   if(g && data.groups.some(row=>row.id===g&&(!b||row.branch_id===b)))setGroupIds([g]);
+ },[loaded]);
  const [source,setSource]=useState('');
  const moving=tab==='planned',bulk=moving||tab==='reserved';
  const origin=(r:ManagedMakeup)=>r.lesson_date||(r as ManagedMakeup & {source_date?:string}).source_date||'';
@@ -94,15 +100,19 @@ export default function CompensationManagementClient(){
   try{const result=await request('/api/compensation-management?id='+encodeURIComponent(item.id),{method:'DELETE'});setMessage(result.message);await load();}catch(error){setMessage(error instanceof Error?error.message:'Silme tamamlanamadı.');}finally{lock.current=false;setBusy(false);}
  }
  return <main className="cmShell">
-  <header className="cmHeader"><div><p className="cmEyebrow">SPRİNTOS · DERS YÖNETİMİ</p><h1>Telafi Merkezi</h1><p>Bekleyen hakları planlayın, mevcut tarihleri değiştirin ve mesajları kontrol edin.</p></div><nav><a href="#hatirlatmalar">Hatırlatmalar</a><Link href="/ders-operasyonlari">Ders İptali / Telafi</Link><Link href="/ders-operasyonlari/gecmis">İşlem Geçmişi</Link><Link href="/ogrenciler">Öğrenci Merkezi</Link></nav></header>
+  <section className="makeupHero">
+    <nav aria-label="Üst menü"><button type="button" onClick={()=>{if(document.referrer.startsWith(location.origin+"/")&&history.length>1)history.back();else location.assign("/operasyon-plani")}}>← Geri</button><Link href="/">Ana Sayfa</Link><Link href="/operasyon-plani">Operasyon Planı</Link></nav>
+    <h1>Telafi Merkezi</h1>
+    <nav aria-label="Telafi işlemleri"><Link href="/ders-operasyonlari">Ders iptali</Link><a href="#hatirlatmalar">Hatırlatmalar</a><Link href="/ders-operasyonlari/gecmis">İşlem geçmişi</Link><Link href="/ogrenciler">Öğrenci Merkezi</Link></nav>
+  </section>
   {message&&<div className="cmNotice" role="status"><span>{message}</span><button type="button" aria-label="Bildirimi kapat" onClick={()=>setMessage('')}>×</button></div>}
   {data.truncated&&<p className="cmWarning">Liste en yeni 1.000 kayıtla sınırlı olabilir. Eski kayıtlar için kursiyer dosyasını kontrol edin; sayaçlar bu listedeki kayıtları gösterir.</p>}
-  {clashDates.map(date=>{
+  {!!clashDates.length&&<details className="repairDates"><summary>Yeni tarih gereken telafiler ({clashes.length})</summary>{clashDates.map(date=>{
     const conflicts=clashes.filter(r=>origin(r)===date);
     return <aside className="cmWarning" key={date}><strong>{date.split('-').reverse().join('.')} · İptal edilen seans</strong>
       <p>{conflicts.length} planlı telafi için yeni tarih seçin. Eski saat için mesaj göndermeyin.</p>
       <button type="button" disabled={busy||loading} onClick={()=>{setQuery('');setGroupIds(null);setProgramDay('');setSessions({});setBranch('');setSource(date);setTab('planned');setDay('');setSchedule('');setSelected(conflicts.map(r=>r.id));setResults([])}}>Çakışanları seç</button></aside>;
-  })}
+  })}</details>}
   <nav className="cmTabs" aria-label="Telafi durumları">{tabs.map(([key,label])=><button type="button" key={key} aria-current={tab===key?'page':undefined} className={tab===key?'active':''} disabled={busy} onClick={()=>{setTab(key);setSessions({});setSelected([]);setSource('');setSchedule('');setDay('');setResults([]);}}><span>{label}</span><strong>{loaded?filterMakeups(data.items,key,'','',data.groups).length:'—'}</strong></button>)}</nav>
   <section className="cmFilters" aria-label="Telafi filtreleri"><label>Kursiyer ara<input type="search" value={query} disabled={busy} onChange={e=>{setQuery(e.target.value);resetSelection();}} placeholder="Ad, soyad veya kursiyer numarası"/></label><label>Şube<select value={branch} disabled={busy} onChange={e=>{setBranch(e.target.value);setGroupIds(null);setProgramDay('');setSessions({});setSelected([]);setSchedule('');}}><option value="">Tüm şubeler</option>{data.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label>Grubun ders günü
     <select value={programDay} disabled={busy||loading} onChange={e=>{setProgramDay(e.target.value);setGroupIds(null);resetSelection();}}>
@@ -157,6 +167,14 @@ export default function CompensationManagementClient(){
   </section>
  {bulk&&selectedRows.length>0&&<a href="#toplu-plan" className="cmJump"><SprintIcons.calendar width={20} height={20}/> {selectedRows.length} seçili · {moving?'Tarihi değiştir':'Toplu planla'}</a>}
  <style>{`
+ .cmShell .makeupHero{background:linear-gradient(125deg,#092448,#0a528c);color:white;padding:16px;border-radius:20px;margin-bottom:14px}
+ .cmShell .makeupHero h1{font-size:24px;color:white;margin:14px 0}
+ .makeupHero nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .makeupHero nav:first-child{grid-template-columns:auto 1fr 1.35fr}
+ .cmShell .makeupHero nav>*{background:#ffffff18;color:white;border:1px solid #ffffff42;border-radius:11px;text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center;font:600 13px/1.3 system-ui;min-height:44px;padding:6px;cursor:pointer}
+ .cmShell .makeupHero nav:last-child a{background:white;color:#114981}
+ .repairDates{background:#fff3db;color:#7c430c;border-radius:14px;margin-bottom:16px}
+ .repairDates summary{padding:15px;font-weight:700;cursor:pointer}
  .cmShell .cmCard .cmQuickLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,164px),1fr));gap:8px;margin:10px 0 4px}
  .cmShell .cmQuickLinks a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;box-sizing:border-box;padding:8px 10px;border:1px solid #c4dde7;border-radius:12px;background:#eef8fb;color:#113b55;text-decoration:none;font-size:14px;font-weight:700;text-align:center;line-height:1.35}
  .cmShell .cmQuickLinks a svg{flex:none;color:#087578}

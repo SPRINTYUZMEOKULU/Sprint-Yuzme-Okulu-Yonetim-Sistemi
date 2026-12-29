@@ -132,8 +132,8 @@ export default async function LessonOperationsPage({
   const selectedGroupIds = Array.from(new Set(selectedMemberships.map((row: any) => row.group_id).filter(Boolean)));
   const groupMap = new Map((groupsResult.data || []).map((row: any) => [row.id, row]));
   const selectedGroupNames = selectedGroupIds.map((id) => groupMap.get(id)?.name).filter(Boolean);
-  const requestedDate = query.tarih || "";
-  const cancellationIds = new Set(parseStudentIds(query.seans));
+  const requestedDate = query.tarih || query.date || "";
+  const cancellationIds = new Set(parseStudentIds(query.seans || query.scheduleId));
   const cancelSchedules = isLessonDate(requestedDate) ? activeSchedules.filter((schedule) => {
     const day = new Date(`${requestedDate}T12:00:00Z`).getUTCDay() || 7;
     return cancellationIds.has(schedule.id) && (schedule.weekday || 7) === day && schedule.group_id;
@@ -160,25 +160,11 @@ export default async function LessonOperationsPage({
           <span><strong style={{fontSize:19}}>Telafi Merkezi</strong><span style={{display:"block",marginTop:4,fontSize:14,color:"#ecf5ff"}}>Bekleyen haklar ve toplu tarih değişikliği</span></span>
         </Link>
       )}
-      <MakeupReminders />
+      <nav style={{display:"flex",flexWrap:"wrap",gap:16,maxWidth:1140,margin:"0 auto 16px"}}><Link href="/">Ana Sayfa</Link><Link href="/operasyon-plani">← Operasyon Planı</Link><Link href="/yoklama">Yoklama</Link><Link href="/ogrenciler">Öğrenci Merkezi</Link></nav>
+      <details style={{maxWidth:1140,margin:"0 auto 16px"}}><summary style={{cursor:"pointer",padding:14}}>Bugünkü telafi hatırlatmaları</summary><MakeupReminders /></details>
       <OperationSelectionCookieGuard selectedMode={selectedMode} />
       <Link href="/ders-operasyonlari/gecmis" style={{display:"block",maxWidth:1140,margin:"0 auto 18px",padding:18,borderRadius:16,background:"#eaf3ff",border:"1px solid #bcd6f6",color:"#125db1",fontWeight:800,textDecoration:"none"}}>İşlem Geçmişi / Sonuçlar →<small style={{display:"block",marginTop:6,fontWeight:400}}>Önceki iptal, telafi, atlanan kursiyer ve mesaj durumlarını işlemi tekrarlamadan görüntüleyin.</small></Link>
       <div style={{ maxWidth: 1180, margin: "0 auto" }}>
-        <nav className="lessonOpsTopNav" aria-label="Ders operasyonu hızlı menü">
-          <Link href="/ogrenciler">
-            <span className="navIcon">←</span>
-            <span>Öğrenci Merkezi</span>
-          </Link>
-          <Link href="/yoklama">
-            <span className="navIcon">✓</span>
-            <span>Yoklama</span>
-          </Link>
-          <Link href="/" className="active">
-            <span className="navIcon">⌂</span>
-            <span>Ana Sayfa</span>
-          </Link>
-        </nav>
-
         {selectedMode ? (
           <section className="lessonOpsSelectionBanner">
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>

@@ -97,6 +97,8 @@ async function unavailable(ctx:NonNullable<Awaited<ReturnType<typeof context>>>,
   if(!group.data?.branch_id)return true;
   const branch=await db.from("branches").select("name").eq("organization_id",org).eq("id",group.data.branch_id).maybeSingle();
   if(!branch.data?.name||poolClosed(branch.data.name,date,slot.start_time,slot.end_time))return true;
+  const exceptions=await db.from("lesson_session_exceptions").select("schedule_id").eq("organization_id",org).eq("branch_id",group.data.branch_id).eq("lesson_date",date).eq("group_id",slot.group_id);
+  if(exceptions.error||exceptions.data?.some((row:any)=>!row.schedule_id||row.schedule_id===id))return true;
   if(custom)return false;
   const cancelled=await db.from("student_activity_logs").select("id").eq("organization_id",org).eq("source_id",id)
     .eq("activity_type","lesson_cancellation_compensation").eq("old_value->>cancelled_lesson_date",date).limit(1);
@@ -109,7 +111,7 @@ export async function GET(){
     const ctx=await context();
     if(!ctx||!manageRoles.includes(ctx.role)) return NextResponse.json({ok:false,error:"Yetkisiz."},{status:403});
     const org=ctx.organizationId;
-    const [lessons,reserves,schedules,groups,branches,logs,changes,closures]=await Promise.all([
+    const [lessons,reserves,schedules,groups,branches,logs,changes,closures,excluded]=await Promise.all([
       ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status,note,created_at,updated_at").eq("organization_id",org).in("status",["planned","cancelled","completed"]).order("lesson_date",{ascending:false}).limit(1000),
       ctx.admin.from("student_activity_logs").select("id,student_id,old_value,new_value,description").eq("organization_id",org).eq("activity_type","lesson_cancellation_compensation").eq("new_value->>compensation_mode","reserve").order("performed_at",{ascending:false}).limit(1000),
       ctx.admin.from("lesson_schedules").select("id,group_id,weekday,start_time,end_time,makeup_date").eq("organization_id",org).or("is_active.eq.true,makeup_date.not.is.null"),
@@ -118,8 +120,9 @@ export async function GET(){
       ctx.admin.from("message_logs").select("id,message_body,recipient,status,metadata").eq("organization_id",org).eq("template_key","compensation_plan_change").in("status",["prepared","sent"]).order("prepared_at",{ascending:false}).limit(1000),
       ctx.admin.from("student_activity_logs").select("source_id").eq("organization_id",org).in("activity_type",["compensation_rescheduled","compensation_cancelled","compensation_reserved_planned"]).limit(1000),
       ctx.admin.from("student_activity_logs").select("source_id,old_value").eq("organization_id",org).eq("activity_type","lesson_cancellation_compensation").order("performed_at",{ascending:false}).limit(1000),
+      ctx.admin.from("lesson_session_exceptions").select("lesson_date,schedule_id").eq("organization_id",org).order("lesson_date",{ascending:false}).limit(1000),
     ]);
-    const error=[lessons,reserves,schedules,groups,branches,logs,changes,closures].find(result=>result.error)?.error;
+    const error=[lessons,reserves,schedules,groups,branches,logs,changes,closures,excluded].find(result=>result.error)?.error;
     if(error) return NextResponse.json({ok:false,error:"Telafi yönetimi verileri doğrulanamadı. Lütfen yeniden deneyin."},{status:500});
     const pending=(reserves.data||[]).filter((row:any)=>!row.new_value?.compensation_date).map((row:any)=>({id:row.id,student_id:row.student_id,lesson_date:null,status:"reserved",note:row.description,target_group_id:row.new_value?.group_id,source_date:row.old_value?.cancelled_lesson_date}));
     const all=[...(lessons.data||[]),...pending];
@@ -132,7 +135,7 @@ export async function GET(){
     }
     const activeBranches=new Set((branches.data||[]).map((row:any)=>row.id));
     const activeGroups=(groups.data||[]).filter((row:any)=>activeBranches.has(row.branch_id));
-    return NextResponse.json({ok:true,canDelete:deleteRoles.includes(ctx.role),closures:Array.from(new Set((closures.data||[]).map((r:any)=>r.old_value?.cancelled_lesson_date+"|"+r.source_id))),schedules:schedules.data,groups:activeGroups,branches:branches.data,
+    return NextResponse.json({ok:true,canDelete:deleteRoles.includes(ctx.role),closures:Array.from(new Set((closures.data||[]).map((r:any)=>r.old_value?.cancelled_lesson_date+"|"+r.source_id).concat((excluded.data||[]).map((r:any)=>r.lesson_date+"|"+r.schedule_id)))),schedules:schedules.data,groups:activeGroups,branches:branches.data,
       truncated:[lessons,reserves,logs,changes].some(result=>(result.data||[]).length>=1000),
       items:all.map((row:any)=>({...row,student:names.get(String(row.student_id))||null,notification:currentMakeupNotice(row,logs.data||[]),canPrepare:(changes.data||[]).some((event:any)=>event.source_id===row.id)}))});
   }catch(e){return NextResponse.json({ok:false,error:e instanceof Error?e.message:"Telafiler alınamadı."},{status:500});}
