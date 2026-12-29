@@ -21,7 +21,7 @@ function setup(fail=false){
   }
  };
  class Fake{
-  async searchByEttn(){queries++;return [{DocumentNumber:"TST20260000000001"}]}
+  async searchByEttn(){queries++;if(fail==="missing")return [];return [{DocumentNumber:"TST20260000000001"}]}
   async send(doc,reserve){await reserve();sends++;assert.equal(doc.payableAmount,"4000.00");if(fail)throw new Error("timeout");return {documentNumber:"TST20260000000001"}}
  }
  const actions=load("app/odeme-bilgileri/belgeler/live-esmm-actions.ts",{
@@ -49,6 +49,11 @@ test("Explicit send only, concurrent calls cannot issue twice",async()=>{
 });
 test("Uncertain response is queried using the existing reservation",async()=>{
  const {run,counts}=setup(true);
- await run("send","on");await run("send","on");assert.deepEqual(counts(),[1,0,"sending"]);
- await run("search","");assert.deepEqual(counts(),[1,1,"issued"]);
+ await run("send","on");await run("send","on");assert.deepEqual(counts(),[1,1,"issued"]);
+});
+
+test("No result keeps the reservation and never sends twice",async()=>{
+ const {run,counts}=setup("missing");
+ await run("send","on");await run("send","on");assert.deepEqual(counts(),[1,1,"sending"]);
+ await run("search","");assert.deepEqual(counts(),[1,2,"sending"]);
 });

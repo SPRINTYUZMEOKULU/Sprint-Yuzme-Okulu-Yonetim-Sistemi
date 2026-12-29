@@ -70,3 +70,7 @@ main:has(>.finance-shell) .form-counts a[aria-current=page]{background:#edf5ff;b
  main:has(>.finance-shell) .recipient-info dt{flex-basis:100%}
  main:has(>.finance-shell) .bill-totals span:last-child{flex-basis:100%}
 }
+
+main:has(>.finance-shell)>.finance-shell nav a:not([aria-current=page]){border:1px solid var(--bill-edge);color:var(--bill-ink);font-weight:650;background:#fff;box-shadow:none}
+main:has(>.finance-shell)>.finance-shell nav a:not([aria-current=page]):is(:hover,:focus-visible){background:#edf5ff;border-color:#7ca9d6}
+main:has(>.finance-shell) .bill-scope{font-size:14px;line-height:1.5;color:#405b79;margin:10px 0 16px;overflow-wrap:anywhere}

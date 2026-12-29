@@ -79,7 +79,13 @@ export async function submitEsmmSandbox(companyCode:string,requestEttn:string,co
   })
     .eq("organization_id",p.organization_id).eq("id",runId).eq("state","send_started");
   refresh();
-  return {ok:false,runId,message:rejected?"İşNet test gönderimini reddetti. Yeni denemeden önce sebebi kontrol edin.":"Test gönderiminin sonucu belirsiz. Kesinlikle tekrar göndermeyin; aynı ETTN ile SearchESMM sorgulayın."};
+  if(!rejected){
+   try{
+    const check=await searchEsmmSandbox(runId);
+    return {...check,runId,message:"Otomatik sorgu · "+check.message};
+   }catch{return {ok:false,runId,message:"Sorgu tamamlanamadı. Tekrar göndermeden raporu sorgulayın."};}
+  }
+  return {ok:false,runId,message:"İşNet test gönderimini reddetti. Yeni denemeden önce sebebi kontrol edin."};
  }
 }
 export async function searchEsmmSandbox(runId:string){

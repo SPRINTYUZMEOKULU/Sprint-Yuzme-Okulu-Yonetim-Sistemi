@@ -91,6 +91,7 @@ export default async function InvoiceCenter({searchParams}:{
         <Link href="/fatura-merkezi?tab=issued">Kayıtları görüntüle</Link></div>
     </section>
 
+    <p className="bill-scope">İşlem bekleyenler, form veya tahsilat bekleyen, belge işlemi süren ve hata alan talepleri kapsar. Kesim için <Link href="/fatura-merkezi/guvenli?durum=makbuz">ödemesi ve formu tamamlananları inceleyin</Link>.</p>
     {!archive && <section className="invoice-notice" aria-labelledby="integration-status">
       <h2 id="integration-status">İşNet / NetteFatura bağlantı durumu</h2>
       <p><strong>{process.env.ISNET_LIVE_ORGANIZATION_ID === profile.organization_id && process.env.ISNET_LIVE_ISSUER_TAX_CODE?.trim() ? "Bu kurumun canlı servis ayarları tanımlı. İşNet yetkisi ayrıca doğrulanmalı." : "Canlı servis için kurum veya mükellef ayarı eksik."}</strong> Makbuzlar ekranında alıcı bilgileri tamamlanmış, ödemesi doğrulanmış e-SMM talepleri yönetici ön onayına sunulur. Önce İşNet’te daha önce kesim yapılmadığını kontrol edin.</p>

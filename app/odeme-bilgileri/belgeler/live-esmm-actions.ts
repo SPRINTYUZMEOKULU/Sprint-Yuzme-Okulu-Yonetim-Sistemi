@@ -57,7 +57,11 @@ export async function runLiveReceipt(requestId: string, form: FormData): Promise
     if(form.get("mode")==="search") return "İşNet durum sorgusu tamamlanamadı. Yeni makbuz kesmeden aynı kaydı tekrar sorgulayın.";
     if(!claimed) return "Gönderim başlamadı. Ön onayı, alıcı bilgilerini, tutarı ve ödeme kaydını yenileyerek kontrol edin.";
     if(e instanceof IsnetEsmmError && e.outcome==="rejected") return "İşNet işlemi reddetti. Tekrar kesmeyin. Aynı kaydın durumunu ve firma yetkisini kontrol edin.";
-    return "Kesim doğrulanamadı. Gönderim kaydı oluştuysa Durumu sorgula ile kontrol edin.";
+    // Only query the reserved ETTN. Never retry SendESMM.
+    const lookup=new FormData();
+    lookup.set("mode","search");
+    try { return "Otomatik sorgu · "+await runLiveReceipt(requestId,lookup); }
+    catch { return "Sorgu tamamlanamadı. Tekrar kesmeyin, aynı belgenin durumunu sorgulayın."; }
   } finally {
     revalidatePath("/odeme-bilgileri/belgeler");
     revalidatePath("/fatura-merkezi");

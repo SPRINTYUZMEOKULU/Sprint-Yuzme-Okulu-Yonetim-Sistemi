@@ -88,7 +88,7 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
       {canMatch && (configured?<ServiceCheck/>:<p role="alert">Canlı kesim için kurum veya mükellef ayarı eksik.</p>)}
     </div>
     {error ? <section role="alert" className="integration-notice">Ödeme / belge verileri tam yüklenemedi. Lütfen tekrar deneyiniz; boş liste işlem olmadığı anlamına gelmez.</section> : <>
-    <section>{!requestId&&<><h2>Belge talepleri</h2><p>{requestsResult.count || 0} talep · En yeni {rows.length} kayıt gösteriliyor.</p>{payments.length === 500 ? <p>Ödeme seçeneklerinde son 500 kayıt gösteriliyor. Eski kayıtlar için kursiyer filtresini kullanınız.</p> : null}</>}
+    <section>{!requestId&&<><h2>Belge talepleri</h2><p>{requestsResult.count || 0} talep · En yeni {rows.length} kayıt gösteriliyor. Bu sayı tüm işlem durumlarını kapsar. Kesim için “Kesim bekleyenler” listesini açın.</p>{payments.length === 500 ? <p>Ödeme seçeneklerinde son 500 kayıt gösteriliyor. Eski kayıtlar için kursiyer filtresini kullanınız.</p> : null}</>}
     {!rows.length ? <div className="empty">{requestId ? "Bu belge talebi bulunamadı." : "Henüz güvenli ödeme talebi bulunmuyor."}</div> : null}
     <div className="request-list">{rows.map(row => {
       const linked = payments.find(p => p.id === row.payment_id);
