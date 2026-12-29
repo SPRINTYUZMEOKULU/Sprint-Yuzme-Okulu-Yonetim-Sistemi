@@ -15,15 +15,16 @@ function clock() {
 async function eligible(db:any, org:string) {
   const now=clock();
   const results=await Promise.all([
-    db.from("student_compensation_lessons").select("id,student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status").eq("organization_id",org).eq("lesson_date",now.date).eq("status","planned"),
+    db.from("student_compensation_lessons").select("id,student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",org).eq("lesson_date",now.date).eq("status","planned"),
     db.from("students").select("id,first_name,last_name,phone,guardian_phone").eq("organization_id",org).eq("status","active").eq("is_active",true).eq("is_deleted",false),
     db.from("lesson_schedules").select("id,group_id,start_time,end_time").eq("organization_id",org).or(`is_active.eq.true,makeup_date.eq.${now.date}`),
     db.from("training_groups").select("id,name,branch_id,course_type").eq("organization_id",org).eq("is_active",true),
     db.from("branches").select("id,name").eq("organization_id",org).eq("is_active",true),
     db.from("student_activity_logs").select("student_id,source_id").eq("organization_id",org).eq("activity_type","lesson_cancellation_compensation").eq("old_value->>cancelled_lesson_date",now.date),
+    db.from("lesson_session_exceptions").select("schedule_id").eq("organization_id",org).eq("lesson_date",now.date),
   ]);
   const failure=results.find(r=>r.error); if(failure) throw new Error("Bugünkü telafi bilgileri doğrulanamadı: "+failure.error.message);
-  const [lessons,students,schedules,groups,branches,cancelled]=results.map(r=>r.data||[]);
+  const [lessons,students,schedules,groups,branches,cancelled,excluded]=results.map(r=>r.data||[]);
   const rows:MakeupReminder[]=[];
   for(const lesson of lessons) {
     const student=students.find((s:any)=>s.id===lesson.student_id);
@@ -32,7 +33,7 @@ async function eligible(db:any, org:string) {
     const branch=branches.find((b:any)=>b.id===group?.branch_id);
     if(!student||!schedule||!group||!branch||!schedule.start_time||!schedule.end_time||String(schedule.end_time).slice(0,5)<=now.time
       ||poolClosed(branch.name,now.date,schedule.start_time,schedule.end_time)
-      ||cancelled.some((c:any)=>c.source_id===lesson.target_schedule_id))continue;
+      ||excluded.some((x:any)=>x.schedule_id===lesson.target_schedule_id)||cancelled.some((c:any)=>c.source_id===lesson.target_schedule_id))continue;
     const name=[student.first_name,student.last_name].filter(Boolean).join(" ");
     const adult=/yetişkin|yetiskin|adult|master/i.test(group.course_type||"");
     let phone=String((adult?student.phone||student.guardian_phone:student.guardian_phone||student.phone)||"").replace(/\D/g,"");

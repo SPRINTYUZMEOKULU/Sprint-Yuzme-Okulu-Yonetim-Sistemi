@@ -30,9 +30,9 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
     supabase.from("branches").select("id,name,is_active").eq("organization_id",organizationId).eq("is_active",true).order("name"),
     supabase.from("training_groups").select("id,name,branch_id,course_type,is_active").eq("organization_id",organizationId).eq("is_active",true).order("name"),
     supabase.from("lesson_schedules").select("id,group_id,branch_id,weekday,start_time,end_time,is_active").eq("organization_id",organizationId).eq("is_active",true).order("weekday").order("start_time"),
-    supabase.from("students").select("id,student_number,first_name,last_name,guardian_name,phone,guardian_phone,branch_id,preferred_group_id,status").eq("organization_id",organizationId).eq("status","active").eq("is_deleted",false).order("first_name"),
-    supabase.from("student_group_memberships").select("student_id,group_id,is_active").eq("organization_id",organizationId).eq("is_active",true),
-    supabase.from("student_attendance_plans").select("student_id,enrollment_id,group_id,selected_weekdays,is_active,start_date,normal_planned_end_date").eq("organization_id",organizationId).eq("is_active",true).order("created_at",{ascending:false}),
+    supabase.from("students").select("id,student_number,first_name,last_name,guardian_name,phone,guardian_phone,branch_id,preferred_group_id,status").eq("organization_id",organizationId).eq("status","active").eq("is_active",true).eq("is_deleted",false).order("first_name"),
+    supabase.from("student_group_memberships").select("student_id,group_id,is_active,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",organizationId).eq("is_active",true),
+    supabase.from("student_attendance_plans").select("student_id,enrollment_id,group_id,selected_weekdays,is_active,start_date,normal_planned_end_date,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",organizationId).eq("is_active",true).order("created_at",{ascending:false}),
     canEdit ? templateDb.from("message_templates").select("template_key,title,body,version")
       .eq("organization_id", organizationId).eq("is_active", true).order("title") : Promise.resolve({ data: null, error: null }),
   ]);
@@ -47,7 +47,7 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
   const activeIds = people.map(student => student.id);
   for (let offset = 0; offset < activeIds.length; offset += 100) {
     const batch = activeIds.slice(offset, offset + 100);
-    const periods = await supabase.from("student_enrollments").select("id,student_id,start_date,planned_end_date,group_id")
+    const periods = await supabase.from("student_enrollments").select("id,student_id,start_date,planned_end_date,group_id,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("status", "active").in("student_id", batch)
       .order("created_at", { ascending: false }).order("id");
     if (periods.error) { missingDates = true; continue; }
@@ -56,7 +56,7 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
       if (!current.has(period.student_id)) current.set(period.student_id, period);
     }
     if (!current.size) continue;
-    const lessons = await supabase.from("student_compensation_lessons").select("enrollment_id,lesson_date,status")
+    const lessons = await supabase.from("student_compensation_lessons").select("enrollment_id,lesson_date,status,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("status", "planned")
       .in("enrollment_id", [...current.values()].map(period => period.id))
       .order("lesson_date", { ascending: false });

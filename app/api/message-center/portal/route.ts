@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const db = await createClient();
   const byStudent = new Map<string, string>(messages.map(item => [item.studentId, item.message.trim()]));
   const { data: students, error } = await db.from("students").select("id")
-    .eq("organization_id", profile.organization_id).eq("status", "active").eq("is_deleted", false)
+    .eq("organization_id", profile.organization_id).eq("status","active").eq("is_active",true).eq("is_deleted",false)
     .in("id", [...byStudent.keys()]);
   if (error) return NextResponse.json({ message: "Kursiyerler doğrulanamadı." }, { status: 500 });
 

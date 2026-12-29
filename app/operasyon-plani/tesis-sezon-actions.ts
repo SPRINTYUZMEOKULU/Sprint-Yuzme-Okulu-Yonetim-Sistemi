@@ -37,7 +37,7 @@ export async function closeFacility(formData:FormData){
   const {data:existing}=await supabase.from("facility_season_pauses").select("id").eq("organization_id",profile.organization_id).eq("branch_id",branchId).eq("status","closed").maybeSingle();
   if(existing) throw new Error("Bu tesis için zaten aktif bir kapanış bulunuyor.");
   if(clean(formData.get("confirm_branch"))!==branchId || (estimatedOpenDate && estimatedOpenDate<=closureDate)) throw Error("Şubeyi ve tarihleri kontrol edin.");
-  const {data:eligible,error:studentError}=await supabase.from("students").select("id").eq("organization_id",profile.organization_id).eq("branch_id",branchId).eq("status","active").eq("is_deleted",false);
+  const {data:eligible,error:studentError}=await supabase.from("students").select("id").eq("organization_id",profile.organization_id).eq("branch_id",branchId).eq("status","active").eq("is_active",true).eq("is_deleted",false);
   if(studentError||!eligible?.length)throw Error("Aktif kursiyer bulunamadı.");
   const {data:enrollments,error:enrollmentError}=await supabase.from("student_enrollments").select("id,student_id,group_id,total_lessons,used_lessons,planned_end_date").eq("organization_id",profile.organization_id).eq("branch_id",branchId).eq("status","active").in("student_id",eligible.map(s=>s.id));
   if(enrollmentError||!enrollments?.length||enrollments.length!==Number(formData.get("plan_count"))) throw Error("Plan sayısı değişti. Sayfayı yenileyin.");
@@ -60,14 +60,18 @@ export async function startFacility(formData:FormData){
   if(!validTarget)throw Error("Şube ve grup eşleşmiyor.");
   const {data:schedules,error:scheduleError}=await supabase.from("lesson_schedules").select("weekday").eq("organization_id",profile.organization_id).eq("group_id",targetGroupId).eq("is_active",true); if(scheduleError) throw scheduleError;
   const weekdays=Array.from(new Set((schedules||[]).map((s:any)=>Number(s.weekday)).filter((n:number)=>n>=1&&n<=7))); if(!weekdays.length) throw new Error("Hedef grubun aktif ders programı yok.");
-  const {data:snapshots,error:snapshotError}=await supabase.from("facility_pause_student_snapshots").select("*").eq("pause_id",pauseId).eq("organization_id",profile.organization_id); if(snapshotError) throw snapshotError;
+  const {data:snapshots,error:snapshotError}=await supabase.from("facility_pause_student_snapshots").select("*,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("pause_id",pauseId).eq("organization_id",profile.organization_id); if(snapshotError) throw snapshotError;
   for(const row of snapshots||[]){
     const endDate=calculateEndDate(startDate,Number(row.remaining_lessons||0),weekdays);
     const {error}=await supabase.from("student_enrollments").update({group_id:targetGroupId,branch_id:targetBranchId||pause.branch_id,start_date:startDate,planned_end_date:endDate,normal_end_date:endDate,lesson_weekdays:weekdays.map((d:number)=>d===7?0:d),weekly_frequency:weekdays.length,used_lessons:row.used_lessons_at_close,updated_at:new Date().toISOString()}).eq("id",row.enrollment_id).eq("organization_id",profile.organization_id); if(error) throw error;
-    await supabase.from("students").update({branch_id:targetBranchId||pause.branch_id,preferred_group_id:targetGroupId,updated_at:new Date().toISOString()}).eq("id",row.student_id).eq("organization_id",profile.organization_id);
+    await supabase.from("students").update({branch_id:targetBranchId||pause.branch_id,preferred_group_id:targetGroupId,updated_at:new Date().toISOString()}).eq("id",row.student_id).eq("organization_id",profile.organization_id).eq("status","active").eq("is_active",true).eq("is_deleted",false);
     await supabase.from("facility_pause_student_snapshots").update({resumed_at:startDate,target_group_id:targetGroupId,new_planned_end_date:endDate}).eq("id",row.id);
     await supabase.from("student_activity_logs").insert({organization_id:profile.organization_id,student_id:row.student_id,activity_type:targetBranchId&&targetBranchId!==pause.branch_id?"facility_transfer_start":"facility_start",title:targetBranchId&&targetBranchId!==pause.branch_id?"Aktar + START":"Tesis START",description:`${row.remaining_lessons} kalan ders ${startDate} tarihinden itibaren yeniden planlandı. Yeni bitiş: ${endDate}.`,old_value:{branch_id:pause.branch_id,group_id:row.source_group_id},new_value:{branch_id:targetBranchId||pause.branch_id,group_id:targetGroupId,start_date:startDate,planned_end_date:endDate}});
   }
+  // Finish the pause interval for any students who became inactive after closure.
+  // Do not move their group, restart their package or change their balances.
+  const {error:intervalError}=await supabase.from("facility_pause_student_snapshots").update({resumed_at:startDate}).eq("organization_id",profile.organization_id).eq("pause_id",pauseId).is("resumed_at",null);
+  if(intervalError)throw intervalError;
   const transferred=Boolean(targetBranchId&&targetBranchId!==pause.branch_id);
   const {error:pauseError}=await supabase.from("facility_season_pauses").update({status:transferred?"transferred":"started",actual_start_date:startDate,target_branch_id:targetBranchId||pause.branch_id,target_group_id:targetGroupId,started_by:profile.id,updated_at:new Date().toISOString()}).eq("id",pauseId).eq("organization_id",profile.organization_id); if(pauseError) throw pauseError;
   refresh(); return {ok:true,affected:(snapshots||[]).length};

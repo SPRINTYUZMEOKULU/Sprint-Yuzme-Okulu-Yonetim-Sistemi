@@ -116,7 +116,7 @@ export async function POST(request: Request) {
     .from("students")
     .select("id,phone,guardian_phone,status")
     .eq("organization_id", organizationId)
-    .in("id", studentIds);
+    .eq("status","active").eq("is_active",true).eq("is_deleted",false).in("id", studentIds);
 
   if (studentsError) {
     return NextResponse.json({ ok:false, message:`Alıcı doğrulaması yapılamadı: ${studentsError.message}` }, { status:500 });

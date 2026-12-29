@@ -69,7 +69,7 @@ export default async function LessonOperationsPage({
       .order("start_time"),
     supabase
       .from("student_group_memberships")
-      .select("group_id,student_id")
+      .select("group_id,student_id,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId)
       .eq("is_active", true),
     requestedStudentIds.length
@@ -77,22 +77,21 @@ export default async function LessonOperationsPage({
           .from("students")
           .select("id,first_name,last_name,status")
           .eq("organization_id", organizationId)
-          .eq("status", "active")
+          .eq("status","active").eq("is_active",true).eq("is_deleted",false)
           .in("id", requestedStudentIds)
       : Promise.resolve({ data: [], error: null }),
     supabase
       .from("students")
       .select("id,first_name,last_name,is_deleted")
       .eq("organization_id", organizationId)
-      .eq("status", "active")
-      .eq("is_active", true),
+      .eq("status","active").eq("is_active",true).eq("is_deleted",false),
     supabase
       .from("student_enrollments")
-      .select("id,student_id,group_id,start_date,start_confirmation_required,actual_started_at,lesson_weekdays,created_at")
+      .select("id,student_id,group_id,start_date,start_confirmation_required,actual_started_at,lesson_weekdays,created_at,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId)
       .eq("status", "active"),
     supabase.from("student_attendance_plans")
-      .select("student_id,enrollment_id,group_id,selected_weekdays")
+      .select("student_id,enrollment_id,group_id,selected_weekdays,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("is_active", true),
   ]);
 
@@ -128,6 +127,7 @@ export default async function LessonOperationsPage({
 
   const validSelectedIds = new Set((selectedStudentsResult.data || []).map((row: any) => row.id));
   const selectedStudentIds = requestedStudentIds.filter((id) => validSelectedIds.has(id));
+  if(requestedStudentIds.length!==selectedStudentIds.length)return <main>Seçimde aktif olmayan veya erişilemeyen kursiyer var. <Link href="/ogrenciler">Aktif kursiyerleri yeniden seçin</Link></main>;
   const selectedMemberships = (membershipsResult.data || []).filter((row: any) => selectedStudentIds.includes(row.student_id));
   const selectedGroupIds = Array.from(new Set(selectedMemberships.map((row: any) => row.group_id).filter(Boolean)));
   const groupMap = new Map((groupsResult.data || []).map((row: any) => [row.id, row]));

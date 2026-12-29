@@ -314,21 +314,21 @@ async function saveFocusedAssignment(_: { error?: string; saved?: boolean }, for
 async function loadAssignmentRoster(db: Awaited<ReturnType<typeof createClient>>, organizationId: string,
   session: Awaited<ReturnType<typeof loadPersonnelSessions>>[number], date: string, daily = false) {
   const [memberships, enrollments, assignments, makeups, attendance, cancellations] = await Promise.all([
-    db.from("student_group_memberships").select("student_id,group_id,is_active")
+    db.from("student_group_memberships").select("student_id,group_id,is_active,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("group_id", session.group_id).eq("is_active", true),
-    db.from("student_enrollments").select("id,student_id,group_id,status,start_date,planned_end_date,lesson_weekdays,created_at,updated_at,start_confirmation_required,actual_started_at,freeze_start_date,freeze_resume_date,freeze_restart_pending")
+    db.from("student_enrollments").select("id,student_id,group_id,status,start_date,planned_end_date,lesson_weekdays,created_at,updated_at,start_confirmation_required,actual_started_at,freeze_start_date,freeze_resume_date,freeze_restart_pending,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("group_id", session.group_id).in("status", ["active", "scheduled"]),
-    db.from("lesson_student_assignments").select("schedule_id,student_id,coach_id")
+    db.from("lesson_student_assignments").select("schedule_id,student_id,coach_id,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("group_id", session.group_id).eq("is_active", true)
       .or(`schedule_id.eq.${session.id},schedule_id.is.null`),
-    daily ? db.from("student_compensation_lessons").select("student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status")
+    daily ? db.from("student_compensation_lessons").select("student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("target_group_id", session.group_id).eq("lesson_date", date)
       .in("status", ["planned", "completed"]).or(`target_schedule_id.eq.${session.id},target_schedule_id.is.null`)
       : Promise.resolve({ data: [], error: null }),
-    daily ? db.from("attendance_records").select("student_id,status")
+    daily ? db.from("attendance_records").select("student_id,status,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("schedule_id", session.id).eq("lesson_date", date)
       : Promise.resolve({ data: [], error: null }),
-    daily ? db.from("student_activity_logs").select("student_id")
+    daily ? db.from("student_activity_logs").select("student_id,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("activity_type", "lesson_cancellation_compensation")
       .eq("source_id", session.id).eq("old_value->>cancelled_lesson_date", date)
       : Promise.resolve({ data: [], error: null }),
@@ -342,7 +342,7 @@ async function loadAssignmentRoster(db: Awaited<ReturnType<typeof createClient>>
   ])];
   if (!ids.length) return [];
   const students = await db.from("students").select("id,first_name,last_name,student_number,status,swimming_level,birth_date")
-    .eq("organization_id", organizationId).eq("is_deleted", false).in("id", ids);
+    .eq("organization_id", organizationId).eq("status","active").eq("is_active",true).eq("is_deleted",false).in("id", ids);
   if (students.error) return null;
   const currentEnrollmentIds = new Set((enrollments.data || []).map((row) => row.id));
   const sourceIds = [...new Set((makeups.data || []).map((row) => row.enrollment_id).filter((id) => id && !currentEnrollmentIds.has(id)))];
@@ -1004,22 +1004,22 @@ export default async function OperasyonPlaniPage({
       )
       .eq("organization_id", organizationId)
       .eq("is_deleted", false)
-      .eq("status", "active")
+      .eq("status", "active").eq("is_active",true)
       .order("first_name"),
 
     supabase
       .from("student_group_memberships")
       .select(
-        "id,organization_id,student_id,group_id,level_id,started_at,ended_at,is_active"
-      )
+        "id,organization_id,student_id,group_id,level_id,started_at,ended_at,is_active,students!inner(status,is_active,is_deleted)"
+      ).eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId)
       .eq("is_active", true),
 
     supabase
       .from("student_enrollments")
       .select(
-        "id,organization_id,student_id,group_id,lesson_weekdays,total_lessons,used_lessons,start_date,planned_end_date,status"
-      )
+        "id,organization_id,student_id,group_id,lesson_weekdays,total_lessons,used_lessons,start_date,planned_end_date,status,students!inner(status,is_active,is_deleted)"
+      ).eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId)
       .eq("status", "active"),
 
@@ -1034,8 +1034,8 @@ export default async function OperasyonPlaniPage({
     supabase
       .from("lesson_student_assignments")
       .select(
-        "id,organization_id,branch_id,schedule_id,group_id,student_id,coach_id,assignment_type,note,is_active"
-      )
+        "id,organization_id,branch_id,schedule_id,group_id,student_id,coach_id,assignment_type,note,is_active,students!inner(status,is_active,is_deleted)"
+      ).eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId)
       .eq("is_active", true),
 

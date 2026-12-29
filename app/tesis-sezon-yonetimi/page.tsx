@@ -25,14 +25,14 @@ export default async function TesisSezonPage({ searchParams }: {
   const rawPauses = pausesResult.data || [];
   const counts = new Map<string, number>();
   const snapshots = rawPauses.length
-    ? await supabase.from("facility_pause_student_snapshots").select("pause_id")
+    ? await supabase.from("facility_pause_student_snapshots").select("pause_id,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", profile.organization_id).in("pause_id", rawPauses.map((pause) => pause.id))
     : { data: [], error: null };
   for (const snapshot of snapshots.data || []) counts.set(snapshot.pause_id, (counts.get(snapshot.pause_id) || 0) + 1);
   const pauses = rawPauses.map((pause) => ({ ...pause, affected: snapshots.error ? undefined : counts.get(pause.id) || 0 }));
   const [people,plans]=await Promise.all([
-    supabase.from("students").select("id,branch_id").eq("organization_id",profile.organization_id).eq("status","active").eq("is_deleted",false),
-    supabase.from("student_enrollments").select("student_id,branch_id").eq("organization_id",profile.organization_id).eq("status","active")
+    supabase.from("students").select("id,branch_id").eq("organization_id",profile.organization_id).eq("status","active").eq("is_active",true).eq("is_deleted",false),
+    supabase.from("student_enrollments").select("student_id,branch_id,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",profile.organization_id).eq("status","active")
   ]);
   const options=branches.map(b=>{
     const ids=new Set((people.data||[]).filter(s=>s.branch_id===b.id).map(s=>s.id));

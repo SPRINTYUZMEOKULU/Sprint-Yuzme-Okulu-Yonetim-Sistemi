@@ -32,7 +32,7 @@ async function context(){
 }
 
 async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof context>>>, current: any, changes: any) {
-  const {data:student,error:studentError}=await ctx.admin.from("students").select("id,first_name,last_name,guardian_phone,phone").eq("organization_id",ctx.organizationId).eq("id",current.student_id).maybeSingle();
+  const {data:student,error:studentError}=await ctx.admin.from("students").select("id,first_name,last_name,guardian_phone,phone").eq("organization_id",ctx.organizationId).eq("status","active").eq("is_active",true).eq("is_deleted",false).eq("id",current.student_id).maybeSingle();
   if(studentError||!student) throw new Error("Mesaj için öğrenci bilgileri okunamadı.");
   async function plan(date:string,scheduleId:string|null,groupId:string|null){
     const {data:schedule,error:scheduleError}=scheduleId?await ctx.admin.from("lesson_schedules").select("start_time,end_time,group_id").eq("organization_id",ctx.organizationId).eq("id",scheduleId).maybeSingle():{data:null,error:null};
@@ -112,13 +112,13 @@ export async function GET(){
     if(!ctx||!manageRoles.includes(ctx.role)) return NextResponse.json({ok:false,error:"Yetkisiz."},{status:403});
     const org=ctx.organizationId;
     const [lessons,reserves,schedules,groups,branches,logs,changes,closures,excluded]=await Promise.all([
-      ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status,note,created_at,updated_at").eq("organization_id",org).in("status",["planned","cancelled","completed"]).order("lesson_date",{ascending:false}).limit(1000),
-      ctx.admin.from("student_activity_logs").select("id,student_id,old_value,new_value,description").eq("organization_id",org).eq("activity_type","lesson_cancellation_compensation").eq("new_value->>compensation_mode","reserve").order("performed_at",{ascending:false}).limit(1000),
+      ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,target_group_id,target_schedule_id,lesson_date,status,note,created_at,updated_at,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",org).in("status",["planned","cancelled","completed"]).order("lesson_date",{ascending:false}).limit(1000),
+      ctx.admin.from("student_activity_logs").select("id,student_id,old_value,new_value,description,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",org).eq("activity_type","lesson_cancellation_compensation").eq("new_value->>compensation_mode","reserve").order("performed_at",{ascending:false}).limit(1000),
       ctx.admin.from("lesson_schedules").select("id,group_id,weekday,start_time,end_time,makeup_date").eq("organization_id",org).or("is_active.eq.true,makeup_date.not.is.null"),
       ctx.admin.from("training_groups").select("id,name,branch_id").eq("organization_id",org).eq("is_active",true),
       ctx.admin.from("branches").select("id,name").eq("organization_id",org).eq("is_active",true),
-      ctx.admin.from("message_logs").select("id,message_body,recipient,status,metadata").eq("organization_id",org).eq("template_key","compensation_plan_change").in("status",["prepared","sent"]).order("prepared_at",{ascending:false}).limit(1000),
-      ctx.admin.from("student_activity_logs").select("source_id").eq("organization_id",org).in("activity_type",["compensation_rescheduled","compensation_cancelled","compensation_reserved_planned"]).limit(1000),
+      ctx.admin.from("message_logs").select("id,message_body,recipient,status,metadata,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",org).eq("template_key","compensation_plan_change").in("status",["prepared","sent"]).order("prepared_at",{ascending:false}).limit(1000),
+      ctx.admin.from("student_activity_logs").select("source_id,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",org).in("activity_type",["compensation_rescheduled","compensation_cancelled","compensation_reserved_planned"]).limit(1000),
       ctx.admin.from("student_activity_logs").select("source_id,old_value").eq("organization_id",org).eq("activity_type","lesson_cancellation_compensation").order("performed_at",{ascending:false}).limit(1000),
       ctx.admin.from("lesson_session_exceptions").select("lesson_date,schedule_id").eq("organization_id",org).order("lesson_date",{ascending:false}).limit(1000),
     ]);
@@ -129,7 +129,7 @@ export async function GET(){
     const ids=[...new Set(all.map((r:any)=>String(r.student_id)))];
     const names=new Map<string,any>();
     for(let offset=0;offset<ids.length;offset+=100){
-      const students=await ctx.admin.from("students").select("id,first_name,last_name,student_number,birth_date").eq("organization_id",org).in("id",ids.slice(offset,offset+100));
+      const students=await ctx.admin.from("students").select("id,first_name,last_name,student_number,birth_date").eq("organization_id",org).eq("status","active").eq("is_active",true).eq("is_deleted",false).in("id",ids.slice(offset,offset+100));
       if(students.error) return NextResponse.json({ok:false,error:"Kursiyer bilgileri alınamadı."},{status:500});
       for(const student of students.data||[])names.set(String(student.id),{id:student.id,first_name:student.first_name,last_name:student.last_name,student_number:student.student_number,ageText:sprintAgeLabel(student.birth_date)});
     }
@@ -137,7 +137,7 @@ export async function GET(){
     const activeGroups=(groups.data||[]).filter((row:any)=>activeBranches.has(row.branch_id));
     return NextResponse.json({ok:true,canDelete:deleteRoles.includes(ctx.role),closures:Array.from(new Set((closures.data||[]).map((r:any)=>r.old_value?.cancelled_lesson_date+"|"+r.source_id).concat((excluded.data||[]).map((r:any)=>r.lesson_date+"|"+r.schedule_id)))),schedules:schedules.data,groups:activeGroups,branches:branches.data,
       truncated:[lessons,reserves,logs,changes].some(result=>(result.data||[]).length>=1000),
-      items:all.map((row:any)=>({...row,student:names.get(String(row.student_id))||null,notification:currentMakeupNotice(row,logs.data||[]),canPrepare:(changes.data||[]).some((event:any)=>event.source_id===row.id)}))});
+      items:all.filter((row:any)=>names.has(String(row.student_id))).map((row:any)=>({...row,student:names.get(String(row.student_id))||null,notification:currentMakeupNotice(row,logs.data||[]),canPrepare:(changes.data||[]).some((event:any)=>event.source_id===row.id)}))});
   }catch(e){return NextResponse.json({ok:false,error:e instanceof Error?e.message:"Telafiler alınamadı."},{status:500});}
 }
 
@@ -147,7 +147,7 @@ export async function PATCH(request:NextRequest){
     if(!ctx||!manageRoles.includes(ctx.role)) return NextResponse.json({ok:false,error:"Yetkisiz."},{status:403});
     const body=await request.json(); const id=String(body?.id||"");
     if(!id) return NextResponse.json({ok:false,error:"Telafi kaydı seçilmedi."},{status:400});
-    const {data:current}=await ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,status,lesson_date,target_group_id,target_schedule_id,updated_at").eq("id",id).eq("organization_id",ctx.organizationId).maybeSingle();
+    const {data:current}=await ctx.admin.from("student_compensation_lessons").select("id,student_id,enrollment_id,status,lesson_date,target_group_id,target_schedule_id,updated_at,students!inner(status,is_active,is_deleted)").eq("id",id).eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",ctx.organizationId).maybeSingle();
     if(!current) return NextResponse.json({ok:false,error:"Telafi kaydı bulunamadı."},{status:404});
     const restoring=body.action==="restore";
     if(restoring?current.status!=="cancelled":current.status!=="planned") return NextResponse.json({ok:false,error:"Yalnızca bekleyen telafi iptal edilebilir."},{status:409});
@@ -221,7 +221,7 @@ export async function DELETE(request:NextRequest){
     if(!ctx||!deleteRoles.includes(ctx.role)) return NextResponse.json({ok:false,error:"Kalıcı silme yalnızca kurucu yönetici/yönetici yetkisindedir."},{status:403});
     const id=String(new URL(request.url).searchParams.get("id")||"");
     if(!id) return NextResponse.json({ok:false,error:"Telafi kaydı seçilmedi."},{status:400});
-    const {data:current}=await ctx.admin.from("student_compensation_lessons").select("id,student_id,status,lesson_date").eq("id",id).eq("organization_id",ctx.organizationId).maybeSingle();
+    const {data:current}=await ctx.admin.from("student_compensation_lessons").select("id,student_id,status,lesson_date,students!inner(status,is_active,is_deleted)").eq("id",id).eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",ctx.organizationId).maybeSingle();
     if(!current) return NextResponse.json({ok:false,error:"Telafi kaydı bulunamadı."},{status:404});
     if(current.status!=="cancelled") return NextResponse.json({ok:false,error:"Kalıcı silme için önce telafiyi iptal edin."},{status:409});
     const {data:deleted,error}=await ctx.admin.from("student_compensation_lessons").delete().eq("id",id).eq("organization_id",ctx.organizationId).eq("status","cancelled").select("id").maybeSingle();
@@ -244,6 +244,8 @@ export async function POST(request:NextRequest){
     const checkedDate=new Date(date+"T12:00:00Z");
     if(!Number.isFinite(checkedDate.getTime())||checkedDate.toISOString().slice(0,10)!==date||date<new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date()))
       return NextResponse.json({ok:false,error:"Geçerli bir telafi tarihi seçin."},{status:400});
+    const activeReserve=await ctx.admin.from("student_activity_logs").select("id,students!inner(status,is_active,is_deleted)").eq("organization_id",ctx.organizationId).eq("id",id).eq("activity_type","lesson_cancellation_compensation").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).maybeSingle();
+    if(activeReserve.error||!activeReserve.data)return NextResponse.json({ok:false,error:"Aktif kursiyer için telafi hakkı bulunamadı."},{status:409});
     if(!body.one_off&&await unavailable(ctx,date,schedule))return blocked();
     if(body.one_off){
       const {start,end}=body.one_off;
