@@ -58,3 +58,11 @@
 .personal strong{display:block;font-size:14px}
 .previewSteps{grid-template-columns:1fr auto 1fr;margin-bottom:12px;font-size:13px;color:#103760}
 .previewSteps button:disabled{opacity:.55;cursor:default}
+.recordTools{margin:10px 0;display:grid;gap:8px}
+.recordTools>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.recordTools button{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere;border:1px solid #c9def4;border-radius:11px;min-height:44px;background:#f4f9ff;color:#124c87;font-size:13px;font-weight:700;padding:7px;cursor:pointer}
+.recordTools>div:first-child{grid-template-columns:1.35fr 1fr}
+.recordTools>div:first-child button:first-child{background:#095fc7;color:white;border-color:#095fc7}
+.recordTools button:is(:focus-visible,:hover){outline:2px solid #5294e7;outline-offset:1px}
+.recordTools button:disabled{opacity:.5;cursor:default}
+.recordTools small{font-size:12px;line-height:1.5;color:#50627b}
