@@ -91,3 +91,11 @@ export async function guardianBulletinNumbers(ids:string[]):Promise<Record<strin
  }
  return result;
 }
+
+import {verifyTarget} from "@/lib/messaging/verify-target";
+import type {Target} from "@/lib/messaging/target";
+export async function checkMessageTarget(ids:string[],target:Target,branch?:string){
+  const profile=await requireProfile([...ALLOWED_ROLES,"coach","accounting"]);
+  if(!profile.is_active||!profile.organization_id||!Array.isArray(ids))return false;
+  return verifyTarget(await createClient(),profile.organization_id,ids,target,branch);
+}

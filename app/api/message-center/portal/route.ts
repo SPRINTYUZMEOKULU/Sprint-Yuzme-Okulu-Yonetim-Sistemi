@@ -1,3 +1,4 @@
+import {verifyTarget} from "@/lib/messaging/verify-target";
 import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +23,8 @@ export async function POST(request: Request) {
     .in("id", [...byStudent.keys()]);
   if (error) return NextResponse.json({ message: "Kursiyerler doğrulanamadı." }, { status: 500 });
 
+  if(!await verifyTarget(db,profile.organization_id,[...byStudent.keys()],body?.target??"all",body?.targetBranch))
+    return NextResponse.json({message:"Hedef kitle değişti. Alıcı listesini yenileyin."},{status:409});
   const totals = { saved: 0, push: 0, failed: 0, skipped: byStudent.size - (students?.length ?? 0) };
   for (const student of students ?? []) {
     try {

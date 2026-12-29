@@ -14,7 +14,8 @@ import {
 } from "@/lib/messaging/sprint-message-catalog";
 import { readyAudience, recipientName, nameOnlyMessage, addressedMessage, participant, guardianName, brokenMessage } from "@/lib/messaging/ready-recipient";
 import { currentRecipient, navigateWhatsapp } from "@/lib/messaging/current-recipient";
-import { guardianBulletinNumbers, addGiftLessons } from "./actions";
+import { labels, suggested, matches, type Target, type Info } from "@/lib/messaging/target";
+import { checkMessageTarget, guardianBulletinNumbers, addGiftLessons } from "./actions";
 import styles from "./page.module.css";
 
 type Branch = { id:string; name:string; is_active:boolean };
@@ -23,8 +24,8 @@ type Schedule = { id:string; group_id:string; branch_id:string; weekday:number; 
 type Student = { student_number?:string|null; guardian_name?:string|null; id:string; first_name:string; last_name:string; phone?:string|null; guardian_phone?:string|null; branch_id?:string|null; preferred_group_id?:string|null; status:string };
 type Membership = { student_id:string; group_id:string; is_active:boolean };
 type AttendancePlan = { student_id:string; group_id?:string|null; selected_weekdays?:number[]|null; is_active:boolean };
-type Props = { noticeBranch?:string; records?:Record<string,Record<string,string|null>>; verified?:Record<string,string>|null; allowBulletins?:boolean; assistantUserId?: string; editableTemplates: EditableTemplate[] | null; compensationDates: Record<string, Record<string, string | null>>; templates?:SprintMessageTemplate[]; branches:Branch[]; groups:Group[]; schedules:Schedule[]; students:Student[]; memberships:Membership[]; attendancePlans:AttendancePlan[]; whatsappApiReady?:boolean };
-type QueueItem = { nameOnly?:boolean; copies?:QueueItem[]; draft?:string; bulletin?:boolean; interactionId?:string; portalDeliveryId?:string; templateKey?:string; templateTitle?:string; studentId:string; studentName:string; phone:string; message:string; status:"waiting"|"opened"|"sent"|"error" };
+type Props = { details?:Record<string,Info>; noticeBranch?:string; records?:Record<string,Record<string,string|null>>; verified?:Record<string,string>|null; allowBulletins?:boolean; assistantUserId?: string; editableTemplates: EditableTemplate[] | null; compensationDates: Record<string, Record<string, string | null>>; templates?:SprintMessageTemplate[]; branches:Branch[]; groups:Group[]; schedules:Schedule[]; students:Student[]; memberships:Membership[]; attendancePlans:AttendancePlan[]; whatsappApiReady?:boolean };
+type QueueItem = { target?:Target; targetBranch?:string; nameOnly?:boolean; copies?:QueueItem[]; draft?:string; bulletin?:boolean; interactionId?:string; portalDeliveryId?:string; templateKey?:string; templateTitle?:string; studentId:string; studentName:string; phone:string; message:string; status:"waiting"|"opened"|"sent"|"error" };
 
 const STATUS_LABELS:Record<string,string>={sent:"Gönderildi",confirmed:"Gönderim onaylandı",opened:"WhatsApp açıldı · Onay bekliyor",failed:"Gönderilemedi",prepared:"Hazırlandı"};
 const CATEGORY_LABELS:Record<string,string>={registration:"Kayıt ve yenileme",lesson:"Ders ve katılım",payment:"Ödeme ve banka",operation:"Program ve duyurular",gift:"Hediye ders",general:"Genel iletişim"};
@@ -45,7 +46,7 @@ function cleanPhone(v?:string|null){
   return digits;
 }
 
-export default function MessageCenter({noticeBranch,records={},verified,allowBulletins,templates=SPRINT_MESSAGE_TEMPLATES,branches,groups,schedules,students,memberships,attendancePlans,editableTemplates,compensationDates,assistantUserId,whatsappApiReady=false}:Props){
+export default function MessageCenter({details={},noticeBranch,records={},verified,allowBulletins,templates=SPRINT_MESSAGE_TEMPLATES,branches,groups,schedules,students,memberships,attendancePlans,editableTemplates,compensationDates,assistantUserId,whatsappApiReady=false}:Props){
   const [nameOnly,setNameOnly]=useState(false);
   const [emptySelection,setEmptySelection]=useState(false);
   const [bulletin,setBulletin]=useState(false);
@@ -80,6 +81,12 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
   const [branchId,setBranchId] = useState(noticeBranch||"");
   const [groupId,setGroupId] = useState("");
   const [scheduleId,setScheduleId] = useState("");
+  const [target,setTarget]=useState<Target>("all");
+  const [custom,setCustom]=useState(false);
+  function changeTarget(value:Target,explicit=true){
+    setTarget(value);setCustom(explicit);setSelected([]);setEmptySelection(value==="manual");
+    setPreviewId("");setPortalResult("");setApiResult("");
+  }
   const [selected,setSelected] = useState<string[]>([]);
   const [templateKey,setTemplateKey] = useState<SprintMessageKey>(noticeBranch?"general":"registration");
   const [assistantDraft,setAssistantDraft] = useState("");
@@ -143,6 +150,7 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
         typeof q.message==="string" && typeof q.studentName==="string" &&
         ["waiting","opened","sent","error"].includes(q.status));
       if(restored.length!==saved.queue.length){sessionStorage.removeItem(queueStorageKey);return;}
+      setTarget(restored[0]?.target||"all");setCustom(true);
       queueRef.current=restored;
       updateQueue(restored);
       if(restored[0]?.nameOnly){
@@ -178,7 +186,7 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
   const visibleGroups = useMemo(()=>groups.filter(g=>!branchId || g.branch_id===branchId),[groups,branchId]);
   const visibleSchedules = useMemo(()=>schedules.filter(s=>(!groupId||s.group_id===groupId)&&(!branchId||s.branch_id===branchId)),[schedules,groupId,branchId]);
   const selectedSchedule = schedules.find(s=>s.id===scheduleId);
-  const audience = useMemo(()=>students.filter(s=>{
+  const scoped = useMemo(()=>students.filter(s=>{
     if (noticeBranch && s.branch_id!==noticeBranch) return false;
     if (branchId && s.branch_id!==branchId) return false;
     const targetGroup = selectedSchedule?.group_id || groupId;
@@ -194,8 +202,10 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
     return true;
   }),[students,noticeBranch,branchId,groupId,membershipMap,attendancePlanMap,selectedSchedule]);
 
+  const audience=scoped.filter(s=>matches(target,details[s.id]));
+  const suggestion=suggested(templateKey);
   const eligible=bulletin?audience.filter(s=>verified?.[s.id]):audience;
-  const activeIds = emptySelection ? [] : bulletin?eligible.filter(s=>selected.includes(s.id)).map(s=>s.id):selected.length ? selected.filter(id=>audience.some(s=>s.id===id)) : audience.map(s=>s.id);
+  const activeIds = emptySelection ? [] : bulletin||target==="manual"?eligible.filter(s=>selected.includes(s.id)).map(s=>s.id):selected.length ? selected.filter(id=>audience.some(s=>s.id===id)) : audience.map(s=>s.id);
   const activeStudents = audience.filter(s=>activeIds.includes(s.id));
   const selectedBranch = branches.find(b=>b.id===branchId);
   const selectedGroup = groups.find(g=>g.id===groupId);
@@ -329,6 +339,7 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
       return;
     }
     const t=templates.find(x=>x.key===key); if(!t)return;
+    if(!custom&&!selected.length&&!emptySelection&&tab!=="history"&&!bulletin)changeTarget(suggested(key),false);
     setTemplateKey(key); setMessage(t.body); setTab("compose"); setQueue([]); setApiResult("");
   }
 
@@ -362,7 +373,7 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
     const action = !both ? "Yalnızca uygulamaya gönderilecek." : direct
       ? `${sendableCount} numaraya WhatsApp üzerinden de gönderilecek.`
       : `${sendableCount} numara için WhatsApp kuyruğu hazırlanacak. Her mesajı WhatsApp’ta göndermeniz gerekir.`;
-    if (!window.confirm(`${messages.length} kursiyerin bağlı uygulama hesaplarına mesaj gönderilsin mi?\n${action}${both && missingPhoneCount ? "\nTelefonu eksik olanlar yalnızca uygulamadan alabilir." : ""}`)) return;
+    if (!window.confirm(`Hedef kitle · ${labels[target]}\n${messages.length} kursiyerin bağlı uygulama hesaplarına mesaj gönderilsin mi?\n${action}${both && missingPhoneCount ? "\nTelefonu eksik olanlar yalnızca uygulamadan alabilir." : ""}`)) return;
     setPortalResult("");
     setApiResult("");
     portalSendingLock.current = true;
@@ -376,11 +387,11 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
           if(batch.some(id=>!current[id]||current[id]!==verified?.[id]))throw Error("İzin veya telefon değişti. Sayfayı yenileyin.");
         }
       }
-      if (both && !direct) buildQueue(true);
+      
       for (let index = 0; index < messages.length; index += 20) {
         const response = await fetch("/api/message-center/portal", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title, deliveryId, messages: messages.slice(index, index + 20) }),
+          body: JSON.stringify({ target, targetBranch:branchId, title, deliveryId, messages: messages.slice(index, index + 20) }),
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || "Uygulama gönderimi tamamlanamadı.");
@@ -389,6 +400,7 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
         total.skipped += result.skipped;
         total.failed += result.failed;
       }
+      if (both && !direct) buildQueue(true);
       setPortalResult(`${total.saved} uygulama mesajı · ${total.push} cihaz bildirimi · ${total.skipped} atlandı (hesap veya kayıt uygun değil) · ${total.failed} işlem hatası`);
       if (both && direct) await sendViaApi(deliveryId);
     } catch (error) {
@@ -413,7 +425,7 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
     }
     const { deliveryId } = portalPayload();
     const individual:QueueItem[] = activeStudents.map(s=>({
-      bulletin, portalDeliveryId:deliveryId, interactionId:crypto.randomUUID(), templateKey, templateTitle:templates.find(t=>t.key===templateKey)?.title,
+      target,targetBranch:branchId,bulletin, portalDeliveryId:deliveryId, interactionId:crypto.randomUUID(), templateKey, templateTitle:templates.find(t=>t.key===templateKey)?.title,
       studentId:s.id,
       studentName:studentName(s),
       phone:bulletin?(verified?.[s.id]||""):cleanPhone(s.guardian_phone)||cleanPhone(s.phone),
@@ -476,6 +488,9 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
         setQueue(next);
       }
       if(index<0)return;
+      const entry=next[index];
+      if(!await checkMessageTarget((entry.copies||[entry]).map(q=>q.studentId),entry.target||"all",entry.targetBranch))
+        throw Error("Hedef kitle değişti. Listeyi yenileyin.");
       if(next[index].bulletin||next[index].copies){
         const ids=(next[index].copies||[next[index]]).map(q=>q.studentId);
         const current=await guardianBulletinNumbers(ids);
@@ -508,7 +523,7 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
 
     setApiSending(true); setApiResult("");
     try{
-      const res=await fetch("/api/whatsapp/bulk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:payload,templateKey,mediaUrl:mediaUrl||null,portalDeliveryId:deliveryId})});
+      const res=await fetch("/api/whatsapp/bulk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target,targetBranch:branchId,messages:payload,templateKey,mediaUrl:mediaUrl||null,portalDeliveryId:deliveryId})});
       const data=await res.json();
       if(!res.ok) throw new Error(data?.message||"WhatsApp gönderimi başarısız.");
       setApiResult(`${data.sent||0} WhatsApp mesajı gönderildi${data.failed?`, ${data.failed} başarısız`:""}.`);
@@ -540,7 +555,7 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
     {allowBulletins&&<section className={styles.card} style={{marginBottom:14,borderTop:"4px solid #008568"}}>
       <div className={styles.cardHead}><div><h2>Veli duyuruları</h2></div>
       <button type="button" className={styles.primary} disabled={!!queue.length||(!verified&&!bulletin)||portalSending||apiSending} onClick={()=>{
-        setEmptySelection(false);setSelected([]);setTab("compose");setBulletin(!bulletin);setBranchId(noticeBranch||"");setGroupId("");setScheduleId("");
+        setEmptySelection(false);setSelected([]);changeTarget("all",false);setTab("compose");setBulletin(!bulletin);setBranchId(noticeBranch||"");setGroupId("");setScheduleId("");
         if(!bulletin)applyGuide(0);else chooseTemplate("registration");
       }}>{bulletin?"Standart mesajlara dön":"Veli duyurusu hazırla"}</button></div>
       <p className={styles.note}>{verified?Object.keys(verified).length+" doğrulanmış çocuk kaydı · "+new Set(Object.values(verified)).size+" farklı veli numarası":"İzinler doğrulanamadı. Veli duyuruları kapalı."}</p>
@@ -557,15 +572,25 @@ export default function MessageCenter({noticeBranch,records={},verified,allowBul
       <div className={styles.leftCol} inert={portalSending}>
         <div className={styles.card}>
           <div className={styles.cardHead}><div><span>1</span><h2>Alıcıları Belirle</h2></div><strong>{activeIds.length} kişi</strong></div>
-          <fieldset disabled={bulletin&&!!queue.length} style={{border:0,minWidth:0,margin:0,padding:0}}><div className={styles.filters}>
+          <fieldset disabled={!!queue.length} style={{border:0,minWidth:0,margin:0,padding:0}}><div className={styles.filters}>
             <label>Şube<select disabled={!!noticeBranch} value={branchId} onChange={e=>{setBranchId(e.target.value);setGroupId("");setScheduleId("");setEmptySelection(false);setSelected([]);setQueue([]);}}><option value="">Tüm şubeler</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
             <label>Grup<select value={groupId} onChange={e=>{setGroupId(e.target.value);setScheduleId("");setEmptySelection(false);setSelected([]);setQueue([]);}}><option value="">Tüm gruplar</option>{visibleGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
             <label>Seans<select value={scheduleId} onChange={e=>{setScheduleId(e.target.value);setEmptySelection(false);setSelected([]);setQueue([]);}}><option value="">Tüm seanslar</option>{visibleSchedules.map(s=><option key={s.id} value={s.id}>{DAYS[s.weekday]} {s.start_time.slice(0,5)}-{s.end_time.slice(0,5)}</option>)}</select></label>
+            <label style={{gridColumn:"1 / -1",minWidth:0}}>Hedef kitle
+              <select aria-label="Hedef kitle" disabled={!!queue.length} style={{minWidth:0,maxWidth:"100%"}} value={target} onChange={e=>changeTarget(e.target.value as Target)}>
+                {(Object.keys(labels) as Target[]).map(key=><option key={key} value={key}>{labels[key]} · {scoped.filter(s=>matches(key,details[s.id])&&(!bulletin||verified?.[s.id])).length}</option>)}
+              </select>
+            </label>
+            <div style={{gridColumn:"1 / -1",fontSize:13,color:"#475467",overflowWrap:"anywhere"}} aria-live="polite">
+              {target==="manual"?"Göndermek istediğiniz kişileri işaretleyin.":target==="all"?"Paket durumu gözetilmeden aktif kursiyerler listelenir.":labels[target]+" · Bugünkü kayıt durumuna göre"}
+              {!bulletin&&suggestion!==target&&!queue.length&&<button type="button" style={{display:"block",border:0,background:"transparent",padding:"8px 0",color:"#164fc1",fontWeight:700}} onClick={()=>changeTarget(suggestion,false)}>Şablon önerisini uygula · {labels[suggestion]}</button>}
+            </div>
           </div>
           <div className={styles.summaryBox}><span>{bulletin?"Seçilen öğrenci":"Hedef kitle"} <b>{activeIds.length}</b></span><span>WhatsApp hazır <b>{sendableCount}</b></span><span>{bulletin?"Ortak numara":"Telefon eksik"} <b>{bulletin?activeIds.length-sendableCount:missingPhoneCount}</b></span></div>
-          <div className={styles.audienceHead}><span>{bulletin?"İzinli veliler · alıcı seçin":emptySelection?"Alıcı seçilmedi":selected.length?"İşaretli kursiyerler":"Filtredeki tüm kursiyerler"}</span><div><button onClick={()=>{setEmptySelection(false);setSelected(eligible.map(s=>s.id));setQueue([])}}>Tümünü işaretle</button><button onClick={()=>{setEmptySelection(false);setSelected([]);setQueue([])}}>{bulletin?"Seçimi temizle":"Filtredeki herkesi kullan"}</button></div></div>
+          <div className={styles.audienceHead}><span>{bulletin?"İzinli veliler · alıcı seçin":emptySelection||!activeIds.length?"Alıcı seçilmedi":selected.length?"İşaretli kursiyerler":"Filtredeki tüm kursiyerler"}</span><div><button onClick={()=>{setEmptySelection(false);setSelected(eligible.map(s=>s.id));setQueue([])}}>Tümünü işaretle</button><button onClick={()=>{setEmptySelection(false);setSelected([]);setQueue([])}}>{bulletin||target==="manual"?"Seçimi temizle":"Filtredeki herkesi kullan"}</button></div></div>
           <div className={styles.people}>
-            {eligible.map(s=><label key={s.id} className={styles.person}><input type="checkbox" checked={selected.includes(s.id)} onChange={()=>toggleStudent(s.id)}/><div><b>{studentName(s)}</b><small>{s.guardian_phone||s.phone||"Telefon eksik"}</small></div></label>)}
+            {eligible.map(s=><label key={s.id} className={styles.person}><input type="checkbox" checked={selected.includes(s.id)} onChange={()=>toggleStudent(s.id)}/><div><b>{studentName(s)}</b><small>{s.guardian_phone||s.phone||"Telefon eksik"}</small><small>{details[s.id]?
+              [details[s.id].kind==="rights"?"":({frozen:"Donuk",ended:"Bitti",upcoming:"Başlayacak",rights:""})[details[s.id].kind],details[s.id].left+" ders kaldı",details[s.id].end?"Bitiş "+details[s.id].end?.split("-").reverse().join("."):"Bitiş belirsiz"].filter(Boolean).join(" · "):"Paket bilgisi yok"}</small></div></label>)}
             {!eligible.length && <p className={styles.muted}>Bu şube / grup / seans filtresinde aktif kursiyer bulunamadı.</p>}
           </div></fieldset>
         </div>

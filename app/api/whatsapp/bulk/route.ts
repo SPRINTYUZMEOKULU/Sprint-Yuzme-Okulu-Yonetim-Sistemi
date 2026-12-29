@@ -1,3 +1,4 @@
+import {verifyTarget} from "@/lib/messaging/verify-target";
 import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth/profile";
 import { deliverPortalMessage, messageDeliveryIdPattern } from "@/lib/messaging/deliver-portal-message";
@@ -86,6 +87,7 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null) as {
     messages?: BulkMessage[];
+    target?:import("@/lib/messaging/target").Target; targetBranch?:string;
     templateKey?: string;
     portalDeliveryId?: string;
     mediaUrl?: string | null;
@@ -122,6 +124,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok:false, message:`Alıcı doğrulaması yapılamadı: ${studentsError.message}` }, { status:500 });
   }
 
+  if(!await verifyTarget(supabase,organizationId,studentIds,body?.target??"all",body?.targetBranch))
+    return NextResponse.json({message:"Hedef kitle değişti. Alıcı listesini yenileyin."},{status:409});
   const studentMap = new Map((students || []).map((student:any)=>[student.id, student]));
   const verified = normalized.filter(item=>{
     const student:any = studentMap.get(item.studentId);

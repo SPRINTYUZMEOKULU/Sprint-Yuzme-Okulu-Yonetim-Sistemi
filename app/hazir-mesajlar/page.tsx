@@ -1,3 +1,4 @@
+import { realStudent, periodColumns, bestPeriod, describePeriod, todayTR, type Info } from "@/lib/messaging/target";
 import { periodFields } from "@/lib/messaging/record-fields";
 import { guardianBulletinNumbers } from "./actions";
 import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
@@ -43,17 +44,24 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
   let missingDates = false;
   const scopedBranch=scope!==undefined ? branchesRes.data?.find(b=>b.id===scope):undefined;
   if(scope!==undefined&&!scopedBranch)return <main>Şube doğrulanamadı. <Link href="/tesis-sezon-yonetimi">Şube seçimine dön</Link></main>;
-  const people=(studentsRes.data||[]).filter(s=>!scopedBranch||s.branch_id===scopedBranch.id);
+  const details:Record<string,Info>={};
+  const today=todayTR();
+  const people=(studentsRes.data||[]).filter(realStudent).filter(s=>!scopedBranch||s.branch_id===scopedBranch.id);
   const activeIds = people.map(student => student.id);
   for (let offset = 0; offset < activeIds.length; offset += 100) {
     const batch = activeIds.slice(offset, offset + 100);
-    const periods = await supabase.from("student_enrollments").select("id,student_id,start_date,planned_end_date,group_id,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
-      .eq("organization_id", organizationId).eq("status", "active").in("student_id", batch)
+    const periods = await supabase.from("student_enrollments").select(periodColumns)
+      .eq("organization_id", organizationId).in("status", ["active","completed","scheduled"]).in("student_id", batch)
       .order("created_at", { ascending: false }).order("id");
     if (periods.error) { missingDates = true; continue; }
     const current = new Map<string, NonNullable<typeof periods.data>[number]>();
-    for (const period of periods.data) {
-      if (!current.has(period.student_id)) current.set(period.student_id, period);
+    for (const id of batch) {
+      const branch=people.find(s=>s.id===id)?.branch_id;
+      const period=bestPeriod(periods.data.filter(p=>p.student_id===id&&(!p.branch_id||p.branch_id===branch)),today);
+      if(period){
+        current.set(id,period);
+        details[id]=describePeriod(period,today);
+      }
     }
     if (!current.size) continue;
     const lessons = await supabase.from("student_compensation_lessons").select("enrollment_id,lesson_date,status,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
@@ -105,7 +113,7 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
           branches={scopedBranch?[scopedBranch]:branchesRes.data || []}
           groups={groupsRes.data || []}
           schedules={schedulesRes.data || []}
-          students={people}
+          students={people} details={details}
           memberships={membershipsRes.data || []}
           attendancePlans={plansRes.data || []}
           whatsappApiReady={whatsappApiReady}
