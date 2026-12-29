@@ -6258,7 +6258,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
         @media screen {
           .studentCard:nth-child(n+5):not(.sprintBrief):not(:focus-within):not(:has([aria-expanded="true"])) {
             content-visibility: auto;
-            contain-intrinsic-block-size: auto 480px;
+            contain-intrinsic-block-size: auto 950px;
           }
         }
 
