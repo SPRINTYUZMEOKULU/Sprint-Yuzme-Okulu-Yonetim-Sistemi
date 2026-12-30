@@ -390,13 +390,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
     if (portalSendingLock.current || !validateMessage() || !activeStudents.length) return;
     const { title, messages, deliveryId } = portalPayload();
     if (both && (!checkFamily() || !sendableCount || queueRef.current.length)) return;
-    if (both && direct && attemptedApi.current.has(deliveryId)) {
-      window.alert("Bu mesaj için WhatsApp gönderimi zaten denendi. Geçmişi kontrol edin ve yalnızca eksik alıcıları seçin.");
-      return;
-    }
-    const action = !both ? "Yalnızca uygulamaya gönderilecek." : direct
-      ? `${sendableCount} numaraya WhatsApp üzerinden de gönderilecek.`
-      : `${sendableCount} numara için WhatsApp kuyruğu hazırlanacak. Her mesajı WhatsApp’ta göndermeniz gerekir.`;
+    const action = !both ? "Yalnızca uygulamaya gönderilecek." : `${sendableCount} numara için WhatsApp kuyruğu hazırlanacak. Her mesajı WhatsApp’ta göndermeniz gerekir.`;
     if (!window.confirm(`Hedef kitle · ${labels[target]}\n${messages.length} kursiyerin bağlı uygulama hesaplarına mesaj gönderilsin mi?\n${action}${both && missingPhoneCount ? "\nTelefonu eksik olanlar yalnızca uygulamadan alabilir." : ""}`)) return;
     setPortalResult("");
     setApiResult("");
@@ -439,7 +433,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
           result=await requestBatch();
         }
         if(!result){
-          if(both&&!direct) buildQueue(true);
+          if(both) buildQueue(true);
           setPortalResult(`Uygulama gönderimi kısmen doğrulandı · ${total.saved} kayıt teyit edildi. ${queueRef.current.length?"WhatsApp kuyruğundan devam edin. Uygulama kopyaları aynı işlemle kontrol edilecek.":"Sayfayı yenilemeden aynı gönderimi tekrar deneyin."}`);
           return;
         }
@@ -448,9 +442,9 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
         total.skipped += result.skipped;
         total.failed += result.failed;
       }
-      if (both && !direct) buildQueue(true);
+      if (both) buildQueue(true);
       setPortalResult(`${total.saved} uygulama mesajı · ${total.push} cihaz bildirimi · ${total.skipped} atlandı (hesap veya kayıt uygun değil) · ${total.failed} işlem hatası`);
-      if (both && direct) await sendViaApi(deliveryId);
+
     } catch (error) {
       setPortalResult(`${total.saved} portal mesajı işlendi. ${error instanceof Error ? error.message : "Gönderim tamamlanamadı."}`);
     } finally {
@@ -560,27 +554,6 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
     }finally{queueBusyRef.current=false;setQueueBusy(false);}
   }
 
-  async function sendViaApi(deliveryId:string){
-    attemptedApi.current.add(deliveryId);
-    const payload = activeStudents.map(s=>({
-      studentId:s.id,
-      recipient:cleanPhone(s.guardian_phone)||cleanPhone(s.phone),
-      message:composeFor(s) + (mediaUrl?`\n\n${mediaUrl}`:""),
-    })).filter(x=>Boolean(x.recipient));
-    if(!payload.length){ window.alert("Gönderilebilir telefon numarası bulunamadı."); return; }
-
-    setApiSending(true); setApiResult("");
-    try{
-      const res=await fetch("/api/whatsapp/bulk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target,targetBranch:branchId,messages:payload,templateKey:deliveryKey,mediaUrl:mediaUrl||null,portalDeliveryId:deliveryId})});
-      const data=await res.json();
-      if(!res.ok) throw new Error(data?.message||"WhatsApp gönderimi başarısız.");
-      setApiResult(`${data.sent||0} WhatsApp mesajı gönderildi${data.failed?`, ${data.failed} başarısız`:""}.`);
-      if (data.rejected) setApiResult(data.message);
-      if (data.portalFailed) setPortalResult(prev=>prev+" · "+data.portalFailed+" bildirim veya kopya hatası");
-    }catch(error){ setApiResult(error instanceof Error?error.message:"WhatsApp gönderimi başarısız."); }
-    finally{ setApiSending(false); }
-  }
-
   function applyGift(){
     if(!groupId || !activeIds.length) return window.alert("Hediye ders için grup ve alıcı seçin.");
     startTransition(async()=>{
@@ -597,7 +570,58 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
   const sentCount=queue.filter(q=>q.status==="sent").length;
   const queueComplete=queue.length>0 && sentCount===queue.length;
 
-  const direct=whatsappApiReady&&sendableCount<=200&&!bulletin&&recipients.length===activeStudents.length;
+  type Choice={name:string;language:string;text:string;category:string;unit:number};
+  type Quote={scope:string;reason:string;choices:Choice[];recipients:{phone:string;id:string}[];excluded:number;shared:number};
+  const [channel,setChannel]=useState("manual");
+  const [quote,setQuote]=useState<Quote|null>(null);
+  const [pick,setPick]=useState("");
+  const [consent,setConsent]=useState(false);
+  const [example,setExample]=useState(9);
+  const scope=JSON.stringify([branchId,target,bulletin,activeIds]);
+  const current=quote?.scope===scope?quote:null;
+  const choice=current?.choices.find(c=>c.name===pick);
+  const count=current?.recipients.length||0;
+  const units=count*(choice?.unit||example);
+  const amount=(units/10000).toFixed(4)+" USD";
+  const busy=portalSending||apiSending;
+  const paidLock=useRef(false);
+  const fingerprint=JSON.stringify([choice?.name,current?.recipients.map(x=>x.phone).sort()]);
+  async function cloud(send:boolean){
+    if(busy||paidLock.current||queueRef.current.length)return;
+    if(send){
+      if(!current||!choice||!count||attemptedApi.current.has(fingerprint)||(choice.category==="MARKETING"&&!consent))return;
+      if(!window.confirm((selectedBranch?.name||"Tüm şubeler")+" · "+count+" numara\n"+choice.text+"\n\nTahmini ücret "+amount+" + vergiler. Ücretli WhatsApp gönderimini onaylıyor musunuz?"))return;
+      attemptedApi.current.add(fingerprint);
+    }
+    paidLock.current=true;
+    setApiSending(true);setApiResult("");setPortalResult("");
+    const post=async(payload:object)=>{
+      const res=await fetch("/api/whatsapp/bulk",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target,targetBranch:branchId,bulletin,...payload}),signal:AbortSignal.timeout(120000)});
+      const data=await res.json();
+      if(!res.ok)throw Error(data.message||"Gönderim durdu.");
+      return data;
+    };
+    let sent=0,failed=0,unknown=0,skipped=0;
+    try{
+      if(!send){
+        setPick("");setConsent(false);setQuote(null);
+        const data=await post({action:"preview",ids:activeIds});
+        setQuote({...data,scope});return;
+      }
+      if(!current||!choice)return;
+      const campaign=crypto.randomUUID();
+      for(let i=0;i<count;i+=5){
+        const batch=current.recipients.slice(i,i+5);
+        setApiResult("Meta kabul etti · "+sent+" / "+count+" · Sayfayı açık tutun.");
+        const r=await post({action:"send",campaign,ids:batch.map(x=>x.id),phones:batch.map(x=>x.phone),approved:true,choice,total:count,cost:units,marketingConsent:consent});
+        sent+=r.sent;failed+=r.failed;unknown+=r.unknown;skipped+=r.skipped;
+        if(failed||unknown||skipped)break;
+      }
+      setApiResult("Meta kabul etti · "+sent+" / "+count+" · Başarısız "+failed+" · Belirsiz "+unknown+" · Tekrar "+skipped+" · İşlenmeyen "+(count-sent-failed-unknown-skipped)+". Teslim bilgisi için Meta’yı kontrol edin.");
+    }catch(e){
+      setApiResult((send?"Gönderim durdu. "+sent+" kabul doğrulandı. Geçmişi kontrol etmeden tekrarlamayın. ":"")+(e instanceof Error&&e.name==="Error"?e.message:"Bağlantı doğrulanamadı."));
+    }finally{paidLock.current=false;setApiSending(false);}
+  }
   return <section className={styles.workspace}>
     {noticeBranch&&<p role="status" className={styles.note}><strong>Yalnızca {branches[0]?.name} · {activeStudents.length} aktif kursiyer</strong> · <a href="/tesis-sezon-yonetimi">Şube değiştir</a></p>}
     {allowBulletins&&<section className={styles.card} style={{marginBottom:14,borderTop:"4px solid #008568"}}>
@@ -609,15 +633,15 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
       <p className={styles.note}>{verified?Object.keys(verified).length+" doğrulanmış çocuk kaydı · "+new Set(Object.values(verified)).size+" farklı veli numarası":"İzinler doğrulanamadı. Veli duyuruları kapalı."}</p>
       {bulletin&&<>
       <p>Yalnızca kurs bilgilendirmeleri için kullanın. Ortak numaralara tek WhatsApp mesajı hazırlanır. Kişisel bilgi eklemeyin.</p>
-      <div className={styles.quickTemplates}>{guides.map(([title],i)=><button type="button" disabled={portalSending||!!queue.length} key={title} onClick={()=>applyGuide(i)}><b>{title}</b></button>)}</div>
+      <div className={styles.quickTemplates}>{guides.map(([title],i)=><button type="button" disabled={busy||!!queue.length} key={title} onClick={()=>applyGuide(i)}><b>{title}</b></button>)}</div>
       </>}
     </section>}
-    {!bulletin&&<nav className={styles.tabs} inert={portalSending}>
+    {!bulletin&&<nav className={styles.tabs} inert={busy}>
       {[["compose","Toplu Mesaj Merkezi"],["templates","Mesaj Şablonları"],["media","Afiş / Görsel"],["gift","Hediye Ders"],["history","Geçmiş"]].map(([key,label])=><button key={key} className={tab===key?styles.activeTab:""} onClick={()=>setTab(key as any)}>{label}</button>)}
     </nav>}
 
     <div className={styles.grid}>
-      <div className={styles.leftCol} inert={portalSending}>
+      <div className={styles.leftCol} inert={busy}>
         <div className={styles.card}>
           <div className={styles.cardHead}><div><span>1</span><h2>Alıcıları Belirle</h2></div><strong>{activeIds.length} kişi</strong></div>
           <fieldset disabled={portalSending||!!queue.length} style={{border:0,minWidth:0,margin:0,padding:0}}><div className={styles.filters}>
@@ -749,16 +773,48 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
           <progress className={styles.queueProgress} value={sentCount} max={queue.length} aria-label="WhatsApp ilerlemesi"/>
           <button type="button" className={styles.primary} onClick={revealQueue}>{queueComplete?"Sonuçları gör":"WhatsApp kuyruğuna git ↑"}</button>
         </div> : <div style={{display:"grid",gap:12,minWidth:0}}>
-        <div className={styles.sendBox}><div><b>{direct?"WhatsApp Business API hazır":"WhatsApp · Manuel gönderim"}</b><small>{sendableCount} gönderilebilir · {missingPhoneCount} telefon eksik</small></div></div>
-        <button className={styles.whatsapp} disabled={!!missingRecords.length||portalSending||apiSending||!!queue.length||!sendableCount||hasConflict()} onClick={()=>sendToPortal(true)}>
-          {portalSending?"İşleniyor…":direct?"Uygulama + WhatsApp ile Gönder":"Uygulamaya Gönder + WhatsApp Hazırla"}
-        </button>
-        <p className={styles.note}>{direct?"Mesaj bağlı uygulama hesaplarına ve WhatsApp numaralarına gönderilir.":"Uygulama mesajı hemen gönderilir. Ardından kuyruktan her alıcı için WhatsApp’ı açıp Gönder’e basın."}</p>
-        {portalResult && <p className={styles.note} role="status">{portalResult}</p>}
-        {apiResult&&<div role="status" className={apiResult.includes("başarısız")?styles.error:styles.success}>{apiResult}</div>}
-        <button className={styles.primary} disabled={!!missingRecords.length || portalSending || !activeStudents.length || !!queue.length} onClick={()=>sendToPortal(false)}>Yalnızca Uygulamadan Gönder</button>
-        {!direct&&<><button className={styles.primary} onClick={()=>buildQueue()} disabled={portalSending||!!missingRecords.length||queue.length>0||!sendableCount||hasConflict()}>{sendableCount} Kişilik WhatsApp Kuyruğu Oluştur</button>
-        <p className={styles.note}>Kuyrukla başlarsanız uygulama kopyası her alıcı için WhatsApp açıldığında gönderilir.</p></>}
+        <div style={{borderTop:"1px solid #dce5ef",paddingTop:14,display:"grid",gap:8}}>
+          <strong>Gönderim yöntemi</strong>
+          {([["portal","Uygulama","Ek ücret yok"],["manual","WhatsApp · Manuel","Tek tek onay"],["cloud","WhatsApp · Otomatik","Ücretli"]] as const).map(([value,title,badge])=>{
+            const on=channel===value;
+            const ink=value==="manual"?"#00684e":value==="cloud"?"#5936a9":"#174c98";
+            return <button key={value} type="button" disabled={busy} aria-pressed={on} onClick={()=>{setChannel(value);setConsent(false);setApiResult("");setPortalResult("");}}
+              style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:6,justifyContent:"space-between",textAlign:"left",fontSize:14,fontWeight:700,color:ink,padding:"13px 11px",borderRadius:13,border:"1px solid "+(on?ink:"#d8e3ec"),background:on?ink+"0d":"white",cursor:"pointer"}}>
+              <span>{on?"●":"○"} {title}</span><small>{badge}</small>
+            </button>;
+          })}
+        </div>
+        {channel==="portal"?<>
+          <p className={styles.note}>{activeStudents.length} kursiyerin bağlı uygulama hesaplarına gönderilir. WhatsApp açılmaz.</p>
+          <button className={styles.primary} disabled={!!missingRecords.length||busy||!activeStudents.length} onClick={()=>sendToPortal(false)}>Uygulamadan gönder</button>
+        </>:channel==="manual"?<>
+          <div className={styles.sendBox}><div><b>WhatsApp · Manuel gönderim</b><small>{sendableCount} alıcı · {missingPhoneCount} telefon eksik</small></div></div>
+          <button className={styles.whatsapp} disabled={!!missingRecords.length||busy||!sendableCount||hasConflict()} onClick={()=>sendToPortal(true)}>{portalSending?"İşleniyor…":"Uygulamaya Gönder + WhatsApp Hazırla"}</button>
+          <p className={styles.note}>Uygulama mesajları hemen işlenir. WhatsApp’ta her mesajı siz gönderirsiniz.</p>
+          <button className={styles.primary} onClick={()=>buildQueue()} disabled={busy||!!missingRecords.length||!sendableCount||hasConflict()}>{sendableCount} Kişilik WhatsApp Kuyruğu Oluştur</button>
+          <p className={styles.note}>Kuyrukla başlarsanız uygulama kopyası her alıcı için WhatsApp açıldığında gönderilir.</p>
+        </>:<div style={{display:"grid",gap:12,padding:14,borderRadius:16,background:"#f6f4ff",color:"#39296d",overflowWrap:"anywhere"}}>
+          <strong>Otomatik WhatsApp · {activeIds.length} kursiyer</strong>
+          <small>Yalnızca onaylı Türkçe sabit metin şablonu gönderilir. Editördeki taslak, görsel ve uygulama kopyası dahil değildir.</small>
+          {!whatsappApiReady&&<strong>Meta bağlantısı bekleniyor</strong>}
+          <button type="button" className={styles.primary} disabled={busy||!activeIds.length||activeIds.length>1000} onClick={()=>cloud(false)}>{apiSending?"İşleniyor…":"Alıcıları ve ücreti kontrol et"}</button>
+          {activeIds.length>1000&&<small>Tek işlemde en fazla 1.000 kursiyer seçin.</small>}
+          {current&&<>
+            <strong>{count} farklı numara · {current.shared} ortak kayıt</strong>
+            <small>Telefonu veya WhatsApp izni doğrulanamayan {current.excluded} kayıt hariç tutuldu.</small>
+            {current.reason?<><strong>{current.reason}</strong>
+              <select aria-label="Örnek tarife" value={example} onChange={e=>setExample(Number(e.target.value))}><option value={9}>Bilgilendirme örneği</option><option value={109}>Pazarlama örneği</option></select></>:
+              <select aria-label="Meta onaylı mesaj" style={{width:"100%",minWidth:0}} disabled={busy} value={pick} onChange={e=>{setPick(e.target.value);setConsent(false);setApiResult("");}}>
+                <option value="">Onaylı şablonu seçin</option>{current.choices.map(c=><option key={c.name} value={c.name}>{c.name} · {c.category==="UTILITY"?"Bilgi":"Pazarlama"}</option>)}
+              </select>}
+            {choice&&<div style={{background:"white",padding:12,borderRadius:12,whiteSpace:"pre-wrap"}}>{choice.text}</div>}
+            {choice?.category==="MARKETING"&&<label><input type="checkbox" disabled={busy} checked={consent} onChange={e=>setConsent(e.target.checked)}/> Tüm alıcıların tanıtım iznini doğruladım.</label>}
+            {(choice||current.reason)&&<><strong>Tahmini tutar · {amount}</strong><small>Türkiye · 1 Ekim 2026 tarifesi · Vergi hariç. Gerçek ücret değişebilir. Aynı şablon aynı numaraya günde bir kez denenir.</small></>}
+            <button type="button" className={styles.primary} style={{background:"#5936a9"}} disabled={busy||!choice||!count||!!current.reason||attemptedApi.current.has(fingerprint)||(choice.category==="MARKETING"&&!consent)} onClick={()=>cloud(true)}>Ücretli gönderimi onayla</button>
+          </>}
+          {apiResult&&<p role="status">{apiResult}</p>}
+        </div>}
+        {portalResult&&<p className={styles.note} role="status">{portalResult}</p>}
         </div>}
       </aside>
     </div>
