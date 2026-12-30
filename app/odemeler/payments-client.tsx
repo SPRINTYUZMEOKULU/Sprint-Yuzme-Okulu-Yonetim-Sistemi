@@ -11,7 +11,7 @@ import { reviewCollection } from "@/lib/payments/collection-review";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/dates/display";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   createStudentPayment,
@@ -109,22 +109,19 @@ type Props = {
   initialAction?: "payment" | "due" | null;
 };
 
-type QuickFilter =
-  | "all"
-  | "three_lessons"
-  | "two_lessons"
-  | "one_lesson"
-  | "finished"
-  | "ending_week"
-  | "renew_week"
-  | "payment_week"
-  | "renew_and_payment"
-  | "outstanding"
-  | "no_payment"
-  | "partial"
-  | "paid"
-  | "latest_payment"
-  | "cash_pending";
+const quickFilters = ["all", "three_lessons", "two_lessons", "one_lesson", "finished", "ending_week", "renew_week", "payment_week", "renew_and_payment", "outstanding", "no_payment", "partial", "paid", "latest_payment", "cash_pending"] as const;
+type QuickFilter = typeof quickFilters[number];
+
+function paymentFilter(value: string | null): QuickFilter {
+  return quickFilters.find(item => item === value) ?? "all";
+}
+
+function filterUrl(current: string, key: QuickFilter) {
+  const url = new URL(current);
+  if (key === "all") url.searchParams.delete("filtre");
+  else url.searchParams.set("filtre", key);
+  return url.pathname + url.search + url.hash;
+}
 
 type MessageType =
   | "smart"
@@ -521,8 +518,13 @@ export default function PaymentsClient({
     useState("all");
   const [showPassive, setShowPassive] =
     useState(false);
-  const [quickFilter, setQuickFilter] =
-    useState<QuickFilter>("all");
+  const quickFilter = paymentFilter(useSearchParams()?.get("filtre") ?? null);
+  function setQuickFilter(key: QuickFilter) {
+    const target = filterUrl(window.location.href, key);
+    if (target !== window.location.pathname + window.location.search + window.location.hash) {
+      window.history.replaceState(null, "", target);
+    }
+  }
 
   const [selectedStudent, setSelectedStudent] =
     useState<PaymentStudent | null>(null);
