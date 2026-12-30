@@ -25,7 +25,7 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
    setClosure(""); setOpening(""); setTarget(""); setResult("");
  }
  function chooseBranch(value:string){
-   if(!pending && value!==source){resetPlan();clearDraft();setSource(value);}
+   if(!pending && value!==source){resetPlan();clearDraft();setFirst("");setResume("");setReason("Kısa süreli havuz kapanışı");setSource(value);}
  }
  function chooseMode(value:typeof mode){
    if(!pending && value!==mode){clearDraft();setMode(value);}
@@ -37,6 +37,18 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
  const [plan,setPlan]=useState<null|{token:string;applied:boolean;sessions:number;items:{name:string;enrollment:string;old:string;end:string;next:string;count:number;renewal?:boolean;previous?:string}[]}>(null);
  function resetPlan(){setPlan(null);setProblem("")}
  const display=(d:string)=>d.split("-").reverse().join(".");
+ function prepareNotice(){
+  if(!plan||!current||pending)return;
+  const day=(s:string)=>new Intl.DateTimeFormat("tr-TR",{timeZone:"UTC",day:"numeric",month:"long",year:"numeric",weekday:"long"}).format(new Date(s+"T12:00:00Z"));
+  const last=new Date(Date.parse(resume+"T12:00:00Z")-86400000).toISOString().slice(0,10);
+  const interval=last===first?day(first)+" günü":day(first)+" ile "+day(last)+" arasında (her iki gün dahil)";
+  const body=["*SPRİNT YÜZME OKULU*","_"+current.name+" · "+reason.trim()+"_","","Değerli Velilerimiz ve Kursiyerlerimiz,","","Şubemizde "+interval+" yüzme eğitimi yapılmayacaktır.","","Eğitimlerimiz "+day(resume)+" gününden itibaren mevcut ders programına göre devam edecektir.","","*Yapılmayan dersler ders hakkınızdan düşülmeyecektir.* Bir sonraki dersiniz, açılıştan itibaren kendi grubunuzun ilk ders günüdür.","","*SPRİNT YÜZME OKULU Yönetimi*"].join("\n");
+  try{
+    const id=crypto.randomUUID();
+    sessionStorage.setItem("sprint-break:"+source,JSON.stringify({id,body,created:Date.now()}));
+    window.location.assign("/hazir-mesajlar?duyuru="+encodeURIComponent(source)+"#kapanis-"+id);
+  }catch{setProblem("Duyuru aktarılamadı. Tarayıcı depolama iznini kontrol edin.")}
+ }
  async function runBreak(apply:boolean){
   if(!source||pending||!first||resume<=first||!reason.trim())return;
   if(apply&&(!plan||plan.applied||!window.confirm(current?.name+" · "+display(first)+" itibarıyla "+plan.sessions+" grup seansı kapatılacak. Açılış "+display(resume)+". "+plan.items.length+" paket güncellenecek. Mesaj gönderilmeyecek. Onaylıyor musunuz?")))return;
@@ -64,9 +76,9 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
    <strong style={{fontSize:19}}>Kısa Süreli Kapanış</strong>
    <label>Şube seçin<select style={{display:"block",width:"100%",minHeight:46,borderRadius:12,marginTop:6}} value={source} disabled={pending} onChange={e=>chooseBranch(e.target.value)}><option value="">Şube seçiniz</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
    {current&&<><strong>{current.people} aktif kursiyer · {current.plans} aktif paket</strong>
-   <div className="facilityForm" style={{padding:0}}>
-    <label>İlk kapalı gün<input type="date" disabled={pending} value={first} onChange={e=>{resetPlan();setFirst(e.target.value)}}/></label>
-    <label>Yeniden açılış günü<input type="date" disabled={pending} value={resume} min={first} onChange={e=>{resetPlan();setResume(e.target.value)}}/></label>
+   <div className="facilityForm breakForm" style={{padding:0}}>
+    <label className="breakDate">İlk kapalı gün<span className="dateBox"><span aria-hidden="true">{first?display(first):"GG.AA.YYYY"}</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><input type="date" lang="tr" aria-label="İlk kapalı gün"  disabled={pending} value={first} onClick={e=>{try{e.currentTarget.showPicker?.()}catch{ /* native mobile picker */ }}} onChange={e=>{resetPlan();setFirst(e.target.value)}}/></span></label>
+    <label className="breakDate">Yeniden açılış günü<span className="dateBox"><span aria-hidden="true">{resume?display(resume):"GG.AA.YYYY"}</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><input type="date" lang="tr" aria-label="Yeniden açılış günü" min={first} disabled={pending} value={resume} onClick={e=>{try{e.currentTarget.showPicker?.()}catch{ /* native mobile picker */ }}} onChange={e=>{resetPlan();setResume(e.target.value)}}/></span></label>
     <label className="wide">Kapanış nedeni<input disabled={pending} maxLength={160} value={reason} onChange={e=>{resetPlan();setReason(e.target.value)}}/></label>
     <small className="wide">Açılış günü dersler devam eder. Kapalı günlerde hak düşmez. Bekleyen telafi oluşturulmaz. START gerekmez.</small>
     {resume&&first&&resume<=first&&<small className="wide warning">Açılış kapanıştan sonra olmalı.</small>}
@@ -75,11 +87,11 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
    {problem&&<div className="warning" role="alert">{problem}</div>}
    {plan&&<>
     <strong role="status">{plan.applied?"Kapanış kaydedildi · Mesaj gönderilmedi":"Önizleme · Henüz kaydedilmedi"}</strong>
-    <span>{plan.sessions} grup seansı · {plan.items.filter(x=>!x.renewal).length} paket · {plan.items.filter(x=>x.renewal).length} yenileme</span>
-    <div style={{maxHeight:340,overflowY:"auto"}}>
+    <span className="breakSummary">{plan.items.reduce((sum,x)=>sum+x.count,0)} ders hakkı · {plan.sessions} grup seansı · {plan.items.filter(x=>!x.renewal).length} paket · {plan.items.filter(x=>x.renewal).length} yenileme</span>
+    <div className="breakList">
      {plan.items.map(x=>{
       const msg="Değerli velimiz / kursiyerimiz, "+current.name+" şubemizde "+reason+" nedeniyle "+display(first)+" tarihinden itibaren eğitimlere ara veriyoruz. Şubemiz "+display(resume)+" tarihinde açılacaktır. "+x.name+" için "+(x.renewal?"yenilenen paketin başlangıcı ":"ilk planlanan ders ")+display(x.next)+", paket bitişi "+display(x.end)+". Kapalı günlerde ders hakkı düşülmeyecektir. SPRİNT Yüzme Okulu";
-      return <div key={x.enrollment} style={{padding:"12px 0",borderBottom:"1px solid #dbe6f2",fontSize:14,lineHeight:1.6}}>
+      return <div key={x.enrollment} className="breakRow">
        <strong>{x.name}</strong> · {x.renewal?"Yenileme":x.count+" ders korunuyor"}<br/>
        {x.previous?"Başlangıç "+display(x.previous)+" → ":"İlk ders "}{display(x.next)}<br/>
        Bitiş {display(x.old)} → {display(x.end)}
@@ -88,8 +100,8 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
     </div>
     {!plan.applied&&<button type="button" disabled={pending} className="facilityPrimary" onClick={()=>runBreak(true)}>{pending?"Kaydediliyor…":"Kapanışı uygula"}</button>}
    </>}
-   <a style={{padding:14,background:"#095abb",color:"white",borderRadius:12,textAlign:"center",textDecoration:"none"}} href={"/hazir-mesajlar?duyuru="+encodeURIComponent(source)}>Şubeye mesaj hazırla</a></>}
-   <small>Mesaj hazırlamak kayıtları değiştirmez. Kapanışı uyguladıysanız aynı seansları tekrar iptal etmeyin.</small>
+   {plan?<button type="button" className="facilityPrimary" style={{background:"#eff6ff",color:"#104e9c",border:"1px solid #c6daf6"}} disabled={pending} onClick={prepareNotice}>Kapanış duyurusunu hazırla</button>:<a style={{padding:14,background:"#095abb",color:"white",borderRadius:12,textAlign:"center",textDecoration:"none"}} href={"/hazir-mesajlar?duyuru="+encodeURIComponent(source)}>Şubeye mesaj hazırla</a>}</>}
+   <small>Duyuru hazırlamak kapanışı kaydetmez ve mesaj göndermez. Kapanışı uyguladıysanız aynı seansları tekrar iptal etmeyin.</small>
    <a href={"/operasyon-plani?kapsam=gruplar&sube="+encodeURIComponent(source)}>Gün ve seans seç →</a>
    <a href={"/telafi-yonetimi?sube="+encodeURIComponent(source)}>Telafi Merkezi →</a>
   </div>
@@ -108,6 +120,6 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
   </details>
   <style jsx>{`
  .facilityOps .facilityForm label,.facilityOps .facilityForm input,.facilityOps .facilityForm select{box-sizing:border-box;min-width:0;max-width:100%}
-.facilityOps{margin:18px 0 24px;border:1px solid #d8e6f7;border-radius:22px;background:#fff;box-shadow:0 14px 35px rgba(16,48,88,.08);overflow:hidden}.facilityOpsHead{display:flex;justify-content:space-between;gap:18px;padding:22px;background:linear-gradient(135deg,#082a58,#0d6bca);color:#fff}.facilityOpsHead span{font-size:10px;font-weight:950;letter-spacing:.13em;color:#91c9ff}.facilityOpsHead h2{font-size:20px;margin:6px 0}.facilityOpsHead p{max-width:720px;margin:0;color:#dcecff;font-size:12px;line-height:1.55}.facilityStatus{align-self:flex-start;white-space:nowrap;padding:8px 10px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(255,255,255,.12);font-size:10px;font-weight:900}.pauseList{display:grid;gap:8px;padding:14px 18px 0}.pauseCard{display:grid;gap:3px;padding:12px 14px;border:1px solid #ffd7d9;border-radius:13px;background:#fff7f7}.pauseCard b{font-size:10px;color:#b42e38}.pauseCard span{font-weight:900;color:#263b59}.pauseCard small{color:#6d7b8e}.facilityModes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px 18px 0}.facilityModes button{min-height:45px;border:1px solid #d9e3ef;border-radius:12px;background:#f8fafd;color:#344765;font-weight:900}.facilityModes .active{border-color:#1769e8;background:#edf5ff;color:#1769e8}.facilityModes .danger{border-color:#dc5b62;background:#fff4f4;color:#b72f39}.facilityModes .start{border-color:#29976a;background:#f0fbf6;color:#19744e}.facilityForm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:18px}.facilityForm label{font-size:12px;font-weight:850;color:#42536f}.facilityForm small{font-weight:600;color:#7b8798}.facilityForm select,.facilityForm input{display:block;width:100%;box-sizing:border-box;margin-top:7px;min-height:46px;padding:10px 12px;border:1px solid #d8e2ef;border-radius:12px;background:#fbfcff;color:#13233f;font:inherit}.wide{grid-column:span 2}.facilityPrimary{align-self:end;min-height:46px;border:0;border-radius:12px;background:#1769e8;color:#fff;font-weight:900}.facilityPrimary:disabled{opacity:.5}.warning,.result{padding:12px;border-radius:12px;font-size:12px}.warning{background:#fff6e8;color:#8a5a11}.result{margin:0 18px 14px;background:#eef8f3;color:#1d704d;font-weight:800}.facilityInfo{margin:0 18px 18px;padding:13px 14px;border:1px solid #d6e7fd;border-radius:13px;background:#f2f7ff;color:#53647d;font-size:12px;line-height:1.55}.facilityInfo strong{color:#17375f}@media(max-width:720px){.facilityOpsHead{flex-direction:column}.facilityModes,.facilityForm{grid-template-columns:1fr}.wide{grid-column:auto}.facilityOpsHead h2{font-size:18px}}`}</style>
+.facilityOps{margin:18px 0 24px;border:1px solid #d8e6f7;border-radius:22px;background:#fff;box-shadow:0 14px 35px rgba(16,48,88,.08);overflow:hidden}.facilityOpsHead{display:flex;justify-content:space-between;gap:18px;padding:22px;background:linear-gradient(135deg,#082a58,#0d6bca);color:#fff}.facilityOpsHead span{font-size:10px;font-weight:950;letter-spacing:.13em;color:#91c9ff}.facilityOpsHead h2{font-size:20px;margin:6px 0}.facilityOpsHead p{max-width:720px;margin:0;color:#dcecff;font-size:12px;line-height:1.55}.facilityStatus{align-self:flex-start;white-space:nowrap;padding:8px 10px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(255,255,255,.12);font-size:10px;font-weight:900}.pauseList{display:grid;gap:8px;padding:14px 18px 0}.pauseCard{display:grid;gap:3px;padding:12px 14px;border:1px solid #ffd7d9;border-radius:13px;background:#fff7f7}.pauseCard b{font-size:10px;color:#b42e38}.pauseCard span{font-weight:900;color:#263b59}.pauseCard small{color:#6d7b8e}.facilityModes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px 18px 0}.facilityModes button{min-height:45px;border:1px solid #d9e3ef;border-radius:12px;background:#f8fafd;color:#344765;font-weight:900}.facilityModes .active{border-color:#1769e8;background:#edf5ff;color:#1769e8}.facilityModes .danger{border-color:#dc5b62;background:#fff4f4;color:#b72f39}.facilityModes .start{border-color:#29976a;background:#f0fbf6;color:#19744e}.facilityForm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:18px}.facilityForm label{font-size:12px;font-weight:850;color:#42536f}.facilityForm small{font-weight:600;color:#7b8798}.facilityForm select,.facilityForm input{display:block;width:100%;box-sizing:border-box;margin-top:7px;min-height:46px;padding:10px 12px;border:1px solid #d8e2ef;border-radius:12px;background:#fbfcff;color:#13233f;font:inherit}.wide{grid-column:span 2}.facilityPrimary{align-self:end;min-height:46px;border:0;border-radius:12px;background:#1769e8;color:#fff;font-weight:900}.facilityPrimary:disabled{opacity:.5}.warning,.result{padding:12px;border-radius:12px;font-size:12px}.warning{background:#fff6e8;color:#8a5a11}.result{margin:0 18px 14px;background:#eef8f3;color:#1d704d;font-weight:800}.facilityInfo{margin:0 18px 18px;padding:13px 14px;border:1px solid #d6e7fd;border-radius:13px;background:#f2f7ff;color:#53647d;font-size:12px;line-height:1.55}.facilityInfo strong{color:#17375f}.facilityForm.breakForm{grid-template-columns:repeat(2,minmax(0,1fr))}.breakForm .wide{grid-column:1/-1}.dateBox{position:relative;display:flex;align-items:center;justify-content:space-between;padding:0 12px;min-height:46px;margin-top:7px;color:#163966;font-size:15px;border:1px solid #d8e2ef;border-radius:12px;background:#fbfcff}.facilityForm .dateBox input{position:absolute;inset:0;margin:0;height:100%;opacity:0;cursor:pointer}.dateBox:focus-within{outline:2px solid #1769e8}.facilityForm .dateBox input:focus-visible{opacity:1}.breakList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));max-height:330px;overflow-y:auto;gap:8px;align-content:start}.breakRow{padding:10px 12px;border:1px solid #dbe6f2;border-radius:12px;font-size:14px;line-height:1.55;overflow-wrap:anywhere;min-width:0}.breakSummary{background:#eef6ff;color:#134a8e;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:700}@media(max-width:520px){.facilityForm.breakForm{grid-template-columns:minmax(0,1fr)}.facilityForm input{font-size:16px}.breakList{max-height:280px}.breakRow{font-size:13px}}@media(max-width:720px){.facilityOpsHead{flex-direction:column}.facilityModes,.facilityForm{grid-template-columns:1fr}.wide{grid-column:auto}.facilityOpsHead h2{font-size:18px}}`}</style>
  </section>;
 }

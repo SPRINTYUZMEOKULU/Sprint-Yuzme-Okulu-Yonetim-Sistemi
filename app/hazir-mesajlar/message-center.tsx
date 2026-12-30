@@ -125,7 +125,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
   const [queueBusy,setQueueBusy] = useState(false);
   const [queueError,setQueueError] = useState("");
   const queueStorageReady = useRef(false);
-  const queueStorageKey = "sprintos-ready-message-queue-v2"+(noticeBranch?":"+noticeBranch:"");
+  const queueStorageKey = "sprintos-ready-message-queue-v2"+(noticeBranch?":"+noticeBranch:"")+(noticeBranch && typeof window!=="undefined" && window.location.hash.startsWith("#kapanis-")?":break":"");
   function setQueue(next:QueueItem[]){
     queueRef.current=next;
     updateQueue(next);
@@ -139,6 +139,19 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
   useEffect(()=>{
     if(queueStorageReady.current)return;
     queueStorageReady.current=true;
+    if(noticeBranch && window.location.hash.startsWith("#kapanis-")){
+      try{
+        const key="sprint-break:"+noticeBranch;
+        const notice=JSON.parse(sessionStorage.getItem(key)||"null");
+        if(notice && "#kapanis-"+notice.id===window.location.hash && Date.now()-notice.created<1800000 && typeof notice.body==="string"){
+          setMessage(notice.body);
+          return;
+        }
+      }catch{ /* Never restore a different queue for a closure. */ }
+      setMessage("");
+      window.alert("Kapanış taslağının süresi doldu. Şube ve tatil yönetiminden yeniden hazırlayın.");
+      return;
+    }
     try{
       const raw=sessionStorage.getItem(queueStorageKey);
       if(!raw)return;
