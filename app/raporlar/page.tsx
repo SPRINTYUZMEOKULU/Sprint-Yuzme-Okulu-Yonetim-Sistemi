@@ -297,12 +297,24 @@ async function ReportsPage({ searchParams }: { searchParams: Promise<SearchParam
   for (const history of Array.from(histories.values())) history
     .sort((a,b) => String(a.start_date || a.created_at).localeCompare(String(b.start_date || b.created_at)) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
     .forEach((e,i) => periodNumbers.set(e.id, i + 1));
+  function byEnrollment<T extends {enrollment_id: string | null}>(rows:T[]) {
+    const index = new Map<string,T[]>();
+    for(const row of rows) {
+      if(!row.enrollment_id) continue;
+      const list = index.get(row.enrollment_id);
+      if(list) list.push(row);
+      else index.set(row.enrollment_id,[row]);
+    }
+    return index;
+  }
+  const plansByPeriod = byEnrollment<(typeof plans)[number]>(plans);
+  const installmentsByPeriod = byEnrollment<(typeof installments)[number]>(installments);
   const financeRows = reportEnrollments.map(e => {
     const student = studentMap.get(e.student_id)!;
     const name = `${student.first_name || ""} ${student.last_name || ""}`.trim();
     const rights = rightsByEnrollment.get(e.id)!;
     const hasRenewal = (studentPeriods.get(e.student_id) ?? []).some(next => next.id !== e.id && ["active", "scheduled"].includes(next.status || "") && String(next.start_date || "") > String(e.start_date || ""));
-    const activePlans = plans.filter(p => p.enrollment_id === e.id && !["cancelled","canceled"].includes(p.status));
+    const activePlans = (plansByPeriod.get(e.id) ?? []).filter(p => !["cancelled","canceled"].includes(p.status));
     const rawPrice = activePlans.length === 1 ? (activePlans[0].total_amount == null ? NaN : Number(activePlans[0].total_amount)) : null;
     // Same package source as the Payment Center, scoped to this enrollment.
     // Keep the source visible: catalog prices are not historical agreed prices.
@@ -315,7 +327,7 @@ async function ReportsPage({ searchParams }: { searchParams: Promise<SearchParam
     const {paid,remaining} = periodPackageBalance(price ?? 0, packageReceipts.get(e.student_id + ":" + e.id) ?? [], extraReceiptIds);
     const balance = price === null ? null : remaining;
     const planIds = new Set(activePlans.map(p => p.id));
-    const overdue = installments.filter(i => i.enrollment_id === e.id && planIds.has(i.plan_id) && i.due_date < today && !["cancelled","paid"].includes(i.status)).reduce((sum,i) => sum + Math.max(0, Number(i.amount)-Number(i.paid_amount)), 0);
+    const overdue = (installmentsByPeriod.get(e.id) ?? []).filter(i => planIds.has(i.plan_id) && i.due_date < today && !["cancelled","paid"].includes(i.status)).reduce((sum,i) => sum + Math.max(0, Number(i.amount)-Number(i.paid_amount)), 0);
     const status = balance === null ? "Ücret kontrolü gerekli" : balance === 0 ? "Borcu yok" : overdue > 0 || (e.payment_due_date && e.payment_due_date < today) ? "Gecikmiş" : paid > 0 ? "Kısmi ödeme" : "Ödeme yapılmadı";
     if (balance === null) addNote(name,"Kayıt ücreti belirlenemedi veya birden fazla ödeme planı var.",`/ogrenciler/${student.id}`);
     if (!e.start_date || !e.planned_end_date || (e.start_date && e.planned_end_date && e.start_date > e.planned_end_date)) addNote(name,"Başlangıç/bitiş tarihi eksik veya sırası hatalı.",`/ogrenciler/${student.id}`);

@@ -105,16 +105,27 @@ export default async function PaymentsPage({
 
 async function financeOverview(org:string){
   const db=settingsAdmin();
-  const [docs,manual,errors]=await Promise.all([
-    db.from("payment_document_requests").select("payment_id,document_status,document_number,customer_completed_at,customer_consent_at,status").eq("organization_id",org).not("payment_id","is",null).neq("status","cancelled").order("updated_at",{ascending:false}).limit(1000),
-    db.from("manual_esmm_reconciliation").select("payment_id,verification_state").eq("organization_id",org).limit(1000),
+  async function pages<T>(read:(a:number,b:number)=>PromiseLike<{data:T[]|null,error:unknown}>, apply:(row:T)=>void){
+    for(let offset=0;;offset+=500){
+      const {data,error}=await read(offset,offset+499);
+      if(error || !data) throw Error("finance");
+      for(const row of data) apply(row);
+      if(data.length<500) break;
+    }
+  }
+  const labels:Record<string,string>={};
+  const overrides:Record<string,string>={};
+  const [,,errors]=await Promise.all([
+    pages((a,b)=>db.from("payment_document_requests").select("payment_id,document_status,document_number,customer_completed_at,customer_consent_at,status").eq("organization_id",org).not("payment_id","is",null).neq("status","cancelled").order("updated_at",{ascending:false}).order("id").range(a,b),d=>{
+      if(d.payment_id) labels[d.payment_id] ??= d.document_number ? "Kesildi" :
+        ["failed","error"].includes(d.document_status) ? "Kontrol gerekli" :
+        d.customer_completed_at && d.customer_consent_at ? "Bilgiler alındı" : "Belge bilgisi eksik";
+    }),
+    pages((a,b)=>db.from("manual_esmm_reconciliation").select("payment_id,verification_state").eq("organization_id",org).order("id").range(a,b),d=>{
+      if(d.payment_id) overrides[d.payment_id]=d.verification_state==="verified"?"Kesildi":"Manuel kayıt kontrolü";
+    }),
     db.from("sprint_collection_errors").select("id,created_at,reason").eq("organization_id",org).gte("created_at",new Date(Date.now()-86400000).toISOString()).order("created_at",{ascending:false}).limit(20)
   ]);
-  if(docs.error||manual.error||errors.error) throw Error("finance");
-  const labels:Record<string,string>={};
-  for(const d of docs.data) labels[d.payment_id] ??= d.document_number ? "Kesildi" :
-    ["failed","error"].includes(d.document_status) ? "Kontrol gerekli" :
-    d.customer_completed_at && d.customer_consent_at ? "Bilgiler alındı" : "Belge bilgisi eksik";
-  for(const d of manual.data) if(d.payment_id) labels[d.payment_id]=d.verification_state==="verified"?"Kesildi":"Manuel kayıt kontrolü";
-  return {labels,errors:errors.data};
+  if(errors.error) throw Error("finance");
+  return {labels:Object.assign(labels,overrides),errors:errors.data};
 }

@@ -165,7 +165,7 @@ export default async function CashPage({
 
   const { startIso, endIso } = getIstanbulDayBounds(selectedDateKey);
 
-  let paymentsQuery = supabase.from("student_payments").select("*")
+  let paymentsQuery = supabase.from("student_payments").select("student_id,received_by,id,amount,currency,payment_method,payment_status,description,received_at,cash_handover_status,cash_handover_requested_at,cash_handover_approved_by,cash_handover_approved_at,cancelled_at,cancellation_reason")
     .eq("organization_id", organizationId);
   if (pendingOnly) {
     paymentsQuery = paymentsQuery.eq("cash_handover_status", "handoff_pending");
