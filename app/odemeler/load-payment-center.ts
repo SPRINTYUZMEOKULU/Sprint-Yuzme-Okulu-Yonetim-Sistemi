@@ -128,7 +128,7 @@ export async function loadPaymentCenter(organizationId: string) {
 
     readAll((start, end) => supabase.from("student_payment_installments").select("id,plan_id,due_date,amount,paid_amount,status")
       .eq("organization_id", organizationId).order("id").range(start, end)),
-    readAll((start, end) => supabase.from("student_financial_obligations").select("id,student_id,obligation_type,title,amount,paid_amount,status")
+    readAll((start, end) => supabase.from("student_financial_obligations").select("id,student_id,enrollment_id,obligation_type,title,amount,paid_amount,status")
       .eq("organization_id", organizationId).order("id").range(start, end)),
     readAll((start, end) => supabase.from("student_payment_plans").select("id,enrollment_id,total_amount,status")
       .eq("organization_id", organizationId).order("id").range(start, end)),
@@ -282,6 +282,7 @@ export async function loadPaymentCenter(organizationId: string) {
     if (!previous || row.start_date < previous.start_date) renewals.set(row.student_id, row);
   }
 
+  const paymentDay = new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
   const preparedStudents: PaymentStudent[] = students.map((student) => {
     const enrollment = enrollmentMap.get(student.id);
     const completion = completionMap.get(student.id);
@@ -352,7 +353,7 @@ export async function loadPaymentCenter(organizationId: string) {
     const latestPayment = enrollmentPayments[0] || null;
 
     const plan = plans.get(enrollment?.id);
-    const dueDate = guardianPaymentReminder(enrollment, remainingPayment, (plan ? installmentsByPlan.get(plan.id) : undefined) ?? [], plan)?.dueDate ?? null;
+    const dueDate = guardianPaymentReminder(enrollment, remainingPayment, (plan ? installmentsByPlan.get(plan.id) : undefined) ?? [], plan, paymentDay)?.dueDate ?? null;
     const next = renewal ? periodBalance(renewal) : null;
     const extraDebt = guardianObligationSummary(obligationsByStudent.get(student.id) ?? []).debt;
 
@@ -411,5 +412,5 @@ export async function loadPaymentCenter(organizationId: string) {
     };
   });
 
-  return { preparedStudents, validPayments, lessonSyncFailed: Boolean(lessonSyncError) };
+  return { preparedStudents, obligations: obligationsResult.data, validPayments, lessonSyncFailed: Boolean(lessonSyncError) };
 }
