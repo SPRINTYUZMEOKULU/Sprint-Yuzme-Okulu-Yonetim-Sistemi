@@ -234,7 +234,7 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
     return admin.from("announcements").select("id,title,body,branch_id,group_id,published_at,created_at").eq("organization_id",profile.organization_id).eq("is_published",true).or(scopes.join(",")).order("published_at",{ascending:false}).limit(200);
   });
 
-  const [attendanceRes,notesRes,paymentsRes,messagesRes,documentsRes,consentsRes,requestsRes,planRes,groupRes,packageRes,assignmentsRes,currentAssignments,paymentHistoryRes,rights,obligationsRes,obligationPaymentsRes,schedulesRes,installmentsRes,branchRes,coachesRes,announcementsRes,makeupsRes,cancelledRes]=await Promise.all([
+  const [attendanceRes,notesRes,paymentsRes,messagesRes,documentsRes,consentsRes,requestsRes,planRes,groupRes,packageRes,assignmentsRes,currentAssignments,paymentHistoryRes,rights,obligationsRes,obligationPaymentsRes,schedulesRes,installmentsRes,branchRes,coachesRes,announcementsRes,makeupsRes,cancelledRes,closuresRes]=await Promise.all([
     attendance(),noteQuery(),
     plan.finance&&enrollment?allRows("student_payments",plan.full?"id,enrollment_id,amount,payment_status,payment_method,received_at,cancelled_at":"id,enrollment_id,amount,payment_status,cancelled_at",q=>(plan.full?q:q.eq("enrollment_id",enrollment.id)).order("id")):empty(),
     messageQuery(),
@@ -264,6 +264,11 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
           .eq("new_value->>group_id",enrollment.group_id)
           .gte("old_value->>cancelled_lesson_date",enrollment.start_date).order("id"))
       : empty(),
+    plan.overview && enrollment?.start_date && enrollment.group_id
+      ? admin.from("lesson_session_exceptions").select("lesson_date,schedule_id").eq("organization_id",profile.organization_id)
+          .eq("group_id",enrollment.group_id).gte("lesson_date",enrollment.start_date)
+          .in("exception_type",["cancelled","not_held","pool_closed","frozen"]).not("schedule_id","is",null)
+      : empty(),
   ]);
   const venues = new Map<string,string>();
   const venueUrls = new Map<string,string>();
@@ -283,6 +288,7 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
     }
   }
   report("Ders iptalleri",cancelledRes);
+  report("Şube kapanışları",closuresRes);
   for(const [label,result] of [["Yoklama",attendanceRes],["Gelişim",notesRes],["Ödeme",paymentsRes],["Mesaj",messagesRes],["Belge",documentsRes],["Onay",consentsRes],["Talep",requestsRes],["Ödeme planı",planRes],["Grup",groupRes],["Ödeme paketi",packageRes],["Eğitmen atamaları",assignmentsRes],["Ödeme geçmişi",paymentHistoryRes],["Ödeme ek borçları",obligationsRes],["Ödeme eşleştirmeleri",obligationPaymentsRes]] as const)report(label,result);
   if(enrollment&&rights)enrollment.lesson_rights=rights;
   const group = groupRes.data || null;
@@ -295,7 +301,8 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
     guardianDisplayName:guardian.full_name?.trim(),students:studentList,issues,selected,enrollment,group,branch:branchRes.data||null,coursePackage:packageRes.data||null,
     coach:coachesRes.data.some(row=>row.names.length)?{full_name:[...new Set(coachesRes.data.flatMap(row=>row.names))].join(", ")}:null,
     schedules:visibleSchedules(group ? schedulesRes.data||[] : [],enrollment,currentAssignments).map(slot=>({...slot,coachNames:coachesRes.data.find(row=>row.id===slot.id)?.names.join(", ")})),
-    cancelledSlots:(cancelledRes.data||[]).map(row=>({date:row.old_value?.cancelled_lesson_date,scheduleId:row.old_value?.schedule_id,target:row.new_value?.compensation_date,targetId:row.new_value?.target_schedule_id})),
+    cancelledSlots:[...(cancelledRes.data||[]).map(row=>({date:row.old_value?.cancelled_lesson_date,scheduleId:row.old_value?.schedule_id,target:row.new_value?.compensation_date,targetId:row.new_value?.target_schedule_id})),
+      ...(closuresRes.data||[]).map((row:{lesson_date:string;schedule_id:string})=>({date:row.lesson_date,scheduleId:row.schedule_id}))],
     makeupHistory:(makeupsRes.data||[]).filter(row=>row.status==="completed").map(({id,lesson_date})=>({id,lesson_date})),
     upcomingMakeups:(makeupsRes.data||[]).filter(row=>row.status==="planned").map(row=>({...row,venue:venues.get(row.target_group_id),venueUrl:venueUrls.get(row.target_group_id),schedule:(row.schedule?.is_active || row.schedule?.makeup_date===row.lesson_date) && row.schedule.organization_id===profile.organization_id ? row.schedule : null})),
     attendance:plan.attendanceHistory?(attendanceRes.data||[]).slice(0,HISTORY_PAGE_SIZE):attendanceRes.data||[],
