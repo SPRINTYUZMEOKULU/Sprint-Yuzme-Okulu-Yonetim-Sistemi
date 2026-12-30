@@ -4,7 +4,7 @@ import { formatDisplayDate } from "@/lib/dates/display";
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { closeFacility, startFacility } from "./tesis-sezon-actions";
+import { closeFacility, startFacility, shortBreak } from "./tesis-sezon-actions";
 
 export type FacilityOption={people?:number;plans?:number;id:string;name:string};
 export type GroupOption={id:string;branch_id:string;name:string};
@@ -25,10 +25,28 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
    setClosure(""); setOpening(""); setTarget(""); setResult("");
  }
  function chooseBranch(value:string){
-   if(!pending && value!==source){clearDraft();setSource(value);}
+   if(!pending && value!==source){resetPlan();clearDraft();setSource(value);}
  }
  function chooseMode(value:typeof mode){
    if(!pending && value!==mode){clearDraft();setMode(value);}
+ }
+ const [first,setFirst]=useState("");
+ const [resume,setResume]=useState("");
+ const [reason,setReason]=useState("Kısa süreli havuz kapanışı");
+ const [problem,setProblem]=useState("");
+ const [plan,setPlan]=useState<null|{token:string;applied:boolean;sessions:number;items:{name:string;enrollment:string;old:string;end:string;next:string;count:number;renewal?:boolean;previous?:string}[]}>(null);
+ function resetPlan(){setPlan(null);setProblem("")}
+ const display=(d:string)=>d.split("-").reverse().join(".");
+ async function runBreak(apply:boolean){
+  if(!source||pending||!first||resume<=first||!reason.trim())return;
+  if(apply&&(!plan||plan.applied||!window.confirm(current?.name+" · "+display(first)+" itibarıyla "+plan.sessions+" grup seansı kapatılacak. Açılış "+display(resume)+". "+plan.items.length+" paket güncellenecek. Mesaj gönderilmeyecek. Onaylıyor musunuz?")))return;
+  setPending(true);setProblem("");
+  try{
+   const res=await shortBreak(source,first,resume,reason,apply?plan!.token:null);
+   setPlan(res.plan);setProblem(res.error);
+   if(res.plan?.applied)router.refresh();
+  }catch{setPlan(null);setProblem("Sonuç alınamadı. Tekrar denemeden önce günlük programı kontrol edin.")}
+  finally{setPending(false)}
  }
  const activePause=pauses.find(p=>p.branch_id===source);
  const branchGroups=useMemo(()=>groups.filter(g=>g.branch_id===(mode==="transfer"?target:source)),[groups,mode,source,target]);
@@ -43,11 +61,35 @@ export default function TesisSezonYonetimi({branches,groups,pauses=[],initialBra
  setPending(true);setResult("");try{const r=mode==="close"?await closeFacility(fd):await startFacility(fd);setResult(`${current.name} · ${r.affected} plan güncellendi. Mesaj gönderilmedi.`);router.refresh();}catch(e:any){setResult(e?.message||"İşlem tamamlanamadı.");}finally{setPending(false)}}
  return <section className="facilityOps">
   <div style={{padding:18,display:"grid",gap:12,color:"#113764"}}>
-   <strong style={{fontSize:19}}>Kısa tatil ve duyuru</strong>
+   <strong style={{fontSize:19}}>Kısa Süreli Kapanış</strong>
    <label>Şube seçin<select style={{display:"block",width:"100%",minHeight:46,borderRadius:12,marginTop:6}} value={source} disabled={pending} onChange={e=>chooseBranch(e.target.value)}><option value="">Şube seçiniz</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
    {current&&<><strong>{current.people} aktif kursiyer · {current.plans} aktif paket</strong>
+   <div className="facilityForm" style={{padding:0}}>
+    <label>İlk kapalı gün<input type="date" disabled={pending} value={first} onChange={e=>{resetPlan();setFirst(e.target.value)}}/></label>
+    <label>Yeniden açılış günü<input type="date" disabled={pending} value={resume} min={first} onChange={e=>{resetPlan();setResume(e.target.value)}}/></label>
+    <label className="wide">Kapanış nedeni<input disabled={pending} maxLength={160} value={reason} onChange={e=>{resetPlan();setReason(e.target.value)}}/></label>
+    <small className="wide">Açılış günü dersler devam eder. Kapalı günlerde hak düşmez. Bekleyen telafi oluşturulmaz. START gerekmez.</small>
+    {resume&&first&&resume<=first&&<small className="wide warning">Açılış kapanıştan sonra olmalı.</small>}
+    {!plan&&<button type="button" className="wide facilityPrimary" disabled={pending||!first||resume<=first||!reason.trim()||!!activePause} onClick={()=>runBreak(false)}>{pending?"Kontrol ediliyor…":"Kapanışı önizle"}</button>}
+   </div>
+   {problem&&<div className="warning" role="alert">{problem}</div>}
+   {plan&&<>
+    <strong role="status">{plan.applied?"Kapanış kaydedildi · Mesaj gönderilmedi":"Önizleme · Henüz kaydedilmedi"}</strong>
+    <span>{plan.sessions} grup seansı · {plan.items.filter(x=>!x.renewal).length} paket · {plan.items.filter(x=>x.renewal).length} yenileme</span>
+    <div style={{maxHeight:340,overflowY:"auto"}}>
+     {plan.items.map(x=>{
+      const msg="Değerli velimiz / kursiyerimiz, "+current.name+" şubemizde "+reason+" nedeniyle "+display(first)+" tarihinden itibaren eğitimlere ara veriyoruz. Şubemiz "+display(resume)+" tarihinde açılacaktır. "+x.name+" için "+(x.renewal?"yenilenen paketin başlangıcı ":"ilk planlanan ders ")+display(x.next)+", paket bitişi "+display(x.end)+". Kapalı günlerde ders hakkı düşülmeyecektir. SPRİNT Yüzme Okulu";
+      return <div key={x.enrollment} style={{padding:"12px 0",borderBottom:"1px solid #dbe6f2",fontSize:14,lineHeight:1.6}}>
+       <strong>{x.name}</strong> · {x.renewal?"Yenileme":x.count+" ders korunuyor"}<br/>
+       {x.previous?"Başlangıç "+display(x.previous)+" → ":"İlk ders "}{display(x.next)}<br/>
+       Bitiş {display(x.old)} → {display(x.end)}
+       {plan.applied&&<details><summary>Kişisel mesaj</summary><textarea readOnly rows={6} style={{width:"100%"}} value={msg} onFocus={e=>e.target.select()}/></details>}
+      </div>})}
+    </div>
+    {!plan.applied&&<button type="button" disabled={pending} className="facilityPrimary" onClick={()=>runBreak(true)}>{pending?"Kaydediliyor…":"Kapanışı uygula"}</button>}
+   </>}
    <a style={{padding:14,background:"#095abb",color:"white",borderRadius:12,textAlign:"center",textDecoration:"none"}} href={"/hazir-mesajlar?duyuru="+encodeURIComponent(source)}>Şubeye mesaj hazırla</a></>}
-   <small>Mesaj hazırlamak kayıtları değiştirmez. Ders hakkını korumak için ilgili günün seansını ayrıca iptal edin.</small>
+   <small>Mesaj hazırlamak kayıtları değiştirmez. Kapanışı uyguladıysanız aynı seansları tekrar iptal etmeyin.</small>
    <a href={"/operasyon-plani?kapsam=gruplar&sube="+encodeURIComponent(source)}>Gün ve seans seç →</a>
    <a href={"/telafi-yonetimi?sube="+encodeURIComponent(source)}>Telafi Merkezi →</a>
   </div>

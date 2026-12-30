@@ -76,3 +76,15 @@ export async function startFacility(formData:FormData){
   const {error:pauseError}=await supabase.from("facility_season_pauses").update({status:transferred?"transferred":"started",actual_start_date:startDate,target_branch_id:targetBranchId||pause.branch_id,target_group_id:targetGroupId,started_by:profile.id,updated_at:new Date().toISOString()}).eq("id",pauseId).eq("organization_id",profile.organization_id); if(pauseError) throw pauseError;
   refresh(); return {ok:true,affected:(snapshots||[]).length};
 }
+
+export async function shortBreak(branch:string,first:string,reopen:string,reason:string,token:string|null){
+ await requireProfile([...ROLES]);
+ const db=await createClient();
+ const {data,error}=await db.rpc("sprint_short_break_v1",{b:branch,first_day:first,reopen,why:reason.trim(),expected:token});
+ if(error)return {error:error.code==="P0001"?error.message:"Plan okunamadı. İşlem geçmişini kontrol edin.",plan:null};
+ if(data.applied){
+   refresh();
+   ["/","/telafi-yonetimi","/veli","/egitmen","/raporlar","/hazir-mesajlar"].forEach(path=>revalidatePath(path));
+ }
+ return {error:"",plan:data};
+}

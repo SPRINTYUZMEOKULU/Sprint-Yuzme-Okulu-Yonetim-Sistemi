@@ -52,7 +52,7 @@ export default async function TesisSezonPage({ searchParams }: {
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <div>
             <h1 style={{ margin: "4px 0", fontSize: "clamp(1.4rem, 6vw, 1.8rem)", color: "#13233f" }}>Şube ve tatil yönetimi</h1>
-            <p style={{ margin: 0, color: "#65758d" }}>Kısa tatiller için duyuru ve ders iptali seçeneklerini kullanın.</p>
+            <p style={{ margin: 0, color: "#65758d" }}>Kapanış tarihlerini seçin ve ders planındaki değişiklikleri önizleyin.</p>
           </div>
           <Link href={`/operasyon-plani?${back}`} style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "8px 12px", border: "1px solid #d5e0ee", borderRadius: 10, background: "#fff", color: "#0c4eab", fontWeight: 750 }}>
             ← Operasyon Planına dön
