@@ -27,7 +27,7 @@ export type GuardianContext = {
   coursePackage: any | null;
   coach: any | null;
   schedules: any[];
-  cancelledSlots?: {date:string; scheduleId:string; target?:string; targetId?:string}[];
+  cancelledSlots?: {date:string; scheduleId:string; target?:string; targetId?:string; protectedDay?:boolean}[];
   makeupHistory?: {id:string;lesson_date:string}[];
   upcomingMakeups: {id: string; enrollment_id?:string|null; target_schedule_id?:string; target_group_id?:string; venue?:string; venueUrl?:string; lesson_date: string; schedule: {start_time: string; end_time: string; is_active: boolean; makeup_date?: string | null; organization_id: string} | null}[];
   attendance: any[];
@@ -302,7 +302,7 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
     coach:coachesRes.data.some(row=>row.names.length)?{full_name:[...new Set(coachesRes.data.flatMap(row=>row.names))].join(", ")}:null,
     schedules:visibleSchedules(group ? schedulesRes.data||[] : [],enrollment,currentAssignments).map(slot=>({...slot,coachNames:coachesRes.data.find(row=>row.id===slot.id)?.names.join(", ")})),
     cancelledSlots:[...(cancelledRes.data||[]).map(row=>({date:row.old_value?.cancelled_lesson_date,scheduleId:row.old_value?.schedule_id,target:row.new_value?.compensation_date,targetId:row.new_value?.target_schedule_id})),
-      ...(closuresRes.data||[]).map((row:{lesson_date:string;schedule_id:string})=>({date:row.lesson_date,scheduleId:row.schedule_id}))],
+      ...(closuresRes.data||[]).map((row:{lesson_date:string;schedule_id:string})=>({date:row.lesson_date,scheduleId:row.schedule_id,protectedDay:true}))],
     makeupHistory:(makeupsRes.data||[]).filter(row=>row.status==="completed").map(({id,lesson_date})=>({id,lesson_date})),
     upcomingMakeups:(makeupsRes.data||[]).filter(row=>row.status==="planned").map(row=>({...row,venue:venues.get(row.target_group_id),venueUrl:venueUrls.get(row.target_group_id),schedule:(row.schedule?.is_active || row.schedule?.makeup_date===row.lesson_date) && row.schedule.organization_id===profile.organization_id ? row.schedule : null})),
     attendance:plan.attendanceHistory?(attendanceRes.data||[]).slice(0,HISTORY_PAGE_SIZE):attendanceRes.data||[],

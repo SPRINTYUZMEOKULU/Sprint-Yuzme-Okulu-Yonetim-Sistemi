@@ -15,7 +15,7 @@ export function buildPeriod(data:GuardianContext,today:string){
   const total=Number(e?.total_lessons||data.coursePackage?.lesson_count||0);
   const cancelled=data.cancelledSlots||[];
   const makeup=data.upcomingMakeups.filter(m=>!m.enrollment_id||m.enrollment_id===e?.id);
-  const failed=data.issues.some(x=>/^(Ders iptalleri|Yoklama|Ders programı|Telafi programı)/.test(x));
+  const failed=data.issues.some(x=>/^(Şube kapanışları|Ders iptalleri|Yoklama|Ders programı|Telafi programı)/.test(x));
   const start=Date.parse(e?.start_date+"T00:00:00Z");
   const paused=e?.freeze_restart_pending;
   if(!failed && !paused && Number.isFinite(start) && schedules.length && (e.planned_end_date||total>0)){
@@ -28,8 +28,8 @@ export function buildPeriod(data:GuardianContext,today:string){
       if(e.freeze_start_date && day>=e.freeze_start_date && (!e.freeze_resume_date||day<e.freeze_resume_date))continue;
       for(const s of schedules){
         if(Number(s.weekday)%7!==date.getUTCDay() || (total>0 && count>=total))continue;
-        count++;
         const cancel=cancelled.find(c=>c.date===day && c.scheduleId===s.id);
+        if(!cancel?.protectedDay)count++;
         if(cancel){
           const moved=makeup.find(m=>m.lesson_date===cancel.target && m.target_schedule_id===cancel.targetId);
           rows.push({day,hour:time(s.start_time),kind:"cancel",status:moved?"İptal · Telafi "+formatDate(moved.lesson_date):"İptal"});
