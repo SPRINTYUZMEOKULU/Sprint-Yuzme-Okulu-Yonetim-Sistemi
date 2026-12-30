@@ -1,347 +1,103 @@
+import {createHash} from "node:crypto";
+import {settingsAdmin} from "@/lib/settings/server";
 import {verifyTarget} from "@/lib/messaging/verify-target";
-import { NextResponse } from "next/server";
-import { requireProfile } from "@/lib/auth/profile";
-import { deliverPortalMessage, messageDeliveryIdPattern } from "@/lib/messaging/deliver-portal-message";
-import { createClient } from "@/lib/supabase/server";
+import {NextResponse} from "next/server";
+import {requireProfile} from "@/lib/auth/profile";
+import {createClient} from "@/lib/supabase/server";
 
-const ALLOWED_ROLES = ["owner","admin","branch_manager","registration_staff"] as const;
-const MAX_RECIPIENTS = 200;
-
-type BulkMessage = {
-  studentId?: string;
-  recipient?: string;
-  message?: string;
-};
-
-function cleanPhone(value?: string | null) {
-  const digits = String(value || "").replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("90")) return digits;
-  if (digits.startsWith("0")) return `90${digits.slice(1)}`;
-  if (digits.length === 10) return `90${digits}`;
-  return digits;
+const roles=["owner","admin","branch_manager","registration_staff"] as const;
+function mobile(value:string|null){
+  const digits=String(value||"").replace(/\D/g,"").replace(/^(?:0090|90|0)(?=5\d{9}$)/,"");
+  return /^5\d{9}$/.test(digits)?"90"+digits:"";
 }
-
-function getMessageTitle(templateKey?: string | null) {
-  const key = String(templateKey || "general").toLocaleLowerCase("tr-TR");
-  if (key.includes("payment") || key.includes("odeme") || key.includes("bank") || key.includes("iban")) return "Ödeme bilgilendirmesi gönderildi";
-  if (key.includes("renew") || key.includes("yenile")) return "Kayıt yenileme mesajı gönderildi";
-  if (key.includes("welcome") || key.includes("hosgeld")) return "Hoş geldiniz mesajı gönderildi";
-  if (key.includes("password") || key.includes("portal") || key.includes("sifre")) return "Portal giriş bilgileri gönderildi";
-  if (key.includes("compensation") || key.includes("telafi")) return "Telafi bilgilendirmesi gönderildi";
-  if (key.includes("schedule") || key.includes("seans") || key.includes("program")) return "Program bilgilendirmesi gönderildi";
-  if (key.includes("branch") || key.includes("sube") || key.includes("group") || key.includes("grup")) return "Grup / şube bilgilendirmesi gönderildi";
-  return "Akıllı mesaj gönderildi";
-}
-
-async function graphSend(options: {
-  phoneNumberId: string;
-  token: string;
-  graphVersion: string;
-  recipient: string;
-  payload: Record<string, unknown>;
-}) {
-  const response = await fetch(
-    `https://graph.facebook.com/${options.graphVersion}/${options.phoneNumberId}/messages`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${options.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: options.recipient,
-        ...options.payload,
-      }),
-      cache: "no-store",
-    },
-  );
-
-  const data = await response.json().catch(() => ({}));
-  return { ok: response.ok, status: response.status, data };
-}
-
-export async function POST(request: Request) {
-  const profile = await requireProfile([...ALLOWED_ROLES]);
-  const organizationId = profile.organization_id;
-  if (!organizationId) {
-    return NextResponse.json({ ok:false, message:"Organizasyon bilgisi bulunamadı." }, { status:400 });
-  }
-
-  const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
-  const graphVersion = process.env.WHATSAPP_GRAPH_VERSION?.trim() || "v23.0";
-
-  if (!token || !phoneNumberId) {
-    return NextResponse.json(
-      {
-        ok: false,
-        message:
-          "WhatsApp Business Cloud API henüz yapılandırılmamış. WHATSAPP_ACCESS_TOKEN ve WHATSAPP_PHONE_NUMBER_ID ortam değişkenlerini ekleyin.",
-      },
-      { status: 503 },
-    );
-  }
-
-  const body = await request.json().catch(() => null) as {
-    messages?: BulkMessage[];
-    target?:import("@/lib/messaging/target").Target; targetBranch?:string;
-    templateKey?: string;
-    portalDeliveryId?: string;
-    mediaUrl?: string | null;
-  } | null;
-
-  const templateKey = String(body?.templateKey || "general");
-  const messageTitle = getMessageTitle(templateKey);
-  const messages = Array.isArray(body?.messages) ? body!.messages!.slice(0, MAX_RECIPIENTS) : [];
-  const mediaUrl = typeof body?.mediaUrl === "string" && /^https:\/\//i.test(body.mediaUrl.trim())
-    ? body.mediaUrl.trim()
-    : null;
-
-  const normalized = messages
-    .map((item) => ({
-      studentId: String(item.studentId || ""),
-      recipient: cleanPhone(item.recipient),
-      message: String(item.message || "").trim(),
-    }))
-    .filter((item) => item.studentId && item.recipient && item.message);
-
-  if (!normalized.length) {
-    return NextResponse.json({ ok: false, message: "Gönderilebilir alıcı veya mesaj bulunamadı." }, { status: 400 });
-  }
-
-  const supabase = await createClient();
-  const studentIds = Array.from(new Set(normalized.map(item=>item.studentId)));
-  const { data: students, error: studentsError } = await supabase
-    .from("students")
-    .select("id,phone,guardian_phone,status")
-    .eq("organization_id", organizationId)
-    .eq("status","active").eq("is_active",true).eq("is_deleted",false).in("id", studentIds);
-
-  if (studentsError) {
-    return NextResponse.json({ ok:false, message:`Alıcı doğrulaması yapılamadı: ${studentsError.message}` }, { status:500 });
-  }
-
-  if(!await verifyTarget(supabase,organizationId,studentIds,body?.target??"all",body?.targetBranch))
-    return NextResponse.json({message:"Hedef kitle değişti. Alıcı listesini yenileyin."},{status:409});
-  const studentMap = new Map((students || []).map((student:any)=>[student.id, student]));
-  const verified = normalized.filter(item=>{
-    const student:any = studentMap.get(item.studentId);
-    if (!student || student.status !== "active") return false;
-    const allowed = new Set([cleanPhone(student.guardian_phone), cleanPhone(student.phone)].filter(Boolean));
-    return allowed.has(item.recipient);
+function fail(message:string,status=400){return NextResponse.json({message},{status});}
+type Choice={name:string;language:string;text:string;category:string;unit:number};
+function approved(rows:any[]):Choice[]{
+  return rows.flatMap(t=>{
+    if(t.status!=="APPROVED"||!["UTILITY","MARKETING"].includes(t.category)||!/^tr(?:_TR)?$/.test(t.language)||!Array.isArray(t.components)||t.components.length!==1)return [];
+    const part=t.components[0];
+    if(part.type!=="BODY"||!part.text||part.text.includes("{{"))return [];
+    return [{name:t.name,language:t.language,text:part.text,category:t.category,unit:t.category==="UTILITY"?9:109}];
   });
-
-  if (!verified.length) {
-    return NextResponse.json({ ok:false, message:"Seçili alıcıların telefon numaraları kursiyer kayıtlarıyla doğrulanamadı." }, { status:400 });
-  }
-
-  const rejectedCount = normalized.length - verified.length;
-  const results: Array<{
-    studentId: string;
-    recipient: string;
-    ok: boolean;
-    status?: number;
-    providerMessageId?: string | null;
-    error?: string;
-  }> = [];
-
-  let portalFailed = 0;
-  for (const item of verified) {
-    try {
-      if (mediaUrl) {
-        const mediaResult = await graphSend({
-          phoneNumberId,
-          token,
-          graphVersion,
-          recipient: item.recipient,
-          payload: {
-            type: "image",
-            image: { link: mediaUrl },
-          },
-        });
-
-        if (!mediaResult.ok) {
-          results.push({
-            studentId: item.studentId,
-            recipient: item.recipient,
-            ok: false,
-            status: mediaResult.status,
-            error: String((mediaResult.data as any)?.error?.message || "Görsel gönderilemedi."),
-          });
-          continue;
-        }
-      }
-
-      const textResult = await graphSend({
-        phoneNumberId,
-        token,
-        graphVersion,
-        recipient: item.recipient,
-        payload: {
-          type: "text",
-          text: { preview_url: true, body: item.message },
-        },
-      });
-
-      const providerMessageId = (textResult.data as any)?.messages?.[0]?.id || null;
-      const error = textResult.ok ? undefined : String((textResult.data as any)?.error?.message || "Mesaj gönderilemedi.");
-      const sentAt = new Date().toISOString();
-
-      results.push({
-        studentId: item.studentId,
-        recipient: item.recipient,
-        ok: textResult.ok,
-        status: textResult.status,
-        providerMessageId,
-        error,
-      });
-
-      if (textResult.ok && (providerMessageId || body?.portalDeliveryId)) {
-        try {
-          const deliveryId = messageDeliveryIdPattern.test(body?.portalDeliveryId || "") ? body!.portalDeliveryId! : providerMessageId;
-          if (deliveryId) {
-            const delivery = await deliverPortalMessage({
-              organizationId, studentId: item.studentId, actorId: profile.id, deliveryId,
-              title: "SPRINT Yüzme Okulu", message: item.message,
-            });
-            if (delivery.failed) portalFailed++;
-          }
-        } catch {
-          portalFailed++;
-        }
-      }
-
-      const status = textResult.ok ? "sent" : "failed";
-      const metadata = {
-        source: "smart_ready_messages",
-        provider: "meta_whatsapp_cloud_api",
-        provider_message_id: providerMessageId,
-        media_url: mediaUrl,
-        http_status: textResult.status,
-        error: error || null,
-        template_key: templateKey,
-      };
-
-      await Promise.all([
-        supabase.from("message_logs").insert({
-          organization_id: organizationId,
-          student_id: item.studentId,
-          template_key: templateKey,
-          channel: "whatsapp",
-          recipient: item.recipient,
-          subject: messageTitle,
-          message_body: item.message,
-          status,
-          prepared_by: profile.id,
-          sent_by: textResult.ok ? profile.id : null,
-          prepared_at: sentAt,
-          sent_at: textResult.ok ? sentAt : null,
-          metadata,
-        }),
-        supabase.from("student_contact_logs").insert({
-          organization_id: organizationId,
-          student_id: item.studentId,
-          contact_type: templateKey || "smart_message",
-          channel: "whatsapp",
-          recipient_phone: item.recipient,
-          message_text: item.message,
-          status,
-          handled_by: profile.id,
-          prepared_at: sentAt,
-          sent_at: textResult.ok ? sentAt : null,
-          confirmed_at: textResult.ok ? sentAt : null,
-        }),
-        supabase.from("student_activity_logs").insert({
-          organization_id: organizationId,
-          student_id: item.studentId,
-          activity_type: textResult.ok ? "smart_message_sent" : "smart_message_failed",
-          title: textResult.ok ? messageTitle : "Akıllı mesaj gönderilemedi",
-          description: textResult.ok
-            ? `WhatsApp üzerinden ${messageTitle.toLocaleLowerCase("tr-TR")}.`
-            : `WhatsApp mesajı gönderilemedi${error ? `: ${error}` : "."}`,
-          new_value: {
-            channel: "whatsapp",
-            template_key: templateKey,
-            recipient: item.recipient,
-            sent_at: textResult.ok ? sentAt : null,
-            provider_message_id: providerMessageId,
-            status,
-          },
-          source_type: "smart_ready_messages",
-          source_id: providerMessageId || item.studentId,
-          performed_by: profile.id,
-          performed_at: sentAt,
-        }),
-      ]);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Beklenmeyen WhatsApp API hatası.";
-      const failedAt = new Date().toISOString();
-      results.push({
-        studentId: item.studentId,
-        recipient: item.recipient,
-        ok: false,
-        error: message,
-      });
-      await Promise.all([
-        supabase.from("message_logs").insert({
-          organization_id: organizationId,
-          student_id: item.studentId,
-          template_key: templateKey,
-          channel: "whatsapp",
-          recipient: item.recipient,
-          subject: "Akıllı mesaj gönderilemedi",
-          message_body: item.message,
-          status: "failed",
-          prepared_by: profile.id,
-          prepared_at: failedAt,
-          metadata: { source:"smart_ready_messages", provider:"meta_whatsapp_cloud_api", media_url:mediaUrl, error:message },
-        }),
-        supabase.from("student_contact_logs").insert({
-          organization_id: organizationId,
-          student_id: item.studentId,
-          contact_type: templateKey || "smart_message",
-          channel: "whatsapp",
-          recipient_phone: item.recipient,
-          message_text: item.message,
-          status: "failed",
-          handled_by: profile.id,
-          prepared_at: failedAt,
-        }),
-        supabase.from("student_activity_logs").insert({
-          organization_id: organizationId,
-          student_id: item.studentId,
-          activity_type: "smart_message_failed",
-          title: "Akıllı mesaj gönderilemedi",
-          description: message,
-          source_type: "smart_ready_messages",
-          source_id: item.studentId,
-          performed_by: profile.id,
-          performed_at: failedAt,
-        }),
-      ]);
+}
+export async function POST(request:Request){
+  const profile=await requireProfile([...roles]);
+  const org=profile.organization_id;
+  if(!org||!profile.is_active)return fail("Yetki bulunamadı.",403);
+  const body=await request.json().catch(()=>null);
+  const preview=body?.action==="preview";
+  if(!preview&&body?.action!=="send")return fail("Önce ücretli gönderimi önizleyin.");
+  const ids:string[]=body.ids;
+  if(!Array.isArray(ids)||!ids.length||ids.length>(preview?1000:5)||ids.some(x=>typeof x!=="string"||!/^[a-f0-9-]{36}$/i.test(x)))return fail("Alıcı listesini kontrol edin.");
+  const db=await createClient();
+  const contacts=new Map<string,string>();
+  for(let i=0;i<ids.length;i+=80){
+    const batch=ids.slice(i,i+80);
+    if(!await verifyTarget(db,org,batch,body.target??"all",body.targetBranch))return fail("Hedef kitle değişti. Yeniden kontrol edin.",409);
+    const students=await db.from("students").select("id,phone,guardian_phone").eq("organization_id",org).eq("status","active").eq("is_active",true).eq("is_deleted",false).in("id",batch);
+    if(students.error||students.data?.length!==batch.length)return fail("Kursiyerler doğrulanamadı.",409);
+    const consents=await settingsAdmin().from("registration_consents")
+      .select("student_id,registration_for,whatsapp_permission,guardian:form_snapshot->guardian->>phone,adult:form_snapshot->student->>phone")
+      .eq("organization_id",org).in("student_id",batch)
+      .order("accepted_at",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).order("id",{ascending:false});
+    if(consents.error)return fail("WhatsApp izinleri doğrulanamadı.",503);
+    for(const s of students.data||[]){
+      const c=consents.data?.find(r=>r.student_id===s.id);
+      if(c?.whatsapp_permission!==true)continue;
+      const child=c.registration_for==="child";
+      if(!child&&(body.bulletin||c.registration_for!=="adult"))continue;
+      const number=mobile(child?s.guardian_phone:s.phone);
+      if(number&&mobile(String(child?c.guardian:c.adult))===number)contacts.set(s.id,number);
     }
   }
-
-  const sent = results.filter((item) => item.ok).length;
-  const failed = results.length - sent;
-  const firstFailure = results.find((item) => !item.ok)?.error;
-
-  return NextResponse.json({
-    ok: sent > 0 && failed === 0 && rejectedCount === 0,
-    sent,
-    failed,
-    rejected: rejectedCount,
-    portalFailed,
-    attempted: results.length,
-    message:
-      failed === 0 && rejectedCount === 0
-        ? `${sent} WhatsApp mesajı başarıyla gönderildi.`
-        : `${sent} mesaj gönderildi, ${failed} mesaj başarısız${rejectedCount ? `, ${rejectedCount} alıcı güvenlik doğrulamasından geçmedi` : ""}.${firstFailure ? ` İlk hata: ${firstFailure}` : ""}`,
-    results,
-    templateKey,
-    performedBy: profile.id,
-  }, { status: sent > 0 ? 200 : 422 });
+  const unique=new Map<string,string>();
+  for(const id of ids){const phone=contacts.get(id);if(phone&&!unique.has(phone))unique.set(phone,id);}
+  const recipients=Array.from(unique,([phone,id])=>({phone,id}));
+  const token=process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+  const sender=process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+  const account=process.env.WHATSAPP_BUSINESS_ACCOUNT_ID?.trim();
+  const version=process.env.WHATSAPP_GRAPH_VERSION?.trim()||"v23.0";
+  const base="https://graph.facebook.com/"+version+"/";
+  const headers={Authorization:"Bearer "+token,"Content-Type":"application/json"};
+  let choices:Choice[]=[];
+  let reason="";
+  if(!sender||!token||!account)reason="Meta bağlantısı tamamlanmadı. Ücretli gönderim kapalı.";
+  else try{
+    const res=await fetch(base+account+"/message_templates?fields=name,language,status,category,components&limit=100",{headers,cache:"no-store",signal:AbortSignal.timeout(10000)});
+    if(!res.ok)throw Error();
+    choices=approved((await res.json()).data);
+    if(!choices.length)reason="Meta’da onaylı, değişkensiz Türkçe metin şablonu bulunamadı.";
+  }catch{reason="Meta şablonları doğrulanamadı. Gönderim kapalı.";}
+  if(preview)return NextResponse.json({reason,choices,recipients,excluded:ids.length-contacts.size,shared:contacts.size-unique.size});
+  if(reason||!sender||!token||!account)return fail(reason,503);
+  const choice=choices.find(c=>c.name===body.choice?.name&&c.language===body.choice.language&&c.text===body.choice.text&&c.category===body.choice.category&&c.unit===body.choice.unit);
+  if(!choice||body.approved!==true||!Number.isInteger(body.total)||body.total<ids.length||body.total>1000||body.cost!==choice.unit*body.total||!(/^[0-9a-f-]{36}$/i.test(body.campaign||"")))return fail("Şablon veya tutar değişti. Yeniden onaylayın.",409);
+  if(choice.category==="MARKETING"&&body.marketingConsent!==true)return fail("Tanıtım izni doğrulanmadı.",403);
+  if(recipients.length!==ids.length||recipients.some((r,i)=>r.phone!==body.phones?.[i]))return fail("Numara veya izin değişti. Alıcıları kontrol edin.",409);
+  let sent=0,failed=0,unknown=0,skipped=0;
+  for(const {id,phone} of recipients){
+    const hash=createHash("sha256").update(JSON.stringify([org,choice.name,choice.text,phone,new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Istanbul"})])).digest("hex");
+    const key=[hash.slice(0,8),hash.slice(8,12),"5"+hash.slice(13,16),"a"+hash.slice(17,20),hash.slice(20,32)].join("-");
+    const metadata={source:"smart_ready_messages",provider:"meta_whatsapp_cloud_api",campaign:body.campaign,category:choice.category,approved_units:body.cost,marketing_consent:body.marketingConsent===true};
+    const claim=await db.from("message_logs").insert({id:key,organization_id:org,student_id:id,channel:"whatsapp",recipient:phone,template_key:choice.name,subject:"WhatsApp · "+choice.name,message_body:choice.text,prepared_by:profile.id,prepared_at:new Date().toISOString(),status:"prepared",metadata});
+    if(claim.error){if(claim.error.code==="23505"){skipped++;continue;}return fail("Gönderim kaydı açılamadı. Geçmişi kontrol edin.",503);}
+    try{
+      const response=await fetch(base+sender+"/messages",{method:"POST",headers,signal:AbortSignal.timeout(12000),cache:"no-store",body:JSON.stringify({messaging_product:"whatsapp",to:phone,type:"template",template:{name:choice.name,language:{code:choice.language}}})});
+      const data=await response.json();
+      const ref=data.messages?.[0]?.id;
+      const ok=Boolean(response.ok&&ref);
+      if(!ok&&(response.ok||response.status>=500)){unknown++;break;}
+      const at=new Date().toISOString();
+      const status=ok?"sent":"failed";
+      const log=await db.from("message_logs").update({status,sent_at:ok?at:null,sent_by:ok?profile.id:null,metadata:{...metadata,provider_message_id:ref||null,error_code:data.error?.code||null}}).eq("id",key).eq("organization_id",org).select("id").single();
+      if(log.error){unknown++;break;}
+      if(ok)sent++;else failed++;
+      await Promise.all([
+        db.from("student_contact_logs").insert({organization_id:org,student_id:id,contact_type:choice.name,channel:"whatsapp",recipient_phone:phone,message_text:choice.text,status,handled_by:profile.id,prepared_at:at,sent_at:ok?at:null}),
+        db.from("student_activity_logs").insert({organization_id:org,student_id:id,activity_type:ok?"smart_message_sent":"smart_message_failed",title:ok?"WhatsApp · Meta kabul etti":"WhatsApp · Başarısız",description:choice.name,source_type:"smart_ready_messages",source_id:key,performed_by:profile.id,performed_at:at})
+      ]).catch(()=>{});
+      if(!ok)break;
+    }catch{unknown++;break;}
+  }
+  return NextResponse.json({sent,failed,unknown,skipped});
 }
