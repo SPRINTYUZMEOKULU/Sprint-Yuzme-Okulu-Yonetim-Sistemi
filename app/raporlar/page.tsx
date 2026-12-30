@@ -44,8 +44,9 @@ function isIsoDate(value?: string) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
 }
 
+const reportCurrency = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits:0, maximumFractionDigits:2 });
 function money(value: number) {
-  return new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(value || 0);
+  return reportCurrency.format(value || 0);
 }
 
 function pct(value: number) {

@@ -1,3 +1,4 @@
+import { reconcile } from "./reconcile";
 import { settingsAdmin } from "@/lib/settings/server";
 import { loadEditedMessageBodies } from "@/lib/messaging/settings-catalog";
 import PaymentHeader from "./payment-header";
@@ -56,6 +57,8 @@ export default async function PaymentsPage({
   if (!result) return <main className="operationPage"><h1>Ödeme Merkezi</h1><p role="alert">Ödeme Merkezi yüklenemedi. <a href="/odemeler">Tekrar dene</a></p></main>;
   const { preparedStudents, validPayments } = result;
 
+  const audit = canSeeFinance && !query.student && (!query.gorunum || query.gorunum==="mutabakat")
+    ? reconcile(preparedStudents,result.obligations) : null;
   const week = istanbulWeek();
   const dueView = query.gorunum === "bu-hafta-vade";
   const receivedView = query.gorunum === "bu-hafta-tahsilat";
@@ -83,7 +86,20 @@ export default async function PaymentsPage({
         <a href="/odemeler">Tüm ödemeleri göster</a>
       </section> : <>
       {dueView && <section className="operationCard"><h2>Bu hafta vadesi gelen ödemeler</h2><a href="/odemeler">Tüm ödemeleri göster</a></section>}
+      {audit && <details id="mutabakat" className="operationCard" open={query.gorunum==="mutabakat"}>
+        <summary style={{cursor:"pointer",fontWeight:700}}>Alacak mutabakatı · {audit.differences.length} aktif paket kontrol bekliyor</summary>
+        <p>Aktif öğrenciler · Tüm şubeler · Liste filtrelerinden bağımsız</p>
+        <p>Aktif paket bakiyesi <strong>{amount(audit.balance)}</strong> · Aynı döneme bağlı açık taksitler <strong>{amount(audit.current)}</strong></p>
+        <p>Açık taksitler ile diğer açık kalemlerin toplamı <strong>{amount(audit.ledger)}</strong>. Bu toplama diğer dönemlere ait veya dönem bağlantısı olmayan {amount(audit.other)} taksit ve {amount(audit.extra)} ek borç dahildir.</p>
+        <p>Paket bakiyesi ile açık taksitler aynı borcu içerebilir. İki toplamı birbirine eklemeyin. Farklar tahsilat öncesinde kontrol edilmelidir.</p>
+        {audit.details.map(r=><details key={r.id} style={{padding:"10px 0",borderTop:"1px solid #dae5ee"}}>
+          <summary style={{cursor:"pointer"}}>{r.name} · {r.balance!==r.current?"Paket farkı "+amount(r.balance-r.current):"Diğer açık kalemler"}</summary>
+          <p>Paket {amount(r.balance)} · Aynı dönem taksiti {amount(r.current)} · Diğer taksitler {amount(r.other)} · Ek borç {amount(r.extra)}</p>
+          <a href={"/ogrenciler/"+r.id}>Öğrenci kartını incele</a>
+        </details>)}
+      </details>}
       <PaymentsClient
+        referenceDay={new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date())}
         invoiceLabels={finance?.labels}
         students={dueView ? preparedStudents.filter(student => weekPaymentDue(student, week)) : preparedStudents}
         payments={validPayments}
@@ -102,6 +118,9 @@ export default async function PaymentsPage({
     </main>
   );
 }
+
+const tl = new Intl.NumberFormat("tr-TR",{minimumFractionDigits:0,maximumFractionDigits:2});
+function amount(cents:number){return tl.format(cents/100)+" TL"}
 
 async function financeOverview(org:string){
   const db=settingsAdmin();

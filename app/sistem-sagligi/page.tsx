@@ -39,8 +39,8 @@ export default async function Health(){
  <p>Son tarama {report.checked?new Date(report.checked).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"}):"bekleniyor"}. Her gece 00.15’te yenilenir.</p>
  <div style={grid}>{Object.entries(report.live).map(([k,v])=>{
  const money=k.endsWith("TL"); const prior=report.previous?.[k];
- return <article key={k} style={card}><div>{k}</div><strong style={{display:"block",fontSize:28,color:money?"#12497a":v?"#995100":"#067761"}}>{fmt(v)}</strong>
- <small>Son taramada {prior==null?"—":fmt(prior)}</small></article>})}</div>
+ return <article key={k} style={card}><div>{k==="Aktif öğrenci alacağı TL"?"Aktif öğrenciler · Tüm açık kalemler TL":k}</div><strong style={{display:"block",fontSize:28,color:money?"#12497a":v?"#995100":"#067761"}}>{fmt(v)}</strong>
+ <small>Son taramada {prior==null?"—":fmt(prior)}</small>{k==="Aktif öğrenci alacağı TL" && <p style={{marginBottom:0}}>Tüm dönemler ve ek borçlar dahil.<br/><Link href="/odemeler?gorunum=mutabakat#mutabakat">Aktif paketlerle karşılaştır</Link></p>}</article>})}</div>
  <p>Benzer tahsilatlar son 30 günde aynı dakika, öğrenci, dönem, tutar ve yöntemle kaydedilen gruplardır. Bankayla karşılaştırın. Ödeme formları son 30 günü kapsar. Bitiş kontrolü, daha yeni dönemi veya planlı telafisi olanları dışarıda tutar.</p>
  <p><Link href="/kasa">Kasayı aç</Link> · <Link href="/ogrenciler">Öğrenciler</Link> · <Link href="/onay-merkezi">Onay merkezi</Link></p>
  <h2>Kayıt kontrolleri</h2>

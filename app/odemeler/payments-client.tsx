@@ -99,6 +99,7 @@ export type PaymentStudent = {
 };
 
 type Props = {
+  referenceDay: string;
   invoiceLabels?: Record<string,string>;
   students: PaymentStudent[];
   payments: PaymentRecord[];
@@ -211,12 +212,9 @@ function numberValue(value: unknown) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+const amountFormat = new Intl.NumberFormat("tr-TR", {minimumFractionDigits:0,maximumFractionDigits:2});
 function money(value: unknown) {
-  return new Intl.NumberFormat("tr-TR", {
-    style: "currency",
-    currency: "TRY",
-    maximumFractionDigits: 0,
-  }).format(numberValue(value));
+  return "₺"+amountFormat.format(numberValue(value));
 }
 
 function dateValue(value?: string | null) {
@@ -239,22 +237,15 @@ function formatDateTime(value?: string | null) {
   return formatDisplayDateTime(date);
 }
 
-function startOfToday() {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return today;
+const localCalendar = new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"});
+function startOfToday(day=localCalendar.format(new Date())) {
+  return new Date(day+"T00:00:00+03:00");
 }
-
-function endOfToday() {
-  const today = new Date();
-  today.setHours(23, 59, 59, 999);
-  return today;
+function endOfToday(day=localCalendar.format(new Date())) {
+  return new Date(day+"T23:59:59.999+03:00");
 }
-
 function endOfNextSevenDays() {
-  const date = endOfToday();
-  date.setDate(date.getDate() + 7);
-  return date;
+  return new Date(endOfToday().getTime()+7*86400000);
 }
 
 function isBetween(
@@ -514,6 +505,7 @@ function buildMessage(
 }
 
 export default function PaymentsClient({
+  referenceDay,
   invoiceLabels,
   students,
   payments,
@@ -572,14 +564,9 @@ export default function PaymentsClient({
   const [isDueDatePending, startDueDateTransition] =
     useTransition();
 
-  const todayStart = startOfToday();
-  const todayEnd = endOfToday();
-
-  const monthStart = new Date(
-    todayStart.getFullYear(),
-    todayStart.getMonth(),
-    1
-  );
+  const todayStart = useMemo(()=>startOfToday(referenceDay),[referenceDay]);
+  const todayEnd = useMemo(()=>endOfToday(referenceDay),[referenceDay]);
+  const monthStart = useMemo(()=>startOfToday(referenceDay.slice(0,7)+"-01"),[referenceDay]);
 
   const validPayments = useMemo(
     () => payments.filter(isCollectedPayment),
@@ -672,7 +659,7 @@ export default function PaymentsClient({
     const byStudent=new Map<string,number>();
     let total=0, today=0, earlier=0, month=0;
     const date=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"});
-    const now=date.format(new Date());
+    const now=referenceDay;
     for(const p of validPayments){
       if(p.payment_method!=="cash" || !["with_staff","handoff_pending"].includes(p.cash_handover_status||"")) continue;
       const amount=numberValue(p.amount), day=date.format(new Date(p.received_at||p.created_at||0));
@@ -683,7 +670,7 @@ export default function PaymentsClient({
       else earlier+=amount;
     }
     return {total,today,month,earlier,byStudent};
-  },[validPayments,todayStart.getTime()]);
+  },[validPayments,referenceDay]);
   const cashPendingAmount=cash.total;
 
   const branches = useMemo(() => {
@@ -1199,7 +1186,7 @@ export default function PaymentsClient({
             setQuickFilter("outstanding");
           }}
         >
-          <span>Bekleyen Alacak · {outstandingStudents.length} öğrenci</span>
+          <span>Aktif paket alacağı · {outstandingStudents.length} öğrenci</span>
           <strong>
             {money(outstandingTotal)}
           </strong>
