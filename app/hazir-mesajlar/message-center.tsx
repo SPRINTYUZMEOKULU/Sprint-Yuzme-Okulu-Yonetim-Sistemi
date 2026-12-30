@@ -380,6 +380,12 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
 
   const attemptedApi = useRef(new Set<string>());
   const queuePanel = useRef<HTMLDivElement>(null);
+  function revealQueue(){
+    const panel=queuePanel.current;
+    panel?.focus({preventScroll:true});
+    panel?.scrollIntoView({block:"start"});
+  }
+  useEffect(()=>{if(queue.length) revealQueue();},[queue.length]);
   async function sendToPortal(both=false){
     if (portalSendingLock.current || !validateMessage() || !activeStudents.length) return;
     const { title, messages, deliveryId } = portalPayload();
@@ -405,14 +411,38 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
           if(batch.some(id=>!current[id]||current[id]!==verified?.[id]))throw Error("İzin veya telefon değişti. Sayfayı yenileyin.");
         }
       }
-      
-      for (let index = 0; index < messages.length; index += 20) {
-        const response = await fetch("/api/message-center/portal", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ target, targetBranch:branchId, title, deliveryId, messages: messages.slice(index, index + 20) }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || "Uygulama gönderimi tamamlanamadı.");
+      const size=4;
+      for (let index = 0; index < messages.length; index += size) {
+        const batch=messages.slice(index,index+size);
+        const requestBatch=async()=>{
+          const controller=new AbortController();
+          const timer=setTimeout(()=>controller.abort(),18000);
+          try {
+            const response=await fetch("/api/message-center/portal",{
+              method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,
+              body:JSON.stringify({target,targetBranch:branchId,title,deliveryId,messages:batch})
+            });
+            if([502,503,504].includes(response.status)) return null;
+            const result=await response.json().catch(()=>null);
+            if(!response.ok) throw new Error(result?.message||"Gönderim reddedildi. Alıcıları kontrol edin.");
+            if(!result || !["saved","push","skipped","failed"].every(k=>Number.isInteger(result[k]))) return null;
+            return result;
+          } catch(error){
+            if(controller.signal.aborted || error instanceof TypeError) return null;
+            throw error;
+          } finally {clearTimeout(timer);}
+        };
+        setPortalResult(`Uygulama · ${index} / ${messages.length} kursiyer kontrol edildi`);
+        let result=await requestBatch();
+        if(!result){
+          setPortalResult(`Bağlantı kesildi · ${index} / ${messages.length} kontrol edildi. Aynı grup yeniden deneniyor…`);
+          result=await requestBatch();
+        }
+        if(!result){
+          if(both&&!direct) buildQueue(true);
+          setPortalResult(`Uygulama gönderimi kısmen doğrulandı · ${total.saved} kayıt teyit edildi. ${queueRef.current.length?"WhatsApp kuyruğundan devam edin. Uygulama kopyaları aynı işlemle kontrol edilecek.":"Sayfayı yenilemeden aynı gönderimi tekrar deneyin."}`);
+          return;
+        }
         total.saved += result.saved;
         total.push += result.push;
         total.skipped += result.skipped;
@@ -426,7 +456,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
     } finally {
       portalSendingLock.current = false;
       setPortalSending(false);
-      if (both && !direct && queueRef.current.length) requestAnimationFrame(()=>queuePanel.current?.scrollIntoView({block:"center"}));
+
     }
   }
 
@@ -590,7 +620,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
       <div className={styles.leftCol} inert={portalSending}>
         <div className={styles.card}>
           <div className={styles.cardHead}><div><span>1</span><h2>Alıcıları Belirle</h2></div><strong>{activeIds.length} kişi</strong></div>
-          <fieldset disabled={!!queue.length} style={{border:0,minWidth:0,margin:0,padding:0}}><div className={styles.filters}>
+          <fieldset disabled={portalSending||!!queue.length} style={{border:0,minWidth:0,margin:0,padding:0}}><div className={styles.filters}>
             <label>Şube<select disabled={!!noticeBranch} value={branchId} onChange={e=>{setBranchId(e.target.value);setGroupId("");setScheduleId("");setEmptySelection(false);setSelected([]);setQueue([]);}}><option value="">Tüm şubeler</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
             <label>Grup<select value={groupId} onChange={e=>{setGroupId(e.target.value);setScheduleId("");setEmptySelection(false);setSelected([]);setQueue([]);}}><option value="">Tüm gruplar</option>{visibleGroups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
             <label>Seans<select value={scheduleId} onChange={e=>{setScheduleId(e.target.value);setEmptySelection(false);setSelected([]);setQueue([]);}}><option value="">Tüm seanslar</option>{visibleSchedules.map(s=><option key={s.id} value={s.id}>{DAYS[s.weekday]} {s.start_time.slice(0,5)}-{s.end_time.slice(0,5)}</option>)}</select></label>
@@ -641,8 +671,8 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
           <label className={styles.editorLabel} htmlFor="ready-message-body">Mesaj metni <small>{message.length} karakter</small></label>
           <div className={styles.personal}>
             <div role="group" aria-label="Hitap biçimi">
-              <button type="button" disabled={!!queue.length} aria-pressed={!nameOnly} onClick={()=>setNameOnly(false)}>Standart hitap</button>
-              <button type="button" disabled={!!queue.length} aria-pressed={nameOnly} onClick={()=>setNameOnly(true)}>Sadece ad soyad</button>
+              <button type="button" disabled={portalSending||!!queue.length} aria-pressed={!nameOnly} onClick={()=>setNameOnly(false)}>Standart hitap</button>
+              <button type="button" disabled={portalSending||!!queue.length} aria-pressed={nameOnly} onClick={()=>setNameOnly(true)}>Sadece ad soyad</button>
             </div>
             <p>{nameOnly?"Metni bir kez yazın. Veli numarasına velinin, kursiyer numarasına kursiyerin adı eklenir.":"Veli veya kursiyer hitabı ve öğrenci bilgisi otomatik eklenir."}</p>
             {nameOnly && selectedFields.length>0 && <p>Şablondaki alanlar da her kayıt için doldurulur. Yalnızca hitabın değişmesi için ortak metin yazın.</p>}
@@ -659,7 +689,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
             <small>Metinde eklemek istediğiniz yere dokunun. Önizlemede her öğrencinin kendi bilgisi görünür. Bitiş tarihi, telafiler hariç normal kayıt bitişidir.</small>
           </div>}
           <p className={styles.note}>Uygulama başlığı · <strong>{draft.title}</strong></p>
-          <textarea ref={editor} disabled={bulletin&&!!queue.length} id="ready-message-body" className={styles.textarea} value={message} onChange={e=>{setMessage(e.target.value);setQueue([]);}} rows={13}/>
+          <textarea ref={editor} disabled={portalSending||!!queue.length} id="ready-message-body" className={styles.textarea} value={message} onChange={e=>{setMessage(e.target.value);setQueue([]);}} rows={13}/>
           {missingRecords.length>0 && <div className={styles.error} role="alert">
             <b>{missingRecords.length} kayıtta bilgi eksik. Gönderim durduruldu.</b>
             <ul>{missingRecords.slice(0,5).map((item,i)=><li key={i}>{item}</li>)}</ul>
@@ -671,11 +701,12 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
           </p>}
           {requiredFields.length>0&&<div className={styles.messageFields}>{requiredFields.map(key=><label key={key}>{fieldExamples[key]?.[0] ?? key.replaceAll("_"," ")}<input value={fieldValues[key]||""} onChange={e=>{setFieldValues(prev=>({...prev,[key]:e.target.value}));setQueue([]);}} placeholder="Gönderim için doldurun"/></label>)}</div>}
           {!bulletin&&<><div className={styles.variables}><b>Akıllı alanlar:</b> <code>{`{ogrenci_adi}`}</code> <code>{`{sube}`}</code> <code>{`{grup}`}</code> <code>{`{program}`}</code> <code>{`{bitis_tarihi}`}</code> <code>{`{kalan_ders}`}</code></div>
-          <label className={styles.mediaField}>Afiş / görsel bağlantısı<input value={mediaUrl} onChange={e=>{setMediaUrl(e.target.value);setQueue([]);}} placeholder="https://... görsel bağlantısı"/></label></>}
+          <label className={styles.mediaField}>Afiş / görsel bağlantısı<input disabled={portalSending||!!queue.length} value={mediaUrl} onChange={e=>{setMediaUrl(e.target.value);setQueue([]);}} placeholder="https://... görsel bağlantısı"/></label></>}
         </div> : null}
 
-        {queue.length>0 && <div ref={queuePanel} className={styles.card}>
+        {queue.length>0 && <div ref={queuePanel} tabIndex={-1} aria-label="WhatsApp gönderim kuyruğu" style={{scrollMarginTop:150}} className={styles.card}>
           <div className={styles.cardHead}><div><span>3</span><h2>WhatsApp Gönderim Kuyruğu</h2></div><strong>{queue.filter(q=>q.status==="sent").length}/{queue.length}</strong></div>
+          {portalResult && <p className={styles.note} role="status">{portalResult}</p>}
           <div className={styles.summaryBox}><span>Sıradaki <b>{currentQueueItem?.studentName||"—"}</b></span><span>Telefon <b>{currentQueueItem?.phone||"—"}</b></span><span>Durum <b>{currentQueueItem?.status==="opened"?"Gönderim onayı bekleniyor":currentQueueItem?.status==="error"?"Tekrar deneyin":queueComplete?"Tamamlandı":"Hazır"}</b></span></div>
           <progress className={styles.queueProgress} value={sentCount} max={queue.length} aria-label="Onaylanan gönderimler" />
           {queueComplete && <p className={styles.success} role="status">✓ {sentCount} kişinin gönderimi onaylandı. Liste başa dönmeyecek; bu mesajlar yeniden açılmayacak.</p>}
@@ -713,7 +744,12 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
           </div>
         </div>
         {hasConflict()&&<p role="alert">Aynı numarada farklı veya eksik veli adları var. Ayrı seçim yapın.</p>}
-        <div className={styles.sendBox}><div><b>{direct?"WhatsApp Business API hazır":"Manuel gönderim kuyruğu hazır"}</b><small>{sendableCount} gönderilebilir · {missingPhoneCount} telefon eksik</small></div></div>
+        {queue.length>0 ? <div className={styles.card} style={{display:"grid",gap:12}}>
+          <strong>{queueComplete?"Kuyruk tamamlandı":"WhatsApp kuyruğu hazır"} · {sentCount}/{queue.length}</strong>
+          <progress className={styles.queueProgress} value={sentCount} max={queue.length} aria-label="WhatsApp ilerlemesi"/>
+          <button type="button" className={styles.primary} onClick={revealQueue}>{queueComplete?"Sonuçları gör":"WhatsApp kuyruğuna git ↑"}</button>
+        </div> : <div style={{display:"grid",gap:12,minWidth:0}}>
+        <div className={styles.sendBox}><div><b>{direct?"WhatsApp Business API hazır":"WhatsApp · Manuel gönderim"}</b><small>{sendableCount} gönderilebilir · {missingPhoneCount} telefon eksik</small></div></div>
         <button className={styles.whatsapp} disabled={!!missingRecords.length||portalSending||apiSending||!!queue.length||!sendableCount||hasConflict()} onClick={()=>sendToPortal(true)}>
           {portalSending?"İşleniyor…":direct?"Uygulama + WhatsApp ile Gönder":"Uygulamaya Gönder + WhatsApp Hazırla"}
         </button>
@@ -723,6 +759,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
         <button className={styles.primary} disabled={!!missingRecords.length || portalSending || !activeStudents.length || !!queue.length} onClick={()=>sendToPortal(false)}>Yalnızca Uygulamadan Gönder</button>
         {!direct&&<><button className={styles.primary} onClick={()=>buildQueue()} disabled={portalSending||!!missingRecords.length||queue.length>0||!sendableCount||hasConflict()}>{sendableCount} Kişilik WhatsApp Kuyruğu Oluştur</button>
         <p className={styles.note}>Kuyrukla başlarsanız uygulama kopyası her alıcı için WhatsApp açıldığında gönderilir.</p></>}
+        </div>}
       </aside>
     </div>
   </section>;
