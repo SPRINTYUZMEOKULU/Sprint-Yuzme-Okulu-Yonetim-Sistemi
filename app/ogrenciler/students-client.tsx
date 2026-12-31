@@ -13,6 +13,7 @@ import { startsAfterToday } from "@/lib/students/start-status";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import EnrollmentStartControl from "./enrollment-start-control";
 
@@ -988,7 +989,7 @@ export default function StudentsClient({
   const [group, setGroup] = useState(initialGroup);
   const [level, setLevel] = useState("all");
   const [ageGroup, setAgeGroup] = useState("all");
-  const [sort, setSort] = useState<SortType>("name_asc");
+  const [sort, setSort] = useState<SortType>("start_new");
   const [dataPanelOpen, setDataPanelOpen] = useState(false);
   const [XLSX, setWorkbook] = useState<typeof import("xlsx") | null>(null);
   const [workbookFailed, setWorkbookFailed] = useState(false);
@@ -1007,6 +1008,27 @@ export default function StudentsClient({
   const [dayFilter, setDayFilter] = useState("all");
   const [timeFilter, setTimeFilter] = useState("all");
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [restoredEnd, setRestoredEnd] = useState<number>();
+  const pendingReturn = useRef<{scrollY:number; studentId:string; offset:number} | null>(null);
+  const returnKey = () => "sprint:student-center:return:" + window.location.pathname + window.location.search;
+
+  useEffect(() => {
+    try {
+      const key = returnKey();
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return;
+      sessionStorage.removeItem(key);
+      const state = JSON.parse(raw);
+      if (Date.now() - Number(state.savedAt) > 30 * 60_000) return;
+      setSearch(state.search); setStatus(state.status); setBranch(state.branch);
+      setGroup(state.group); setLevel(state.level); setAgeGroup(state.ageGroup);
+      setSort(state.sort); setDayFilter(state.dayFilter); setTimeFilter(state.timeFilter);
+      setSelectedStudentIds(Array.isArray(state.selectedStudentIds) ? state.selectedStudentIds : []);
+      setRestoredEnd(Number(state.end) || 24);
+      pendingReturn.current = {scrollY:Number(state.scrollY)||0,studentId:String(state.studentId||""),offset:Number(state.offset)||0};
+    } catch { /* storage may be disabled; the default list remains usable */ }
+  }, []);
+
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const [importSubmitting, setImportSubmitting] = useState(false);
   const [importResult, setImportResult] = useState("");
@@ -1097,7 +1119,7 @@ const [messageText, setMessageText] = useState("");
 
 const [expandedCard, setExpandedCard] = useState<string | null>(null);
 const [shelf, setShelf] = useState<"summary" | "actions" | "filters" | null>(null);
-const extraFilters = [level, ageGroup, dayFilter, timeFilter].filter(v => v !== "all").length + Number(sort !== "name_asc");
+const extraFilters = [level, ageGroup, dayFilter, timeFilter].filter(v => v !== "all").length + Number(sort !== "start_new");
 const viewNames: Record<StatusFilter, string> = {
   all:"Tümü", active:"Aktif", starting:"Başlayacak", passive:"Pasif", registration_declined:"Reddedilen",
   pre_registration:"Ön kayıt", ending_soon:"Bitişi yaklaşan", information_pending:"Bilgilendirme bekleyen",
@@ -1743,7 +1765,7 @@ function closeLessonAction() {
     startsAfterToday(student, referenceDate);
 
   const isActiveStudent = (student: StudentListItem) =>
-    student.status === "active" && !isStartingStudent(student);
+    student.status === "active" && Boolean(student.enrollment_id) && !isStartingStudent(student);
 
   const counts = useMemo(() => {
     return {
@@ -1893,25 +1915,25 @@ function closeLessonAction() {
       const nameB = `${b.first_name} ${b.last_name}`;
 
       if (sort === "name_asc") {
-        return nameA.localeCompare(nameB, "tr");
+        return nameA.localeCompare(nameB, "tr") || a.id.localeCompare(b.id);
       }
 
       if (sort === "name_desc") {
-        return nameB.localeCompare(nameA, "tr");
+        return nameB.localeCompare(nameA, "tr") || a.id.localeCompare(b.id);
       }
 
       if (sort === "start_new") {
         return (
           new Date(b.start_date || 0).getTime() -
           new Date(a.start_date || 0).getTime()
-        );
+        ) || nameA.localeCompare(nameB,"tr") || a.id.localeCompare(b.id);
       }
 
       if (sort === "start_old") {
         return (
           new Date(a.start_date || 0).getTime() -
           new Date(b.start_date || 0).getTime()
-        );
+        ) || nameA.localeCompare(nameB,"tr") || a.id.localeCompare(b.id);
       }
 
       if (sort === "end_near") {
@@ -1923,21 +1945,21 @@ function closeLessonAction() {
           ? new Date(b.end_date).getTime()
           : Number.MAX_SAFE_INTEGER;
 
-        return timeA - timeB;
+        return timeA - timeB || nameA.localeCompare(nameB,"tr") || a.id.localeCompare(b.id);
       }
 
       if (sort === "remaining_desc") {
         return (
           numberValue(b.remaining_lessons) -
           numberValue(a.remaining_lessons)
-        );
+        ) || nameA.localeCompare(nameB,"tr") || a.id.localeCompare(b.id);
       }
 
       if (sort === "remaining_asc") {
         return (
           numberValue(a.remaining_lessons) -
           numberValue(b.remaining_lessons)
-        );
+        ) || nameA.localeCompare(nameB,"tr") || a.id.localeCompare(b.id);
       }
 
       return 0;
@@ -1955,7 +1977,28 @@ function closeLessonAction() {
     sort,
     referenceDate,
   ]);
-  const listWindow = useListWindow(filteredStudents);
+  const listWindow = useListWindow(filteredStudents, restoredEnd);
+  function rememberStudentList(studentId:string) {
+    try {
+      const card = document.getElementById("student-card-" + studentId);
+      sessionStorage.setItem(returnKey(),JSON.stringify({
+        search,status,branch,group,level,ageGroup,sort,dayFilter,timeFilter,selectedStudentIds,
+        end:listWindow.end,scrollY:window.scrollY,studentId,offset:card?.getBoundingClientRect().top ?? 0,savedAt:Date.now()
+      }));
+    } catch { /* navigation must work even without session storage */ }
+  }
+  useEffect(() => {
+    const saved = pendingReturn.current;
+    if (!saved || restoredEnd === undefined) return;
+    pendingReturn.current = null;
+    const frame = requestAnimationFrame(() => {
+      const card = document.getElementById("student-card-" + saved.studentId);
+      const top = card ? window.scrollY + card.getBoundingClientRect().top - saved.offset : saved.scrollY;
+      window.scrollTo({top,behavior:"instant"});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [restoredEnd]);
+
 
 
   useEffect(() => {
@@ -3203,23 +3246,12 @@ thead{display:table-header-group}tr{break-inside:avoid}
                   ? "selectedStudentCard"
                   : ""
               }`}
-              role="button"
-              tabIndex={0}
-              onClick={() => router.push(`/ogrenciler/${student.id}`)}
-              onAuxClick={(event) => {
-                if (event.button === 1) window.open(`/ogrenciler/${student.id}`, "_blank", "noopener,noreferrer");
-              }}
-              onContextMenu={(event) => {
-                if (typeof window !== "undefined" && window.matchMedia("(pointer:fine)").matches) {
-                  event.preventDefault();
-                  window.open(`/ogrenciler/${student.id}`, "_blank", "noopener,noreferrer");
-                }
-              }}
-              title="Aç · Masaüstünde sağ tık veya orta tık ile yeni sekme"
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && event.target === event.currentTarget) {
-                  router.push(`/ogrenciler/${student.id}`);
-                }
+              id={"student-card-" + student.id}
+              onClick={(event) => {
+                if ((event.target as Element).closest("a,button,input,label,select,textarea,[role=button]")) return;
+                if (event.ctrlKey || event.metaKey) {window.open(`/ogrenciler/${student.id}`,"_blank","noopener,noreferrer");return;}
+                rememberStudentList(student.id);
+                router.push(`/ogrenciler/${student.id}`);
               }}
             >
               <header className="cardHeader">
@@ -3241,7 +3273,10 @@ thead{display:table-header-group}tr{break-inside:avoid}
                   </span>
 
                   <h3>
-                    {student.first_name} {student.last_name}
+                    <Link href={`/ogrenciler/${student.id}`} style={{color:"inherit",textDecoration:"none"}} onClick={event => {
+                      event.stopPropagation();
+                      if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) rememberStudentList(student.id);
+                    }}>{student.first_name} {student.last_name}</Link>
                   </h3>
                   <span className="studentAgeBadge" title={student.birth_date ? `Doğum tarihi: ${formatDate(student.birth_date)}` : "Doğum tarihi girilmemiş"}>
                     {ageLabel(student.birth_date)}
@@ -3459,17 +3494,18 @@ thead{display:table-header-group}tr{break-inside:avoid}
 
                 <div>
                   <span>Ödeme</span>
-                  <button
-                    type="button"
+                  <Link
+                    href={`/ogrenciler/${student.id}#odeme`}
+                    style={{textDecoration:"none"}}
                     className={`paymentStatusButton ${payment.className}`}
                     onClick={(event) => {
                       event.stopPropagation();
-                      router.push(`/ogrenciler/${student.id}#odeme`);
+                      if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) rememberStudentList(student.id);
                     }}
                     aria-label={`${student.first_name} ${student.last_name} ödeme sayfasını aç`}
                   >
                     {payment.text}
-                  </button>
+                  </Link>
                 </div>
               </div>
 
@@ -3526,16 +3562,17 @@ thead{display:table-header-group}tr{break-inside:avoid}
       📝 Not {student.note_count ? `(${student.note_count})` : ""}
     </button>
 
-    <a
+    <Link
       className="studentActionButton"
       style={{textDecoration:"none",scrollMarginBlock:"180px 92px"}}
       href={`/ogrenciler/${student.id}`}
-      onClick={event => event.stopPropagation()}
-      onAuxClick={event => event.stopPropagation()}
-      onContextMenu={event => event.stopPropagation()}
+      onClick={event => {
+        event.stopPropagation();
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) rememberStudentList(student.id);
+      }}
     >
       <Icon name="file" /> Dosyayı Aç
-    </a>
+    </Link>
 
     <button
       type="button"

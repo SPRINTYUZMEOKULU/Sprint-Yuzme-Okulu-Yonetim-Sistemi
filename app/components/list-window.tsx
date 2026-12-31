@@ -2,11 +2,11 @@
 import { useState } from "react";
 
 const step = 24;
-export function useListWindow<T extends {id: string}>(rows: readonly T[]) {
+export function useListWindow<T extends {id: string}>(rows: readonly T[], restoredEnd?: number) {
   const [windowState, setWindowState] = useState({key:"", end:step});
   // Keep the complete filtered set for exports, totals and bulk actions.
   const key = JSON.stringify(rows.map(row => row.id));
-  const end = Math.min(rows.length, windowState.key === key ? windowState.end : step);
+  const end = Math.min(rows.length, windowState.key === key ? windowState.end : Math.max(step, restoredEnd ?? step));
   const remaining = rows.length - end;
   const amount = Math.min(step, remaining);
   const button = {minHeight:44, padding:"9px 16px", borderRadius:12, border:"1px solid #bfd7ed", background:"#fff",color:"#144d7a",fontWeight:700,cursor:"pointer"};

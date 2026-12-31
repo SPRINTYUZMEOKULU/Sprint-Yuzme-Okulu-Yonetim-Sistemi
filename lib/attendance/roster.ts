@@ -11,7 +11,7 @@ export function attendanceRoster<S extends Student,E extends Enrollment>(p:{stud
    const frozenStudentIds = new Set(p.enrollments.filter(e =>
      e.freeze_start_date && e.freeze_resume_date && date >= e.freeze_start_date && (e.freeze_restart_pending || date < e.freeze_resume_date)
    ).map(e => e.student_id));
-   const enrollmentRows=p.enrollments.filter(e=>e.group_id===groupId&&["active","scheduled"].includes(e.status||"")&&(!e.start_date||e.start_date<=date)&&(!e.planned_end_date||date<=e.planned_end_date));
+   const enrollmentRows=p.enrollments.filter(e=>e.group_id===groupId&&e.status==="active"&&(!e.start_date||e.start_date<=date)&&(!e.planned_end_date||date<=e.planned_end_date));
    const enrollmentByStudent=new Map<string,E>();
    for(const enrollment of enrollmentRows){const studentId=enrollment.student_id||"";if(!studentId)continue;const current=enrollmentByStudent.get(studentId);enrollmentByStudent.set(studentId,current?newestEnrollment([current,enrollment]) as E:enrollment)}
 
@@ -24,7 +24,7 @@ export function attendanceRoster<S extends Student,E extends Enrollment>(p:{stud
      return (!source || ((!source.start_date || source.start_date<=date) &&
        (!source.start_confirmation_required || Boolean(source.actual_started_at)))) && ["planned","completed"].includes(c.status)&&c.target_group_id===groupId&&c.lesson_date===date&&(!c.target_schedule_id||c.target_schedule_id===scheduleId);}).map(c=>c.student_id));
    const ids=new Set([...memberIds,...compensationIds].filter(id => !frozenStudentIds.has(id)));
-   const students=p.students.filter(s=>{const e=enrollmentByStudent.get(s.id);const priorCompensation=compensationIds.has(s.id)&&p.compensationLessons.some(c=>c.student_id===s.id&&c.enrollment_id&&c.enrollment_id!==e?.id&&["planned","completed"].includes(c.status)&&c.target_group_id===groupId&&c.lesson_date===date&&(!c.target_schedule_id||c.target_schedule_id===scheduleId));return priorCompensation||!e?.start_confirmation_required||Boolean(e.actual_started_at)}).filter(s=>ids.has(s.id)&&String(s.status||"active").toLocaleLowerCase("tr-TR")!=="passive").sort((a,b)=>`${a.first_name||""} ${a.last_name||""}`.trim().localeCompare(`${b.first_name||""} ${b.last_name||""}`.trim(),"tr"));
+   const students=p.students.filter(s=>{const e=enrollmentByStudent.get(s.id);const priorCompensation=compensationIds.has(s.id)&&p.compensationLessons.some(c=>c.student_id===s.id&&c.enrollment_id&&c.enrollment_id!==e?.id&&["planned","completed"].includes(c.status)&&c.target_group_id===groupId&&c.lesson_date===date&&(!c.target_schedule_id||c.target_schedule_id===scheduleId));return priorCompensation||!e?.start_confirmation_required||Boolean(e.actual_started_at)}).filter(s=>ids.has(s.id)&&String(s.status||"").toLocaleLowerCase("tr-TR")==="active").sort((a,b)=>`${a.first_name||""} ${a.last_name||""}`.trim().localeCompare(`${b.first_name||""} ${b.last_name||""}`.trim(),"tr"));
    return {students,enrollmentByStudent,compensationIds};
 }
 

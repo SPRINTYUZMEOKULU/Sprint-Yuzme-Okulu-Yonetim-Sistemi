@@ -10,7 +10,7 @@ export async function persistRegistrationEnrollment(db:any,input:RegistrationPla
   }
   let enrollment=current;
   if(!enrollment) {
-    const {data,error}=await db.from("student_enrollments").insert({organization_id:org,student_id:id,package_id:input.packageId || null,branch_id:input.branchId,group_id:input.groupId,start_date:input.startDate,planned_end_date:input.plannedEndDate,lesson_weekdays:input.weekdays,total_lessons:input.totalLessons,used_lessons:0,payment_due_date:input.paymentDueDate,status:"active"}).select("id,planned_end_date,payment_due_date").single();
+    const {data,error}=await db.from("student_enrollments").insert({organization_id:org,student_id:id,package_id:input.packageId || null,branch_id:input.branchId,group_id:input.groupId,start_date:input.startDate,planned_end_date:input.plannedEndDate,lesson_weekdays:input.weekdays,total_lessons:input.totalLessons,used_lessons:0,payment_due_date:input.paymentDueDate,status:"active",start_confirmation_required:true,actual_started_at:null}).select("id,planned_end_date,payment_due_date").single();
     if(error || !data)throw new Error(error?.message || "Aktif kayıt oluşturulamadı.");
     enrollment=data;
   }

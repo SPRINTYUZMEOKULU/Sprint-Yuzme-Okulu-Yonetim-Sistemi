@@ -1,4 +1,5 @@
 import "server-only";
+import { requiresStartConfirmation, chargeablePackageDebt } from "@/lib/students/start-status";
 import { attendanceSummary, loadStudentAttendance, otherPackageMakeupCount } from "@/lib/students/attendance-summary";
 import { participationDays, participationWeekday } from "@/lib/lesson-operations/participation";
 import { loadLessonRightsContext, rightsForEnrollment } from "@/lib/students/lesson-rights-context";
@@ -584,8 +585,8 @@ export async function loadStudentCenter(organizationId: string) {
         : toNumber(paymentSummary?.total_received ?? 0);
 
       const hasActivePackagePrice = activePackagePrice > 0;
-      const outstandingBalance = hasActivePackagePrice
-        ? Math.max(activePackagePrice - activeTotalReceived, 0)
+      const outstandingBalance = !enrollment || requiresStartConfirmation(enrollment,today) ? 0 : hasActivePackagePrice
+        ? chargeablePackageDebt(enrollment,activePackagePrice,activeTotalReceived,today)
         : toNumber(
             paymentSummary?.outstanding_balance ??
               paymentSummary?.remaining_amount ??
@@ -593,7 +594,7 @@ export async function loadStudentCenter(organizationId: string) {
               0
           );
 
-      const paymentStatus = hasActivePackagePrice
+      const paymentStatus = !enrollment || requiresStartConfirmation(enrollment,today) ? "none" : hasActivePackagePrice
         ? outstandingBalance <= 0.01
           ? "paid"
           : "waiting_payment"
