@@ -5,7 +5,8 @@ import { confirmPortalSetupSent, createPortalSetupLink, portalCredentialContact,
 import { portalCredentialDraft, rememberPortalCredential } from '@/lib/guardian/credential-draft';
 import { portalGuideMessage, portalSetupWhatsAppUrl, type PortalCredential } from '@/lib/guardian/portal-message';
 import './portal-credential-manager.css';
-export default function PortalCredentialManager({ accountId, studentId, initialCredential }: {
+export default function PortalCredentialManager({ accountId, studentId, initialCredential, phoneFix }: {
+    phoneFix?: string;
     accountId?: string;
     studentId?: string;
     initialCredential?: PortalCredential;
@@ -109,9 +110,13 @@ export default function PortalCredentialManager({ accountId, studentId, initialC
         lock.current = true;
         setBusy(true);
         // Open a tab synchronously on the tap: iOS Safari blocks popups opened after awaits.
-        const target = window.open('about:blank', '_blank');
-        if (target) target.opener = null;
+        setStatus('Şifre oluşturma bağlantısı hazırlanıyor…');
+        let target: Window | null = null;
         try {
+            try {
+                target = window.open('about:blank', '_blank');
+                if (target) target.opener = null;
+            } catch { target = null; }
             const value = await createPortalSetupLink({ accountId, studentId });
             if (!value.ok) {
                 target?.close();
@@ -119,7 +124,7 @@ export default function PortalCredentialManager({ accountId, studentId, initialC
                 return;
             }
             const href = portalSetupWhatsAppUrl(value, window.location.origin);
-            if (target) target.location.replace(href);
+            if (target && !target.closed) target.location.replace(href);
             else window.location.assign(href);
             setPendingDispatch(value.dispatchId);
             setStatus('WhatsApp mesajı açıldı. Gönderimi WhatsApp üzerinden onaylayın.');
@@ -160,7 +165,9 @@ export default function PortalCredentialManager({ accountId, studentId, initialC
     return <section className="portalCredentialManager" aria-label="Portal giriş bilgileri">
     <h3>Portal şifresi ve giriş bilgileri</h3>
     <p>WhatsApp bağlantısıyla veli kendi şifresini oluşturur. Aynı hesaba bağlı tüm kursiyerler bu şifreyi kullanır.</p>
-    <div className="credentialButtons"><button type="button" className="credentialWhatsapp" onClick={share} disabled={busy || !!pendingDispatch}>Şifre Oluşturma Mesajını WhatsApp’ta Aç</button><a href="/portal-rehberi" target="_blank" rel="noreferrer">Görsel Rehberi Aç</a><button type="button" onClick={()=>void shareGuide()} disabled={busy}>Rehberi WhatsApp’ta Aç</button></div>
+    {status ? <p role="status" aria-live="polite">{status}</p> : null}
+    {phoneFix && <p><a href={phoneFix}>WhatsApp için geçerli bir cep telefonu girip veli bilgilerini kaydedin.</a></p>}
+    <div className="credentialButtons"><button type="button" className="credentialWhatsapp" onClick={share} disabled={busy || !!pendingDispatch || !!phoneFix}>Şifre Oluşturma Mesajını WhatsApp’ta Aç</button><a href="/portal-rehberi" target="_blank" rel="noreferrer">Görsel Rehberi Aç</a><button type="button" onClick={()=>void shareGuide()} disabled={busy || !!phoneFix}>Rehberi WhatsApp’ta Aç</button></div>
     {pendingDispatch && <div className="credentialButtons">
       <button type="button" onClick={confirmSent} disabled={busy}>Gönderildi Olarak Kaydet</button>
       <button type="button" disabled={busy} onClick={() => { setPendingDispatch(''); setStatus('Mesaj taslak olarak kaldı.'); }}>Göndermedim</button>
@@ -171,6 +178,6 @@ export default function PortalCredentialManager({ accountId, studentId, initialC
     <div className="credentialButtons"><button type="button" onClick={generatePassword} disabled={busy}>Güçlü Şifre Oluştur</button><button type="button" onClick={() => setShow(v => !v)} aria-pressed={show}>{show ? 'Şifreyi gizle' : 'Şifreyi göster'}</button><button type="button" className="credentialPrimary" disabled={busy || password.length < 8} onClick={save}>{busy ? 'Kaydediliyor…' : 'Yeni Şifreyi Kaydet'}</button></div>
     {credential ? <div className="credentialReady"><strong>{credential.fullName} · Giriş bilgileri hazır</strong><label>Giriş telefonu<input readOnly value={credential.phone} onFocus={e => e.target.select()}/></label><label>Kaydedilen şifre<input type={show ? 'text' : 'password'} readOnly value={credential.password} onFocus={e => e.target.select()}/></label><div className="credentialButtons"><button type="button" onClick={() => copy('phone')}>Telefonu Kopyala</button><button type="button" onClick={() => copy('password')}>Şifreyi Kopyala</button></div></div> : null}
     {fallbackText ? <label>Kopyalanacak metin<textarea readOnly rows={4} value={fallbackText} onFocus={event => event.target.select()}/></label> : null}
-    {status ? <p role="status" aria-live="polite">{status}</p> : null}
+
   </section>;
 }

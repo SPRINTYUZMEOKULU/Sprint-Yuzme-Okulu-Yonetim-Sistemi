@@ -259,7 +259,7 @@ export default async function GuardianFile({ params, searchParams }: { params: P
               <div className="guardianChecks"><label><input type="checkbox" name="is_active" defaultChecked={guardian.is_active} /> Portal hesabı aktif</label></div>
               <PendingSubmitButton className="guardianButton primary" pendingText="Bilgiler kaydediliyor…">Bilgileri Kaydet</PendingSubmitButton>
             </form>
-            <GuardianPortalActions guardianProfileId={id} phone={guardian.phone || ""} hasGuardianRow={Boolean(canonicalGuardianId)} linkedCount={activeLinks.length}/>
+            <GuardianPortalActions guardianProfileId={id} phone={guardian.phone || ""} hasGuardianRow={Boolean(canonicalGuardianId)} enabled={portalEnabled} linkedCount={activeLinks.length} accessible={portalStudentIds.size > 0}/>
             <div className="guardianChild" style={{ marginTop: 14 }}>
               <span><b>Oluşturulma</b><small>{date(guardian.created_at)}</small></span>
               <span><b>Son giriş</b><small>{date(guardian.last_sign_in_at)}</small></span>
