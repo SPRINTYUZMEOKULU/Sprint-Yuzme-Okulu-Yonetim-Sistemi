@@ -4,12 +4,12 @@ const state=load('lib/guardian/request-state.ts');
 const form=values=>{const f=new FormData();for(const [k,v] of Object.entries(values))f.set(k,v);return f;};
 function fixture(previous={id:'request',guardian_id:'parent',student_id:'child',request_number:'VTL-1',status:'new',guardian_response:null,responded_at:null,responded_by:null,updated_at:'version1'}){
  const writes=[],notifications=[],filters=[];
- const db={from(table){let update;const q={select(){return q;},eq(k,v){filters.push([table,k,v]);return q;},update(v){update=v;writes.push({table,value:v});return q;},maybeSingle:async()=>({data:previous,error:null}),single:async()=>({data:previous,error:null})};return q;}};
+ const db={from(table){let update;const q={lte(){return q},in(){return q},select(){return q;},eq(k,v){filters.push([table,k,v]);return q;},update(v){update=v;writes.push({table,value:v});return q;},maybeSingle:async()=>({data:previous,error:null}),single:async()=>({data:previous,error:null})};return q;}};
  process.env.NEXT_PUBLIC_SUPABASE_URL='https://example.test';process.env.SUPABASE_SERVICE_ROLE_KEY='test-key';
  const mod=load('app/veliler/actions.ts',{'@/lib/guardian/request-state':state,'@supabase/supabase-js':{createClient:()=>db},'@/lib/auth/profile':{requireProfile:async()=>({id:'staff',organization_id:'org'})},'@/lib/notifications/create-notification':{createNotification:async n=>{notifications.push(n);return {ok:true};}},'@/lib/guardian/revalidate':{revalidateGuardianConnection(){}},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url});}}});return {mod,writes,notifications,filters};
 }
 test('A new management answer changes New to Answered and notifies only the owning parent',async()=>{
- const f=fixture();await assert.rejects(f.mod.manageGuardianRequest(form({request_id:'request',status:'new',guardian_response:'Yanıt',expected_updated_at:'version1'})),e=>e.url.includes('saved='));
+ const f=fixture();await assert.rejects(f.mod.manageGuardianRequest(form({request_id:'request',status:'new',response_reviewed:'yes',guardian_response:'Yanıt',expected_updated_at:'version1'})),e=>e.url.includes('saved='));
  assert.equal(f.writes[0].value.status,'answered');assert.equal(f.writes[0].value.responded_by,'staff');assert.equal(f.notifications.length,1);assert.deepEqual(f.notifications[0].recipientProfileIds,['parent']);assert.ok(f.notifications[0].targetPath.includes('child=child'));assert.ok(f.filters.some(x=>x[1]==='organization_id'&&x[2]==='org'));
 });
 test('Saving an internal/status change preserves previous answer and does not send the same answer again',async()=>{
@@ -32,8 +32,15 @@ test('Guardian notification list filters both account and active student, and re
 
 test('Correcting a sent answer creates a visible update for the owning parent',async()=>{
  const f=fixture({guardian_id:'parent',student_id:'child',guardian_response:'Previous answer',responded_by:'first-staff',responded_at:'first-time',updated_at:'version1'});
- await assert.rejects(f.mod.manageGuardianRequest(form({request_id:'request',status:'answered',correct_response:'yes',guardian_response:'Corrected answer',expected_updated_at:'version1'})),e=>e.url.includes('request=request&saved='));
+ await assert.rejects(f.mod.manageGuardianRequest(form({request_id:'request',status:'answered',correct_response:'yes',response_reviewed:'yes',guardian_response:'Corrected answer',expected_updated_at:'version1'})),e=>e.url.includes('request=request&saved='));
  assert.equal(f.writes[0].value.guardian_response,'Düzeltme\n\nCorrected answer');
  assert.deepEqual(f.notifications[0].recipientProfileIds,['parent']);
  assert.match(f.notifications[0].title,/güncellendi/);
+});
+
+test('An unreviewed reply produces no writes or notification',async()=>{
+ const f=fixture();
+ await assert.rejects(f.mod.manageGuardianRequest(form({request_id:'request',status:'new',guardian_response:'Taslak'})),e=>e.url.includes('error='));
+ assert.deepEqual(f.writes,[]);
+ assert.deepEqual(f.notifications,[]);
 });

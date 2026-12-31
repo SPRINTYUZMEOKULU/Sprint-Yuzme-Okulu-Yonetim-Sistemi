@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
-function load(file,mocks={}){const module={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(name=>mocks[name]||require(name),module,module.exports);return module.exports;}
+function load(file,mocks={}){const module={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(name=>mocks[name]||require('./project-module.cjs')(file,name,mocks),module,module.exports);return module.exports;}
 const {currentMakeupNotice,filterMakeups,poolClosed}=load('lib/students/compensation-management.ts');
 const {studentLessonRights}=load('lib/students/lesson-rights.ts');
 const {compensationChangeMessage}=load('lib/students/compensation-message.ts');

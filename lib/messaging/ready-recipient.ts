@@ -6,7 +6,7 @@ export function readyAudience(student?: Contact) {
   return "Belirsiz";
 }
 
-const greeting = /^(?:değerli|sayın|sevgili)\s+(?:velimiz|velilerimiz|öğrencimiz|öğrencilerimiz|kursiyerimiz|kursiyerlerimiz|sporcumuz|sporcularımız)(?: ve (?:sevgili )?sporcularımız)?\s*[,!.:]?$/iu;
+const greeting = /^(?:merhaba|(?:değerli|sayın|sevgili)\s+(?:velimiz|velilerimiz|öğrencimiz|öğrencilerimiz|kursiyerimiz|kursiyerlerimiz|sporcumuz|sporcularımız)(?: ve (?:sevgili )?sporcularımız)?)\s*[,!.:]?$/iu;
 const school = /^spr[iİı]nt yüzme okulu$/iu;
 
 export function readyText(text: string, audience: ReturnType<typeof readyAudience>) {

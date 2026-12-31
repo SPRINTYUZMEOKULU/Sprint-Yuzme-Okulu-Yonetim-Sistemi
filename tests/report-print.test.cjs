@@ -30,3 +30,25 @@ test('print preview returns to the selected report and applied filters',()=>{
  const html=exportsObject.printReportHtml({name:'Kayıt ve ödeme',rows:[['Öğrenci']]},'Sprint','/raporlar?branch=meltem&reportType=Kayit');
  assert.match(html,/href="\/raporlar\?branch=meltem&amp;reportType=Kayit"/);
 });
+
+test('PDF response includes only the selected byte range of a pooled buffer', async () => {
+  const file = 'app/raporlar/yazdir/route.ts';
+  const pdf = Buffer.from('prefix%PDF-testother').subarray(6, 15);
+  const mod = {exports:{}};
+  const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions:{ module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2020 }
+  }).outputText;
+  new Function('module','exports','require',js)(mod,mod.exports,id=>{
+    if(id==='@/lib/auth/profile')return {requireProfile:async()=>({})};
+    if(id==='../report-pdf')return {reportPdf:async()=>pdf};
+    if(id==='../print-report')return {};
+    throw Error(id);
+  });
+  const body = new FormData();
+  body.set('report', JSON.stringify({filename:'test',sheet:{name:'Rapor',rows:[]}}));
+  body.set('format','pdf');
+  const response = await mod.exports.POST(new Request('https://example.test/raporlar/yazdir',{method:'POST',body}));
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('content-type'),'application/pdf');
+  assert.equal(await response.text(),'%PDF-test');
+});

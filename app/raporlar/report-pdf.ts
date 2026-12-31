@@ -49,7 +49,7 @@ export async function reportPdf(sheet: ReportSheet, filename: string): Promise<U
     const chunks: Buffer[] = [];
     doc.on("data", chunk => chunks.push(chunk));
     doc.on("error", reject);
-    doc.on("end", () => resolve(new Uint8Array(Buffer.concat(chunks))));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.end();
   });
 }

@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
 const {JSDOM}=require('jsdom'),React=require('react');
-function load(file,mocks={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8').replace(/<style jsx>/g,'<style>'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(n=>mocks[n]||require(n),m,m.exports);return m.exports;}
+function load(file,mocks={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8').replace(/<style jsx>/g,'<style>'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(n=>mocks[n]||require('./project-module.cjs')(file,n,mocks),m,m.exports);return m.exports;}
 test('mounted UI plans two independent cancellations in consecutive makeup slots, prevents duplicate retry',async()=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'https://example.test/ders-operasyonlari'});
  Object.assign(global,{window:dom.window,document:dom.window.document,Event:dom.window.Event,IS_REACT_ACT_ENVIRONMENT:true});
@@ -18,8 +18,8 @@ test('mounted UI plans two independent cancellations in consecutive makeup slots
  const button=text=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes(text));
  async function value(el,v){await React.act(async()=>{const proto=el.tagName==='SELECT'?window.HTMLSelectElement.prototype:window.HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,v);el.dispatchEvent(new window.Event('change',{bubbles:true}));el.dispatchEvent(new window.Event('input',{bubbles:true}));});}
  await value(document.querySelector('select'),'b');
- await React.act(async()=>document.querySelector('.groupChoice input').click());
  await value(document.querySelector('input[type=date]'),'2026-10-17');
+ await React.act(async()=>document.querySelector('.groupChoice input').click());
  await value([...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='sat')),'sat');
  await React.act(async()=>button('Farklı tarih').click());
  let field=document.querySelector('.customTarget');
