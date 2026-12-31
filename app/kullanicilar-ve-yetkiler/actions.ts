@@ -657,6 +657,7 @@ import {presets} from "./presets";
 async function edit(t:string,op:string,flag=false,keys:string[]=[],ids:string[]=[]):Promise<ActionResult>{
  try {
  const manager=await getManager(op==="branches"||op==="sync"?"staff.branches":"permissions.edit");
+ const targetProfile=await getProfile(t,manager.profile.organization_id);
  if(op==="one"&&((flag&&["attendance.take","attendance.edit"].includes(keys[0]))||(!flag&&keys[0]==="attendance.view"))){
    const staff=await getStaff(t,manager.profile.organization_id);
    if(!staff)throw new Error("Personel bulunamadı.");
@@ -666,7 +667,7 @@ async function edit(t:string,op:string,flag=false,keys:string[]=[],ids:string[]=
    if(!flag&&deps?.length)throw new Error("Önce yoklama alma ve düzenleme izinlerini kapatın.");
  }
  if(op==="template"){
- const p=await getProfile(t,manager.profile.organization_id);
+ const p=targetProfile;
  if(!Object.prototype.hasOwnProperty.call(presets,p.role))throw new Error("Rol şablonu bulunamadı.");
  keys=presets[p.role];await validatePermissions(keys);
  }

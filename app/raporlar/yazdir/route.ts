@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       const { reportPdf } = await import("../report-pdf");
       const pdf = await reportPdf(report.sheet, report.filename);
       const safeFilename = `${report.filename}-${report.sheet.name}`.replace(/[^a-zA-Z0-9_-]/g, "_");
-      return new Response(pdf, { headers: {
+      return new Response(Uint8Array.from(pdf).buffer, { headers: {
         "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${safeFilename}.pdf"`,
         "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
       } });
