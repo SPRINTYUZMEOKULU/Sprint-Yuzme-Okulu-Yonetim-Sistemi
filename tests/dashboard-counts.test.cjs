@@ -33,12 +33,14 @@ async function renderHome(failedTable) {
     if(name==='@/lib/dates/display'){const helper={exports:{}};new Function('module','exports',ts.transpileModule(fs.readFileSync('lib/dates/display.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(helper,helper.exports);return helper.exports;}
     if (name === '@/lib/auth/profile') return { requireProfile: async () => ({ id: 'owner', organization_id: 'org-1', role: 'owner', full_name: '' }) };
     if (name === '@/lib/supabase/server') return { createClient: async () => ({ from }) };
+    if (name === '@supabase/supabase-js') return { createClient: () => ({ from }) };
+    if (name === './personel-puantaj/arrival' || name === './yapay-zeka/voice-desk') return {default:()=>null,TeamHub:()=>null,__esModule:true};
     if (name === 'next/navigation') return { redirect: () => { throw new Error('Unexpected redirect'); } };
     if (name === 'next/link') return { default: ({ children, ...props }) => React.createElement('a', props, children), __esModule: true };
     if (name.includes('dashboard-icons')) return { Icons: new Proxy({}, { get: () => () => null }) };
     if (name.startsWith('@/app/components/')) return { default: () => null, __esModule: true };
     if (name.endsWith('.css')) return {};
-    return require(name);
+    return require('./project-module.cjs')('app/page.tsx',name);
   });
   return { html: renderToStaticMarkup(await m.exports.default({ searchParams: Promise.resolve({}) })), queries };
 }

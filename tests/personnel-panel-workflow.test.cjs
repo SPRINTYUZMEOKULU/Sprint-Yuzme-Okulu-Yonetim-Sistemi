@@ -63,16 +63,18 @@ test("manager preview keeps the exact seance scope and separates payroll month f
     });
     await act(async () => button("Eksik ve bekleyen (1)").click());
     assert.equal(document.querySelectorAll(".ppWorkflowList li").length, 1);
-    await act(async () => button("Gelişim raporları").click());
+    await act(async () => button("Öğrencilerim").click());
     assert.equal(paramsOf(".ppWorkflowList a").gorunum, "gelisim");
     assert.equal(paramsOf(".ppWorkflowList a").scheduleId, "session-id");
-    await act(async () => button("Puantaj ve ödemeler").click());
+    await act(async () => button("Hesabım").click());
     assert.deepEqual(calls.at(-1), { date: "2026-11-01", personel: "staff-id" });
     assert.equal(document.querySelector(".ppPayrollSummary").textContent.includes("Onaylı ders2"), true);
-    await act(async () => button("Ders programı").click());
+    await act(async () => button("Yoklama").click());
     assert.equal(document.querySelector('input[type="date"]').value, "2026-10-16");
+    await act(async () => button("Bugün").click());
+    assert.equal(document.querySelector('input[type="date"]').value, "2026-11-27");
     await act(async () => document.querySelector('button[aria-label="Sonraki gün"]').click());
-    assert.equal(paramsOf(".ppAttendanceLink").date, "2026-10-17");
+    assert.equal(paramsOf(".ppAttendanceLink").date, "2026-11-28");
   } finally {
     await act(async () => root.unmount());
     dom.window.close();

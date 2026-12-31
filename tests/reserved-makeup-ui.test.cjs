@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),{JSDOM}=require('jsdom');
-function load(file,mocks={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(name=>mocks[name]||require(name),m,m.exports);return m.exports;}
+function load(file,mocks={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(name=>mocks[name]||require('./project-module.cjs')(file,name,mocks),m,m.exports);return m.exports;}
 test('central UI preserves partial bulk results, supports rescheduling and clears only explicitly confirmed notices',async()=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'https://sprint.test/telafi-yonetimi'});
- Object.assign(global,{window:dom.window,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});window.confirm=()=>true;global.confirm=window.confirm;
+ Object.assign(global,{window:dom.window,location:dom.window.location,history:dom.window.history,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});window.confirm=()=>true;global.confirm=window.confirm;
  const React=require('react'),{createRoot}=require('react-dom/client');
  const shared={'@/app/components/dashboard-icons':{Icons:{wallet:()=>null,calendar:()=>null,branch:()=>null,note:()=>null}},'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)},'next/navigation':{useRouter:()=>({refresh(){}})}};
  const editor=load('app/ogrenciler/[id]/compensation-plan-editor.tsx',{...shared,'@/lib/messaging/current-recipient':{openCurrentWhatsapp:async()=>{throw Error('No WhatsApp send should occur in this test');}}});
@@ -29,9 +29,9 @@ test('central UI preserves partial bulk results, supports rescheduling and clear
   assert.equal(document.querySelectorAll('.cmResults .success').length,1);assert.equal(document.querySelectorAll('.cmResults .failure').length,1);
   assert.equal(document.querySelectorAll('.cmCard').length,1);assert.equal(document.querySelector('.cmCard input').checked,true,'failed row remains selected');
   await click('Mesajlar');
-  assert.equal(document.querySelectorAll('.cmCard').length,1);assert.match(document.querySelector('textarea').value,/Güncel telafi planı/);
+  assert.equal(document.querySelectorAll('.cmCard').length,1);assert.match(document.querySelector('.makeupMessage').textContent,/Güncel telafi planı/);
   await click('Telafiyi Düzenle');await change('.makeupFields input[type=date]','2099-01-11');await change('.makeupFields select','schedule');await click('Yeni Planı Kaydet');
-  assert.match(document.querySelector('textarea').value,/2099-01-11/);
+  assert.match(document.querySelector('.makeupMessage').textContent,/2099-01-11/);
   assert.equal(calls.filter(c=>c?.action==='confirm_sent').length,0,'saving never claims message delivery');
   await click('Gönderdim, Kaydet');assert.equal(document.querySelectorAll('.cmCard').length,0,'confirmed notice leaves pending queue');
   await click('Planlı');assert.match(document.body.textContent,/Gönderildi olarak kaydedildi/);

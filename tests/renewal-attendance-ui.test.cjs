@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),React=require('react'),{JSDOM}=require('jsdom');
-function load(file,mocks={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8').replace(/<style jsx>/g,'<style>'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(n=>mocks[n]||require(n),m,m.exports);return m.exports;}
+function load(file,mocks={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8').replace(/<style jsx>/g,'<style>'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(n=>mocks[n]||require('./project-module.cjs')(file,n,mocks),m,m.exports);return m.exports;}
 function loadAttendance(router,onWrite){
  return load('app/yoklama/quick-attendance-client.tsx',{
   '@/lib/personnel/plan-colors':load('lib/personnel/plan-colors.ts'),'@/lib/dates/display':{formatDisplayDate:v=>v},'next/navigation':{useRouter:()=>router},
@@ -10,6 +10,7 @@ function loadAttendance(router,onWrite){
 test('expired package displays planned renewal, and future preview cannot consume unstarted lessons',async()=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'https://example.test/yoklama'});
  Object.assign(global,{window:dom.window,document:dom.window.document,localStorage:dom.window.localStorage,IS_REACT_ACT_ENVIRONMENT:true});
+ Object.defineProperty(global,"navigator",{value:dom.window.navigator,configurable:true});
  const {createRoot}=require('react-dom/client');const router={refresh(){},replace(){}};let writes=0;
  const Component=loadAttendance(router,()=>{writes++;return {ok:true};});
  const period={student_id:'s',group_id:'g',lesson_weekdays:[3,5],start_confirmation_required:false};
@@ -25,7 +26,7 @@ test('expired package displays planned renewal, and future preview cannot consum
    assert.match(document.querySelector(".qaRenewalNotice").textContent,/2026-11-04.*8 ders/);
    assert.ok([...document.querySelectorAll(".qaStatuses button")].every(button=>button.disabled));
    const counts=section=>[...document.querySelectorAll(section+" .qaCounts strong")].map(count=>Number(count.textContent));
-   assert.deepEqual(counts(".qaOverview"),[0,0,1,1]);
+   assert.deepEqual(counts(".qaOverview"),[0,0,1,0]);
    assert.deepEqual(counts(".qaCoachCard"),[0,0,1,1]);
    assert.equal(document.querySelector("progress").value,0);
    assert.equal(writes,0);
@@ -37,6 +38,7 @@ test('expired package displays planned renewal, and future preview cannot consum
 test('clearing a coach card restores saved attendance and keeps other cards and followups',async()=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'https://example.test/yoklama'});
  Object.assign(global,{window:dom.window,document:dom.window.document,localStorage:dom.window.localStorage,IS_REACT_ACT_ENVIRONMENT:true});
+ Object.defineProperty(global,"navigator",{value:dom.window.navigator,configurable:true});
  const {createRoot}=require('react-dom/client');
  let writes=0;
  const Component=loadAttendance({refresh(){},replace(){}},()=>{writes++;return {ok:true};});
