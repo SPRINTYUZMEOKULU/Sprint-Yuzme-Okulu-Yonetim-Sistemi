@@ -1,0 +1,22 @@
+name: SprintOS lifecycle review
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [fix/spr-001-008-lifecycle-review-20261231]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: node --test tests/spr-lifecycle-regressions.test.cjs
