@@ -1,4 +1,5 @@
 "use client";
+import MakeupCompletion from "@/app/components/makeup-completion";
 import { useListWindow } from "../components/list-window";
 
 import { sprintAge } from "@/lib/sprint-age";
@@ -3463,6 +3464,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
                 <div className="compensation">
                   <span>Telafi Kalan</span>
                   <strong>+{compensation}</strong>
+                  {compensation>0&&<MakeupCompletion studentId={student.id} remaining={compensation} normal={normalRemaining}/>}
                 </div>
 
                 <div className="remaining">
