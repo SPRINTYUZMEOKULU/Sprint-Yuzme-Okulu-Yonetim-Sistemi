@@ -27,6 +27,7 @@ export default function GroupEditor({ group, schedules, branches, levels, coache
   const [opened, setOpened] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const firstSchedule = schedules[0];
+  const unavailableCoach = group.primary_coach_id && !coaches.some(c => c.id === group.primary_coach_id);
   const initialWeekdays = useMemo(() => new Set(schedules.map((s) => s.weekday)), [schedules]);
   const hasDifferentTimes = useMemo(() => {
     const times = new Set(schedules.map((s) => `${shortTime(s.start_time)}-${shortTime(s.end_time)}`));
@@ -74,7 +75,9 @@ export default function GroupEditor({ group, schedules, branches, levels, coache
           <div className="editorGrid">
             <label>Şube<select name="branch_id" defaultValue={group.branch_id} required>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
             <label>Seviye<select name="level_id" defaultValue={group.level_id || ""}><option value="">Tüm seviyeler</option>{levels.map((l) => <option key={l.id} value={l.id}>{l.name}{l.is_active === false ? " (pasif · mevcut atama)" : ""}</option>)}</select><small>Aktif seviyeler ortak yönetim listesinden gelir.</small><Link href="/ayarlar/seviyeler" target="_blank" rel="noopener noreferrer" style={{fontSize: 12, color: "#1768ce"}}>Seviyeleri Yönet ↗</Link></label>
-            <label>Ana eğitmen<select name="primary_coach_id" defaultValue={group.primary_coach_id || ""}><option value="">Eğitmen seçilmedi</option>{coaches.map((c) => <option key={c.id} value={c.id}>{c.full_name || "İsimsiz eğitmen"}</option>)}</select></label>
+            <label>Ana eğitmen<select name="primary_coach_id" defaultValue={group.primary_coach_id || ""}><option value="">Eğitmen seçilmedi</option>
+              {unavailableCoach && <option value={group.primary_coach_id!}>Mevcut atama geçersiz · eğitmen seçin veya atamayı kaldırın</option>}
+              {coaches.map((c) => <option key={c.id} value={c.id}>{c.full_name || "İsimsiz eğitmen"}</option>)}</select></label>
             <label>Kontenjan<input type="number" name="capacity" min="1" max="50" defaultValue={group.capacity} required /></label>
             <label>Varsayılan başlangıç saati<input type="time" name="start_time" defaultValue={defaultStart} required /></label>
             <label>Varsayılan bitiş saati<input type="time" name="end_time" defaultValue={defaultEnd} required /></label>

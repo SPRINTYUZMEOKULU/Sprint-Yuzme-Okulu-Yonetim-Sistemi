@@ -22,7 +22,7 @@ export default function Inbox({topic,close}:{topic?:Topic;close?:()=>void}){
  return <div className="cv3 cvInbox">{close?<button className="alt" type="button" onClick={close}>‹ Derse dön</button>:<Link href="/">‹ Ana sayfa</Link>}
  {topic&&<section><b>{topic.name}</b><small>{topic.when} · Yalnız kurum içi</small></section>}
  {peer?<Conversation key={id} topic={topic} peer={peer} exit={()=>{choose("");if(!topic)history.replaceState(null,"","/ekip");api("").then(d=>set(d.contacts)).catch(e=>say(e.message))}}/>:<>
- <h2>Kurum içi mesajlar</h2><small>Özel görüşme başlatmak için bir alıcı seçin. Mesajlar veli panelinde görünmez.</small>
+ {topic || close ? <h2>Kurum içi mesajlar</h2> : <h1 style={{fontSize:"1.5rem",lineHeight:1.25}}>Kurum içi mesajlar</h1>}<small>Özel görüşme başlatmak için bir alıcı seçin. Mesajlar veli panelinde görünmez.</small>
  {["Yönetime mesaj gönder","Ekip"].map((group,i)=><section key={group}><b>{group}</b>{people.filter(p=>["owner","admin","branch_manager"].includes(p.role)===!i).map(p=><button type="button" key={p.id} className="alt cvRow" onClick={()=>choose(p.id)}>{p.full_name||"Personel"}<span>{p.unread?p.unread+" yeni":""} ›</span></button>)}</section>)}</>}
  <div role="alert">{error}</div></div>
 }
