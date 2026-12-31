@@ -1,3 +1,4 @@
+import StaffRecipient from "./staff-recipient";
 import ReceiptProgress from "@/app/fatura-merkezi/receipt-progress";
 import {ReceiptType,ServiceCheck} from "./receipt-steps";
 import {calculateZeroDeductionEsmm} from "@/lib/invoicing/esmm-zero-deduction";
@@ -28,7 +29,7 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
   const studentId = typeof params.studentId === "string" ? params.studentId : "";
   if (!profile.organization_id) return <main>Kurum bilgisi bulunamadı.</main>;
   const db = documentAdmin();
-  let query = db.from("payment_document_requests").select("id,student_id,enrollment_id,payment_id,expected_amount,status,recipient_type,recipient_name,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,expires_at,document_type,document_number,document_status,updated_at,provider_document_id,document_pdf_url,document_xml_url,created_at", { count: "exact" }).eq("organization_id", profile.organization_id).order("created_at", { ascending: false }).limit(50);
+  let query = db.from("payment_document_requests").select("id,student_id,enrollment_id,payment_id,expected_amount,status,recipient_entry_source,recipient_type,recipient_name,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,expires_at,document_type,document_number,document_status,updated_at,provider_document_id,document_pdf_url,document_xml_url,created_at", { count: "exact" }).eq("organization_id", profile.organization_id).order("created_at", { ascending: false }).limit(50);
   let bankQuery = db.from("student_payments").select("id,student_id,amount,received_at,description", { count: "exact" }).eq("organization_id", profile.organization_id).in("payment_method", ["bank_transfer", "eft"]).eq("payment_status", "received").is("cancelled_at", null).order("received_at", { ascending: false }).limit(25);
   if (studentId) { query = query.eq("student_id", studentId); bankQuery = bankQuery.eq("student_id", studentId); }
   if (requestId) query = query.eq("id", requestId);
@@ -138,6 +139,9 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
         </div>}
         <RecipientInfo fields={recipientFields(row)} />
         {missing && !hasDocument && row.status!=="cancelled" && <p className="warning">Kimlik, açık adres, il, ilçe ve form onayını kontrol edin. <Link href={"/odeme-bilgileri?studentId="+row.student_id+"&requestId="+row.id}>Alıcı formu bağlantısını aç</Link></p>}
+        {canMatch && paid && missing && !row.customer_completed_at && !row.customer_consent_at && !approval && !hasDocument && !portalReference && row.document_status==="not_created" && ["pending_classification","e_smm"].includes(row.document_type) &&
+          <StaffRecipient key={row.id} id={row.id} version={row.updated_at} payment={row.payment_id} amount={Number(row.expected_amount)} expand={params.giris==="elle"}
+            initial={{name:row.recipient_name||"",kind:row.recipient_type||"individual",address:row.address||"",office:row.tax_office||"",city:row.city||"",town:row.district||""}}/>}
         {classify && (canMatch?<ReceiptType key={row.id} id={row.id} payment={row.payment_id!} amount={Number(row.expected_amount)} version={row.updated_at||""}/>:<p>Belge türünü yönetici doğrulamalı.</p>)}
         <details className="bill-details"><summary>Tahsilat ve işlem geçmişi</summary><p>{labels[row.status]}</p><dl><dt>Talep tarihi</dt><dd>{date(row.created_at)}</dd><dt>Belge alıcısı</dt><dd>{row.recipient_name || "Henüz girilmedi"}</dd><dt>Belge bilgileri</dt><dd>{missing ? "Eksik / müşteri onayı bekleniyor" : "Tamamlandı"}</dd><dt>WhatsApp paylaşımı</dt><dd>{shared ? `Personel gönderim onayı · ${date(shared.sent_at)} · Teslimat doğrulanmadı` : "Gönderim onayı kaydı yok (bağlantı oluşturulmuş olabilir)"}</dd><dt>VakıfBank ekstresi</dt><dd>{importedBank.length ? importedBank.map(entry => `${money(entry.amount)} · ${date(entry.occurred_at)} · ${entry.split?"Ortak havale payı":"Ekstre eşleşmesi"}`).join(" | ") : "Ekstre eşleşmesi yok · Kasa bilgisi aşağıda"}</dd><dt>Ödeme kaydı</dt><dd>{row.payment_id ? (linked && verified ? `${linked.payment_method==="eft"?"EFT":"Havale"} · ${money(linked.amount)} · ${date(linked.received_at)}` : "Bağlı ödeme kontrol edilmeli") : "SprintOS tahsilatı henüz eşleştirilmedi"}</dd><dt>Belge numarası</dt><dd>{row.document_number || "Henüz oluşturulmadı"}</dd><dt>Belge türü</dt><dd>{row.document_type === "e_smm" ? "e-SMM" : row.document_type === "pending_classification" ? "Yönetici doğrulaması bekleniyor" : row.document_type}</dd></dl>
         </details>

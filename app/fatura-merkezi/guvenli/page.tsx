@@ -78,7 +78,7 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
         ["Bağlantı",row.mismatch?"Kontrol gerekli":state.expired?"Süre doldu · "+stamp(row.expires_at):state.share?"Son geçerlilik · "+stamp(row.expires_at):"Oluşturuldu · "+stamp(row.created_at),true],
         ["Gönderim",row.sentAt?"Personel onayı · "+stamp(row.sentAt)+" · Teslimat doğrulanmadı":"Gönderim kaydı yok",!!row.sentAt],
         ["Form açılışı",row.form_opened_at?stamp(row.form_opened_at):"Açılış kaydı yok",!!row.form_opened_at],
-        ["Belge bilgileri",row.complete?"Onaylandı · "+stamp(row.customer_completed_at):row.customer_completed_at?"Bilgileri kontrol edin":"Onaylı yanıt yok",row.complete],
+        ["Belge bilgileri",row.complete?(row.recipient_entry_source?"Yönetici girişi · ":"Onaylandı · ")+stamp(row.customer_completed_at):row.customer_completed_at?"Bilgileri kontrol edin":"Onaylı yanıt yok",row.complete],
         ["Makbuz",state.issued?row.document_number||"Belge kayıtlı":row.manual?"Manuel kayıt var":row.approval?"Ön onay kayıtlı":"SprintOS’ta kesim kaydı yok",state.issued]
       ] as const;
       const next=state.issued?-1:row.complete?4:row.form_opened_at?3:row.sentAt?2:1;
@@ -94,7 +94,10 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
         <button className="form-send" type="submit">Bağlantıyı yenile · {row.paid?30:7} gün</button>
       </form>}
       {state.endingSoon && <p role="note" style={{background:"#fff4c5",color:"#754600",border:"1px solid #edcc68",borderRadius:10,padding:"10px 12px",fontWeight:600}}>Son 24 saat · {stamp(row.expires_at)} tarihinde sona eriyor.</p>}
-      <div className="actions"><Link className={row.complete && (row.paid||filter==="eslestir")?"primary":""} href={"/odeme-bilgileri/belgeler?requestId="+row.id}>{filter==="eslestir"?"Tahsilatı incele":filter==="makbuz"?"Kesim adımlarını aç":row.complete && row.paid && !state.issued && !row.manual?"Makbuzu incele":"Talebi incele"}</Link>{!archive && state.share && <Link className="primary" href={"/odeme-bilgileri?studentId="+row.student_id+"&requestId="+row.id}>{row.sentAt||row.form_opened_at?"Bağlantıyı incele":row.paid?"Belge bilgisi iste":"Bağlantıyı paylaş"}</Link>}</div>
+      <div className="actions"><Link className={row.complete && (row.paid||filter==="eslestir")?"primary":""} href={"/odeme-bilgileri/belgeler?requestId="+row.id}>{filter==="eslestir"?"Tahsilatı incele":filter==="makbuz"?"Kesim adımlarını aç":row.complete && row.paid && !state.issued && !row.manual?"Makbuzu incele":"Talebi incele"}</Link>{!archive && state.share && <Link className="primary" href={"/odeme-bilgileri?studentId="+row.student_id+"&requestId="+row.id}>{row.sentAt||row.form_opened_at?"Bağlantıyı incele":row.paid?"Belge bilgisi iste":"Bağlantıyı paylaş"}</Link>}
+      {filter==="alici" && !archive && !row.mismatch && !row.customer_completed_at && !row.customer_consent_at && ["owner","admin"].includes(profile.role) &&
+        <Link href={"/odeme-bilgileri/belgeler?requestId="+row.id+"&giris=elle#elle"}>Elle gir</Link>}
+      </div>
       {(row.complete||row.customer_completed_at||row.recipient_name||row.address) && <RecipientInfo fields={recipientFields(row)}/>}</article>;
     })}</RequestSelection></section>
     {unlinked.length>0 && <section className="tracking"><h2>Bağlantı ve eşleştirme bekleyenler · {unlinked.length}</h2><div className="gap-list">
