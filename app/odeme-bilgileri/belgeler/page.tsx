@@ -81,15 +81,15 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
   const error = requestsResult.error || bankResult.error || studentsResult.error || paymentsResult.error || bankEntryResult.error || shareLogsResult.error || approvalsResult.error || manualResult.error || archived.error;
   const canMatch = ["owner", "admin"].includes(profile.role);
   const configured=profile.organization_id===process.env.ISNET_LIVE_ORGANIZATION_ID && /^\d{10,11}$/.test(process.env.ISNET_LIVE_ISSUER_TAX_CODE?.trim()||"");
-  return <main className="document-review"><FinanceShell active="receipts" title={requestId?"Talep Ayrıntıları":"Makbuzlar"}/>
+  return <main className="document-review"><FinanceShell active="receipts" title={requestId?"Tahsilat ve belge":"Makbuzlar"}/>
     
     <div className="bill-tools">
-      <Link className="bill-link" href="/fatura-merkezi/guvenli?durum=makbuz">Kesim bekleyenler</Link>
+      <Link className="bill-link" href="/fatura-merkezi/guvenli?durum=makbuz">Kesim adımları</Link>
       {requestId&&<Link href="/odeme-bilgileri/belgeler?tab=makbuzlar">Tüm talepler</Link>}
       {canMatch && (configured?<ServiceCheck/>:<p role="alert">Canlı kesim için kurum veya mükellef ayarı eksik.</p>)}
     </div>
     {error ? <section role="alert" className="integration-notice">Ödeme / belge verileri tam yüklenemedi. Lütfen tekrar deneyiniz; boş liste işlem olmadığı anlamına gelmez.</section> : <>
-    <section>{!requestId&&<><h2>Belge talepleri</h2><p>{requestsResult.count || 0} talep · En yeni {rows.length} kayıt gösteriliyor. Bu sayı tüm işlem durumlarını kapsar. Kesim için “Kesim bekleyenler” listesini açın.</p>{payments.length === 500 ? <p>Ödeme seçeneklerinde son 500 kayıt gösteriliyor. Eski kayıtlar için kursiyer filtresini kullanınız.</p> : null}</>}
+    <section>{!requestId&&<><h2>Belge talepleri</h2><p>{requestsResult.count || 0} talep · En yeni {rows.length} kayıt gösteriliyor. Bu sayı tüm işlem durumlarını kapsar. Kesim için “Kesim adımları” listesini açın.</p>{payments.length === 500 ? <p>Ödeme seçeneklerinde son 500 kayıt gösteriliyor. Eski kayıtlar için kursiyer filtresini kullanınız.</p> : null}</>}
     {!rows.length ? <div className="empty">{requestId ? "Bu belge talebi bulunamadı." : "Henüz güvenli ödeme talebi bulunmuyor."}</div> : null}
     <div className="request-list">{rows.map(row => {
       const linked = payments.find(p => p.id === row.payment_id);
@@ -132,22 +132,30 @@ export default async function PaymentDocumentReviewPage({ searchParams }: { sear
          <p>Dekont açıklaması · {linked?.description || "Eksik"}</p>
          {totals?<div className="bill-totals"><span>Brüt hizmet<b>{money(totals.grossAmount)}</b></span><span>KDV %20<b>{money(totals.vatTaxAmount)}</b></span><span>Tahsilat<b>{money(totals.payableAmount)}</b></span></div>:<p>Bu tutar mevcut vergi profiliyle hesaplanamadı.</p>}
          <small>Kesim önizlemesi · Stopaj %0, tevkifat %0. Farklı profil gerekiyorsa devam etmeyin.</small></div>}
+        {!hasDocument && !portalReference && row.status!=="cancelled" && <div className="cut-next">
+          <strong>Canlı e-SMM kesimi</strong>
+          <p>{!canMatch?"Kesim için yönetici yetkisi gerekli.":approval && approval.issue_state!=="not_sent"?"Yeniden kesmeyin. İşNet durumunu kontrol edin.":missing?"Önce alıcı bilgilerini ve form onayını tamamlayın.":!paid?"Önce bu kayda ait banka tahsilatını doğrulayın.":classify?"Belge türünü doğruladıktan sonra ön onaya geçin.":canSend && !approval?"Ön onayı kaydettiğinizde canlı kesim düğmesi açılır.":canSend && approval?.issue_state==="not_sent"?"Son kontrolü yapıp Canlı e-SMM kes düğmesini kullanın.":next}</p>
+        </div>}
         <RecipientInfo fields={recipientFields(row)} />
-        {missing && !hasDocument && row.status!=="cancelled" && <p className="warning">Kimlik, açık adres, il, ilçe ve form onayını kontrol edin. <Link href={"/odeme-bilgileri?studentId="+row.student_id+"&requestId="+row.id}>Alıcı formuna git</Link></p>}
+        {missing && !hasDocument && row.status!=="cancelled" && <p className="warning">Kimlik, açık adres, il, ilçe ve form onayını kontrol edin. <Link href={"/odeme-bilgileri?studentId="+row.student_id+"&requestId="+row.id}>Alıcı formu bağlantısını aç</Link></p>}
         {classify && (canMatch?<ReceiptType key={row.id} id={row.id} payment={row.payment_id!} amount={Number(row.expected_amount)} version={row.updated_at||""}/>:<p>Belge türünü yönetici doğrulamalı.</p>)}
         <details className="bill-details"><summary>Tahsilat ve işlem geçmişi</summary><p>{labels[row.status]}</p><dl><dt>Talep tarihi</dt><dd>{date(row.created_at)}</dd><dt>Belge alıcısı</dt><dd>{row.recipient_name || "Henüz girilmedi"}</dd><dt>Belge bilgileri</dt><dd>{missing ? "Eksik / müşteri onayı bekleniyor" : "Tamamlandı"}</dd><dt>WhatsApp paylaşımı</dt><dd>{shared ? `Personel gönderim onayı · ${date(shared.sent_at)} · Teslimat doğrulanmadı` : "Gönderim onayı kaydı yok (bağlantı oluşturulmuş olabilir)"}</dd><dt>VakıfBank ekstresi</dt><dd>{importedBank.length ? importedBank.map(entry => `${money(entry.amount)} · ${date(entry.occurred_at)} · ${entry.split?"Ortak havale payı":"Ekstre eşleşmesi"}`).join(" | ") : "Ekstre eşleşmesi yok · Kasa bilgisi aşağıda"}</dd><dt>Ödeme kaydı</dt><dd>{row.payment_id ? (linked && verified ? `${linked.payment_method==="eft"?"EFT":"Havale"} · ${money(linked.amount)} · ${date(linked.received_at)}` : "Bağlı ödeme kontrol edilmeli") : "SprintOS tahsilatı henüz eşleştirilmedi"}</dd><dt>Belge numarası</dt><dd>{row.document_number || "Henüz oluşturulmadı"}</dd><dt>Belge türü</dt><dd>{row.document_type === "e_smm" ? "e-SMM" : row.document_type === "pending_classification" ? "Yönetici doğrulaması bekleniyor" : row.document_type}</dd></dl>
         </details>
-        {row.payment_id && ["payment_received", "document_pending", "document_created", "document_sent"].includes(row.status) ?
-          <Link href={`/odeme-bilgileri/belgeler/paylas/${row.id}`}>Mevcut PDF’yi paylaş</Link> : null}
         {!hasDocument && !["cancelled", "error"].includes(row.status) && Date.parse(row.expires_at) <= Date.now() ? <p className="warning">Müşteri bağlantısının süresi dolmuş. Gerekirse kursiyer dosyasından yeni bağlantı oluşturunuz.</p> : null}
-        {canMatch && !hasDocument && !portalReference ? <p><Link href={`/odeme-bilgileri/belgeler/hazirla/${row.id}`}>NetteFatura portalı için bilgileri incele</Link></p> : null}
         {portalReference ? <p className="status"><strong>Portaldan kesilmiş e-SMM referansı: {portalReference.document_number}</strong> · {portalReference.issue_date} · PDF/XML ve sağlayıcı doğrulaması bekleniyor. Yeni e-SMM kesilmemeli.</p> : null}
         {canMatch && approval?.issue_state==="issued" && hasDocument && !portalReference && profile.organization_id===process.env.ISNET_LIVE_ORGANIZATION_ID && <><LiveReceipt id={row.id} sent={true}/>{tracking?.state==="gib_accepted"?<p>Özel arşiv · <a href={`/fatura-merkezi/belge/${row.id}/pdf?archive=1`}>PDF</a> · <a href={`/fatura-merkezi/belge/${row.id}/xml?archive=1`}>XML</a></p>:<p>PDF ve XML için rapor durumunu sorgulayın.</p>}</>}
         {canMatch && (canSend || approval?.issue_state==="uncertain" || approval?.issue_state==="sending") && approval && !portalReference && !hasDocument && profile.organization_id === process.env.ISNET_LIVE_ORGANIZATION_ID && process.env.ISNET_LIVE_ISSUER_TAX_CODE && ["not_sent","sending","uncertain"].includes(approval.issue_state) ? <LiveReceipt id={row.id} sent={approval.issue_state !== "not_sent"} /> : null}
-        {!portalReference && !approval && canPreapprove ? <ManualEsmmForm requestId={row.id} /> : null}
                 {approval ? !hasDocument && <p className="status"><strong>e-SMM yönetici ön onayı kayıtlı · {date(approval.approved_at)}</strong> · Durum: {approval.issue_state === "not_sent" ? "İşNet'e gönderilmedi" : "Sağlayıcı durumunu ayrıca kontrol edin"}</p>
           : canSend ? <EsmmApproval requestId={row.id} /> : null}
         {canMatch && row.status === "waiting_payment" && !row.payment_id && !missing ? (options.length ? <MatchPayment requestId={row.id} payments={options.map(p => ({ id: p.id, label: `${money(p.amount)} · ${date(p.received_at)}` }))} /> : <p className="warning">Bu kursiyer / dönem ve tutarla eşleşen alınmış havale/EFT kaydı yok. Ödeme Merkezini kontrol ediniz.</p>) : null}
+        {row.payment_id && ["payment_received","document_pending","document_created","document_sent"].includes(row.status) && <details className="bill-details" open={hasDocument}>
+          <summary>Mevcut belgeyi paylaş veya incele</summary>
+          <p>Bu bölüm önceden düzenlenmiş belgeler içindir. PDF paylaşımı yeni bir makbuz oluşturmaz.</p>
+        {row.payment_id && ["payment_received", "document_pending", "document_created", "document_sent"].includes(row.status) ?
+          <Link href={`/odeme-bilgileri/belgeler/paylas/${row.id}`}>Mevcut PDF’yi paylaş</Link> : null}
+        {!portalReference && !approval && canPreapprove ? <ManualEsmmForm requestId={row.id} /> : null}
+        </details>}
+        {canMatch && !hasDocument && !portalReference ? <p><Link href={`/odeme-bilgileri/belgeler/hazirla/${row.id}`}>NetteFatura portalı için bilgileri incele</Link></p> : null}
       </>}
       </article>;
     })}</div></section>

@@ -12,7 +12,7 @@ export default function PublishForm({ id, recipients, existing, preferredRecipie
   type: string;
 }) {
   const [message, action, pending] = useActionState(publishGuardianInvoice.bind(null, id), "");
-  return <form action={action} style={{display:"grid",gap:14,maxWidth:540}}>
+  return <form action={action} className="pdf-publish">
     {!existing && <>
       <label>Belgenin paylaşılacağı veli<select name="recipient" defaultValue={preferredRecipient} required>
         <option value="" disabled>Veli hesabı seçin</option>
@@ -24,9 +24,9 @@ export default function PublishForm({ id, recipients, existing, preferredRecipie
       </select></label>
       <label>Belge numarası<input name="document_number" defaultValue={number} required maxLength={80}/></label>
       <label>Düzenlenmiş belge PDF’i<input name="pdf" type="file" accept="application/pdf,.pdf" required/></label>
-      <label><input name="verified" type="checkbox" required/> PDF’in bu tahsilata ve seçili veliye ait olduğunu kontrol ettim.</label>
+      <label className="pdf-confirm"><input name="verified" type="checkbox" required/> PDF’in bu tahsilata ve seçili veliye ait olduğunu kontrol ettim.</label>
     </>}
-    <button type="submit" disabled={pending || (!existing && recipients.length === 0)}>
+    <button className="bill-link" type="submit" disabled={pending || (!existing && recipients.length === 0)}>
       {pending ? "Kaydediliyor…" : existing ? "Bildirimi yeniden dene" : "Veli paneline ekle ve bildir"}
     </button>
     {message && <p role="status">{message}</p>}

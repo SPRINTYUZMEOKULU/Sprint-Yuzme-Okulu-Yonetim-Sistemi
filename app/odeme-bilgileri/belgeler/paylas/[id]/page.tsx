@@ -19,10 +19,16 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const recipients = await invoiceRecipients(org, row.student_id);
   const existing = invoiceObject(row.document_pdf_url, org, id);
   return <main className="document-review">
-    <FinanceShell active="receipts" title="Ödeme Belgesini Paylaş"/><div><Link href={`/odeme-bilgileri/belgeler?studentId=${row.student_id}`}>Kursiyerin belge takibine dön</Link>
-      <p>{row.recipient_name || "Ödeme belgesi"} · Yetkili veli hesabına PDF erişimi</p>
+    <FinanceShell active="receipts" title="Mevcut PDF’yi paylaş"/>
+    <section className="cut-panel">
+      <h2>{row.recipient_name || "Ödeme belgesi"}</h2>
+      <p>Buradan daha önce düzenlenmiş bir belgeyi veliye iletebilirsiniz. PDF yüklemek yeni belge oluşturmaz.</p>
+      <div className="cut-head"><Link className="bill-link" href={"/odeme-bilgileri/belgeler?requestId="+id}>{row.status==="payment_received"&&!existing&&!row.document_number?"Bu tahsilatın kesim adımlarını aç":"Belge ayrıntılarını aç"}</Link><Link href={`/odeme-bilgileri/belgeler?studentId=${row.student_id}`}>Kursiyerin belge takibine dön</Link>
+
     </div>
-    <section className="integration-notice">
+    </section>
+    <section className="cut-panel">
+      <h2>Veliye PDF paylaşımı</h2>
       {existing ? <p>Belge paylaşıldı. <Link href={`/fatura-merkezi/belge/${id}/pdf`}>PDF’i görüntüle</Link></p>
         : <p>Düzenlenmiş e-Fatura, e-Arşiv veya e-SMM PDF’ini yükleyin. En fazla 3 MB.</p>}
       {!existing && !recipients.length && <p>Bu kursiyer için etkin bir veli paneli hesabı bulunamadı.</p>}

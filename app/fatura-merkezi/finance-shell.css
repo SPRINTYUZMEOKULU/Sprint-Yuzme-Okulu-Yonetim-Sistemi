@@ -86,3 +86,34 @@ main .issue-grid>div[data-ok=true] b{color:#04644b}
 main .issue-grid>div[data-ok=true]{background:#e6f8f1;border-color:#b4e6d6}
 main .issue-flow p{margin:10px 0 0;color:#405777;font-size:14px}
 @media(max-width:840px){main .issue-flow .issue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}main .issue-flow{padding:10px}main .issue-grid>div{padding:8px}}
+
+/* Common receipt entry point and action lists */
+main .finance-shell a.finance-live{display:flex;justify-content:space-between;padding:12px 15px;margin:12px 10px 2px;background:#10599f;color:white;border-radius:11px;min-height:46px;line-height:1.3;font-size:16px}
+main .finance-shell a.finance-live span{flex:1;text-align:left}
+main .finance-shell a.finance-live:hover{background:#0a447c}
+main:has(>.finance-shell) .cut-panel{background:white;border:1px solid var(--bill-edge);border-radius:16px;padding:clamp(14px,2vw,22px);margin:14px 0;color:var(--bill-ink);text-align:left}
+main .cut-panel h2{font-size:19px;line-height:1.3;margin:0;color:#102f54}
+main .cut-panel p,main .cut-next p{font-size:14px;line-height:1.55;color:#405b79;margin:9px 0 12px}
+main .cut-panel p[role=status],main .cut-next{background:#edf5ff;padding:12px 14px;border-radius:12px;color:#134776;margin:12px 0}
+main .cut-next p{margin:4px 0 0}
+main .cut-head{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px 18px}
+main .cut-head a{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:650;color:#10599f;text-decoration:underline;text-underline-offset:3px}
+main.sprint-forms .cut-options{margin:10px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,196px),1fr));gap:8px}
+main.sprint-forms .cut-options a{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #d3e3f5;padding:10px 12px;min-height:48px;box-sizing:border-box;border-radius:11px;font-size:14px;font-weight:650;line-height:1.35;color:#18416b;background:#f4f8fd;text-decoration:none;text-align:left;word-break:normal;overflow-wrap:normal;white-space:normal}
+main.sprint-forms .cut-options a span{word-break:normal;overflow-wrap:normal;white-space:normal}
+main.sprint-forms .cut-options a b{display:grid;place-items:center;min-width:26px;height:26px;background:#e0edfb;color:#124779;border-radius:16px;font-size:14px}
+main.sprint-forms .cut-options a[aria-current=page]{color:white;background:#10599f;border-color:#10599f}
+main.sprint-forms .cut-options a[aria-current=page] b{color:#104479;background:white}
+main .pdf-publish{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;min-width:0;margin-top:18px}
+main .pdf-publish label{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;font-size:14px;font-weight:650;color:#143858}
+main .pdf-publish :is(select,input:not([type=checkbox])){width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:48px;padding:10px 12px;border:1px solid #b9cee3;border-radius:11px;background:#f9fbfe;color:#143858;font:inherit;font-size:16px;font-weight:450;text-overflow:ellipsis}
+main .pdf-publish input::file-selector-button{border:0;background:#e0edfb;color:#134776;padding:8px;border-radius:7px;margin-right:8px;font-weight:650}
+main .pdf-publish label.pdf-confirm{display:flex;align-items:flex-start;gap:10px;font-weight:500}
+main .pdf-publish input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#10599f;margin:1px 0}
+main .pdf-publish :is(.pdf-confirm,button,p){grid-column:1/-1}
+main .pdf-publish :focus-visible,main .cut-options a:focus-visible{outline:3px solid #4094e5;outline-offset:2px}
+@media(max-width:650px){
+ main .pdf-publish,main.sprint-forms .cut-options{grid-template-columns:minmax(0,1fr)}
+ main .cut-head a.bill-link{width:100%}
+ main .cut-panel .cut-head a{white-space:normal}
+}
