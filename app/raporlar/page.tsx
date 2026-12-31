@@ -326,9 +326,9 @@ async function ReportsPage({ searchParams }: { searchParams: Promise<SearchParam
     const priceSource = activePlans.length === 1 ? "Kayıt dönemi ödeme planı" : price !== null ? "Ödeme Merkezi · güncel paket ücreti" : "Ücret kaydı eksik / çelişkili";
     const periodNumber = periodNumbers.get(e.id)!;
     const {paid,remaining} = periodPackageBalance(price ?? 0, packageReceipts.get(e.student_id + ":" + e.id) ?? [], extraReceiptIds);
-    const balance = price === null ? null : remaining;
+    const balance = isWaiting(e) ? 0 : price === null ? null : remaining;
     const planIds = new Set(activePlans.map(p => p.id));
-    const overdue = (installmentsByPeriod.get(e.id) ?? []).filter(i => planIds.has(i.plan_id) && i.due_date < today && !["cancelled","paid"].includes(i.status)).reduce((sum,i) => sum + Math.max(0, Number(i.amount)-Number(i.paid_amount)), 0);
+    const overdue = isWaiting(e) ? 0 : (installmentsByPeriod.get(e.id) ?? []).filter(i => planIds.has(i.plan_id) && i.due_date < today && !["cancelled","paid"].includes(i.status)).reduce((sum,i) => sum + Math.max(0, Number(i.amount)-Number(i.paid_amount)), 0);
     const status = balance === null ? "Ücret kontrolü gerekli" : balance === 0 ? "Borcu yok" : overdue > 0 || (e.payment_due_date && e.payment_due_date < today) ? "Gecikmiş" : paid > 0 ? "Kısmi ödeme" : "Ödeme yapılmadı";
     if (balance === null) addNote(name,"Kayıt ücreti belirlenemedi veya birden fazla ödeme planı var.",`/ogrenciler/${student.id}`);
     if (!e.start_date || !e.planned_end_date || (e.start_date && e.planned_end_date && e.start_date > e.planned_end_date)) addNote(name,"Başlangıç/bitiş tarihi eksik veya sırası hatalı.",`/ogrenciler/${student.id}`);

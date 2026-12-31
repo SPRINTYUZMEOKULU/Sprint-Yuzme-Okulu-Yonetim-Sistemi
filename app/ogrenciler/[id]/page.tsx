@@ -1,3 +1,4 @@
+import MakeupCompletion from "@/app/components/makeup-completion";
 import {timed} from "@/lib/slow-operation";
 import { Icons } from "../../components/dashboard-icons";
 import "./profile-disclosure.css";
@@ -1022,6 +1023,7 @@ async function StudentFile({
           <strong>{rightsAvailable ? `+${compensationBalance}` : "—"}</strong>
           {rightsAvailable && compensationBalance > 0 && <small>Son planlanan telafi: {makeupDateLabel}</small>}
           {rightsAvailable && unscheduledMakeups > 0 && <small>{unscheduledMakeups} ders planlanacak</small>}
+          {canManageCompensation&&rightsAvailable&&unscheduledMakeups>0&&<MakeupCompletion studentId={student.id} remaining={compensationBalance} normal={normalRemaining}/>}
         </article>
 
         <article>

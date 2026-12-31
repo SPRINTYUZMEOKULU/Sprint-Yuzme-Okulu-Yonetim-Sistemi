@@ -1,4 +1,5 @@
 import "server-only";
+import { chargeablePackageDebt } from "@/lib/students/start-status";
 import { guardianPaymentReminder, isReceivedPayment } from "@/lib/guardian/payment-summary";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 
@@ -211,7 +212,8 @@ export async function loadStudentPaymentCenter(organizationId: string, studentId
 
   const activePlan = plan.data?.status === "cancelled" ? null : plan.data;
   const totalAmount = amount(activePlan?.total_amount ?? enrollment?.package_price ?? packageInfo?.price);
-  const remainingPayment = Math.max(0, Math.round((totalAmount - totalReceived) * 100) / 100);
+  const today = new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  const remainingPayment = chargeablePackageDebt(enrollment,totalAmount,totalReceived,today);
   const currentInstallments = (installments.data ?? []).filter((row) => row.plan_id === activePlan?.id);
   const nextDueDate = guardianPaymentReminder(enrollment, remainingPayment, currentInstallments, activePlan)?.dueDate;
 
@@ -231,7 +233,7 @@ export async function loadStudentPaymentCenter(organizationId: string, studentId
           startDate: enrollment?.start_date || draftStartDate,
           plannedEndDate: enrollment?.planned_end_date || draftPlannedEndDate,
           paymentDueDate:
-            enrollment ? nextDueDate ?? enrollment.payment_due_date ?? null : checklistResult.data?.payment_due_date ?? null,
+            remainingPayment > 0 ? nextDueDate ?? enrollment?.payment_due_date ?? null : null,
           packageName: packageInfo?.name || null,
           lessonCount: Number(
             enrollment?.total_lessons || draftTotalLessons || packageInfo?.lesson_count || 0,

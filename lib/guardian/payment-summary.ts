@@ -13,17 +13,22 @@ export function packageCollections(
   return payments.reduce((sum, payment) => extraPaymentIds.has(payment.id) ? sum : sum + payment.amount, 0);
 }
 
+function awaitingStart(e:any, today:string) {
+  return !e?.id || ["scheduled","renewal_pending","cancelled","canceled"].includes(e.status)
+    || (e.status!=="completed" && ((e.start_confirmation_required && !e.actual_started_at) || e.start_date>today));
+}
 export function guardianPaymentSummary(enrollment: any, coursePackage: any, payments: any[], plan?: any) {
   const paid = !enrollment?.id ? 0 : payments.filter(payment => payment.enrollment_id === enrollment?.id && !payment.is_obligation_payment && !payment.cancelled_at && isReceivedPayment(payment.payment_status)).reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
   const price = Number((plan?.status !== "cancelled" ? plan?.total_amount : undefined) ?? enrollment?.package_price ?? coursePackage?.price ?? 0);
-  return { paid, price, debt: Math.max(0, price - paid), excess: Math.max(0, paid - price) };
+  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
+  return { paid, price, debt: awaitingStart(enrollment,today) ? 0 : Math.max(0, price - paid), excess: Math.max(0, paid - price) };
 }
 
 
 export type GuardianPaymentReminder = { dueDate: string | null; amount: number; debt: number; state: "overdue" | "today" | "upcoming" | "unscheduled"; day: string };
 
 export function guardianPaymentReminder(enrollment: any, debt: number, installments: any[], plan: any, today = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"}).format(new Date())): GuardianPaymentReminder | null {
-  if (!enrollment?.id || !Number.isFinite(debt) || debt <= 0) return null;
+  if (awaitingStart(enrollment,today) || !Number.isFinite(debt) || debt <= 0) return null;
   const unpaid = plan && plan.status !== "cancelled" ? installments.filter(item => !["paid", "cancelled"].includes(item.status) && Number(item.amount) > Number(item.paid_amount || 0)).sort((a,b) => String(a.due_date).localeCompare(String(b.due_date))) : [];
   const next = unpaid[0];
   const value = next?.due_date || enrollment.payment_due_date;
