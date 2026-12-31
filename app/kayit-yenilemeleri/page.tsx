@@ -1,3 +1,4 @@
+import { requiresStartConfirmation } from "@/lib/students/start-status";
 import { GET as dashboard } from "@/app/api/dashboard/live/route";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import Link from "next/link";
@@ -59,7 +60,7 @@ export default async function RenewalOperationsPage({searchParams}:{searchParams
     supabase.from("branches").select("id,name").eq("organization_id",organizationId),
     supabase.from("training_groups").select("id,name").eq("organization_id",organizationId),
     supabase.from("student_group_memberships").select("student_id,group_id,started_at,is_active").eq("organization_id",organizationId).eq("is_active",true).order("started_at",{ascending:false}),
-    supabase.from("student_enrollments").select("id,student_id,group_id,total_lessons,used_lessons,start_date,planned_end_date,status,created_at").eq("organization_id",organizationId).order("created_at",{ascending:false}),
+    supabase.from("student_enrollments").select("id,student_id,group_id,total_lessons,used_lessons,start_date,planned_end_date,status,created_at,start_confirmation_required,actual_started_at").eq("organization_id",organizationId).order("created_at",{ascending:false}),
     supabase.from("student_status_change_requests").select("student_id,status,request_type,reason,description,created_at,reviewed_at").eq("organization_id",organizationId).order("created_at",{ascending:false}),
     supabase.from("student_activity_logs").select("id,student_id,title,description,new_value,performed_at").eq("organization_id",organizationId).eq("activity_type","registration_renewed").order("performed_at",{ascending:false}).limit(250),
     supabase.from("approval_requests").select("id,student_id,status,new_values,metadata,requested_at,created_at,reviewed_at").eq("organization_id",organizationId).eq("request_type","registration_custom_lesson_count").order("created_at",{ascending:false}).limit(250),
@@ -96,9 +97,10 @@ export default async function RenewalOperationsPage({searchParams}:{searchParams
     const endedByRights=student.status==="active"&&total>0&&remaining<=0;
     const endedByDate=student.status==="active"&&compensation<=0&&enrollmentDateEnded(endDate,today);
     const endingSoon=student.status==="active"&&!endedByRights&&!endedByDate&&((total>0&&remaining<=3)||Boolean(endDate&&endDate<=soonDate));
-    const category:CenterItem["category"]=student.status==="passive"?"passive":scheduledIds.has(student.id)?"active":endedByRights||endedByDate?"action":endingSoon?"soon":"active";
+    const awaitingStart=requiresStartConfirmation(enrollment,today)||scheduledIds.has(student.id);
+    const category:CenterItem["category"]=student.status==="passive"?"passive":awaitingStart?"active":endedByRights||endedByDate?"action":endingSoon?"soon":"active";
     const status:CenterItem["status"]=student.status==="passive"?"passive":"active";
-    const reason=student.status==="passive"?"Pasif öğrenci":scheduledIds.has(student.id)?"Sonraki dönem hazır · Otomatik geçiş bekleniyor":endedByRights?"Ders hakkı tamamlandı":endedByDate?"Kayıt dönemi sona erdi":endingSoon?"Kayıt yenilemesi yaklaşıyor":"Aktif kayıt";
+    const reason=student.status==="passive"?"Pasif öğrenci":awaitingStart?"Yeni dönem hazır · START onayı bekleniyor":endedByRights?"Ders hakkı tamamlandı":endedByDate?"Kayıt dönemi sona erdi":endingSoon?"Kayıt yenilemesi yaklaşıyor":"Aktif kayıt";
     return {
       id:student.id,ageText:sprintAgeLabel(student.birth_date),studentNumber:student.student_number||null,name:`${student.first_name||""} ${student.last_name||""}`.trim()||"Kursiyer",status,
       branchName:student.branch_id?branches.get(student.branch_id)||null:null,groupName:membership?.group_id?groups.get(membership.group_id)||null:null,normalLeft:rights.normal,makeupLeft:compensation,makeupUsed:enrollment?.id?rightsContext.compensations.filter(row=>row.student_id===student.id&&row.enrollment_id===enrollment.id&&row.status==="completed").length:0,totalLessons:total,usedLessons:used,remainingLessons:remaining,startDate:enrollment?.start_date||null,plannedEndDate:endDate,reason,category,

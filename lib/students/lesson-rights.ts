@@ -1,6 +1,9 @@
 // A cancelled normal lesson moves to compensation; it does not create a second right.
 export function studentLessonRights(p:{total:number;scheduledUsed:number;legacyCompensation:number;enrollment:any;compensations:any[];cancellations:any[];schedules:any[];today:string;time:string}){
  const e=p.enrollment;
+ if (e && (e.status === "scheduled" || e.status === "renewal_pending" || (e.start_confirmation_required && !e.actual_started_at))) {
+  return {used:0,normal:Math.max(0,p.total),compensation:0,total:Math.max(0,p.total)};
+ }
  const operations=new Map<string,any>();
  for(const row of p.cancellations){
   const date=row.old_value?.cancelled_lesson_date;

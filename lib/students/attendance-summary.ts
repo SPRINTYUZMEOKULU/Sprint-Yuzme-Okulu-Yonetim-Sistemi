@@ -42,13 +42,18 @@ export function otherPackageMakeupCount(rows: AttendanceRow[], enrollment: {
 export async function loadStudentAttendance(client: any, organizationId: string | null, studentIds: string[], columns = "id,student_id,enrollment_id,group_id,schedule_id,lesson_date,status,updated_at") {
   if (!organizationId) return { data: [], error: { message: "Kurum bilgisi bulunamadı." } };
   const data: any[] = [];
-  for (let offset = 0;; offset += 500) {
+  const unique = [...new Set(studentIds)];
+  for (let start = 0; start < unique.length; start += 100) {
+   const batch = unique.slice(start,start+100);
+   for (let offset = 0;; offset += 500) {
     const result = await client.from("attendance_records").select(columns)
-      .eq("organization_id", organizationId).in("student_id", studentIds)
+      .eq("organization_id", organizationId).in("student_id", batch)
       .order("lesson_date", { ascending: false }).order("updated_at", { ascending: false })
       .order("id").range(offset, offset + 499);
     if (result.error) return { data: [], error: result.error };
     data.push(...(result.data || []));
-    if ((result.data || []).length < 500) return { data, error: null };
+    if ((result.data || []).length < 500) break;
+   }
   }
+  return { data, error: null };
 }
