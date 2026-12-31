@@ -1,0 +1,10 @@
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript");
+const mod={exports:{}};
+new Function("exports",ts.transpileModule(fs.readFileSync("lib/students/makeup-notice.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(mod.exports);
+const base={name:"Deniz Kaya",guardian:"Aylin Kaya",adult:false,source:"26.12.2026",date:"27.12.2026",time:"19.00 – 20.00",branch:"Meltem",status:"completed",mark:"unknown",normal:6,remaining:0};
+const note=changes=>mod.exports.makeupNotice({...base,...changes}).body;
+test("unknown attendance never asserts presence or absence",()=>{assert.doesNotMatch(note({}),/katıl|katılım/i);assert.match(note({}),/Toplam kalan: 6/);assert.match(note({}),/Sayın Aylin Kaya/);});
+test("adult attendance addressed directly",()=>{assert.match(note({adult:true,mark:"present"}),/Sayın Deniz Kaya/);for(const adult of [false,true]) assert.equal(note({adult,mark:"present"}),note({adult}));});
+test("absence is distinct",()=>assert.match(note({mark:"absent"}),/katılmadığı/));
+test("upcoming session contains location and no completed balance",()=>{assert.match(note({status:"planned"}),/19.00 – 20.00 · Meltem/);assert.doesNotMatch(note({status:"planned"}),/Toplam kalan/);});
+test("rescheduling and cancellation distinguish old and new date",()=>{assert.match(note({status:"planned",previous:"20.12.2026"}),/Önceki plan: 20.12.2026/);assert.match(note({status:"cancelled"}),/iptal edilmiştir/);});
