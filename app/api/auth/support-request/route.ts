@@ -72,22 +72,23 @@ export async function POST(request: Request) {
       const { data } = await admin
         .from("profiles")
         .select("id,organization_id,full_name,email,phone,role")
-        .ilike("email", identifier.toLowerCase())
-        .limit(1)
+        .ilike("email", identifier.toLowerCase().replace(/[\\%_*]/g, "\\$&"))
+        .limit(2)
         .maybeSingle();
-      account = data || null;
+      account = data?.email?.toLowerCase() === identifier.toLowerCase() ? data : null;
     } else {
       const wanted = localPhone(identifier);
       if (wanted) {
         const profiles = () => admin.from("profiles").select("id,organization_id,full_name,email,phone,role");
         const candidates = [wanted, `0${wanted}`, `90${wanted}`, `+90${wanted}`, `0090${wanted}`];
         const { data: exact } = await (role === "guardian" ? profiles().eq("role", "guardian") : profiles())
-          .in("phone", candidates).limit(1).maybeSingle();
+          .in("phone", candidates).limit(2).maybeSingle();
         account = exact;
         if (!account) {
           const { data } = await (role === "guardian" ? profiles().eq("role", "guardian") : profiles())
             .not("phone", "is", null).limit(1000);
-          account = (data || []).find((row) => phoneMatches(row.phone, wanted)) || null;
+          const hits = (data || []).filter((row) => phoneMatches(row.phone, wanted));
+          account = hits.length === 1 ? hits[0] : null;
         }
       }
     }
@@ -219,18 +220,32 @@ export async function POST(request: Request) {
         );
       }
 
+      // The public form identifies a matching account, not an authenticated sender.
+      const name = account?.full_name?.normalize("NFC").trim().replace(/ +/g, " ") || "";
+      const roleMatches = role === "admin" ? MANAGEMENT_ROLES.includes(account?.role || "") : role === account?.role;
+      const named = roleMatches && account?.organization_id === organizationId &&
+        /^[\p{L}][\p{L}\p{M} '’.-]{1,79}$/u.test(name) && !/\S\.\S/u.test(name);
+      const previews = (notifications ?? []).map((notification) => {
+        const recipient = managers.find((m) => m.id === notification.recipient_profile_id);
+        const privileged = recipient?.role === "owner" || recipient?.role === "admin";
+        const showName = privileged && named;
+        const destination = showName && kind !== "contact" ? targetPath : "/bildirimler";
+        const action = destination === "/bildirimler" ? "Talebi inceleyin."
+          : kind === "renewal" ? "Yenileme listesini açın." : "Hesabı inceleyin.";
+        return {
+          organizationId,
+          profileId: notification.recipient_profile_id,
+          notificationId: notification.id,
+          title: kindLabel,
+          body: showName ? `${name} · ${roleLabel}\n${action}` : `${roleLabel} · ${action}`,
+          category: "accounts",
+          severity: kind === "login_error" || resetError ? "warning" : "info",
+          targetPath: destination,
+        };
+      });
       after(async () => {
         try {
-          await deliverLoginSupportPush((notifications ?? []).map((notification) => ({
-            organizationId,
-            profileId: notification.recipient_profile_id,
-            notificationId: notification.id,
-            title: kindLabel,
-            body: "Yeni bir destek talebi var. Ayrıntıları SprintOS'ta açabilirsiniz.",
-            category: "accounts",
-            severity: "info",
-            targetPath: "/bildirimler",
-          })));
+          await deliverLoginSupportPush(previews);
         } catch (error) {
           console.error("SPRINTOS LOGIN SUPPORT PUSH", error);
         }
