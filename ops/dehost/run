@@ -1,0 +1,138 @@
+#!/bin/bash
+set -Eeuo pipefail
+umask 077
+D=/var/lib/sprintos-release
+F=/etc/sprintos/nginx-production.conf
+ENVFILE=/etc/sprintos/production.env
+EDGE=sprintos-dehost-edge
+DIR=/opt/sprintos-release
+REPO=git@github.com:SPRINTYUZMEOKULU/Sprint-Yuzme-Okulu-Yonetim-Sistemi.git
+export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i /etc/sprintos/github-read'
+exec 9>"$D/lock"
+flock -n 9 || exit 0
+cd "$D"
+die(){ echo "$*" >&2; exit 1; }
+test -f "$F" && test ! -L "$F" || die "Nginx config missing"
+docker exec "$EDGE" nginx -t
+docker inspect -f '{{.HostConfig.NetworkMode}}' "$EDGE" | grep -qx host || die "Verify edge networking"
+docker inspect -f '{{range .Mounts}}{{println .Source}}{{end}}' "$EDGE" | grep -Fx "$F" >/dev/null || die "Verify nginx mount"
+port(){
+ python3 - "$F" <<'PY'
+import re,sys
+p=set(re.findall(r'(?m)^\s*proxy_pass\s+http://127\.0\.0\.1:(\d+)(?=[;/])',open(sys.argv[1]).read()))
+assert len(p)==1 and 1024<=int(next(iter(p)))<=65535, "ambiguous upstream"
+print(p.pop())
+PY
+}
+old=$(port)
+if [[ ${1:-} != rollback ]]; then test "$(curl -fsS --max-time 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$old/login")" = 200 || die "Prior service unhealthy"; fi
+reload(){ docker exec "$EDGE" nginx -t && docker exec "$EDGE" nginx -s reload; }
+restore(){
+ cat previous.conf > "$F" && reload || die "Restore failed: inspect nginx"
+ echo "Previous upstream restored"
+}
+if [[ ${1:-} = rollback ]]; then
+ test -s previous.conf && test -s previous.port || die "No backup"
+ curl -fsS --max-time 10 "http://127.0.0.1:$(cat previous.port)/login" >/dev/null || die "Backup offline"
+ touch paused
+ restore
+ mv -f current rolled-back 2>/dev/null || true
+ exit 0
+fi
+test ! -e paused || die "Deployment paused"
+test -s "$ENVFILE" && test "$(stat -c '%u:%a' "$ENVFILE")" = 0:600 || die "Require root-owned production.env mode 600"
+test -s /etc/sprintos/github-read || die "Read-only deploy key missing"
+test -d source.git || git init --bare -q source.git
+git -C source.git fetch -q --no-tags --depth=1 "$REPO" refs/heads/main
+sha=$(git -C source.git rev-parse FETCH_HEAD)
+[[ $sha =~ ^[a-f0-9]{40}$ ]] || die "Invalid revision"
+echo "main: $sha"
+[[ ${1:-} != check ]] || exit 0
+if [[ -f current && $(cat current) = "$sha" ]]; then
+ test "$(curl -fsS --max-time 8 "http://127.0.0.1:$old/_next/static/sprintos-version.txt")" = "$sha" || die "Version drift"
+ exit 0
+fi
+[[ ! -f failed || $(cat failed) != "$sha" ]] || die "Previously failed revision held"
+[[ $(awk '/MemAvailable/ {print $2}' /proc/meminfo) -ge 6291456 ]] || die "Insufficient free RAM"
+[[ $(df -Pk /var/lib/docker | awk 'NR==2{print $4}') -ge 12582912 ]] || die "Insufficient free disk"
+work=$(mktemp -d "$D/build.XXXXXX")
+new="sprintos-release-$sha"
+switch=0
+started=0
+cleanup(){
+ rc=$?
+ cd "$D"
+ trap - EXIT INT TERM
+ if ((rc)); then
+   docker buildx stop sprintos-limited >/dev/null 2>&1 || true
+   echo "$sha" >failed
+   if ((switch)); then restore; fi
+   if ((started)); then docker rm -f "$new" >/dev/null || true; fi
+ fi
+ rm -rf -- "$work"
+ exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+mkdir "$work/src"
+git -C source.git archive "$sha" | tar -xf - -C "$work/src"
+cd "$work/src"
+rm -f .dockerignore
+printf '.git\n.env*\nnode_modules\n.next\n' > .dockerignore
+args=()
+while IFS= read -r line || [[ -n $line ]]; do
+ case "$line" in
+ NEXT_PUBLIC_SITE_URL=*|NEXT_PUBLIC_SUPABASE_URL=*|NEXT_PUBLIC_SUPABASE_ANON_KEY=*|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=*|NEXT_PUBLIC_VAPID_PUBLIC_KEY=*) args+=(--build-arg "$line");;
+ esac
+done < "$ENVFILE"
+grep -Eq '^NEXT_PUBLIC_SUPABASE_URL=https://' "$ENVFILE" || die "Missing public URL"
+grep -Eq '^NEXT_PUBLIC_SUPABASE_(ANON_KEY|PUBLISHABLE_KEY)=.+' "$ENVFILE" || die "Missing public key"
+docker buildx build --load --build-arg "SPRINT_REVISION=$sha" --builder sprintos-limited --label "org.opencontainers.image.revision=$sha" -f "$DIR/Dockerfile" "${args[@]}" -t "sprintos:$sha" .
+cd "$D"
+docker buildx stop sprintos-limited
+docker run -d --restart unless-stopped --memory 5g --cpus 3 --label sprintos.managed=yes --name "$new" --env-file "$ENVFILE" -p 127.0.0.1::3000 "sprintos:$sha" >/dev/null
+started=1
+next=$(docker port "$new" 3000/tcp | sed -n 's/^127\.0\.0\.1://p')
+[[ $next =~ ^[0-9]+$ && $next != "$old" ]] || die "Invalid candidate port"
+probe(){ curl -fsS --max-time 8 "$1/login" -o "$work/page" && grep -qi 'SPRINT' "$work/page"; }
+for i in {1..20}; do probe "http://127.0.0.1:$next" && break; sleep 2; done
+probe "http://127.0.0.1:$next" || die "Candidate unavailable"
+asset=$(grep -oE '/_next/static/[^" ?]+\.js' "$work/page" | sort -u | tail -1)
+test -n "$asset"
+curl -fsS --max-time 8 "http://127.0.0.1:$next$asset" >/dev/null
+version(){ test "$(curl -fsS --max-time 10 "$1/_next/static/sprintos-version.txt?rev=$sha")" = "$sha"; }
+version "http://127.0.0.1:$next"
+test "$(port)" = "$old" || die "Upstream changed"
+oldname=""
+if [[ -s current ]]; then
+ prev="sprintos-release-$(cat current)"
+ if [[ $(docker port "$prev" 3000/tcp 2>/dev/null) == "127.0.0.1:$old" ]]; then oldname="$prev"; fi
+fi
+cp "$F" previous.conf
+echo "$old" > previous.port
+switch=1
+sed "s|proxy_pass\([[:space:]]\+\)http://127\.0\.0\.1:$old\([;/]\)|proxy_pass\1http://127.0.0.1:$next\2|g" previous.conf > "$F"
+test "$(port)" = "$next"
+reload
+sleep 3
+for host in kayit.sprintyuzmekursu.com panel.larayuzmekursu.com; do
+ version "https://$host"
+ probe "https://$host"
+ grep -Fq "$asset" "$work/page"
+ curl -fsS --max-time 10 "https://$host$asset" >/dev/null
+done
+echo "$sha" > current.tmp
+mv current.tmp current
+switch=0
+started=0
+echo "Verified $sha"
+# Only retire a container previously installed by this service, two releases back.
+if [[ -s previous.name ]]; then
+ stale=$(cat previous.name)
+ if [[ $stale =~ ^sprintos-release-[a-f0-9]{40}$ && $stale != "$new" && $stale != "$oldname" ]] &&
+   [[ $(docker inspect -f '{{index .Config.Labels "sprintos.managed"}}' "$stale" 2>/dev/null) == yes ]]; then
+   docker stop "$stale" >/dev/null && docker rm "$stale" >/dev/null || echo "Check retired container"
+   docker image rm "sprintos:${stale#sprintos-release-}" >/dev/null || true
+ fi
+fi
+echo "$oldname" > previous.name
