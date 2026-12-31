@@ -19,8 +19,7 @@ function keepLessonSummaryGlobal() {
   const metricGrid = document.querySelector<HTMLElement>(".studentFilePage .metricGrid");
   if (!metricGrid) return;
 
-  metricGrid.hidden = false;
-  metricGrid.removeAttribute("hidden");
+  if (metricGrid.hidden) metricGrid.hidden = false;
   metricGrid.removeAttribute("data-file-panel");
   metricGrid.removeAttribute("data-file-tab");
   metricGrid.removeAttribute("aria-hidden");

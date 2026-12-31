@@ -301,7 +301,7 @@ export default function StudentFileTabs() {
     };
 
     const syncFromHash = () => {
-      if(window.location.hash==="#islemler"){applyVisibility(root,activeTab);return;}
+      if(window.location.hash==="#islemler"){applyVisibility(root,tabForHash(root.dataset.activeTab || "genel-bilgiler"));return;}
       const target = window.location.hash.replace(/^#/, "") || entryTab;
       if(target==="gelisim-notu"){
         applyTab("notlar","notlar");
