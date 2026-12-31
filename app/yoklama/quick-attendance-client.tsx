@@ -130,7 +130,7 @@ export default function QuickAttendanceClient(p:Props){
    const labels=schedules.map(s=>p.groups.find(g=>g.id===s.group_id)).filter((g):g is Group=>Boolean(g)).map(attendanceCourseLabel);
    for(const s of schedules)if(s.makeupCount)labels.push(s.makeupCount>1?"Toplu telafi":"Telafi dersi");
    const end=[...new Set(schedules.map(s=>tm(s.end_time)))];
-   return `${[...new Set(labels)].join(" · ")} · ${t}${end.length===1&&end[0]!=="—"?` – ${end[0]}`:""}`;
+   return [t+(end.length===1&&end[0]!=="—"?" – "+end[0]:""),...new Set(labels.reverse())].join(" · ");
  }
  const schedulesAtTime=useMemo(()=>schedulesForDay.filter(s=>tm(s.start_time)===time),[schedulesForDay,time]);
 
@@ -350,6 +350,13 @@ export default function QuickAttendanceClient(p:Props){
        <label><i><AttendanceIcon name="pin"/></i><select autoComplete="off" aria-label="Şube / Havuz" disabled={controlsDisabled} value={branchId} onChange={e=>selectSession(date,e.target.value,time)}>{!p.branches.length&&<option value="">Bu tarih için uygun şube yok</option>}{p.branches.map(b=><option key={b.id} value={b.id}>{b.name||b.short_name}</option>)}</select></label>
        <label><i><AttendanceIcon name="people"/></i><select autoComplete="off" aria-label="Ders saati" value={time} onChange={e=>selectSession(date,branchId,e.target.value)} disabled={controlsDisabled||!times.length}>{times.length?times.map(t=><option key={t} value={t}>{sessionLabel(t)}</option>):<option>Ders yok</option>}</select></label>
      </div>
+     {!navigating&&groups.some(g=>g.compensationIds.size>0)&&<div className="qaMakeupLinks" aria-label="Telafi grupları">
+       {groups.map(g=>{
+         const count=g.students.filter(student=>g.compensationIds.has(student.id)).length;
+         if(!count)return null;
+         return <a key={g.schedule.id} href={"#seans-"+g.schedule.id}>{attendanceCourseLabel(g.group)} · {count>1?"Toplu telafi":"Telafi dersi"} · {count} öğrenci ↓</a>;
+       })}
+     </div>}
      {date!==today()&&<p className="qaDateNotice">{date>today()?"İleri tarih":"Geçmiş tarih"} · {formatDisplayDate(date)} <button type="button" disabled={controlsDisabled} onClick={()=>selectSession(today(),branchId,time)}>Bugüne dön</button></p>}
      {navigating&&<p role="status">Seans yükleniyor…</p>}
    </section>

@@ -727,15 +727,13 @@ function buildMessage(
   }
 
   if (type === "registration") {
+    const portalOrigin = typeof window === "undefined" ? "https://kayit.sprintyuzmekursu.com" : window.location.origin;
     return (
       `${header}\n\n` +
-      `_*KAYDINIZ YAPILMIŞTIR*_\n\n` +
-      `${greeting}\n\n` +
-      `${
-        adult
-          ? "Yüzme kursu kaydınız başarıyla oluşturulmuştur."
-          : "yüzme kursu kaydı başarıyla oluşturulmuştur."
-      }\n\n` +
+      `*Kayıt bilgilendirmesi*\n\n` +
+      (adult ? `Sayın ${name},\n\nYüzme kursu kaydınızı tamamladık.` :
+        `Değerli Velimiz,\n\n*${name}* için yüzme kursu kaydını tamamladık.`) +
+      ` SPRİNT ailesine hoş geldiniz!\n\n` +
       `🏊 *KURS BİLGİLERİ*\n` +
       `💳 *Paket:* ${packageText}\n` +
       `🏢 *Şube:* ${branchText}\n` +
@@ -744,6 +742,9 @@ function buildMessage(
       `${scheduleText}\n\n` +
       `📆 *Başlangıç Tarihi:* ${startText}\n` +
       `📆 *Planlanan Bitiş Tarihi:* ${endText}\n\n` +
+      `*SPRİNTOS · İlk giriş*\n` +
+      `Şifre oluşturma bağlantısı size ayrı bir mesajla iletilir. Şifrenizi belirledikten sonra Veli Girişi bölümünden kayıtlı telefon numaranızla giriş yapabilirsiniz.\n` +
+      `${portalOrigin}/login\nKullanım rehberi: ${portalOrigin}/portal-rehberi\n\n` +
       `${equipmentBlock}\n\n` +
       `${locationBlock}` +
       footer
@@ -787,11 +788,12 @@ function buildMessage(
   }
 
   if (type === "compensation") {
+    const recipient=adult ? `Sayın ${name},` : `Değerli Velimiz,\n\n*${name}* için telafi bilgileri aşağıdadır.`;
     if (!student.next_compensation_date) {
       return (
         `${header}\n\n` +
         `_*TELAFİ BİLGİLENDİRMESİ*_\n\n` +
-        `${greeting}\n\n` +
+        `${recipient}\n\n` +
         (compensationRemaining > 0 ? `Bu dönemden ${compensationRemaining} telafi dersiniz var. Tarihler planlandığında ayrıca bilgilendirileceksiniz.\n\n${endingDates}` : "Planlanmış aktif bir telafi dersi bulunmamaktadır.") +
         footer
       );
@@ -800,11 +802,11 @@ function buildMessage(
     return (
       `${header}\n\n` +
       `_*TELAFİ DERSİ BİLGİLENDİRMESİ*_\n\n` +
-      `${greeting}\n\n` +
+      `${recipient}\n\n` +
       `${
         adult
-          ? "telafi dersiniz planlanmıştır."
-          : "için telafi dersi planlanmıştır."
+          ? "Telafi dersiniz planlanmıştır."
+          : "Telafi dersi planlanmıştır."
       }\n\n` +
       `📅 *Tarih:* ${compensationDate}\n` +
       `⏰ *Saat:* ${compensationTime || "—"}\n` +

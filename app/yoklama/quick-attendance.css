@@ -188,3 +188,8 @@
  .qaPage .qaButtons .followupTrigger span{word-break:normal;overflow-wrap:normal}
  .qaPage .qaButtons .qaStudentTools>:last-child:not(.qaNote):not(.followupTrigger){grid-column:span 2}
 }
+
+.qaMakeupLinks{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.qaMakeupLinks a{padding:10px 14px;line-height:1.45;border:1px solid #b7d4f9;border-radius:12px;color:#103f8b;background:#eef6ff;font-weight:700;font-size:14px;text-decoration:none;overflow-wrap:anywhere}
+.qaRoot .qaGroup{scroll-margin-top:150px}
+@media(max-width:640px){.qaMakeupLinks a{flex:auto;text-align:center}.qaSelectors :is(input,select){font-size:16px}.qaRoot .qaGroup{scroll-margin-top:205px}}
