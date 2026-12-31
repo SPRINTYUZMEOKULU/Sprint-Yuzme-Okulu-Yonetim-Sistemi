@@ -280,10 +280,9 @@ export default async function GroupsPage({
 
     supabase
       .from("profiles")
-      .select("id,full_name")
+      .select("id,full_name,is_active")
       .eq("organization_id", organizationId)
       .eq("role", "coach")
-      .eq("is_active", true)
       .order("full_name"),
 
     supabase
@@ -329,7 +328,8 @@ export default async function GroupsPage({
   const levels = allLevels.filter((level) => level.is_active);
   const groups = (groupsResult.data || []) as GroupItem[];
   const schedules = (schedulesResult.data || []) as ScheduleItem[];
-  const coaches = coachesResult.data || [];
+  const coachHistory = coachesResult.data || [];
+  const coaches = coachHistory.filter((coach) => coach.is_active === true);
   const memberships = (membershipsResult.data || []) as MembershipItem[];
   const students = (studentsResult.data || []) as StudentItem[];
   const visibleStudents = students.filter(
@@ -350,9 +350,9 @@ export default async function GroupsPage({
   );
 
   const coachMap = new Map(
-    coaches.map((coach) => [
+    coachHistory.map((coach) => [
       coach.id,
-      coach.full_name || "İsimsiz eğitmen",
+      (coach.full_name || "İsimsiz eğitmen") + (coach.is_active ? "" : " (pasif)"),
     ])
   );
 
@@ -434,7 +434,11 @@ export default async function GroupsPage({
     });
   }
 
+  // Session counters and roster rows use the same request-local calculation.
+  const rosterCache = new Map<string, CoachBucket[]>();
   function buildCoachBuckets(group: GroupItem) {
+    const existingRoster = rosterCache.get(group.id);
+    if (existingRoster) return existingRoster;
     const groupSchedules = scheduleMap.get(group.id) || [];
     const scheduleIds = new Set(groupSchedules.map((item) => item.id));
     const sessionWeekdays = new Set(
@@ -492,7 +496,7 @@ export default async function GroupsPage({
         key,
         coachId,
         name: coachId
-          ? coachMap.get(coachId) || "Eğitmen kaydı bulunamadı"
+          ? coachMap.get(coachId) || "Atama kontrol edilmeli · eğitmen kaydına erişilemiyor"
           : "Eğitmen atanmamış öğrenciler",
         weekdays: new Set<number>(),
         students: new Map<string, RosterStudent>(),
@@ -568,11 +572,13 @@ export default async function GroupsPage({
       }
     }
 
-    return Array.from(buckets.values()).sort((a, b) => {
+    const roster = Array.from(buckets.values()).sort((a, b) => {
       if (!a.coachId && b.coachId) return 1;
       if (a.coachId && !b.coachId) return -1;
       return a.name.localeCompare(b.name, "tr");
     });
+    rosterCache.set(group.id, roster);
+    return roster;
   }
 
   function renderSession(session: SessionItem, archived = false) {
