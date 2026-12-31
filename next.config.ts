@@ -2,7 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  experimental: {
+    cpus: 2,
+    webpackMemoryOptimizations: true,
+    serverActions: { bodySizeLimit: "4mb" }
+  },
   serverExternalPackages: ["pdfmake", "unpdf"]
 };
 
