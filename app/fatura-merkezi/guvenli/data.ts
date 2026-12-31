@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 import { requireProfile } from "@/lib/auth/profile";
 import { documentAdmin } from "@/lib/payments/document-admin";
@@ -7,10 +8,7 @@ export async function paymentForms(archive = false) {
   const profile = await requireProfile(["owner", "admin", "accounting"]);
   if (!profile.organization_id) throw new Error("Kurum bulunamadı");
   const db = documentAdmin();
-  const [period, branches] = await Promise.all([
-    db.from("secure_payment_periods").select("visible_from").eq("organization_id",profile.organization_id).maybeSingle(),
-    db.from("branches").select("id,name").eq("organization_id",profile.organization_id),
-  ]);
+  const {period,branches}=await paymentContext(profile.organization_id);
   if(period.error) throw new Error("Dönem bilgisi yüklenemedi.");
   if (branches.error) throw new Error("Şubeler yüklenemedi.");
   const branchNames = new Map(branches.data.map(branch => [branch.id, String(branch.name)] as const));
@@ -80,26 +78,24 @@ export function matchesContact(row: {name: string; guardian: string; branchId: s
 }
 
 export type Gap = {id:string; student:string; name:string; guardian:string; branchId:string; branch:string; date:string; amount:number|null; method:string; hasForm:boolean; iban:boolean};
-export async function paymentGaps(rows:Awaited<ReturnType<typeof paymentForms>>):Promise<Gap[]> {
+export async function paymentGaps(forms:Awaited<ReturnType<typeof paymentForms>>|ReturnType<typeof paymentForms>):Promise<Gap[]> {
   const profile=await requireProfile(["owner","admin","accounting"]);
   const org=profile.organization_id;
   if(!org) throw new Error("Kurum bulunamadı");
   const db=documentAdmin();
-  const [period,branches]=await Promise.all([
-    db.from("secure_payment_periods").select("visible_from").eq("organization_id",org).maybeSingle(),
-    db.from("branches").select("id,name").eq("organization_id",org)
-  ]);
+  const {period,branches}=await paymentContext(org);
   if(period.error || branches.error) throw new Error("Dönem veya şubeler yüklenemedi.");
   const from=period.data?.visible_from || "1970-01-01T00:00:00Z";
   const names=new Map<string,string>(branches.data.map(b=>[b.id,String(b.name)] as [string,string]));
   const gaps:Gap[]=[];
-  const known=new Set(rows.map(r=>r.student_id));
+
   const paid=new Set<string>();
   const messages=new Map<string,Gap>();
   function contact(row:any) {
     const s=Array.isArray(row.students)?row.students[0]:row.students;
     return {student:String(row.student_id),name:[s?.first_name,s?.last_name].filter(Boolean).join(" "),guardian:String(s?.guardian_name||""),branchId:String(s?.branch_id||""),branch:names.get(s?.branch_id)||""};
   }
+  async function loadMessages(){
   for(let start=0;;start+=300){
     const result=await db.from("message_logs").select("id,student_id,prepared_at,students(first_name,last_name,guardian_name,branch_id)")
       .eq("organization_id",org).eq("template_key","bank_info").eq("status","sent").not("student_id","is",null)
@@ -109,6 +105,8 @@ export async function paymentGaps(rows:Awaited<ReturnType<typeof paymentForms>>)
       messages.set(m.student_id,{...contact(m),id:m.id,date:m.prepared_at,amount:null,method:"iban",hasForm:false,iban:true});
     if(result.data.length<300)break;
   }
+  }
+  async function loadTransfers(){
   for(let start=0;;start+=300){
     const result=await db.from("student_payments").select("id,student_id,amount,received_at,payment_method,students(first_name,last_name,guardian_name,branch_id)")
       .eq("organization_id",org).in("payment_method",["bank_transfer","eft"]).eq("payment_status","received").is("cancelled_at",null)
@@ -124,10 +122,27 @@ export async function paymentGaps(rows:Awaited<ReturnType<typeof paymentForms>>)
     const linked=new Set([...links.data,...manual.data].map(x=>x.payment_id));
     for(const p of result.data){
       paid.add(p.student_id);
-      if(!linked.has(p.id))gaps.push({...contact(p),id:p.id,date:p.received_at,amount:Number(p.amount),method:p.payment_method,hasForm:known.has(p.student_id),iban:messages.has(p.student_id)});
+      if(!linked.has(p.id))gaps.push({...contact(p),id:p.id,date:p.received_at,amount:Number(p.amount),method:p.payment_method,hasForm:false,iban:false});
     }
     if(result.data.length<300)break;
+  }
+  }
+  const [rows]=await Promise.all([forms,loadMessages(),loadTransfers()]);
+  const known=new Set(rows.map(r=>r.student_id));
+  for(const gap of gaps){
+    gap.hasForm=known.has(gap.student);
+    gap.iban=messages.has(gap.student);
   }
   for(const [id,m] of messages)if(!paid.has(id)&&!known.has(id))gaps.push(m);
   return gaps;
 }
+
+// Only reuse lookups during the current server render, scoped to the verified organization.
+const paymentContext = cache(async (org:string) => {
+ const db=documentAdmin();
+ const [period,branches]=await Promise.all([
+   db.from("secure_payment_periods").select("visible_from").eq("organization_id",org).maybeSingle(),
+   db.from("branches").select("id,name").eq("organization_id",org)
+ ]);
+ return {period,branches};
+});

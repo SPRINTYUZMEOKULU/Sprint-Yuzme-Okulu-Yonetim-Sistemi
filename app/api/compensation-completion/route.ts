@@ -11,13 +11,6 @@ async function context(){
  if(!p?.is_active||!p.organization_id||!["owner","admin","branch_manager"].includes(String(p.role)))return null;
  return {db,org:p.organization_id,actor:user.id};
 }
-export async function GET(req:NextRequest){
- const c=await context();if(!c)return fail("Yetkisiz işlem.",403);
- const student=req.nextUrl.searchParams.get("student")||"";if(!uuid.test(student))return fail("Öğrenci seçiniz.");
- const {data,error}=await c.db.from("student_activity_logs").select("id,student_id,old_value,new_value").eq("organization_id",c.org).eq("student_id",student).eq("activity_type","lesson_cancellation_compensation").eq("new_value->>compensation_mode","reserve").order("performed_at",{ascending:false}).limit(1000);
- if(error)return fail("Telafi hakları doğrulanamadı.",500);
- return NextResponse.json({items:(data||[]).filter(r=>!r.new_value?.compensation_date&&r.old_value?.cancelled_lesson_date).map(r=>({id:r.id,student_id:r.student_id,source_date:r.old_value.cancelled_lesson_date,status:"reserved"}))});
-}
 export async function POST(req:NextRequest){
  const c=await context();if(!c)return fail("Yetkisiz işlem.",403);
  const origin=req.headers.get("origin");

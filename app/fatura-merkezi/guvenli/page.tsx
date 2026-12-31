@@ -16,8 +16,8 @@ export default async function Forms({searchParams}:{searchParams:Promise<{kontro
   const {durum: filter = "", q = "", sube = ""} = await searchParams;
   const profile = await requireProfile(["owner","admin","accounting"]);
   const archive=(await searchParams).arsiv==="1";
-  const rows = await paymentForms(archive);
-  const gaps = archive ? [] : await paymentGaps(rows);
+  const forms = paymentForms(archive);
+  const [rows,gaps] = await Promise.all([forms,archive ? [] : paymentGaps(forms)]);
   const branches = new Map([...rows,...gaps].filter(r=>r.branchId && r.branch).map(r=>[r.branchId,r.branch] as const));
   const matching=gaps.filter(g=>matchesContact(g,q,sube));
   const unlinked=filter===""||filter==="eksik"?matching:[];

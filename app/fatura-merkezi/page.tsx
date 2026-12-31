@@ -30,10 +30,10 @@ const awaiting = ["waiting_customer","customer_completed","waiting_payment","pay
 export default async function InvoiceCenter({searchParams}:{
   searchParams:Promise<Record<string,string|string[]|undefined>>
 }) {
-  const profile = await requireProfile(["owner","admin","accounting"]);
-  if (!profile.organization_id) return <main>Kurum bilgisi bulunamadı.</main>;
   const params = await searchParams;
   if (!params.tab && !params.page) redirect("/fatura-merkezi/guvenli");
+  const profile = await requireProfile(["owner","admin","accounting"]);
+  if (!profile.organization_id) return <main>Kurum bilgisi bulunamadı.</main>;
   const archive = params.tab === "created";
   const issued = params.tab === "issued";
   const page = Math.max(0,Math.min(10000,Number.parseInt(String(params.page||"0"),10)||0));

@@ -65,3 +65,11 @@ test('guardian payment and reminders defer pending package, preserve advance and
  assert.equal(guardianPaymentReminder(e,5000,[],null,today),null);
  assert.equal(guardianPaymentSummary({...e,actual_started_at:today,start_date:'2024-01-01'},{price:6000},advance).debt,5000);
 });
+test('Only matching cancellation sources are offered for the current period',()=>{
+ const {periodCancellations,openReservations}=load('lib/students/lesson-rights.ts');
+ const reservation=(source_id,date)=>({source_id,old_value:{cancelled_lesson_date:date},new_value:{compensation_mode:'reserve'}});
+ const rows=periodCancellations({enrollment:{group_id:'team',start_date:'2026-12-19',planned_end_date:'2027-01-16'},
+  schedules:[{id:'A',group_id:'team'},{id:'B',group_id:'other'}],
+  cancellations:[reservation('A','2026-12-13'),reservation('A','2026-12-26'),reservation('B','2026-12-22'),reservation('A','2026-12-26')]});
+ assert.deepEqual(openReservations(rows).map(r=>r.date),['2026-12-26']);
+});
