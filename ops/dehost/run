@@ -6,10 +6,13 @@ F=/etc/sprintos/nginx-production.conf
 ENVFILE=/etc/sprintos/production.env
 EDGE=sprintos-dehost-edge
 DIR=/opt/sprintos-release
-REPO=git@github.com:SPRINTYUZMEOKULU/Sprint-Yuzme-Okulu-Yonetim-Sistemi.git
-export GIT_SSH_COMMAND='ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i /etc/sprintos/github-read'
+case "${1:-}" in
+  rollback) ;;
+  check|publish) source_dir=$(realpath "${2:?Yerel Git proje dizini gerekli}") ;;
+  *) echo "Usage: run check|publish /absolute/path/to/checkout OR run rollback" >&2; exit 2 ;;
+esac
 exec 9>"$D/lock"
-flock -n 9 || exit 0
+flock -n 9 || exit 1
 cd "$D"
 die(){ echo "$*" >&2; exit 1; }
 test -f "$F" && test ! -L "$F" || die "Nginx config missing"
@@ -41,12 +44,9 @@ if [[ ${1:-} = rollback ]]; then
 fi
 test ! -e paused || die "Deployment paused"
 test -s "$ENVFILE" && test "$(stat -c '%u:%a' "$ENVFILE")" = 0:600 || die "Require root-owned production.env mode 600"
-test -s /etc/sprintos/github-read || die "Read-only deploy key missing"
-test -d source.git || git init --bare -q source.git
-git -C source.git fetch -q --no-tags --depth=1 "$REPO" refs/heads/main
-sha=$(git -C source.git rev-parse FETCH_HEAD)
+sha=$(git -C "$source_dir" rev-parse --verify 'HEAD^{commit}')
 [[ $sha =~ ^[a-f0-9]{40}$ ]] || die "Invalid revision"
-echo "main: $sha"
+echo "Local revision: $sha"
 [[ ${1:-} != check ]] || exit 0
 if [[ -f current && $(cat current) = "$sha" ]]; then
  test "$(curl -fsS --max-time 8 "http://127.0.0.1:$old/_next/static/sprintos-version.txt")" = "$sha" || die "Version drift"
@@ -75,7 +75,7 @@ cleanup(){
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 mkdir "$work/src"
-git -C source.git archive "$sha" | tar -xf - -C "$work/src"
+git -C "$source_dir" archive "$sha" | tar -xf - -C "$work/src"
 cd "$work/src"
 rm -f .dockerignore
 printf '.git\n.env*\nnode_modules\n.next\n' > .dockerignore

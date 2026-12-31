@@ -8,7 +8,7 @@ mkdir "$T/bin" "$T/state" "$T/state/source.git"
 sed -e "s|/etc/sprintos|$T|g;s|/var/lib/sprintos-release|$T/state|g;s|/var/lib/docker|$T|g;s|/proc/meminfo|$T/mem|g;s|0:600|$(id -u):600|g" run > "$T/run"
 echo 'MemAvailable: 9000000 kB' > "$T/mem"
 echo 'proxy_pass http://127.0.0.1:19280;' > "$T/nginx-production.conf"
-echo test > "$T/github-read"
+
 printf 'NEXT_PUBLIC_SUPABASE_URL=https://example.org\nNEXT_PUBLIC_SUPABASE_ANON_KEY=test\n' > "$T/production.env"
 chmod 600 "$T/production.env"
 cat > "$T/bin/git" <<'MOCK'
@@ -42,9 +42,15 @@ MOCK
 printf '#!/bin/sh\necho Filesystem; echo x x x 20000000\n' > "$T/bin/df"
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/sleep"
 chmod +x "$T"/bin/*
+if bash "$T/run" 2>/dev/null; then exit 1; fi
+test ! -e "$T/log"
+echo 'PASS no implicit deployment'
+bash "$T/run" check "$T/state/source.git"
+if grep -q '^run ' "$T/log"; then exit 1; fi
+echo 'PASS check only'
 for CASE in build candidate mismatch; do
  export CASE
- if bash "$T/run"; then exit 1; fi
+ if bash "$T/run" publish "$T/state/source.git"; then exit 1; fi
  grep -q ':19280;' "$T/nginx-production.conf"
  test ! -e "$T/state/current"
  test -s "$T/state/failed"
@@ -52,11 +58,11 @@ for CASE in build candidate mismatch; do
  echo "PASS $CASE"
 done
 export CASE=success
-bash "$T/run"
+bash "$T/run" publish "$T/state/source.git"
 grep -q ':30222;' "$T/nginx-production.conf"
 test "$(cat "$T/state/current")" = "$SHA"
 echo 'PASS success'
-bash "$T/run"
+bash "$T/run" publish "$T/state/source.git"
 test "$(grep -c '^run ' "$T/log")" = 3
 echo 'PASS no duplicate'
 bash "$T/run" rollback
