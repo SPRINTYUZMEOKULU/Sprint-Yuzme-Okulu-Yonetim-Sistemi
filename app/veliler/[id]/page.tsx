@@ -259,7 +259,7 @@ export default async function GuardianFile({ params, searchParams }: { params: P
               <div className="guardianChecks"><label><input type="checkbox" name="is_active" defaultChecked={guardian.is_active} /> Portal hesabı aktif</label></div>
               <PendingSubmitButton className="guardianButton primary" pendingText="Bilgiler kaydediliyor…">Bilgileri Kaydet</PendingSubmitButton>
             </form>
-            <GuardianPortalActions guardianProfileId={id} phone={guardian.phone || ""} hasGuardianRow={Boolean(canonicalGuardianId)} enabled={portalEnabled} linkedCount={activeLinks.length} accessible={portalStudentIds.size > 0}/>
+            <GuardianPortalActions guardianProfileId={id} phone={guardian.phone || ""} hasGuardianRow={Boolean(canonicalGuardianId)} passive={links.some((l:any)=>studentMap.get(l.student_id)?.status==="passive")} enabled={portalEnabled} linkedCount={activeLinks.length} accessible={portalStudentIds.size > 0}/>
             <div className="guardianChild" style={{ marginTop: 14 }}>
               <span><b>Oluşturulma</b><small>{date(guardian.created_at)}</small></span>
               <span><b>Son giriş</b><small>{date(guardian.last_sign_in_at)}</small></span>
@@ -275,7 +275,7 @@ export default async function GuardianFile({ params, searchParams }: { params: P
                 return <div className="guardianChild" key={l.student_id}>
                   <span>
                     <b>{s ? `${s.first_name} ${s.last_name}` : "Öğrenci"}</b>
-                    <small>{s?.student_number || "Numara yok"} · {l.relationship || "Veli"} · {s?.status === "active" && l.portal_access ? "Portala açık" : s?.status !== "active" ? "Pasif öğrenci · portalda gizli" : "Portal erişimi kapalı"}</small>
+                    <small>{s?.student_number || "Numara yok"} · {l.relationship || "Veli"} · {s?.status === "active" && l.portal_access ? "Portala açık" : s?.status === "passive" ? (l.portal_access && portalEnabled ? "Pasif öğrenci · sınırlı erişim" : "Pasif öğrenci · portalda gizli") : "Portal erişimi kapalı"}</small>
                   </span>
                   <span className="guardianChildActions">
                     <Link className="guardianStudentFileButton" href={`/ogrenciler/${l.student_id}`}><GuardianIcon name="file"/>Öğrenci Dosyası</Link>

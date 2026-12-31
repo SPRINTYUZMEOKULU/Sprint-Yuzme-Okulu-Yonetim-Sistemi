@@ -26,7 +26,7 @@ export async function deliverPortalMessage(input: {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: student, error: studentError } = await db.from("students").select("id")
-    .eq("id", studentId).eq("organization_id", organizationId).eq("is_deleted", false).maybeSingle();
+    .eq("id", studentId).eq("organization_id", organizationId).eq("status", "active").eq("is_deleted", false).maybeSingle();
   if (studentError) throw studentError;
   if (!student) return result;
   const { data: links, error: linkError } = await db.from("guardian_students")
