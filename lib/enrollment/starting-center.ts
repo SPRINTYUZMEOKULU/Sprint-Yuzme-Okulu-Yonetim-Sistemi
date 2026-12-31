@@ -12,17 +12,19 @@ function daysBetween(from:string,to:string){const a=new Date(`${from}T12:00:00+0
 export async function loadStartingCenter(organizationId: string) {
     const supabase=await createClient();
 
-    const [studentsResult,enrollmentsResult,attendanceResult,transferStartedResult,groupsResult,branchesResult,schedulesResult]=await Promise.all([
+    const [studentsResult,enrollmentsResult,attendanceResult,transferStartedResult,groupsResult,branchesResult,schedulesResult,closures]=await Promise.all([
       supabase.from("students").select("id,first_name,last_name,student_number,guardian_name,guardian_phone,phone,status,registration_source").eq("organization_id",organizationId).eq("status","active").eq("is_deleted",false),
       supabase.from("student_enrollments").select("id,student_id,group_id,branch_id,start_date,status,created_at,lesson_weekdays,start_confirmation_required,actual_started_at").eq("organization_id",organizationId).in("status",["active","scheduled","completed"]).order("created_at",{ascending:false}),
       supabase.from("attendance_records").select("student_id,enrollment_id,lesson_date,status").eq("organization_id",organizationId).in("status",["present","absent","excused"]),
       supabase.from("student_activity_logs").select("student_id").eq("organization_id",organizationId).eq("activity_type","legacy_transfer_manager_confirmed"),
       supabase.from("training_groups").select("id,name,branch_id").eq("organization_id",organizationId).eq("is_active",true),
       supabase.from("branches").select("id,name").eq("organization_id",organizationId).eq("is_active",true),
-      supabase.from("lesson_schedules").select("id,group_id,weekday,start_time,end_time,is_active").eq("organization_id",organizationId).eq("is_active",true),
+      supabase.from("lesson_schedules").select("id,branch_id,group_id,weekday,start_time,end_time,is_active").eq("organization_id",organizationId).eq("is_active",true),
+    supabase.from("lesson_session_exceptions").select("lesson_date,schedule_id,group_id,branch_id")
+      .eq("organization_id",organizationId).in("exception_type",["cancelled","not_held","pool_closed","frozen"]).order("lesson_date",{ascending:false}),
     ]);
 
-    const error=studentsResult.error||enrollmentsResult.error||attendanceResult.error||transferStartedResult.error||groupsResult.error||branchesResult.error||schedulesResult.error;
+    const error=studentsResult.error||enrollmentsResult.error||attendanceResult.error||transferStartedResult.error||groupsResult.error||branchesResult.error||schedulesResult.error||closures.error;
     if(error) throw new Error(error.message);
 
     const attendanceByEnrollment=new Map<string,any[]>();
@@ -61,8 +63,8 @@ export async function loadStartingCenter(organizationId: string) {
       const branchId=String(group?.branch_id||enrollment.branch_id||"");
       const startDate=enrollment.start_date||null;
       const phase=startDate&&startDate>today?"waiting_start":"waiting_first_attendance";
-      const next=nextRegisteredLesson(schedulesByGroup.get(String(enrollment.group_id||""))||[],startDate,today,enrollment.lesson_weekdays);
-      return [{id:student.id,name:`${student.first_name||""} ${student.last_name||""}`.trim(),studentNumber:student.student_number||null,groupId:enrollment.group_id||null,groupName:group?.name||"Grup bilgisi yok",branchName:branchMap.get(branchId)||"Şube bilgisi yok",startDate,phase,renewalScheduled:enrollment.status==="scheduled",daysUntilStart:startDate&&startDate>today?daysBetween(today,startDate):0,nextLesson:next,isFirstEnrollment:earlierStartByStudent.get(studentId) === startDate,firstLesson:startDate ? nextRegisteredLesson(schedulesByGroup.get(String(enrollment.group_id||""))||[],startDate,startDate,enrollment.lesson_weekdays) : null,phone:student.guardian_phone||student.phone||null,guardianName:student.guardian_name||null}];
+      const next=nextRegisteredLesson(schedulesByGroup.get(String(enrollment.group_id||""))||[],startDate,today,enrollment.lesson_weekdays,closures.data||[]);
+      return [{id:student.id,name:`${student.first_name||""} ${student.last_name||""}`.trim(),studentNumber:student.student_number||null,groupId:enrollment.group_id||null,groupName:group?.name||"Grup bilgisi yok",branchName:branchMap.get(branchId)||"Şube bilgisi yok",startDate,phase,renewalScheduled:enrollment.status==="scheduled",daysUntilStart:startDate&&startDate>today?daysBetween(today,startDate):0,nextLesson:next,isFirstEnrollment:earlierStartByStudent.get(studentId) === startDate,firstLesson:startDate ? nextRegisteredLesson(schedulesByGroup.get(String(enrollment.group_id||""))||[],startDate,startDate,enrollment.lesson_weekdays,closures.data||[]) : null,phone:student.guardian_phone||student.phone||null,guardianName:student.guardian_name||null}];
     }).sort((a:any,b:any)=>{if(a.phase!==b.phase)return a.phase==="waiting_first_attendance"?-1:1;const ad=a.nextLesson?.date||"9999-12-31";const bd=b.nextLesson?.date||"9999-12-31";if(ad!==bd)return ad.localeCompare(bd);return String(a.nextLesson?.startTime||"").localeCompare(String(b.nextLesson?.startTime||""));});
 
     const waitingToStart=students.filter((s:any)=>s.phase==="waiting_start").length;
