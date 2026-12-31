@@ -27,7 +27,7 @@ export async function GET(){
     const day=weekday(now.date);
 
     const [scheduleResult,attendanceResult,historyResult,groupResult,studentResult,existingMissingResult,existingFirstResult]=await Promise.all([
-      supabase.from("lesson_schedules").select("id,group_id,branch_id,coach_id,weekday,start_time,end_time,is_active").eq("organization_id",organizationId).eq("is_active",true).in("weekday",day===7?[0,7]:[day]),
+      supabase.from("lesson_schedules").select("id,group_id,branch_id,coach_id,weekday,start_time,end_time,is_active,makeup_date").eq("organization_id",organizationId).or(`makeup_date.eq.${now.date},and(makeup_date.is.null,is_active.eq.true,weekday.in.(${day===7?"0,7":day}))`),
       supabase.from("attendance_records").select("id,student_id,schedule_id,group_id,lesson_date,status").eq("organization_id",organizationId).eq("lesson_date",now.date),
       supabase.from("attendance_records").select("id,student_id,lesson_date,status,created_at").eq("organization_id",organizationId).order("lesson_date",{ascending:true}).order("created_at",{ascending:true}),
       supabase.from("training_groups").select("id,name").eq("organization_id",organizationId),

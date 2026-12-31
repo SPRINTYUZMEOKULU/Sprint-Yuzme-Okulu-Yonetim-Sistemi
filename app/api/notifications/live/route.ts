@@ -99,7 +99,7 @@ export async function GET(request:Request){
     const lessonDates=[...new Set(attendanceWarnings.map(row=>row.metadata?.lesson_date).filter(date=>typeof date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(date)))];
     const [eligibility,schedules,records]=await Promise.all([
       loadAttendanceEligibility(supabase,profile.organization_id),
-      supabase.from("lesson_schedules").select("id,group_id,start_time").eq("organization_id",profile.organization_id),
+      supabase.from("lesson_schedules").select("id,group_id,branch_id,start_time,makeup_date").eq("organization_id",profile.organization_id),
       lessonDates.length ? supabase.from("attendance_records").select("student_id,schedule_id,group_id,lesson_date").eq("organization_id",profile.organization_id).in("lesson_date",lessonDates) : Promise.resolve({data:[],error:null})
     ]);
     if(schedules.error||records.error)throw new Error("Yoklama uyarıları doğrulanamadı.");

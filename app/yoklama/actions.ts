@@ -261,7 +261,7 @@ export async function saveAttendance(input: SaveAttendanceInput) {
       };
     }
 
-    if(!schedule.makeup_date){
+    {
       const closures=await attendanceOperationsDb().from("lesson_session_exceptions").select("schedule_id,group_id,branch_id").eq("organization_id",organizationId).eq("lesson_date",input.lessonDate).in("exception_type",["cancelled","not_held","pool_closed","frozen"]);
       if(closures.error || (closures.data||[]).some((x:{schedule_id:string|null;group_id:string|null;branch_id:string|null})=>x.schedule_id?x.schedule_id===schedule.id:x.group_id?x.group_id===schedule.group_id:x.branch_id===schedule.branch_id)){
         return {ok:false,count:0,message:closures.error?"Seans durumu doğrulanamadı.":"Bu seans kapalı. Yoklama kaydedilemez."};

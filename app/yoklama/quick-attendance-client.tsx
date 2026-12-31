@@ -18,7 +18,7 @@ import { clearAttendance, getAttendanceForDate, saveAttendance } from "./actions
 type Status="present"|"absent"|"excused"|"compensation";
 type Branch={id:string;name?:string|null;short_name?:string|null};
 type Group={id:string;branch_id?:string|null;name?:string|null;course_type?:string|null;primary_coach_id?:string|null};
-type Schedule={makeup_date?:string|null;id:string;branch_id?:string|null;group_id?:string|null;coach_id?:string|null;weekday?:number|null;start_time?:string|null;end_time?:string|null;is_active?:boolean|null};
+type Schedule={makeupCount?:number;makeup_date?:string|null;id:string;branch_id?:string|null;group_id?:string|null;coach_id?:string|null;weekday?:number|null;start_time?:string|null;end_time?:string|null;is_active?:boolean|null};
 type Membership={student_id?:string|null;group_id?:string|null;is_active?:boolean|null};
 type Student={id:string;first_name?:string|null;last_name?:string|null;birth_date?:string|null;status?:string|null;swimming_level?:string|null};
 type Enrollment={id:string;normal_end_date?:string|null;start_confirmation_required?:boolean;actual_started_at?:string|null;student_id?:string|null;group_id?:string|null;total_lessons?:number|null;used_lessons?:number|null;lesson_weekdays?:number[]|null;status?:string|null;start_date?:string|null;planned_end_date?:string|null;created_at?:string|null;updated_at?:string|null};
@@ -128,6 +128,7 @@ export default function QuickAttendanceClient(p:Props){
  function sessionLabel(t:string){
    const schedules=schedulesForDay.filter(s=>tm(s.start_time)===t);
    const labels=schedules.map(s=>p.groups.find(g=>g.id===s.group_id)).filter((g):g is Group=>Boolean(g)).map(attendanceCourseLabel);
+   for(const s of schedules)if(s.makeupCount)labels.push(s.makeupCount>1?"Toplu telafi":"Telafi dersi");
    const end=[...new Set(schedules.map(s=>tm(s.end_time)))];
    return `${[...new Set(labels)].join(" · ")} · ${t}${end.length===1&&end[0]!=="—"?` – ${end[0]}`:""}`;
  }
@@ -138,7 +139,7 @@ export default function QuickAttendanceClient(p:Props){
    const {students,enrollmentByStudent,compensationIds}=attendanceRoster(schedule.makeup_date?{...p,memberships:[]}:p,group.id,schedule.id,date,day);
    const allowed=p.allowedStudentIdsBySchedule?.[schedule.id];
    const cancelled = new Set(p.cancellations?.[`${date}:${schedule.id}`]);
-   return {group,schedule,students:students.filter(s=>!cancelled.has(s.id)&&(!allowed||allowed.includes(s.id))),enrollmentByStudent,compensationIds};
+   return {group,schedule,students:students.filter(s=>(!schedule.makeup_date||compensationIds.has(s.id))&&!cancelled.has(s.id)&&(!allowed||allowed.includes(s.id))),enrollmentByStudent,compensationIds};
  }).filter(Boolean) as Array<{group:Group;schedule:Schedule;students:Student[];enrollmentByStudent:Map<string,Enrollment>;compensationIds:Set<string>}> ,[schedulesAtTime,p.groups,p.enrollments,p.memberships,p.compensationLessons,p.students,p.allowedStudentIdsBySchedule,p.cancellations,date,day]);
 
  const draftKey=`sprintos:quick-attendance:v2:${p.viewerId}:${date}:${branchId}:${time}`;
@@ -379,7 +380,7 @@ export default function QuickAttendanceClient(p:Props){
            .filter(key=>statuses[key]!==storedStatuses[key]);
          const filtered=students.filter(s=>fullName(s).toLocaleLowerCase("tr-TR").includes(search.trim().toLocaleLowerCase("tr-TR")));
          return <section key={coach} className="qaCoachCard" style={{"--coach-hue":display?.hue??210} as CSSProperties}>
-           <header className="qaCoachBanner"><i><AttendanceIcon name="people"/></i><div><h2>{display?.name || "Eğitmen atanmamış"}</h2><p>{attendanceCourseLabel(g.group)} · {students.length} öğrenci</p>
+           <header className="qaCoachBanner"><i><AttendanceIcon name="people"/></i><div><h2>{display?.name || "Eğitmen atanmamış"}</h2><p>{attendanceCourseLabel(g.group)}{g.compensationIds.size>1?" · Toplu telafi":g.compensationIds.size?" · Telafi dersi":""} · {students.length} öğrenci</p>
              {publishedPlans[g.schedule.id] && <small className="qaPublishedPlan">{publishedPlans[g.schedule.id]?.lane_label || "Yayımlanmış plan"}</small>}
            </div></header>
            <AttendanceCounts counts={counts} total={students.length} label="Eğitmen yoklama özeti"/>
@@ -399,7 +400,7 @@ export default function QuickAttendanceClient(p:Props){
              const expired=!canMarkRegular(e,date)&&!comp&&!storedStatuses[key];
              const nextPeriod=e?.status==="scheduled"?e:p.enrollments.filter(row=>row.student_id===s.id&&row.status==="scheduled"&&row.start_date&&row.start_date>=date).sort((a,b)=>String(a.start_date).localeCompare(String(b.start_date)))[0];
              return <article key={s.id} className={nextPeriod?"renewalPlanned":expired?"expired":rem===1&&!comp?"last":""}>
-               <div className="qaStudent"><i><AttendanceIcon name="swim"/></i><div><b>{fullName(s)} <em className="sprintAge">{sprintAgeLabel(s.birth_date,date)}</em></b><span title={comp?"Telafi dersi":`Kayıt günleri: ${registrationDaysLabel(e?.lesson_weekdays)}`}>{comp?"Telafi dersi":nextPeriod?"KAYIT YENİLENDİ":expired?"Ders hakkı bitti":rem<=1?"Son ders":`${rem} ders kaldı`}{cur==="excused"?" · İzinli kaydı":""}</span></div></div>
+               <div className="qaStudent"><i><AttendanceIcon name="swim"/></i><div><b>{fullName(s)} <em className="sprintAge">{sprintAgeLabel(s.birth_date,date)}</em></b><span title={comp?"Telafi dersi":`Kayıt günleri: ${registrationDaysLabel(e?.lesson_weekdays)}`}>{comp?(g.compensationIds.size>1?"Toplu telafi":"Telafi dersi"):nextPeriod?"KAYIT YENİLENDİ":expired?"Ders hakkı bitti":rem<=1?"Son ders":`${rem} ders kaldı`}{cur==="excused"?" · İzinli kaydı":""}</span></div></div>
                <div className="qaButtons">
                  <div className="qaStatuses" role="group" aria-label="Yoklama durumu">
                    <button type="button" disabled={expired||controlsDisabled} className="present" aria-pressed={cur==="present"||cur==="compensation"} onClick={()=>setStatus(g,s,"present")}><span aria-hidden="true">✓</span> Geldi</button>

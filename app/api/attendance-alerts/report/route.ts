@@ -17,9 +17,9 @@ export async function GET(req:NextRequest){
   const url=new URL(req.url); const today=todayTR(); const monthStart=`${today.slice(0,7)}-01`; const from=validDate(url.searchParams.get("from"))?url.searchParams.get("from")!:monthStart; const to=validDate(url.searchParams.get("to"))?url.searchParams.get("to")!:today; const branch=url.searchParams.get("branch")||"all";
   const supabase=await createClient();
   const [schedulesResult,groupsResult,attendanceResult]=await Promise.all([
-    supabase.from("lesson_schedules").select("id,group_id,branch_id,weekday,start_time,end_time,is_active").eq("organization_id",org).eq("is_active",true),
+    supabase.from("lesson_schedules").select("id,group_id,branch_id,weekday,start_time,end_time,is_active,makeup_date").eq("organization_id",org).or(`is_active.eq.true,and(makeup_date.gte.${from},makeup_date.lte.${to})`),
     supabase.from("training_groups").select("id,name,branch_id").eq("organization_id",org),
-    supabase.from("attendance_records").select("id,schedule_id,group_id,lesson_date").eq("organization_id",org).gte("lesson_date",from).lte("lesson_date",to),
+    supabase.from("attendance_records").select("id,student_id,schedule_id,group_id,lesson_date").eq("organization_id",org).gte("lesson_date",from).lte("lesson_date",to),
   ]);
   const error=schedulesResult.error||groupsResult.error||attendanceResult.error;if(error)return NextResponse.json({ok:false,error:error.message},{status:500});
   const eligibility=await loadAttendanceEligibility(supabase,org);
