@@ -9,7 +9,7 @@ import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import { filterEffectivelyActiveSchedules } from "@/lib/schedules/effective";
-import { awaitingEnrollmentStart, nextRegisteredLesson } from "@/lib/enrollment/starting";
+import { awaitingEnrollmentStart, nextRegisteredLesson, lessonClosed } from "@/lib/enrollment/starting";
 import { scheduleWeekdaysForDate, weekdayForDate } from "@/lib/schedules/weekday";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +54,7 @@ export async function GET() {
 
   let studentFollowupQuery=supabase.from("alerts").select("id,title,description,action_url,created_at").eq("organization_id",profile.organization_id).eq("alert_type","attendance_reminder").eq("source_table","student_notes").in("status",["open","in_progress"]).order("created_at",{ascending:false}).limit(20);
   if(profile.role==="coach"&&!profile.is_super_user)studentFollowupQuery=studentFollowupQuery.eq("assigned_to",profile.id);
-  const [branchesResult, groupsResult, schedulesResult, enrollmentsResult, attendanceResult, attendanceEverResult, transferStartedResult, studentsResult, approvalsResult, cashResult, alertsResult, preregResult, celebrationsResult, membershipsResult, compensationResult, reminderNotesResult, studentFollowupsResult, lessonApprovalsResult, startPeriodsResult] = await Promise.all([
+  const [branchesResult, groupsResult, schedulesResult, enrollmentsResult, attendanceResult, attendanceEverResult, transferStartedResult, studentsResult, approvalsResult, cashResult, alertsResult, preregResult, celebrationsResult, membershipsResult, compensationResult, reminderNotesResult, studentFollowupsResult, lessonApprovalsResult, startPeriodsResult, closedSlots] = await Promise.all([
     supabase.from("branches").select("id,name,is_active").eq("organization_id", profile.organization_id).eq("is_active", true),
     supabase.from("training_groups").select("id,branch_id,name,is_active").eq("organization_id", profile.organization_id).eq("is_active", true),
     supabase.from("lesson_schedules").select("id,branch_id,group_id,coach_id,weekday,start_time,end_time,is_active").eq("organization_id", profile.organization_id).in("weekday", scheduleWeekdaysForDate(today.iso)).eq("is_active", true).order("start_time"),
@@ -81,6 +81,8 @@ export async function GET() {
       .select("id,status,lesson_weekdays,student_id,group_id,start_date,created_at,start_confirmation_required,actual_started_at")
       .eq("organization_id", profile.organization_id).in("status", ["active", "scheduled"])
       .order("created_at", { ascending: false }),
+    supabase.from("lesson_session_exceptions").select("lesson_date,schedule_id,group_id,branch_id")
+      .eq("organization_id",profile.organization_id).eq("lesson_date",today.iso).in("exception_type",["cancelled","not_held","pool_closed","frozen"]),
   ]);
 
   const pastStart = historyStart(today.iso);
@@ -129,7 +131,7 @@ export async function GET() {
   const cancellationMessages = reconcileCancellationMessages(cancellationMessagesResult.data, capturedMessages);
   const historyAvailable = !cancellationsResult.error && !historySchedules.error && !historyRecords.error && !historyClosures.error && !historyFollowups.error && !historyMakeups.error;
 
-  const rosterError = cancellationsResult.error || branchesResult.error || groupsResult.error || schedulesResult.error || membershipsResult.error || compensationResult.error || studentsResult.error || enrollmentsResult.error || attendanceResult.error;
+  const rosterError = closedSlots.error || cancellationsResult.error || branchesResult.error || groupsResult.error || schedulesResult.error || membershipsResult.error || compensationResult.error || studentsResult.error || enrollmentsResult.error || attendanceResult.error;
   if (rosterError) return NextResponse.json({ ok: false, error: "Yoklama özeti yüklenemedi." }, { status: 500 });
 
   const branches = branchesResult.data || [];
@@ -138,7 +140,7 @@ export async function GET() {
     schedulesResult.data || [],
     branchesResult.data || [],
     groupsResult.data || []
-  );
+  ).filter(slot=>!lessonClosed(slot,today.iso,closedSlots.data||[]));
   const enrollments = enrollmentsResult.data || [];
   const attendance = attendanceResult.data || [];
   const rosterStudents = studentsResult.data || [];

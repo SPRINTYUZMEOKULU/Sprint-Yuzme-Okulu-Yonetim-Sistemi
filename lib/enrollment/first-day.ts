@@ -25,8 +25,8 @@ export async function firstLessons(db:DB,org:string,only?:string,now=Date.now())
     db.from("student_enrollments").select("student_id,id,status").eq("organization_id",org).in("student_id",ids),
     db.from("attendance_records").select("student_id").eq("organization_id",org).in("student_id",ids).in("status",["present","absent","excused"]),
     db.from("student_activity_logs").select("student_id,activity_type,source_id,performed_at,old_value,new_value").eq("organization_id",org).in("student_id",ids).in("activity_type",["legacy_transfer_manager_confirmed","lesson_cancellation_compensation"]),
-    db.from("lesson_schedules").select("id,group_id,weekday,start_time,end_time").eq("organization_id",org).eq("is_active",true),
-    db.from("lesson_session_exceptions").select("lesson_date,schedule_id,group_id,branch_id").eq("organization_id",org).in("lesson_date",[local(0),local(1)])
+    db.from("lesson_schedules").select("id,branch_id,group_id,weekday,start_time,end_time").eq("organization_id",org).eq("is_active",true),
+    db.from("lesson_session_exceptions").select("lesson_date,schedule_id,group_id,branch_id").eq("organization_id",org).gte("lesson_date",local(-6)).lte("lesson_date",local(1)).in("exception_type",["cancelled","not_held","pool_closed","frozen"])
   ]);
   for(const read of [students,history,attendance,logs,schedules,exceptions]){
     if(read.error || !read.data || read.data.length>=1000) throw new Error("İlk ders verisi eksik");
@@ -37,7 +37,7 @@ export async function firstLessons(db:DB,org:string,only?:string,now=Date.now())
       history.data?.some(h=>h.student_id===student.id && h.id!==row.id && h.status!=="cancelled") ||
       attendance.data?.some(a=>a.student_id===student.id) ||
       logs.data?.some(a=>a.student_id===student.id && a.activity_type==="legacy_transfer_manager_confirmed")) return [];
-    const lesson=nextRegisteredLesson((schedules.data||[]).filter(s=>s.group_id===row.group_id),row.start_date,row.start_date,row.lesson_weekdays);
+    const lesson=nextRegisteredLesson((schedules.data||[]).filter(s=>s.group_id===row.group_id),row.start_date,row.start_date,row.lesson_weekdays,exceptions.data||[]);
     if(!lesson) return [];
     const day=reminderDay(lesson.date,lesson.startTime,now);
     if(!day || exceptions.data?.some(e=>e.lesson_date===lesson.date && (e.schedule_id ? e.schedule_id===lesson.scheduleId : e.group_id ? e.group_id===row.group_id : !e.branch_id || e.branch_id===row.branch_id))) return [];

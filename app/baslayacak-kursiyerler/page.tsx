@@ -37,17 +37,19 @@ export default async function StartingStudentsPage({searchParams}:{searchParams?
   const tomorrow=addDays(today,1);
   const weekEnd=addDays(today,7);
 
-  const [studentsResult,enrollmentsResult,attendanceResult,transferStartedResult,branchesResult,groupsResult,schedulesResult]=await Promise.all([
+  const [studentsResult,enrollmentsResult,attendanceResult,transferStartedResult,branchesResult,groupsResult,schedulesResult,closures]=await Promise.all([
     supabase.from("students").select("id,student_number,first_name,last_name,birth_date,phone,guardian_name,guardian_phone").eq("organization_id",organizationId).eq("status","active").eq("is_deleted",false),
     supabase.from("student_enrollments").select("id,status,lesson_weekdays,student_id,group_id,branch_id,start_date,created_at,start_confirmation_required,actual_started_at").eq("organization_id",organizationId).in("status",["active","scheduled"]).order("created_at",{ascending:false}),
     supabase.from("attendance_records").select("student_id,enrollment_id,lesson_date,status").eq("organization_id",organizationId).in("status",["present","absent","excused"]),
     supabase.from("student_activity_logs").select("student_id").eq("organization_id",organizationId).eq("activity_type","legacy_transfer_manager_confirmed"),
     supabase.from("branches").select("id,name").eq("organization_id",organizationId),
     supabase.from("training_groups").select("id,name,branch_id").eq("organization_id",organizationId),
-    supabase.from("lesson_schedules").select("id,group_id,weekday,start_time,end_time").eq("organization_id",organizationId).eq("is_active",true),
+    supabase.from("lesson_schedules").select("id,branch_id,group_id,weekday,start_time,end_time").eq("organization_id",organizationId).eq("is_active",true),
+    supabase.from("lesson_session_exceptions").select("lesson_date,schedule_id,group_id,branch_id")
+      .eq("organization_id",organizationId).in("exception_type",["cancelled","not_held","pool_closed","frozen"]).order("lesson_date",{ascending:false}),
   ]);
 
-  const queryError=studentsResult.error||enrollmentsResult.error||attendanceResult.error||transferStartedResult.error||branchesResult.error||groupsResult.error||schedulesResult.error;
+  const queryError=studentsResult.error||enrollmentsResult.error||attendanceResult.error||transferStartedResult.error||branchesResult.error||groupsResult.error||schedulesResult.error||closures.error;
   if(queryError)throw new Error(`Başlayacak kursiyerler yüklenemedi: ${queryError.message}`);
 
 
@@ -61,7 +63,7 @@ export default async function StartingStudentsPage({searchParams}:{searchParams?
 
 
 
-  const starting:StartingStudent[]=((studentsResult.data||[]) as StudentRow[]).flatMap(student=>{const id=String(student.id);const enrollment=enrollmentMap.get(id);if(!enrollment||!awaitingEnrollmentStart(enrollment,today,(attendanceResult.data||[]).filter((row:any)=>row.student_id===id),transferStarted.has(id)))return[];const group=groupMap.get(String(enrollment.group_id||""))||null;const branchName=branchMap.get(String(group?.branch_id||enrollment.branch_id||""))||"Şube belirtilmemiş";return[{student,enrollment,group,branchName,nextLesson:nextRegisteredLesson(schedulesByGroup.get(String(enrollment!.group_id||""))||[],enrollment!.start_date,today,enrollment!.lesson_weekdays)}];}).sort((a,b)=>{const ad=a.nextLesson?.date||"9999-12-31";const bd=b.nextLesson?.date||"9999-12-31";if(ad!==bd)return ad.localeCompare(bd);return String(a.nextLesson?.startTime||"").localeCompare(String(b.nextLesson?.startTime||""));});
+  const starting:StartingStudent[]=((studentsResult.data||[]) as StudentRow[]).flatMap(student=>{const id=String(student.id);const enrollment=enrollmentMap.get(id);if(!enrollment||!awaitingEnrollmentStart(enrollment,today,(attendanceResult.data||[]).filter((row:any)=>row.student_id===id),transferStarted.has(id)))return[];const group=groupMap.get(String(enrollment.group_id||""))||null;const branchName=branchMap.get(String(group?.branch_id||enrollment.branch_id||""))||"Şube belirtilmemiş";return[{student,enrollment,group,branchName,nextLesson:nextRegisteredLesson(schedulesByGroup.get(String(enrollment!.group_id||""))||[],enrollment!.start_date,today,enrollment!.lesson_weekdays,closures.data||[])}];}).sort((a,b)=>{const ad=a.nextLesson?.date||"9999-12-31";const bd=b.nextLesson?.date||"9999-12-31";if(ad!==bd)return ad.localeCompare(bd);return String(a.nextLesson?.startTime||"").localeCompare(String(b.nextLesson?.startTime||""));});
 
   const canWelcome=profile.is_active && ["owner","admin","branch_manager","registration_staff"].includes(profile.role);
   const due=canWelcome && organizationId ? await firstLessons(supabase,organizationId).catch(error=>{

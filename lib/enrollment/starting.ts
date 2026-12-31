@@ -11,14 +11,21 @@ export function awaitingEnrollmentStart(enrollment:StartEnrollment|undefined,tod
   return !attended&&!legacyStarted;
 }
 
-export function nextRegisteredLesson<S extends {id:string;weekday:number|null;start_time?:string|null;end_time?:string|null}>(schedules:S[],startDate:string|null|undefined,today:string,weekdays?:number[]|null){
+type ClosedLesson={lesson_date:string;schedule_id?:string|null;group_id?:string|null;branch_id?:string|null};
+type SlotScope={id:string;group_id?:string|null;branch_id?:string|null};
+export function lessonClosed(slot:SlotScope,date:string,closures:readonly ClosedLesson[]){
+  return closures.some(e=>e.lesson_date===date && (e.schedule_id ? e.schedule_id===slot.id :
+    e.group_id ? e.group_id===slot.group_id : !!e.branch_id && e.branch_id===slot.branch_id));
+}
+
+export function nextRegisteredLesson<S extends {id:string;weekday:number|null;start_time?:string|null;end_time?:string|null}>(schedules:S[],startDate:string|null|undefined,today:string,weekdays?:number[]|null,closures:readonly ClosedLesson[]=[]){
   const base=startDate&&startDate>today?startDate:today;
   const days=new Set((weekdays||[]).map(day=>Number(day)===0?7:Number(day)));
   for(let offset=0;offset<60;offset++){
     const cursor=new Date(`${base}T12:00:00Z`);cursor.setUTCDate(cursor.getUTCDate()+offset);
     const date=cursor.toISOString().slice(0,10),day=cursor.getUTCDay()||7;
     if(days.size&&!days.has(day))continue;
-    const schedule=schedules.filter(s=>(Number(s.weekday)||7)===day).sort((a,b)=>String(a.start_time||"").localeCompare(String(b.start_time||"")))[0];
+    const schedule=schedules.filter(s=>(Number(s.weekday)||7)===day&&!lessonClosed(s,date,closures)).sort((a,b)=>String(a.start_time||"").localeCompare(String(b.start_time||"")))[0];
     if(schedule)return {date,startTime:String(schedule.start_time||"").slice(0,5),endTime:String(schedule.end_time||"").slice(0,5),scheduleId:schedule.id};
   }
   return null;
