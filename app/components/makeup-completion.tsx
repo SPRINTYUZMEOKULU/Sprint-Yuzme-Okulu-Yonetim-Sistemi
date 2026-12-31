@@ -2,24 +2,32 @@
 import {useState} from "react";
 import {useRouter} from "next/navigation";
 type Right={id:string;student_id:string;source_date?:string;status:string};
-export default function MakeupCompletion({studentId,remaining,normal,rights,onChanged}:{studentId?:string;remaining:number;normal?:number;rights?:Right[];onChanged?:()=>void}){
+export default function MakeupCompletion({studentId,options,remaining,normal,rights,onChanged}:{studentId?:string;options?:Right[];remaining:number;normal?:number;rights?:Right[];onChanged?:()=>void}){
  const router=useRouter();
  const [open,setOpen]=useState(false),[items,setItems]=useState<Right[]>([]),[chosen,setChosen]=useState(""),[date,setDate]=useState(""),[note,setNote]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[confirming,setConfirming]=useState(false);
  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date());
- const list=rights??items;
+ const list=rights??options??items;
  const picked=rights??list.filter(r=>r.id===chosen);
  const valid=!!picked.length&&!!date&&date<=today&&note.trim().length>=3&&picked.every(r=>r.source_date&&r.source_date<date);
  async function toggle(){
   if(busy)return;
-  setOpen(!open);setConfirming(false);setMessage("");setDate("");setNote("");setChosen("");
-  if(open||rights)return;
-  setBusy(true);
-  try{const res=await fetch("/api/compensation-completion?student="+encodeURIComponent(studentId||""),{cache:"no-store"});const body=await res.json();if(!res.ok)throw new Error(body.error);setItems(body.items);setChosen(body.items.length===1?body.items[0].id:"");}
-  catch(e){setItems([]);setChosen("");setMessage(e instanceof Error?e.message:"Haklar okunamadı.");}finally{setBusy(false);}
+  setOpen(!open);setConfirming(false);setMessage("");setDate("");setNote("");
+  setChosen(list.length===1?list[0].id:"");
+  if(open||rights||options||!studentId)return;
+  setBusy(true);setItems([]);setChosen("");
+  try {
+   const res=await fetch("/api/compensation-completion?student="+encodeURIComponent(studentId),{cache:"no-store"});
+   const body=await res.json();
+   if(!res.ok)throw new Error(body.error);
+   setItems(body.items);
+   setChosen(body.items.length===1?body.items[0].id:"");
+   if(!body.items.length)setMessage("Bu dönemde planlanmamış telafi hakkı yok.");
+  } catch(e){setMessage(e instanceof Error?e.message:"Haklar okunamadı.");}
+  finally{setBusy(false);}
  }
  async function save(){
   if(!valid||busy)return;setBusy(true);setMessage("");
-  try{const res=await fetch("/api/compensation-completion",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ids:picked.map(r=>r.id),date,note})});const body=await res.json();if(!res.ok)throw new Error(body.error);setOpen(false);setConfirming(false);setNote("");setDate("");setChosen("");setItems([]);onChanged?.();router.refresh();}
+  try{const res=await fetch("/api/compensation-completion",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ids:picked.map(r=>r.id),date,note})});const body=await res.json();if(!res.ok)throw new Error(body.error);setOpen(false);setConfirming(false);setNote("");setDate("");setChosen("");onChanged?.();router.refresh();}
   catch(e){setMessage(e instanceof Error?e.message:"İşlem doğrulanamadı.");setConfirming(false);}finally{setBusy(false);}
  }
  return <div onClick={e=>e.stopPropagation()} style={{minWidth:0,gridColumn:open?"1 / -1":undefined}}>

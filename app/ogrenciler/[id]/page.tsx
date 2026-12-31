@@ -27,7 +27,7 @@ import { compensationEndDate as plannedCompensationEndDate, latestPlannedMakeupD
 import CompensationPlanEditor from "./compensation-plan-editor";
 import CommunicationSummary from "./communication-summary";
 import { formatDisplayDateTime, formatDisplayDate } from "@/lib/dates/display";
-import { studentLessonRights } from "@/lib/students/lesson-rights";
+import { studentLessonRights, periodCancellations, openReservations } from "@/lib/students/lesson-rights";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/profile";
@@ -610,8 +610,8 @@ async function StudentFile({
     coachId ? supabase.from("profiles").select("full_name").eq("id",coachId).maybeSingle() : null,
     supabase.from("student_compensation_lessons").select("id,enrollment_id,lesson_date,status,note,target_schedule_id,target_group_id")
       .eq("organization_id",profile.organization_id).eq("student_id",id).order("lesson_date"),
-    supabase.from("student_activity_logs").select("source_id,old_value,new_value")
-      .eq("organization_id",profile.organization_id).eq("student_id",id).eq("activity_type","lesson_cancellation_compensation"),
+    supabase.from("student_activity_logs").select("id,source_id,old_value,new_value")
+      .eq("organization_id",profile.organization_id).eq("student_id",id).eq("activity_type","lesson_cancellation_compensation").order("performed_at").order("id"),
     supabase.from("lesson_schedules").select("id,group_id,start_time,end_time").eq("organization_id",profile.organization_id),
     enrollment?.id ? supabase.rpc("scheduled_used_lessons",{p_enrollment_id:enrollment.id}) : Promise.resolve({data:0,error:null})
   ]);
@@ -662,6 +662,9 @@ async function StudentFile({
 
   const periodCompensations = plannedCompensations.filter(row => enrollment?.id && row.enrollment_id === enrollment.id);
   const lastMakeupDate = rightsAvailable ? latestPlannedMakeupDate(periodCompensations) : null;
+  const openRights = openReservations(periodCancellations({
+    enrollment, cancellations:cancellationsResult.data||[], schedules:cancellationSchedulesResult.data||[]
+  })).reverse().map(row=>({id:row.id,student_id:id,source_date:row.date,status:"reserved"}));
   const unscheduledMakeups = compensationBalance - periodCompensations.filter(row => row.status === "planned").length;
   const compensationEndDate = rightsAvailable
     ? plannedCompensationEndDate(normalEndDate, periodCompensations)
@@ -1023,7 +1026,7 @@ async function StudentFile({
           <strong>{rightsAvailable ? `+${compensationBalance}` : "—"}</strong>
           {rightsAvailable && compensationBalance > 0 && <small>Son planlanan telafi: {makeupDateLabel}</small>}
           {rightsAvailable && unscheduledMakeups > 0 && <small>{unscheduledMakeups} ders planlanacak</small>}
-          {canManageCompensation&&rightsAvailable&&unscheduledMakeups>0&&<MakeupCompletion studentId={student.id} remaining={compensationBalance} normal={normalRemaining}/>}
+          {canManageCompensation&&rightsAvailable&&unscheduledMakeups>0&&<MakeupCompletion key={openRights.map(r=>r.id).join(",")} options={openRights} remaining={compensationBalance} normal={normalRemaining}/>}
         </article>
 
         <article>

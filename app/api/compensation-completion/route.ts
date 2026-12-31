@@ -1,3 +1,4 @@
+import {periodCancellations,openReservations} from "@/lib/students/lesson-rights";
 import {createClient as createAdmin} from "@supabase/supabase-js";
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
@@ -13,10 +14,20 @@ async function context(){
 }
 export async function GET(req:NextRequest){
  const c=await context();if(!c)return fail("Yetkisiz işlem.",403);
- const student=req.nextUrl.searchParams.get("student")||"";if(!uuid.test(student))return fail("Öğrenci seçiniz.");
- const {data,error}=await c.db.from("student_activity_logs").select("id,student_id,old_value,new_value").eq("organization_id",c.org).eq("student_id",student).eq("activity_type","lesson_cancellation_compensation").eq("new_value->>compensation_mode","reserve").order("performed_at",{ascending:false}).limit(1000);
- if(error)return fail("Telafi hakları doğrulanamadı.",500);
- return NextResponse.json({items:(data||[]).filter(r=>!r.new_value?.compensation_date&&r.old_value?.cancelled_lesson_date).map(r=>({id:r.id,student_id:r.student_id,source_date:r.old_value.cancelled_lesson_date,status:"reserved"}))});
+ const student=req.nextUrl.searchParams.get("student")||"";
+ if(!uuid.test(student))return fail("Öğrenci seçiniz.");
+ const [period,logs,schedules]=await Promise.all([
+  c.db.from("student_enrollments").select("group_id,start_date,planned_end_date,start_confirmation_required,actual_started_at")
+   .eq("organization_id",c.org).eq("student_id",student).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle(),
+  c.db.from("student_activity_logs").select("id,source_id,old_value,new_value").eq("organization_id",c.org)
+   .eq("student_id",student).eq("activity_type","lesson_cancellation_compensation").order("performed_at").order("id"),
+  c.db.from("lesson_schedules").select("id,group_id").eq("organization_id",c.org)
+ ]);
+ if(period.error||logs.error||schedules.error)return fail("Telafi hakları doğrulanamadı.",500);
+ const enrollment=period.data;
+ if(!enrollment||(enrollment.start_confirmation_required&&!enrollment.actual_started_at))return NextResponse.json({items:[]});
+ const rows=periodCancellations({enrollment,cancellations:logs.data||[],schedules:schedules.data||[]});
+ return NextResponse.json({items:openReservations(rows).reverse().map(row=>({id:row.id,student_id:student,source_date:row.date,status:"reserved"}))});
 }
 export async function POST(req:NextRequest){
  const c=await context();if(!c)return fail("Yetkisiz işlem.",403);
