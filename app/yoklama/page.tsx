@@ -122,9 +122,19 @@ const initialAttendance = selectedScheduleIds.length ? Promise.all([
     return [scheduleId, plan ?? null] as const;
   })),
 ]) : undefined;
+const coachProfileIds = [...new Set([
+  ...selectedSchedules.map(row=>row.coach_id),
+  ...coachVisibleGroups.map(row=>row.primary_coach_id),
+  ...(staffAssignments.data||[]).map(row=>row.coach_id),
+  ...(studentAssignments.data||[]).map(row=>row.coach_id),
+].filter((id):id is string=>Boolean(id)))];
+const firstCancellations = selectedScheduleIds.length ? Promise.resolve(attendanceOperationsDb().from("student_activity_logs")
+    .select("id,student_id,source_id,cancelled_date:old_value->>cancelled_lesson_date")
+    .eq("organization_id", organizationId).eq("activity_type", "lesson_cancellation_compensation")
+    .in("source_id", selectedScheduleIds).eq("old_value->>cancelled_lesson_date",attendanceDate).order("id").range(0,499)) : null;
 const [attendanceStaff, attendanceProfiles, memberships] = await Promise.all([
   supabase.from("staff").select("id,auth_user_id,first_name,last_name").eq("organization_id", organizationId).eq("is_active", true),
-  supabase.from("profiles").select("id,full_name").eq("organization_id", organizationId),
+  coachProfileIds.length ? supabase.from("profiles").select("id,full_name").eq("organization_id", organizationId).in("id",coachProfileIds) : {data:[],error:null},
   selectedGroupIds.length ? supabase.from("student_group_memberships")
   .select("student_id,group_id,is_active").eq("organization_id",organizationId).eq("is_active",true)
   .in("group_id", selectedGroupIds) : {data: [], error: null},
@@ -164,7 +174,7 @@ const cancellations: Record<string, string[]> = {};
 const cancellationDb = attendanceOperationsDb();
 const visibleScheduleIds = selectedSchedules.map((schedule) => schedule.id);
 for (let offset = 0; visibleScheduleIds.length > 0; offset += 500) {
-  const result = await cancellationDb.from("student_activity_logs")
+  const result = offset===0 && firstCancellations ? await firstCancellations : await cancellationDb.from("student_activity_logs")
     .select("id,student_id,source_id,cancelled_date:old_value->>cancelled_lesson_date")
     .eq("organization_id", organizationId).eq("activity_type", "lesson_cancellation_compensation")
     .in("source_id", visibleScheduleIds).eq("old_value->>cancelled_lesson_date",attendanceDate).order("id").range(offset, offset + 499);

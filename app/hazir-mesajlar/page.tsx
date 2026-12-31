@@ -19,7 +19,7 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
   if (!organizationId) throw new Error("Organizasyon bilgisi bulunamadı.");
   const supabase = await createClient();
   const templateDb = profile.is_active ? settingsAdmin() : supabase;
-  const templates = await loadMessageTemplates(templateDb, organizationId);
+
   const canEdit = profile.is_active && (["owner", "admin"].includes(profile.role) || profile.is_super_user);
   const canDirectWhatsApp = ["owner","admin","branch_manager","registration_staff"].includes(profile.role);
   const whatsappApiReady = canDirectWhatsApp && Boolean(
@@ -27,7 +27,7 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
     process.env.WHATSAPP_PHONE_NUMBER_ID?.trim(),
   );
 
-  const [branchesRes, groupsRes, schedulesRes, studentsRes, membershipsRes, plansRes, editRes] = await Promise.all([
+  const [branchesRes, groupsRes, schedulesRes, studentsRes, membershipsRes, plansRes, editRes, templates] = await Promise.all([
     supabase.from("branches").select("id,name,is_active").eq("organization_id",organizationId).eq("is_active",true).order("name"),
     supabase.from("training_groups").select("id,name,branch_id,course_type,is_active").eq("organization_id",organizationId).eq("is_active",true).order("name"),
     supabase.from("lesson_schedules").select("id,group_id,branch_id,weekday,start_time,end_time,is_active").eq("organization_id",organizationId).eq("is_active",true).order("weekday").order("start_time"),
@@ -36,6 +36,7 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
     supabase.from("student_attendance_plans").select("student_id,enrollment_id,group_id,selected_weekdays,is_active,start_date,normal_planned_end_date,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false).eq("organization_id",organizationId).eq("is_active",true).order("created_at",{ascending:false}),
     canEdit ? templateDb.from("message_templates").select("template_key,title,body,version")
       .eq("organization_id", organizationId).eq("is_active", true).order("title") : Promise.resolve({ data: null, error: null }),
+    loadMessageTemplates(templateDb, organizationId),
   ]);
 
   const compensationDates: Record<string, ReturnType<typeof compensationMessageDates>> = {};
@@ -48,22 +49,33 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
   const today=todayTR();
   const people=(studentsRes.data||[]).filter(realStudent).filter(s=>!scopedBranch||s.branch_id===scopedBranch.id);
   const activeIds = people.map(student => student.id);
-  for (let offset = 0; offset < activeIds.length; offset += 100) {
+  // Keep verification separate from the roster; never use an unverified fallback number.
+  const verification = (async()=>{
+    if(!canDirectWhatsApp||!profile.is_active)return null;
+    const verified:Record<string,string>={};
+    try{
+      for(let i=0;i<activeIds.length;i+=100) Object.assign(verified,await guardianBulletinNumbers(activeIds.slice(i,i+100)));
+      return verified;
+    }catch{return null}
+  })();
+  const branchByStudent=new Map(people.map(s=>[s.id,s.branch_id] as const));
+  const groupNames=new Map((groupsRes.data||[]).map(g=>[g.id,g.name] as const));
+  async function loadBatch(offset:number) {
     const batch = activeIds.slice(offset, offset + 100);
     const periods = await supabase.from("student_enrollments").select(periodColumns)
       .eq("organization_id", organizationId).in("status", ["active","completed","scheduled"]).in("student_id", batch)
       .order("created_at", { ascending: false }).order("id");
-    if (periods.error) { missingDates = true; continue; }
+    if (periods.error) { missingDates = true; return; }
     const current = new Map<string, NonNullable<typeof periods.data>[number]>();
     for (const id of batch) {
-      const branch=people.find(s=>s.id===id)?.branch_id;
+      const branch=branchByStudent.get(id);
       const period=bestPeriod(periods.data.filter(p=>p.student_id===id&&(!p.branch_id||p.branch_id===branch)),today);
       if(period){
         current.set(id,period);
         details[id]=describePeriod(period,today);
       }
     }
-    if (!current.size) continue;
+    if (!current.size) return;
     const lessons = await supabase.from("student_compensation_lessons").select("enrollment_id,lesson_date,status,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("status", "planned")
       .in("enrollment_id", [...current.values()].map(period => period.id))
@@ -73,19 +85,16 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
       const planned = lessons.error ? null : (lessons.data || []).filter(lesson => lesson.enrollment_id === period.id);
       records[period.student_id] = {
         ...periodFields(period,latestPlans.get(period.student_id),planned),
-        kayit_grubu:groupsRes.data?.find(g=>g.id===period.group_id)?.name || null,
+        kayit_grubu:groupNames.get(period.group_id) || null,
       };
       if(planned) compensationDates[period.student_id] = compensationMessageDates(period.planned_end_date,planned);
     }
   }
 
-  let verified:Record<string,string>|null=null;
-  if(canDirectWhatsApp&&profile.is_active){
-    try{
-      verified={};
-      for(let i=0;i<activeIds.length;i+=100) Object.assign(verified,await guardianBulletinNumbers(activeIds.slice(i,i+100)));
-    }catch{verified=null}
+  for(let offset=0;offset<activeIds.length;offset+=200){
+    await Promise.all([loadBatch(offset),offset+100<activeIds.length?loadBatch(offset+100):undefined]);
   }
+  const verified=await verification;
   const loadError = branchesRes.error || groupsRes.error || schedulesRes.error || studentsRes.error || membershipsRes.error || plansRes.error;
 
   return (
