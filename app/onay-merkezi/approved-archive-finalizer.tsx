@@ -1,41 +1,75 @@
 "use client";
+import {useEffect,useRef,useState} from "react";
+import {useRouter,useSearchParams} from "next/navigation";
+import {fullName,visibleRows,type Row} from "./archive-filter";
+import "./archive-review.css";
 
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
-
-type ArchiveItem = { id:string; student_id:string; reason:string|null; requested_at:string|null; created_at:string|null; student:{id:string;first_name:string|null;last_name:string|null;status:string|null;branch_id:string|null}|null };
-function studentName(item:ArchiveItem){const name=`${item.student?.first_name||""} ${item.student?.last_name||""}`.trim();return name||`Öğrenci · ${item.student_id.slice(0,8)}`}
-
+const api="/api/student-status-requests/finalize";
+const date=new Intl.DateTimeFormat("tr-TR",{timeZone:"Europe/Istanbul",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+function Icon({kind}:{kind:"pin"|"date"|"link"|"shield"}){
+ const paths={pin:"M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0",date:"M3 5h18v16H3zM7 2v6m10-6v6M3 10h18",link:"M9 15l6-6M10 6l2-2a6 6 0 0 1 8 8l-2 2M6 10l-2 2a6 6 0 0 0 8 8l2-2",shield:"M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6"};
+ return <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"><path d={paths[kind]}/></svg>
+}
 export default function ApprovedArchiveFinalizer(){
-  const searchParams=useSearchParams();
-  const focusedId=searchParams.get("archiveRequestId")||"";
-  const explicitlyOpen=searchParams.get("permanentDelete")==="1";
-  const [items,setItems]=useState<ArchiveItem[]>([]);
-  const [loading,setLoading]=useState(true);
-  const [open,setOpen]=useState(explicitlyOpen);
-  const [processing,setProcessing]=useState("");
-  const [message,setMessage]=useState("");
-  const [error,setError]=useState("");
-
-  async function load(){setLoading(true);setError("");try{const response=await fetch("/api/student-status-requests/finalize",{cache:"no-store"});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.details||data.error||"Onaylı pasif kayıtlar alınamadı.");setItems(data.items||[])}catch(err){setError(err instanceof Error?err.message:"Onaylı pasif kayıtlar alınamadı.")}finally{setLoading(false)}}
-  useEffect(()=>{void load()},[]);
-  const focused=useMemo(()=>items.find(item=>item.id===focusedId)||null,[items,focusedId]);
-
-  async function remove(ids:string[],all=false){const selected=all?items:items.filter(item=>ids.includes(item.id));if(!selected.length)return;const names=selected.slice(0,4).map(studentName).join(", ");const extra=selected.length>4?` ve ${selected.length-4} öğrenci daha`:"";if(!window.confirm(`KALICI SİLME ONAYI\n\n${names}${extra}\n\nBu işlem öğrenci kaydını ve bağlı kayıtları kalıcı olarak kaldırabilir. İşlem geri alınamaz. Devam etmek istiyor musunuz?`))return;setProcessing(all?"all":ids[0]);setMessage("");setError("");try{const response=await fetch("/api/student-status-requests/finalize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(all?{all:true}:{ids})});const data=await response.json();if(!response.ok&&response.status!==207)throw new Error(data.details||data.error||"Kalıcı silme tamamlanamadı.");setMessage(data.message||"Kalıcı silme işlemi tamamlandı.");if(Array.isArray(data.failed)&&data.failed.length)setError(data.failed.map((row:any)=>row.error).join(" · "));await load()}catch(err){setError(err instanceof Error?err.message:"Kalıcı silme tamamlanamadı.")}finally{setProcessing("")}}
-
-  if(loading)return null;
-  if(!items.length&&!message&&!error)return null;
-
-  return <section className="archiveFinalizer">
-    <div className="archiveLauncher">
-      <div className="archiveLauncherCopy"><span className="dangerDot"/><div><strong>Kalıcı Silme İşlemleri</strong><small>{items.length?`${items.length} onaylanmış pasif kayıt bekliyor`:"Bekleyen kayıt yok"}</small></div></div>
-      <button type="button" className="archiveToggle" onClick={()=>setOpen(v=>!v)}>{open?"Kalıcı Silmeyi Kapat":"Kalıcı Silmeyi Aç"}</button>
-    </div>
-    {open?<div className="archivePanel">
-      <div className="archiveHead"><div><span>YÖNETİCİ İŞLEMİ</span><h2>Onaylı Pasif Kayıtları Kalıcı Sil</h2><p>Bu alan yalnızca kalıcı silme gerektiğinde açılır. Normal Onay Merkezi işlemlerinden ayrıdır.</p></div>{items.length?<button type="button" className="bulkDelete" disabled={processing==="all"} onClick={()=>void remove([],true)}>{processing==="all"?"Siliniyor…":`${items.length} Kaydı Toplu Kalıcı Sil`}</button>:null}</div>
-      {focusedId&&!focused?<div className="archiveInfo">Bildirimdeki kayıt artık listede yok. Daha önce kalıcı olarak silinmiş olabilir.</div>:null}{message?<div className="archiveSuccess">{message}</div>:null}{error?<div className="archiveError">{error}</div>:null}
-      <div className="archiveList">{items.map(item=><article key={item.id} className={item.id===focusedId?"focused":""}><div><strong>{studentName(item)}</strong><span>Onaylandı · Pasif</span><small>{item.reason||"Arşivleme / pasife alma onayı"}</small></div><button type="button" disabled={Boolean(processing)} onClick={()=>void remove([item.id])}>{processing===item.id?"Kalıcı Siliniyor…":"Kalıcı Sil"}</button></article>)}</div>
-    </div>:null}
-    <style jsx>{`.archiveFinalizer{width:min(1236px,calc(100% - 44px));margin:16px auto 0;font-family:Arial,sans-serif}.archiveLauncher{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 16px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;box-shadow:0 6px 18px rgba(15,35,65,.035)}.archiveLauncherCopy{display:flex;align-items:center;gap:11px}.archiveLauncherCopy>div{display:grid;gap:2px}.archiveLauncher strong{font-size:13px;color:#17345b}.archiveLauncher small{font-size:11px;color:#73839a}.dangerDot{width:9px;height:9px;border-radius:50%;background:#d92d20;box-shadow:0 0 0 5px #fff1f0}.archiveToggle{min-height:36px;padding:0 13px;border:1px solid #efc2c7;border-radius:10px;background:#fff;color:#b4233a;font-size:12px;font-weight:900;cursor:pointer}.archivePanel{margin-top:10px;padding:18px;border:1px solid #f0c7ce;border-radius:16px;background:#fff;box-shadow:0 10px 28px rgba(15,35,65,.05)}.archiveHead{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}.archiveHead span{font-size:10px;font-weight:900;letter-spacing:.12em;color:#c8103d}.archiveHead h2{margin:5px 0;color:#17345b;font-size:20px}.archiveHead p{margin:0;color:#667085;font-size:13px;line-height:1.5}.bulkDelete,.archiveList button{border:0;border-radius:10px;background:#c8103d;color:#fff;font-weight:900;padding:11px 14px;cursor:pointer}.bulkDelete:disabled,.archiveList button:disabled{opacity:.55}.archiveList{display:grid;gap:8px;margin-top:14px}.archiveList article{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 13px;border:1px solid #e5eaf1;border-radius:12px;background:#f9fbfd}.archiveList article.focused{border-color:#2f80ed;box-shadow:0 0 0 3px rgba(47,128,237,.1)}.archiveList article>div{display:grid;gap:3px}.archiveList strong{color:#17345b;font-size:13px}.archiveList span{color:#17623b;font-size:11px;font-weight:900}.archiveList small{color:#667085;font-size:11px}.archiveInfo,.archiveSuccess,.archiveError{margin-top:12px;padding:11px 13px;border-radius:10px;font-size:12px;font-weight:800}.archiveInfo{background:#eef5ff;color:#24558b}.archiveSuccess{background:#eefaf4;color:#17623b}.archiveError{background:#fff0f0;color:#a22727}@media(max-width:720px){.archiveFinalizer{width:calc(100% - 24px)}.archiveLauncher,.archiveHead,.archiveList article{flex-direction:column;align-items:stretch}.archiveToggle,.bulkDelete,.archiveList button{width:100%}.archivePanel{padding:14px}}`}</style>
-  </section>
+ const router=useRouter(), params=useSearchParams(), focus=params.get("archiveRequestId");
+ const dialog=useRef<HTMLDialogElement>(null);
+ const [items,setItems]=useState<Row[]>([]),[busy,setBusy]=useState(true),[error,setError]=useState(""),[message,setMessage]=useState("");
+ const [q,setQ]=useState(""),[sort,setSort]=useState("new"),[days,setDays]=useState(0),[selected,setSelected]=useState("");
+ const rows=visibleRows(items,q,sort,days);
+ function close(){
+   const next=new URLSearchParams(params.toString());
+   next.delete("permanentDelete");next.delete("archiveRequestId");
+   router.replace("/onay-merkezi"+(next.size?"?"+next:""),{scroll:false});
+ }
+ async function load(){
+   setBusy(true);setError("");setSelected("");
+   try{
+     const res=await fetch(api,{cache:"no-store"}), data=await res.json();
+     if(!res.ok||!data.ok)throw Error();
+     setItems(data.items);
+   }catch{setItems([]);setError("Liste alınamadı. Lütfen tekrar deneyin.")}
+   finally{setBusy(false)}
+ }
+ useEffect(()=>{const d=dialog.current!;d.showModal();void load();return ()=>d.close()},[]);
+ useEffect(()=>{if(focus&&items.length)document.getElementById("archive-"+focus)?.scrollIntoView({block:"center"})},[focus,items]);
+ async function remove(r:Row){
+   if(busy||r.id!==selected||r.financial||!window.confirm(fullName(r)+" · "+(r.student_number||r.branch||"")+"\nÖğrenci dosyası, ders geçmişi ve öğrenciye ait bağlantılar kalıcı olarak silinecek. Veli hesapları korunacak. Bu işlem geri alınamaz. Onaylıyor musunuz?"))return;
+   setBusy(true);setMessage("");setError("");
+   try{
+     const res=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({preview:r})});
+     const data=await res.json();
+     if(!res.ok||!data.ok)throw Error(data.error||"İşlem doğrulanamadı.");
+     setMessage("Kayıt kalıcı olarak silindi.");await load();router.refresh();
+   }catch(e){setError(e instanceof Error?e.message:"Listeyi yenileyin.");dialog.current?.scrollTo({top:0});setSelected("");setBusy(false)}
+ }
+ return <dialog ref={dialog} className="sprintArchive" aria-labelledby="archiveTitle" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
+   <header>SPRİNTOS　/　ONAY MERKEZİ<button type="button" aria-label="Kapat" onClick={close}>×</button></header>
+   <h2 id="archiveTitle">Kalıcı Silme İşlemleri</h2>
+   <section>
+    <h3>Onaylı pasif kayıtlar</h3>
+    <form onSubmit={e=>{e.preventDefault();setSelected("");dialog.current?.querySelector("input")?.blur();dialog.current?.querySelector("[role=status]")?.scrollIntoView({block:"nearest"})}}>
+     <input type="search" aria-label="Ad, soyad veya öğrenci no" placeholder="Ad, soyad veya öğrenci no" value={q} onChange={e=>{setQ(e.target.value);setSelected("")}}/>
+     <button className="blue">Ara</button>
+    </form>
+    <select aria-label="Sıralama" value={sort} onChange={e=>{setSort(e.target.value);setSelected("")}}>
+     <option value="new">En son gönderilenler</option><option value="old">En eski gönderilenler</option><option value="az">Ad · A–Z</option><option value="za">Ad · Z–A</option>
+    </select>
+    <nav>{["Tümü","Bugün","Son 7 gün"].map((label,i)=><button key={label} aria-pressed={days===[0,1,7][i]} onClick={()=>{setDays([0,1,7][i]);setSelected("")}}>{label}</button>)}</nav>
+    <div role="status">{busy?"İşlem sürüyor…":rows.length+" kayıt"} {message}</div>
+    {error&&<div role="alert">{error} <button disabled={busy} onClick={load}>Yenile</button></div>}
+    {focus&&!busy&&!error&&!items.some(r=>r.id===focus)&&<p>Bildirimdeki talep artık bu listede bulunmuyor.</p>}
+    {!busy&&!error&&!rows.length&&<p>Bu ölçütlere uygun kayıt yok.</p>}
+    {rows.map(r=><article key={r.id} id={"archive-"+r.id} data-focus={r.id===focus}>
+     <div className="person"><b>{fullName(r)[0].toLocaleUpperCase("tr")}</b><strong>{fullName(r)}</strong><small>Onaylandı</small></div>
+     <p><Icon kind="date"/>Silme talebi · {r.sent_at?date.format(new Date(r.sent_at)):"Tarih yok"}</p>
+     <p><Icon kind="pin"/>{r.branch||"Şube yok"} {r.student_number&&"· "+r.student_number}</p>
+     <hr/><p><Icon kind="link"/>{r.guardians.length?r.guardians.length+" veli bağlantısı":"Bağlantı yok"}</p>
+     <button className="review" disabled={busy} aria-expanded={selected===r.id} onClick={()=>setSelected(selected===r.id?"":r.id)}>{selected===r.id?"İncelemeyi kapat":r.guardians.length?"Bağlantıları incele　›":"Kaydı incele　›"}</button>
+     {selected===r.id&&<div>{r.guardians.map(g=><p key={g.id}>{g.name||"Veli"} · {g.shared?"Ortak hesap korunacak":"Yalnızca öğrenci bağlantısı kaldırılacak"}</p>)}
+      {r.financial?<p>Mali kayıt bulundu. Kalıcı silme kapalı.</p>:<><p>Ders ve yoklama geçmişi de silinir. İşlem geri alınamaz.</p><button className="remove" disabled={busy||!!error} onClick={()=>remove(r)}>Kalıcı sil</button></>}
+     </div>}
+    </article>)}
+   </section>
+   <footer><Icon kind="shield"/>Başka öğrenciye bağlı veli hesapları korunur.</footer>
+ </dialog>
 }
