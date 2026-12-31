@@ -1,3 +1,4 @@
+import {makeupNotice} from "@/lib/students/makeup-notice";
 import {timed} from "@/lib/slow-operation";
 import { sprintAgeLabel } from "@/lib/sprint-age";
 import { compensationMessageDates } from "@/lib/messaging/compensation-fields";
@@ -33,7 +34,7 @@ async function context(){
 }
 
 async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof context>>>, current: any, changes: any) {
-  const {data:student,error:studentError}=await ctx.admin.from("students").select("id,first_name,last_name,guardian_phone,phone").eq("organization_id",ctx.organizationId).eq("status","active").eq("is_active",true).eq("is_deleted",false).eq("id",current.student_id).maybeSingle();
+  const {data:student,error:studentError}=await ctx.admin.from("students").select("id,first_name,last_name,guardian_name,guardian_phone,phone").eq("organization_id",ctx.organizationId).eq("status","active").eq("is_active",true).eq("is_deleted",false).eq("id",current.student_id).maybeSingle();
   if(studentError||!student) throw new Error("Mesaj için öğrenci bilgileri okunamadı.");
   async function plan(date:string,scheduleId:string|null,groupId:string|null){
     const {data:schedule,error:scheduleError}=scheduleId?await ctx.admin.from("lesson_schedules").select("start_time,end_time,group_id").eq("organization_id",ctx.organizationId).eq("id",scheduleId).maybeSingle():{data:null,error:null};
@@ -81,6 +82,10 @@ async function prepareChangeMessage(ctx: NonNullable<Awaited<ReturnType<typeof c
     }
   }
   const adult=/yetişkin|yetiskin|adult|master/i.test(previous.courseType||next?.courseType||"");
+  if(!next||!current.reserved||message===compensationChangeMessage([student.first_name,student.last_name].filter(Boolean).join(" "),previous,next,Boolean(current.reserved))){
+    const plan=next||previous;
+    message=makeupNotice({name:[student.first_name,student.last_name].filter(Boolean).join(" "),guardian:student.guardian_name||"",adult,source:current.reserved?previous.date.split("-").reverse().join("."):"",date:plan.date.split("-").reverse().join("."),time:plan.time||"",branch:plan.branch||"",mark:"unknown",status:next?"planned":"cancelled",previous:next&&!current.reserved?[previous.date.split("-").reverse().join("."),previous.time,previous.branch].filter(Boolean).join(" · "):""}).body;
+  }
   let recipient=String((adult?student.phone||student.guardian_phone:student.guardian_phone||student.phone)||"").replace(/\D/g,"");
   if(recipient.length===11&&recipient.startsWith("0"))recipient=`90${recipient.slice(1)}`;
   else if(recipient.length===10)recipient=`90${recipient}`;
@@ -317,3 +322,4 @@ export async function POST(request:NextRequest){
   return NextResponse.json({ok:true,message:"Gönderildi olarak kaydedildi."});
  }catch{return NextResponse.json({ok:false,error:"Mesaj işlemi tamamlanamadı."},{status:500});}
 }
+

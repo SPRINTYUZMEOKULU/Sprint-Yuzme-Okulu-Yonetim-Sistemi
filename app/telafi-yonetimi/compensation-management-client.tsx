@@ -1,5 +1,5 @@
 "use client";
-import MakeupCompletion from "@/app/components/makeup-completion";
+import MakeupCompletion,{SavedNotice} from "@/app/components/makeup-completion";
 import { Icons as SprintIcons } from "@/app/components/dashboard-icons";
 import {formatDisplayDate} from "@/lib/dates/display";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -179,7 +179,7 @@ export default function CompensationManagementClient(){
   })}
   {special&&<><label>Başlangıç saati<input type="time" value={start} disabled={busy} onChange={e=>setStart(e.target.value)}/></label><label>Bitiş saati<input type="time" value={end} disabled={busy} onChange={e=>setEnd(e.target.value)}/></label></>}</div>{day&&!choices.length&&!special&&<p className="cmWarning">Bu gün ve şube için normal seans bulunmuyor. {!moving&&'Tek seferlik telafi oluşturabilirsiniz.'}</p>}<label className="cmCheck"><input type="checkbox" checked={prepare} disabled={busy} onChange={e=>setPrepare(e.target.checked)}/>WhatsApp bilgilendirme mesajını hazırla</label>{problem&&<p className="cmWarning" role="alert">{problem}</p>}<div className="cmPlanActions"><span>{selectedGroups.length} grup · {selectedRows.length} hak seçildi</span><button type="button" disabled={!!problem||busy||loading||!selectedRows.length||!schedule||incomplete||day<today||(special&&(!start||!end||start>=end))} onClick={()=>void plan()}>{busy?'Planlanıyor…':moving?'Seçilenleri taşı':'Seçilen hakları planla'}</button></div><small>Mesajlar kendiliğinden gönderilmez. Planlama sonrası içerikleri kontrol ederek WhatsApp üzerinden gönderebilirsiniz.</small></section>}
   {results.length>0&&<section className="cmResults" aria-label="Planlama sonuçları"><h2>Planlama sonuçları</h2>{results.map(row=><p key={row.id} className={row.ok?'success':'failure'}><strong>{row.name}</strong> · {row.message}</p>)}</section>}
-  {tab==="reserved"&&selectedRows.length>0&&!busy&&!loading&&<section className="compensationCard"><MakeupCompletion key={selectedRows.map(r=>r.id).sort().join(",")} remaining={selectedRows.length} rights={selectedRows.map(r=>({id:r.id,student_id:r.student_id,source_date:origin(r),status:r.status}))} onChanged={()=>{resetSelection();void load();}}/></section>}
+  {tab==="reserved"&&selectedRows.length>0&&!busy&&!loading&&<section className="compensationCard"><MakeupCompletion key={selectedRows.map(r=>r.id).sort().join(",")} remaining={selectedRows.length} rights={selectedRows.map(r=>({id:r.id,student_id:r.student_id,name:name(r),source_date:origin(r),status:r.status}))} onChanged={()=>{resetSelection();void load();}}/></section>}
   <section className="cmList" aria-busy={loading||busy}>
    {loading&&!loaded?<p className="cmEmpty">Telafiler yükleniyor…</p>:!loaded?<p className="cmEmpty">Liste alınamadı. Listeyi Yenile ile tekrar deneyin.</p>:<>
     {bulk&&rows.length>0&&<label className="cmCheck cmSelectAll"><input type="checkbox" disabled={busy||loading} checked={rows.every(row=>selected.includes(row.id))} onChange={e=>setSelected(ids=>e.target.checked?[...new Set([...ids,...rows.map(row=>row.id)])]:ids.filter(id=>!rows.some(row=>row.id===id)))}/>Görünen hakları seç ({rows.length})</label>}
@@ -190,6 +190,7 @@ export default function CompensationManagementClient(){
      <nav aria-label={name(item)+" için hızlı erişim"} className="cmQuickLinks"><Link prefetch={false} href={`/ogrenciler/${item.student_id}?tab=lessons#ders-hareketleri`}><SprintIcons.note width={19} height={19} aria-hidden="true" /> Kursiyer Dosyası</Link>
       {item.lesson_date && item.target_schedule_id && (item.status==='planned'||item.status==='completed') && <Link prefetch={false} href={`/yoklama?date=${item.lesson_date}&scheduleId=${item.target_schedule_id}`}><SprintIcons.calendar width={19} height={19} aria-hidden="true"/> Seans Yoklaması</Link>}
       <Link prefetch={false} href={`/odemeler?student=${item.student_id}`}><SprintIcons.wallet width={19} height={19} aria-hidden="true"/> Ödeme Merkezi</Link></nav>
+     {item.status!=="reserved"&&!allClashes.includes(item)&&<SavedNotice id={item.id} prepared={item.status==="completed"?undefined:item.notification?.body}/>}
      {item.note&&<details className="compensationSource"><summary>Kaynak ders ve açıklama</summary><p>{item.note}</p></details>}
      {item.status==='planned' && item.lesson_date && item.lesson_date<today && <p className="cmWarning">Plan tarihi geçti. Yeni tarih vermeden önce yoklamayı kontrol edin.</p>}
      {allClashes.includes(item)&&<p className="cmWarning">Seans iptal edildi. Mesaj hazırlamadan önce tarihi değiştirin.</p>}
@@ -221,3 +222,5 @@ export default function CompensationManagementClient(){
  .cmShell .cmRange,.cmShell .cmWarning{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px;border-radius:16px;background:#eaf3ff;color:#103961}.cmRange select,.cmWarning button{padding:11px;border:1px solid #c2d7ef;border-radius:12px;background:white;color:#105ab3;font:inherit}.cmShell .cmWarning{background:#fff3dc;color:#814303}.cmShell .cmJump{display:flex;align-items:center;justify-content:center;gap:10px;position:sticky;bottom:calc(12px + env(safe-area-inset-bottom));background:#105ecb;color:white;border-radius:14px;padding:15px;z-index:5;font-weight:700;text-decoration:none;box-shadow:0 5px 18px #123e7329}#toplu-plan{scroll-margin-top:205px}.cmShell input,.cmShell select{box-sizing:border-box;min-width:0;max-width:100%}@media(max-width:600px){.cmShell .cmTabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.cmShell .cmTabs button{grid-column:span 2;min-width:0;padding:10px 3px;font-size:12px}.cmShell .cmTabs button:nth-child(-n+2){grid-column:span 3}.cmShell .cmHeader p{display:none}.cmShell .cmHeader nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}.cmShell .cmHeader nav a{font-size:13px;text-align:center}}`}</style>
  </main>;
 }
+
+
