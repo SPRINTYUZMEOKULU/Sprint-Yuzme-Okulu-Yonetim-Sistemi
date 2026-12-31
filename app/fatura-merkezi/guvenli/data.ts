@@ -14,7 +14,7 @@ export async function paymentForms(archive = false) {
   const branchNames = new Map(branches.data.map(branch => [branch.id, String(branch.name)] as const));
   async function batch(offset: number) {
     let query = db.from("payment_document_requests")
-      .select("id,enrollment_id,provider_document_id,expected_amount,payment_method,status,document_number,document_status,payment_id,form_opened_at,expires_at,link_renewed_at,created_at,student_id,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
+      .select("id,enrollment_id,provider_document_id,expected_amount,payment_method,status,document_number,document_status,payment_id,form_opened_at,expires_at,link_renewed_at,created_at,student_id,recipient_entry_source,recipient_name,recipient_type,tax_identity_number,tax_office,address,city,district,postal_code,email,phone,customer_consent_at,customer_completed_at,students(first_name,last_name,guardian_name,branch_id)")
       .eq("organization_id", profile.organization_id!).neq("status","cancelled");
     if(archive && !period.data) return [];
     if(period.data) query=archive ? query.lt("created_at",period.data.visible_from) : query.gte("created_at",period.data.visible_from);

@@ -1,0 +1,11 @@
+.box{scroll-margin-top:205px}
+.box fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;margin:0;padding:0;border:none;gap:14px}
+.box label{min-width:0;display:grid;gap:6px;font-size:14px;font-weight:650}
+.box :is(input:not([type=checkbox]),textarea,select){font:inherit;font-size:16px;font-weight:450;background:white;color:#143858;width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:48px;padding:10px;border:1px solid #b9cee3;border-radius:11px}
+.box p,.wide{font-size:14px;color:#405b79}
+.wide,.box label.check{grid-column:1/-1}
+.box label.check{display:flex;align-items:flex-start;gap:9px}
+.box input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:#10599f}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chips button{background:#edf5ff;color:#104479;border:1px solid #c9deef;border-radius:10px;padding:8px 12px;min-height:44px;font-weight:650}
+@media(max-width:650px){.box fieldset{grid-template-columns:minmax(0,1fr)}}
