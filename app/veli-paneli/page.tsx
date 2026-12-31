@@ -1,3 +1,5 @@
+import PassivePanel,{Students} from "./passive-panel";
+import {directory,choosePassive} from "@/lib/guardian/passive";
 import MonthGrid from "./month-grid";
 import {buildPeriod} from "./period-calendar";
 import { makeupState, istanbulTime } from "@/lib/guardian/portal-sessions";
@@ -30,6 +32,10 @@ export default async function GuardianPortal({ searchParams }: { searchParams: P
 }
 
 async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {view?:string};identity:Awaited<ReturnType<typeof guardianPageIdentity>>}) {
+  const childrenList=await directory(identity.profile).catch(()=>null);
+  if(!childrenList)return <main className="guardianShell"><p role="alert">Kursiyer kayıtları kontrol edilemedi. Lütfen tekrar deneyin.</p><SprintSupport /></main>;
+  const limited=choosePassive(childrenList,query.child);
+  if(limited)return <PassivePanel student={limited} childrenList={childrenList} org={identity.profile.organization_id!} user={identity.profile.id} preview={identity.previewGuardian} failed={(query as {renew?:string}).renew==="error"} page={query.page}/>;
   const {profile,data,previewGuardian}=await loadGuardianPage(query,"overview",identity);
 
   if (!data.selected) {
@@ -148,6 +154,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
   return <main className="guardianShell aquaPortal">
     <GuardianHeader previewGuardian={previewGuardian} name={profile.full_name || "Değerli Velimiz"} issues={data.issues} students={data.students} selectedId={selectedId} />
     <div className="guardianContent guardianOverview">
+      {childrenList.some(c=>c.status==="passive")&&<Students childrenList={childrenList.filter(c=>c.status==="passive")} preview={previewGuardian}/>}
       <PeriodCalendar compact requestHref={to("/veli-talepleri")} makeupHref={sub("telafi")} locationHref={sub("havuz")} data={data} name={data.guardianDisplayName || profile.full_name?.trim() || ""} />
 
       <GuardianOverviewCards data={data} accountId={profile.id} previewGuardian={previewGuardian} />
