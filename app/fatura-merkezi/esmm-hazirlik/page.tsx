@@ -34,7 +34,7 @@ export default async function EsmmPreparationPage() {
           <div><span>Sağlayıcı işlem kaydı</span><strong>{ledger.count??0}</strong></div>
           <div><span>GİB kabulü kayıtlı</span><strong>{gibAccepted.count??0}</strong></div>
         </div>}
-      <p><strong>{process.env.ISNET_LIVE_ORGANIZATION_ID === profile.organization_id && process.env.ISNET_LIVE_ISSUER_TAX_CODE?.trim() ? "Bu kurumun canlı servis ayarları tanımlı. İşNet yetkisi ayrıca doğrulanmalı." : "Canlı servis için kurum veya mükellef ayarı eksik."}</strong></p>
+      <p><strong>{process.env.ISNET_LIVE_ORGANIZATION_ID === profile.organization_id && process.env.ISNET_LIVE_ISSUER_TAX_CODE?.trim() ? "Canlı servis ayarları tanımlı. Güncel bağlantıyı Makbuzlar ekranından sorgulayabilirsiniz." : "Canlı servis için kurum veya mükellef ayarı eksik."}</strong></p>
       <Link className="bill-link" href="/fatura-merkezi/guvenli?durum=makbuz">Canlı kesim listesine git</Link>
       <p><Link href="/fatura-merkezi/esmm-test">İşNet test ortamı · sentetik tek gönderim ve GİB rapor sorgusu (yalnız yönetici)</Link></p>
     </section>

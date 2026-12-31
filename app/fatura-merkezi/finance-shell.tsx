@@ -25,11 +25,12 @@ export default function FinanceShell({active,title}:{active:typeof pages[number]
    <div><small>FATURA MERKEZİ</small><h1>{title}</h1></div>
    <button type="button" aria-label="Yenile" onClick={()=>router.refresh()}><Icon d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3"/></button>
   </div>
+  <Link className="finance-live" prefetch={false} href="/fatura-merkezi/guvenli?durum=makbuz"><Icon d="M5 3h14v18l-3-2-4 2-4-2-3 2ZM9 8h6m-6 4h6"/><span>Canlı e-SMM kesimi</span><Icon d="m9 6 6 6-6 6"/></Link>
   <nav aria-label="Fatura Merkezi bölümleri">{pages.map(([key,name,url,d])=>
    <Link key={key} href={url} prefetch={false} aria-current={active===key?"page":undefined}><Icon d={d}/>{name}</Link>)}</nav>
   <div className="finance-links">
    <button type="button" onClick={()=>window.history.length>1?router.back():router.push("/fatura-merkezi?tab=overview")}><Icon d="m14 6-6 6 6 6"/>Geri</button>
-   <Link href="/fatura-merkezi/guvenli?durum=makbuz">e-SMM kesimi</Link>
+
    <Link href="/fatura-merkezi/banka#excel"><Icon d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>Excel yükle</Link>
   </div>
  </div>;
