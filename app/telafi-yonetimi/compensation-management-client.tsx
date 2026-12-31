@@ -1,4 +1,5 @@
 "use client";
+import MakeupCompletion from "@/app/components/makeup-completion";
 import { Icons as SprintIcons } from "@/app/components/dashboard-icons";
 import {formatDisplayDate} from "@/lib/dates/display";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -178,6 +179,7 @@ export default function CompensationManagementClient(){
   })}
   {special&&<><label>Başlangıç saati<input type="time" value={start} disabled={busy} onChange={e=>setStart(e.target.value)}/></label><label>Bitiş saati<input type="time" value={end} disabled={busy} onChange={e=>setEnd(e.target.value)}/></label></>}</div>{day&&!choices.length&&!special&&<p className="cmWarning">Bu gün ve şube için normal seans bulunmuyor. {!moving&&'Tek seferlik telafi oluşturabilirsiniz.'}</p>}<label className="cmCheck"><input type="checkbox" checked={prepare} disabled={busy} onChange={e=>setPrepare(e.target.checked)}/>WhatsApp bilgilendirme mesajını hazırla</label>{problem&&<p className="cmWarning" role="alert">{problem}</p>}<div className="cmPlanActions"><span>{selectedGroups.length} grup · {selectedRows.length} hak seçildi</span><button type="button" disabled={!!problem||busy||loading||!selectedRows.length||!schedule||incomplete||day<today||(special&&(!start||!end||start>=end))} onClick={()=>void plan()}>{busy?'Planlanıyor…':moving?'Seçilenleri taşı':'Seçilen hakları planla'}</button></div><small>Mesajlar kendiliğinden gönderilmez. Planlama sonrası içerikleri kontrol ederek WhatsApp üzerinden gönderebilirsiniz.</small></section>}
   {results.length>0&&<section className="cmResults" aria-label="Planlama sonuçları"><h2>Planlama sonuçları</h2>{results.map(row=><p key={row.id} className={row.ok?'success':'failure'}><strong>{row.name}</strong> · {row.message}</p>)}</section>}
+  {tab==="reserved"&&selectedRows.length>0&&!busy&&!loading&&<section className="compensationCard"><MakeupCompletion key={selectedRows.map(r=>r.id).sort().join(",")} remaining={selectedRows.length} rights={selectedRows.map(r=>({id:r.id,student_id:r.student_id,source_date:origin(r),status:r.status}))} onChanged={()=>{resetSelection();void load();}}/></section>}
   <section className="cmList" aria-busy={loading||busy}>
    {loading&&!loaded?<p className="cmEmpty">Telafiler yükleniyor…</p>:!loaded?<p className="cmEmpty">Liste alınamadı. Listeyi Yenile ile tekrar deneyin.</p>:<>
     {bulk&&rows.length>0&&<label className="cmCheck cmSelectAll"><input type="checkbox" disabled={busy||loading} checked={rows.every(row=>selected.includes(row.id))} onChange={e=>setSelected(ids=>e.target.checked?[...new Set([...ids,...rows.map(row=>row.id)])]:ids.filter(id=>!rows.some(row=>row.id===id)))}/>Görünen hakları seç ({rows.length})</label>}

@@ -566,7 +566,7 @@ export async function POST(request: NextRequest) {
       total_lessons: lessonCount,
       used_lessons: 0,
       status: "renewal_pending",
-      start_confirmation_required: startDate >= istanbulDate(),
+      start_confirmation_required: true,
       actual_started_at: null,
       created_at: now,
       updated_at: now,

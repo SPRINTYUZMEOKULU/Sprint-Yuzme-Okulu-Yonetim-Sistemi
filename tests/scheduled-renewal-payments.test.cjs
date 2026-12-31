@@ -30,6 +30,7 @@ async function paymentCenter(requested=''){
    if(n==='next/server')return {NextResponse:{json:(body,options)=>({body,status:options?.status||200})}};
    if(n==='@/lib/auth/profile')return {requireProfile:async()=>({id:'owner',organization_id:'org'})};
    if(n==='@supabase/supabase-js')return {createClient:()=>db};
+   if(n==='@/lib/students/start-status')return load('lib/students/start-status.ts').exports;
    if(n==='server-only')return {};
    if(n==='@/lib/payments/student-finance')return load('lib/payments/student-finance.ts').exports;
    if(n==='@/lib/guardian/payment-summary')return load('lib/guardian/payment-summary.ts').exports;
@@ -40,9 +41,9 @@ async function paymentCenter(requested=''){
  const m=load('app/api/student-payment-center/route.ts');
  return m.exports.GET({nextUrl:new URL('https://example.test/api?studentId=child&enrollmentId='+requested)});
 }
-test('prepayment selection scopes payments to the scheduled period, leaving the paid current period separate',async()=>{
+test('scheduled prepayment remains visible without a charge or due date before START',async()=>{
  const current=await paymentCenter();assert.equal(current.status,200);assert.equal(current.body.enrollment.id,'current');assert.equal(current.body.enrollment.remainingPayment,0);
- const next=await paymentCenter('next');assert.equal(next.status,200);assert.equal(next.body.enrollment.source,'scheduled');assert.equal(next.body.enrollment.totalReceived,1000);assert.equal(next.body.enrollment.remainingPayment,5000);assert.equal(next.body.enrollment.paymentDueDate,"2026-11-05");assert.equal(next.body.periods.length,2);
+ const next=await paymentCenter('next');assert.equal(next.status,200);assert.equal(next.body.enrollment.source,'scheduled');assert.equal(next.body.enrollment.totalReceived,1000);assert.equal(next.body.enrollment.remainingPayment,0);assert.equal(next.body.enrollment.paymentDueDate,null);assert.equal(next.body.periods.length,2);
 });
 test('a requested period belonging to another student or organization is rejected',async()=>{
  const result=await paymentCenter('foreign');assert.equal(result.status,404);assert.equal(result.body.ok,false);
@@ -66,5 +67,5 @@ test('cancelled payments stay in history without reducing the balance, and pendi
  assert.equal(cancelled.canCancel,false);
  assert.equal(pending.cancellationPending,true);
  assert.equal(body.enrollment.totalReceived,1000);
- assert.equal(body.enrollment.remainingPayment,5000);
+ assert.equal(body.enrollment.remainingPayment,0);
 });

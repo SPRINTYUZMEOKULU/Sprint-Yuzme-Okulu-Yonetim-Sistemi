@@ -1,3 +1,4 @@
+import { chargeablePackageDebt } from "@/lib/students/start-status";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { requireProfile } from "@/lib/auth/profile";
@@ -38,7 +39,7 @@ export async function GET(request:NextRequest){
       {data:followups,error:followupError},
       {data:completionRows,error:completionError},
     ]=await Promise.all([
-      admin.from("student_enrollments").select("id,student_id,package_id,payment_due_date,start_date,status,created_at")
+      admin.from("student_enrollments").select("id,student_id,package_id,payment_due_date,start_date,status,created_at,start_confirmation_required,actual_started_at")
         .eq("organization_id",organizationId).in("student_id",validIds).eq("status","active")
         .order("created_at",{ascending:false}),
       admin.from("student_absence_followups").select("id,student_id,first_absence_date,second_absence_date,status,contact_reason,created_at")
@@ -89,7 +90,8 @@ export async function GET(request:NextRequest){
       const pkg=packageId?packageMap.get(String(packageId))||null:null;
       const total=n(pkg?.price);
       const paid=enrollment?.id?n(paidMap.get(String(enrollment.id))):0;
-      const remaining=Math.max(0,total-paid);
+      const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+      const remaining=chargeablePackageDebt(enrollment,total,paid,today);
       const hasFinanceRecord=Boolean(enrollment||pkg||completion);
       return {
         studentId,
@@ -99,8 +101,8 @@ export async function GET(request:NextRequest){
           total,
           paid,
           remaining,
-          dueDate:enrollment?.payment_due_date||completion?.payment_due_date||d.payment_due_date||enrollment?.start_date||d.start_date||null,
-          status:hasFinanceRecord?(remaining>0?(paid>0?"partial":"waiting"):total>0?"paid":"unknown"):"unknown",
+          dueDate:remaining<=0?null:enrollment?.payment_due_date||completion?.payment_due_date||d.payment_due_date||enrollment?.start_date||d.start_date||null,
+          status:hasFinanceRecord&&enrollment&&(!enrollment.start_confirmation_required||enrollment.actual_started_at)&&!(enrollment.start_date>today)?(remaining>0?(paid>0?"partial":"waiting"):total>0?"paid":"unknown"):"unknown",
         },
         absenceFollowup:followupMap.get(studentId)||null,
       };

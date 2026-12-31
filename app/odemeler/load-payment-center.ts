@@ -272,7 +272,11 @@ export async function loadPaymentCenter(organizationId: string) {
     const catalog = packageMap.get(period?.package_id ?? period?.course_package_id);
     const price = toNumber(plan?.total_amount ?? period?.package_price ?? getPackagePrice(catalog));
     const payments = period ? paymentsByEnrollment.get(`${period.student_id}:${period.id}`) ?? [] : [];
-    return {...periodPackageBalance(price, payments, extraReceiptIds), payments};
+    const balance=periodPackageBalance(price, payments, extraReceiptIds);
+    const waiting = !period || period.status === "scheduled" || period.status === "renewal_pending" ||
+      (period.start_confirmation_required && !period.actual_started_at) ||
+      (period.status === "active" && period.start_date > paymentDay);
+    return {...balance, remaining: waiting ? 0 : balance.remaining, payments};
   }
 
   const renewals = new Map<string, AnyRow>();

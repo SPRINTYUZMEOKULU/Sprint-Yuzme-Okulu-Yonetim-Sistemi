@@ -1,3 +1,13 @@
+export type EnrollmentStartState = { status?: string | null; start_date?: string | null; start_confirmation_required?: boolean | null; actual_started_at?: string | null };
+export function requiresStartConfirmation(period: EnrollmentStartState | null | undefined, today: string): boolean {
+  if (!period || period.status === "completed" || period.status === "cancelled") return false;
+  return period.status === "scheduled" || period.status === "renewal_pending" ||
+    Boolean(period.start_confirmation_required && !period.actual_started_at) ||
+    Boolean(period.start_date && /^\d{4}-\d{2}-\d{2}$/.test(period.start_date) && period.start_date > today);
+}
+export function chargeablePackageDebt(period: EnrollmentStartState | null | undefined, price:number, paid:number, today:string) {
+  return period && !["cancelled","canceled","renewal_pending","scheduled"].includes(String(period.status||"")) && !requiresStartConfirmation(period,today) ? Math.max(0,Math.round((price-paid)*100)/100) : 0;
+}
 export type StudentStart = {status?: string | null; start_date?: string | null; start_confirmation_required?: boolean; actual_started_at?: string | null};
 export function startsAfterToday(student: StudentStart, today: string): boolean {
   if (student.status !== "active") return false;
