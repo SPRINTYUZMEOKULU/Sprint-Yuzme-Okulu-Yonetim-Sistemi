@@ -1,5 +1,5 @@
 import {createClient} from '@supabase/supabase-js';
-import {notFound} from 'next/navigation';
+import {notFound,redirect} from 'next/navigation';
 import {requireProfile} from '@/lib/auth/profile';
 import type {GuardianDataView} from './load-plan';
 import {getGuardianContext} from './data';
@@ -20,5 +20,9 @@ export async function guardianPageIdentity(query:GuardianPageQuery){
 export async function loadGuardianPage(query:GuardianPageQuery,view:GuardianDataView="overview",identity?:Awaited<ReturnType<typeof guardianPageIdentity>>){
  const {profile,previewGuardian}=identity ?? await guardianPageIdentity(query);
  const data=await getGuardianContext(profile.id,query.child,view,query.page,profile);
+ if(!identity&&query.child&&data.selected?.id!==query.child){
+   const {directory,choosePassive}=await import("./passive");
+   if(choosePassive(await directory(profile),query.child))redirect("/veli-paneli?child="+encodeURIComponent(query.child)+(previewGuardian?"&previewGuardian="+encodeURIComponent(previewGuardian):""));
+ }
  return {profile,data,previewGuardian};
 }

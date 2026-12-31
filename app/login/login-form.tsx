@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/browser";
 
 type LoginRole = "admin" | "coach" | "guardian";
 type LoginMethod = "email" | "phone";
-type SupportKind = "password" | "contact" | "login_error";
+type SupportKind = "renewal" | "password" | "contact" | "login_error";
 
 const roles: Array<{ value: LoginRole; label: string; icon: "crown" | "coach" | "family" }> = [
   { value: "guardian", label: "Veli Girişi", icon: "family" },
@@ -70,7 +70,7 @@ export default function LoginForm() {
   function openSupport(kind: SupportKind) {
     setSupportKind(kind);
     setSupportStatus("");
-    setSupportMessage(kind === "password" ? "Şifremi unuttum. Yeni bir şifre oluşturma bağlantısı istiyorum." : kind === "login_error" ? "Bilgilerimi doğru girdiğim halde sisteme giriş yapamıyorum." : "Sprint hesabımla ilgili destek almak istiyorum.");
+    setSupportMessage(kind === "renewal" ? "Kayıt yenileme hakkında bilgi almak istiyorum." : kind === "password" ? "Şifremi unuttum. Yeni bir şifre oluşturma bağlantısı istiyorum." : kind === "login_error" ? "Bilgilerimi doğru girdiğim halde sisteme giriş yapamıyorum." : "Sprint hesabımla ilgili destek almak istiyorum.");
     setSupportOpen(true);
   }
 
@@ -176,10 +176,15 @@ export default function LoginForm() {
       <button className="v2SubmitButton" disabled={loading} type="submit"><Icon name="lock"/>{loading ? "Giriş yapılıyor…" : activeRole.label}</button>
       {error ? <div className="v2LoginError" role="alert"><p>{error}</p><button type="button" onClick={() => openSupport("login_error")}>Giriş sorununu yönetime bildir</button></div> : null}
       <div className="v2ContactLine"><span>veya</span></div>
+      {role==="guardian"&&<details className="v2ContactText"><summary style={{cursor:"pointer",fontWeight:700}}>Pasif kayıt ve yenileme</summary>
+        <p>Kursiyer kaydınız pasifse ders programı, yoklama ve ders hakları görüntülenemez.</p>
+        <button type="button" className="v2SubmitButton" onClick={()=>openSupport("renewal")}>Kayıt yenileme talebi oluştur</button>
+        <a style={{display:"block",padding:12,color:"#007645"}} href="https://wa.me/905518968319" rel="noopener noreferrer" target="_blank">WhatsApp ile iletişime geç · 0551 896 83 19</a>
+      </details>}
       <p className="v2ContactText">Hesabınız yok mu? <button type="button" className="loginInlineLink" onClick={() => openSupport("contact")}>İletişime geçin</button></p>
     </form>
 
-    {supportOpen ? <div className="loginSupportOverlay" role="dialog" aria-modal="true"><div className="loginSupportCard"><button type="button" className="loginSupportClose" onClick={() => setSupportOpen(false)}>×</button><p className="loginSupportEyebrow">Sprint · DESTEK</p><h3>{supportKind === "password" ? "Şifre Yenileme Talebi" : supportKind === "login_error" ? "Giriş Sorunu Bildir" : "İletişim Talebi"}</h3><p>Talebiniz doğrudan Sprint yönetim ekranına düşer. Yetkili kullanıcı uygulama içinden hesabınızı kontrol edebilir ve gerekiyorsa şifrenizi yenileyebilir.</p><form onSubmit={submitSupport}><label>E-posta veya telefon<input value={supportIdentifier} onChange={(e) => setSupportIdentifier(e.target.value)} required placeholder="Hesabınızda kayıtlı bilgi"/></label><label>Mesaj<textarea value={supportMessage} onChange={(e) => setSupportMessage(e.target.value)} rows={4} required/></label><button type="submit" disabled={supportLoading}>{supportLoading ? "Gönderiliyor…" : "Uygulamaya Mesaj Gönder"}</button></form>{supportStatus ? <div className="loginSupportStatus">{supportStatus}</div> : null}</div></div> : null}
+    {supportOpen ? <div className="loginSupportOverlay" role="dialog" aria-modal="true"><div className="loginSupportCard"><button type="button" className="loginSupportClose" onClick={() => setSupportOpen(false)}>×</button><p className="loginSupportEyebrow">Sprint · DESTEK</p><h3>{supportKind==="renewal"?"Kayıt yenileme talebi":supportKind === "password" ? "Şifre Yenileme Talebi" : supportKind === "login_error" ? "Giriş Sorunu Bildir" : "İletişim Talebi"}</h3><p>Talebiniz SPRİNT yönetimine iletilir.</p>{role==="guardian"&&<p>Kaydınız pasifse eğitim bilgileri görüntülenemez. <a href="https://wa.me/905518968319" target="_blank" rel="noopener noreferrer">SPRİNT Bilgilendirme Hattı · 0551 896 83 19</a></p>}<form onSubmit={submitSupport}><label>E-posta veya telefon<input value={supportIdentifier} onChange={(e) => setSupportIdentifier(e.target.value)} required placeholder="Hesabınızda kayıtlı bilgi"/></label><label>Mesaj<textarea value={supportMessage} onChange={(e) => setSupportMessage(e.target.value)} rows={4} required/></label><button type="submit" disabled={supportLoading}>{supportLoading ? "Gönderiliyor…" : "Uygulamaya Mesaj Gönder"}</button></form>{supportStatus ? <div className="loginSupportStatus">{supportStatus}</div> : null}</div></div> : null}
 
     <style jsx>{`
       .loginInlineLink{border:0;background:transparent;color:#0b6ef3;text-decoration:underline;font:inherit;font-weight:800;cursor:pointer;padding:0}.v2LoginError p{margin:0 0 7px}.v2LoginError button{border:0;background:transparent;color:#b42318;text-decoration:underline;font:inherit;font-weight:800;cursor:pointer;padding:0}.loginSupportOverlay{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:18px;background:rgba(3,19,47,.58);backdrop-filter:blur(6px)}.loginSupportCard{position:relative;width:min(470px,100%);padding:24px;border-radius:20px;background:#fff;box-shadow:0 24px 70px rgba(2,18,44,.28);color:#14213d}.loginSupportClose{position:absolute;right:13px;top:12px;width:34px;height:34px;border:0;border-radius:10px;background:#f1f5f9;color:#64748b;font-size:22px;cursor:pointer}.loginSupportEyebrow{margin:0 0 6px!important;color:#176de9!important;font-size:10px!important;font-weight:900;letter-spacing:1.2px}.loginSupportCard h3{margin:0;font-size:22px}.loginSupportCard>p:not(.loginSupportEyebrow){margin:9px 0 18px;color:#667085;font-size:13px;line-height:1.55}.loginSupportCard form{display:grid;gap:12px}.loginSupportCard label{display:grid;gap:6px;font-size:12px;font-weight:800}.loginSupportCard input,.loginSupportCard textarea{width:100%;border:1px solid #d8e1ed;border-radius:11px;padding:11px 12px;font:inherit;font-weight:500;resize:vertical}.loginSupportCard form button{min-height:44px;border:0;border-radius:11px;background:#176de9;color:#fff;font-weight:900;cursor:pointer}.loginSupportCard form button:disabled{opacity:.6}.loginSupportStatus{margin-top:12px;padding:11px 12px;border-radius:11px;background:#eff6ff;color:#1d4ed8;font-size:12px;line-height:1.5}

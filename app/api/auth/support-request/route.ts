@@ -6,7 +6,7 @@ import { deliverLoginSupportPush } from "@/lib/notifications/create-notification
 export const dynamic = "force-dynamic";
 
 const MANAGEMENT_ROLES = ["owner", "admin", "branch_manager"];
-const VALID_KINDS = ["password", "contact", "login_error", "password_reset_error"];
+const VALID_KINDS = ["renewal", "password", "contact", "login_error", "password_reset_error"];
 const VALID_ROLES = ["guardian", "coach", "admin"];
 const VALID_METHODS = ["email", "phone"];
 
@@ -39,6 +39,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, message: "Lütfen geçerli bir telefon numarası girin." }, { status: 400 });
     }
 
+    if(kind==="renewal"&&(role!=="guardian"||(method==="phone"?!/^5[0-9]{9}$/.test(localPhone(identifier)):!/^\S+@\S+\.\S+$/.test(identifier)))){
+      return NextResponse.json({ok:false,message:"Geçerli bir cep telefonu veya e-posta girin."},{status:400});
+    }
     if (!VALID_KINDS.includes(kind) || !VALID_ROLES.includes(role) || !VALID_METHODS.includes(method)) {
       return NextResponse.json({ ok: false, message: "Geçersiz destek talebi." }, { status: 400 });
     }
@@ -121,7 +124,13 @@ export async function POST(request: Request) {
     }
 
     const resetError = kind === "password_reset_error";
-    const kindLabel =
+    let passive=false;
+    if(account?.role==="guardian"&&role==="guardian"){
+      const result=await admin.from("guardians").select("guardian_students(students(status,is_deleted,organization_id))").eq("organization_id",organizationId).eq("auth_user_id",account.id).maybeSingle();
+      const children=(result.data?.guardian_students||[]).flatMap((link:any)=>[link.students].flat()).filter((s:any)=>s&&!s.is_deleted&&s.organization_id===organizationId);
+      passive=children.some((s:any)=>s.status==="passive")&&!children.some((s:any)=>s.status==="active");
+    }
+    const kindLabel = kind==="renewal"?"Kayıt yenileme talebi":
       kind === "password"
         ? "Şifre yenileme talebi"
         : kind === "login_error"
@@ -130,7 +139,7 @@ export async function POST(request: Request) {
     const roleLabel = role === "guardian" ? "Veli" : role === "coach" ? "Eğitmen" : "Yönetici";
     const accountLabel = account?.full_name || identifier;
     const eventKey = `login_support_${kind}`;
-    const targetPath = account
+    const targetPath = kind==="renewal"?"/kayit-yenilemeleri":passive&&account?"/veliler/"+account.id:account
       ? `/kullanicilar-ve-yetkiler?profile=${encodeURIComponent(account.id)}`
       : "/bildirimler";
     const requestMessage =
@@ -168,7 +177,7 @@ export async function POST(request: Request) {
         recipient_profile_id: manager.id,
         recipient_user_id: manager.id,
         notification_type: "login_support_request",
-        title: `${kindLabel}: ${accountLabel}`,
+        title: (passive?"Pasif Kursiyer · ":"")+`${kindLabel}: ${accountLabel}`,
         body: requestMessage,
         message: requestMessage,
         priority: kind === "password" || kind === "login_error" || resetError ? "high" : "normal",

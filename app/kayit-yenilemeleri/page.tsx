@@ -1,3 +1,4 @@
+import PassiveQueue from "./passive-queue";
 import { requiresStartConfirmation } from "@/lib/students/start-status";
 import { GET as dashboard } from "@/app/api/dashboard/live/route";
 import { sprintAgeLabel } from "@/lib/sprint-age";
@@ -122,5 +123,5 @@ export default async function RenewalOperationsPage({searchParams}:{searchParams
     return [{id:row.id,studentId:row.student_id||null,studentName:studentMap.get(row.student_id)||"Öğrenci",status,lessonCount:Number(next.total_lessons||0)||null,requestedAt:row.requested_at||row.created_at||null,reviewedAt:row.reviewed_at||null}];
   });
 
-  return <><UstGezinme/><DecisionCompletionSummary items={items} history={history} approvals={approvals}/><RenewalStatusCenterClient items={items} history={history} approvals={approvals} canApprove={["owner","admin"].includes(profile.role)}/></>;
+  return <><UstGezinme/><PassiveQueue org={profile.organization_id} actor={profile.id}/><DecisionCompletionSummary items={items} history={history} approvals={approvals}/><RenewalStatusCenterClient items={items} history={history} approvals={approvals} canApprove={["owner","admin"].includes(profile.role)}/></>;
 }
