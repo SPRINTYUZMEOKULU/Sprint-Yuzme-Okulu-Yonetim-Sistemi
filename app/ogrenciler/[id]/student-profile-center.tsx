@@ -235,7 +235,7 @@ export default function StudentProfileCenter() {
   function generateSetupPassword() {
     try {
       setPortalForm(current=>({...current,temporaryPassword:generatePortalPassword()}));
-      setShowSetupPassword(true);
+      setShowSetupPassword(false);
       setMessageError(false);
       setMessage("Güçlü şifre hazırlandı. Hesabı oluşturduğunuzda kaydedilir; mevcut hesap eşleşirse şifresi korunur.");
     } catch { setMessageError(true); setMessage("Bu tarayıcıda şifre üretilemedi. Alanı boş bırakın; yeni hesabın güvenli şifresi sunucuda oluşturulur."); }

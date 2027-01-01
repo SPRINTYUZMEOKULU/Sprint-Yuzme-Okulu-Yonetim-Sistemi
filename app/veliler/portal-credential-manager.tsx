@@ -18,6 +18,7 @@ export default function PortalCredentialManager({ accountId, studentId, initialC
     const [status, setStatus] = useState('');
     const [fallbackText, setFallbackText] = useState('');
     const [pendingDispatch, setPendingDispatch] = useState('');
+    const [manualLink,setManualLink]=useState("");
     const lock = useRef(false);
     useEffect(() => {
         let live = true;
@@ -125,9 +126,9 @@ export default function PortalCredentialManager({ accountId, studentId, initialC
             }
             const href = portalSetupWhatsAppUrl(value, window.location.origin);
             if (target && !target.closed) target.location.replace(href);
-            else window.location.assign(href);
+            else setManualLink(href);
             setPendingDispatch(value.dispatchId);
-            setStatus('WhatsApp mesajı açıldı. Gönderimi WhatsApp üzerinden onaylayın.');
+            setStatus(target && !target.closed ? 'WhatsApp’ta gönderdikten sonra buradan teyit edin.' : 'Tarayıcı yeni pencereyi engelledi. Aşağıdaki bağlantıyı kullanın.');
         } catch {
             target?.close();
             setStatus('Giriş bilgileri doğrulanamadı. Tekrar deneyin.');
@@ -164,11 +165,12 @@ export default function PortalCredentialManager({ accountId, studentId, initialC
     }
     return <section className="portalCredentialManager" aria-label="Portal giriş bilgileri">
     <h3>Portal şifresi ve giriş bilgileri</h3>
-    <p>WhatsApp bağlantısıyla veli kendi şifresini oluşturur. Aynı hesaba bağlı tüm kursiyerler bu şifreyi kullanır.</p>
+    <p>Veli, tek kullanımlık bağlantıyla 1 saat içinde şifresini oluşturur. Aynı hesaba bağlı tüm kursiyerler bu şifreyi kullanır.</p>
     {status ? <p role="status" aria-live="polite">{status}</p> : null}
     {phoneFix && <p><a href={phoneFix}>WhatsApp için geçerli bir cep telefonu girip veli bilgilerini kaydedin.</a></p>}
     <div className="credentialButtons"><button type="button" className="credentialWhatsapp" onClick={share} disabled={busy || !!pendingDispatch || !!phoneFix}>Şifre Oluşturma Mesajını WhatsApp’ta Aç</button><a href="/portal-rehberi" target="_blank" rel="noreferrer">Görsel Rehberi Aç</a><button type="button" onClick={()=>void shareGuide()} disabled={busy || !!phoneFix}>Rehberi WhatsApp’ta Aç</button></div>
-    {pendingDispatch && <div className="credentialButtons">
+    {pendingDispatch && manualLink && <p><a href={manualLink} target="_blank" rel="noopener noreferrer" onClick={()=>setManualLink("")}>WhatsApp’ı yeni sekmede aç</a> <button type="button" onClick={()=>{setManualLink("");setPendingDispatch("");setStatus("Mesaj gönderilmedi.")}}>Vazgeç</button></p>}
+    {pendingDispatch && !manualLink && <div className="credentialButtons">
       <button type="button" onClick={confirmSent} disabled={busy}>Gönderildi Olarak Kaydet</button>
       <button type="button" disabled={busy} onClick={() => { setPendingDispatch(''); setStatus('Mesaj taslak olarak kaldı.'); }}>Göndermedim</button>
     </div>}
