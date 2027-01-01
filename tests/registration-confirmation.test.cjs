@@ -1,0 +1,30 @@
+const {test}=require("node:test"), assert=require("node:assert/strict"), fs=require("node:fs");
+function read(file){return fs.readFileSync(file,"utf8")}
+function moduleFrom(file,imports={}){
+  const code=require("typescript").transpileModule(read(file),{compilerOptions:{target:7,module:1}}).outputText;
+  const exports={};new Function('exports','require',code)(exports,name=>imports[name]);return exports;
+}
+const {confirmationText}=moduleFrom("lib/registrations/confirmation.ts",{"../guardian/payment-summary":moduleFrom("lib/guardian/payment-summary.ts")});
+const student={id:"1",student_number:"SPR-2027-000002",first_name:"Sprint Test",last_name:"Ocak Deneme",branch_id:"b",status:"active",is_active:true};
+const period={id:"p",student_id:"1",status:"active",group_id:"g",package_id:"k",start_date:"2027-01-06",planned_end_date:"2027-01-29",total_lessons:8};
+const rows={plans:[{student_id:"1",group_id:"g",enrollment_id:"p",selected_weekdays:[3,5]}],members:[{student_id:"1",group_id:"g"}],branches:[{id:"b",name:"Meltem Hasan Subaşı"}],groups:[{id:"g",branch_id:"b",name:"Yetişkin Grubu",course_type:"VIP Yetişkin Yüzme Kursu"}],slots:[3,5,0].map(weekday=>({weekday,group_id:"g",start_time:"21:00",end_time:"22:00"})),coaches:[],audit:[],fees:[],extra:[],payments:[],packages:[{id:"k",name:"VIP",price:5500}],consents:[]};
+test("one final confirmation with all sections",()=>{
+ const body=confirmationText(student,period,rows);
+ for(const label of ["KAYDINIZ ONAYLANMIŞTIR","06.01.2027 Çarşamba","29.01.2027 Cuma","5.500 TL","60 dk","Yol tarifi","15 dakika","veli-paneli","Antrenör","8 ders","Sprint yüzücü bonesi","İLETİŞİM"])assert.ok(body.includes(label),label);
+ assert.doesNotMatch(body,/PROGRAMI ONAYLIYORUM|[{}]|undefined|NaN/);
+});
+test("do not prepare until approval, membership and plan exist",()=>{
+ for(const key of ["members","plans","slots","groups","branches"])assert.equal(confirmationText(student,period,{...rows,[key]:[]}),"");
+ assert.equal(confirmationText({...student,status:"pre_registration"},period,rows),"");
+ assert.equal(confirmationText(student,{...period,status:"scheduled"},rows),"");
+});
+test("guardian, ISO Sunday, manual due date, partial payment",()=>{
+ const payment={id:"a",enrollment_id:"p",amount:1500,payment_status:"received"};
+ const body=confirmationText({...student,guardian_name:"Test Veli"},{...period,payment_due_date:"2027-01-15"},{...rows,plans:[{...rows.plans[0],selected_weekdays:[7]}],payments:[payment,{...payment,cancelled_at:"y"},{...payment,payment_status:"pending"},{...payment,id:"b"}],extra:[{new_value:{payment_id:"b"}}]});
+ for(const value of ["Test Veli","10.01.2027 Pazar","4.000 TL","15.01.2027","Kısmi ödeme"])assert.ok(body.includes(value),value);
+});
+test("registration keeps consent and integrity checks, no WhatsApp gate",()=>{
+ const code=read("app/kayit-tamamlama/[id]/actions.ts");
+ assert.doesNotMatch(code,/!whatsappOpened/);
+ for(const value of ["!consent?.rules_accepted","confirmedMembership.error","confirmedPlan.error","approvedRequest","?completed=1#whatsapp"])assert.ok(code.includes(value));
+});
