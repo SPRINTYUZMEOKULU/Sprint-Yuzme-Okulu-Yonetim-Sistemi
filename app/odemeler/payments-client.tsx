@@ -282,6 +282,8 @@ function normalizePhone(value?: string | null) {
   return phone;
 }
 
+const tl=(value:number)=>amountFormat.format(numberValue(value))+" TL";
+const initials=(s:PaymentStudent)=>((s.first_name?.[0]||"")+(s.last_name?.[0]||"")).toLocaleUpperCase("tr-TR");
 function studentName(student: PaymentStudent) {
   return `${student.first_name} ${student.last_name}`.trim();
 }
@@ -380,9 +382,19 @@ function buildMessage(
       student.extra_debt > 0 ? `Ek borç · ${money(student.extra_debt)}` : null,
     ].filter(Boolean).join("\n\n");
   }
+  const finished=student.remaining_lessons===0 && !!student.enrollment_id;
+  if(finished && type==="renewal" && requestedType==="smart" && !messageBodies.renewal){
+    return [
+      student.is_adult?"Değerli Kursiyerimiz, *"+name+"*":"Değerli Velimiz,",
+      (student.is_adult?"Mevcut paketinizdeki":"*"+name+"* için mevcut paketteki")+" ders hakları *tamamlandı.*",
+      "Paket  ·  "+(student.package_name||"—")+"\nKalan ders  ·  *0*\nPlanlanan bitiş  ·  *"+formatDate(student.end_date)+"*",
+      "Yeni dönem için size uygun ders günlerini birlikte planlayabiliriz.",
+      "*Sprint Yüzme Okulu*\n+90 (551) 896 83 19"
+    ].join("\n\n");
+  }
   const saved = type === "renewal" ? messageBodies.renewal
     : ["payment_reminder", "payment_due", "payment_overdue"].includes(type) ? messageBodies.payment : undefined;
-  if (saved) return renderSprintMessage(saved, {
+  if (saved) return renderSprintMessage(finished && type==="renewal" ? saved.replace(/Kayıt yenileme dönemi yaklaşmaktadır\.?/gi,"Mevcut paketteki ders hakları tamamlandı.") : saved, {
     ogrenci_adi: name,
     sube: student.branch_name,
     grup: student.group_name,
@@ -411,7 +423,7 @@ function buildMessage(
       `*SPRİNT YÜZME OKULU*\n\n` +
       `_*KAYIT YENİLEME VE ÖDEME BİLGİLENDİRMESİ*_\n\n` +
       `${greeting}\n\n` +
-      `Kayıt yenileme dönemi yaklaşmaktadır.\n\n` +
+      (finished?"Mevcut paketteki ders hakları tamamlandı.\n\n":"Kayıt yenileme dönemi yaklaşmaktadır.\n\n") +
       `🏊 *Mevcut Paket:* ${packageName}\n` +
       `⏳ *Kalan Ders:* ${student.remaining_lessons}\n` +
       `📅 *Planlanan Kayıt Bitişi:* ${formatDate(student.end_date)}\n\n` +
@@ -428,7 +440,7 @@ function buildMessage(
       `*SPRİNT YÜZME OKULU*\n\n` +
       `_*KAYIT YENİLEME BİLGİLENDİRMESİ*_\n\n` +
       `${greeting}\n\n` +
-      `Kayıt yenileme dönemi yaklaşmaktadır.\n\n` +
+      (finished?"Mevcut paketteki ders hakları tamamlandı.\n\n":"Kayıt yenileme dönemi yaklaşmaktadır.\n\n") +
       `🏊 *Mevcut Paket:* ${packageName}\n` +
       `⏳ *Kalan Ders:* ${student.remaining_lessons}\n` +
       `📅 *Planlanan Kayıt Bitişi:* ${formatDate(student.end_date)}\n\n` +
@@ -520,6 +532,7 @@ export default function PaymentsClient({
     useState(false);
   const quickFilter = paymentFilter(useSearchParams()?.get("filtre") ?? null);
   function setQuickFilter(key: QuickFilter) {
+    setPage(0);
     const target = filterUrl(window.location.href, key);
     if (target !== window.location.pathname + window.location.search + window.location.hash) {
       window.history.replaceState(null, "", target);
@@ -860,12 +873,110 @@ export default function PaymentsClient({
     cash,
     quickFilter,
   ]);
-  const listWindow = useListWindow(filteredStudents);
+  const [expanded,setExpanded] = useState<string[]>([]);
+  const [restoredEnd,setRestoredEnd] = useState(24);
+  const listWindow = useListWindow(filteredStudents,restoredEnd);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [editing,setEditing] = useState(false);
+  const [recent,setRecent] = useState("");
+  const [handoff,setHandoff] = useState("");
+  const pendingReturn=useRef("");
+  const closing = useRef(false);
+  const trigger = useRef<HTMLElement|null>(null);
+  const [returnPoint,setReturnPoint] = useState<{id:string;y:number;top?:number}|null>(null);
+
+  useEffect(()=>{
+    const restore=()=>{
+      const point=history.state?.sprintPaymentList;
+      if(!point || !students.some(s=>s.id===point.id))return;
+      setSearch(point.search);
+      setBranchFilter(point.branch);
+      setShowPassive(point.passive);
+      setRestoredEnd(point.end);setPage(point.page||0);setFiltersOpen(!!point.filtersOpen);
+      setExpanded(point.expanded);
+      setRecent(point.id);
+      setHandoff(point.handoff || "");
+      setReturnPoint(point);
+    };
+    restore();
+    function back(){
+      closing.current=false;
+      setMessageStudent(null);
+      setEditing(false);
+      const point=history.state?.sprintPaymentList;
+      if(pendingReturn.current && point?.id===pendingReturn.current) history.replaceState({...history.state,sprintPaymentList:{...point,handoff:point.id}},"");
+      pendingReturn.current="";
+      restore();
+    }
+    window.addEventListener("popstate",back);
+    return ()=>window.removeEventListener("popstate",back);
+  },[]);
+  useEffect(()=>{
+    if(!returnPoint || messageStudent)return;
+    const frame=requestAnimationFrame(()=>{
+      const row=document.getElementById("payment-row-"+returnPoint.id);
+      const y=row && returnPoint.top!=null ? window.scrollY+row.getBoundingClientRect().top-returnPoint.top : returnPoint.y;
+      window.scrollTo({top:Math.max(0,y),behavior:"instant"});
+      (trigger.current?.isConnected ? trigger.current : row)?.focus({preventScroll:true});
+      setReturnPoint(null);
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[returnPoint,messageStudent]);
+  useEffect(()=>{
+    const el=dialog.current;
+    if(!el||!messageStudent)return;
+    const root=document.documentElement;
+    const old=root.style.overflow;
+    root.style.overflow="hidden";
+    el.showModal();
+    return ()=>{el.close();root.style.overflow=old};
+  },[messageStudent]);
+
+  function closeMessage(whatsapp=false){
+    if(closing.current)return;
+    const point=history.state?.sprintPaymentList;
+    if(whatsapp && point){
+      setHandoff(point.id);
+      setRecent(point.id);
+    }
+    if(history.state?.sprintMessage){
+      closing.current=true;
+      if(whatsapp && point) pendingReturn.current=point.id;
+      history.back();
+    }else{
+      setMessageStudent(null);
+      if(point)setReturnPoint(point);
+    }
+  }
+
+  const [filtersOpen,setFiltersOpen]=useState(false);
+  const [page,setPage]=useState(0);
+  const [mobile,setMobile]=useState(false);
+  useEffect(()=>{
+    const media=window.matchMedia("(max-width:760px)");
+    const sync=()=>setMobile(media.matches);
+    sync();media.addEventListener("change",sync);
+    return ()=>media.removeEventListener("change",sync);
+  },[]);
+  const paged=mobile && quickFilter==="finished";
+  const pageCount=Math.max(1,Math.ceil(filteredStudents.length/12));
+  const currentPage=Math.min(page,pageCount-1);
+  const visibleRows=paged?filteredStudents.slice(currentPage*12,currentPage*12+12):listWindow.rows;
+  function turnPage(next:number){
+    setPage(next);
+    requestAnimationFrame(()=>document.getElementById("sprList")?.scrollIntoView({block:"start"}));
+  }
 
   function openMessage(
     student: PaymentStudent,
     type: MessageType = "smart"
   ) {
+    trigger.current=document.activeElement as HTMLElement;
+    const row=document.getElementById("payment-row-"+student.id);
+    const point={id:student.id,search,branch:branchFilter,passive:showPassive,expanded,end:listWindow.end,page:currentPage,filtersOpen,y:window.scrollY,top:row?.getBoundingClientRect().top,handoff};
+    history.replaceState({...history.state,sprintPaymentList:point},"");
+    history.pushState({sprintMessage:true,sprintPaymentList:point},"");
+    setEditing(false);
     setMessageStudent(student);
     setMessageType(type);
     setMessageText(
@@ -914,6 +1025,7 @@ export default function PaymentsClient({
       "_blank",
       "noopener,noreferrer"
     );
+    closeMessage(true);
   }
 
   const attempt = useRef<{key:string; id:string; locked:boolean} | null>(null);
@@ -1251,7 +1363,13 @@ export default function PaymentsClient({
           <small>Teslim bekleyen nakit, öğrenci borcuna dahil değildir. Pasif kayıtlar da kasa filtresinde görünür.</small>
         </details>
         {quickFilter==="outstanding" && <p role="status">Kısmi ödemeler dahil · {filteredStudents.length} öğrenci · {money(filteredStudents.reduce((sum,s)=>sum+numberValue(s.remaining_payment),0))}</p>}
-        <section className="paymentQuickSection">
+        <div className="sprFilters" id="sprList" style={{scrollMarginTop:160}}>
+        <span>{quickFilter==="finished"?"Ders hakkı bitenler":quickButtons.find(b=>b.key===quickFilter)?.label||"Ödemeler"}</span>
+        {quickFilter==="finished"&&!filtersOpen&&<select aria-label="Şube" style={{flex:1,minWidth:0,height:44,borderRadius:10,color:"#12385c",background:"white",border:"1px solid #ccdbee"}} value={branchFilter} onChange={e=>{setBranchFilter(e.target.value);setPage(0)}}><option value="all">Tüm şubeler</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>}
+        {quickFilter==="finished" && <button type="button" onClick={()=>setFiltersOpen(v=>!v)} aria-expanded={filtersOpen}>{filtersOpen?"Kapat":"Filtreler"}</button>}
+      </div>
+      <div className={quickFilter==="finished"&&!filtersOpen?"sprHideMobile":""} onChangeCapture={()=>setPage(0)}>
+      <section className="paymentQuickSection">
         <div className="paymentQuickTitle">
           <div>
             <p>HIZLI TAKİP</p>
@@ -1354,8 +1472,9 @@ export default function PaymentsClient({
         </button>
       </section>
 
+      </div>
       <section className="paymentStudentGrid">
-        {listWindow.rows.map(
+        {visibleRows.map(
           (student) => {
             const suggested =
               suggestedMessage(
@@ -1373,14 +1492,22 @@ export default function PaymentsClient({
                 : "Mevcut paket ödendi";
 
             return (
-              <article
-                className={
-                  String(student.status || "").toLocaleLowerCase("tr-TR") === "passive"
-                    ? "paymentStudentCard passiveStudentCard"
-                    : "paymentStudentCard"
-                }
-                key={student.id}
-              >
+              <article id={"payment-row-"+student.id} tabIndex={-1} data-recent={recent===student.id} className={student.status==="passive"?"paymentStudentCard passiveStudentCard":"paymentStudentCard"} key={student.id}>
+                <div className="sprCompact">
+                  <div><b className="sprAvatar">{initials(student)}</b>
+                  <div><strong>{studentName(student)}</strong><small>{[student.ageText,student.branch_name,student.status==="passive"?"Pasif":""].filter(Boolean).join(" · ")}</small></div>
+                  <em>{student.remaining_lessons} ders</em></div>
+                  <div className="sprPack"><span>{student.package_name||"Aktif paket yok"}</span><span>Borç <b style={{color:student.remaining_payment>0?"#aa3617":"#067446"}}>{tl(student.remaining_payment)}</b></span></div>
+                </div>
+                {recent===student.id && <div className="sprRecent" role="status">{handoff===student.id?"Son işlem · WhatsApp’a yönlendirildi":"Son işlem · Mesaj önizlemesi"}</div>}
+                <div className="sprCompact">
+                  <div>
+                    <button type="button" disabled={String(student.status).toLocaleLowerCase("tr-TR")==="passive"} onClick={()=>openPaymentModal(student)}><PaymentIcon name="wallet"/>Ödeme al</button>
+                    <button type="button" onClick={()=>openMessage(student)}><PaymentIcon name="message"/>Mesaj</button>
+                  </div>
+                  <button type="button" className="sprExpand" aria-expanded={expanded.includes(student.id)} onClick={()=>setExpanded(prev=>prev.includes(student.id)?prev.filter(id=>id!==student.id):[...prev,student.id])}>{expanded.includes(student.id)?"Ayrıntıları kapat":"Ayrıntılar ve diğer işlemler"}</button>
+                </div>
+                <div className={"sprDetails"+(expanded.includes(student.id)?" sprOpen":"")}>
                 <div className="paymentCardTop">
                   <div>
                     <p><SprintIcons.users width={19} height={19} aria-hidden="true" />
@@ -1643,6 +1770,7 @@ export default function PaymentsClient({
                       : ""}
                   </div>
                 ) : null}
+                </div>
               </article>
             );
           }
@@ -1654,7 +1782,7 @@ export default function PaymentsClient({
           </div>
         ) : null}
       </section>
-      {listWindow.more}
+      {paged ? pageCount>1 && <div className="sprPager"><button type="button" aria-label="Önceki sayfa" disabled={!currentPage} onClick={()=>turnPage(currentPage-1)}>‹</button>{currentPage+1} / {pageCount}<button type="button" aria-label="Sonraki sayfa" disabled={currentPage+1>=pageCount} onClick={()=>turnPage(currentPage+1)}>›</button></div> : listWindow.more}
 
       {selectedStudent ? (
         <div className="paymentModalBackdrop">
@@ -2066,37 +2194,26 @@ export default function PaymentsClient({
       ) : null}
 
       {messageStudent ? (
-        <div className="paymentModalBackdrop">
-          <div className="paymentModal messageModal">
-            <div className="paymentModalHeader">
-              <div>
-                <p>
-                  WHATSAPP MESAJ MERKEZİ
-                </p>
-
-                <h2>
-                  {studentName(
-                    messageStudent
-                  )} <em className="sprintAge">{messageStudent.ageText}</em>
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setMessageStudent(
-                    null
-                  )
-                }
-              >
-                ×
-              </button>
+        <dialog ref={dialog} className="sprMessage" aria-labelledby="sprMessageTitle" onCancel={e=>{e.preventDefault();closeMessage()}}>
+          <header>
+            <button type="button" onClick={()=>closeMessage()}><span aria-hidden="true">←</span> Geri</button>
+            <strong id="sprMessageTitle">{(messageType==="smart"?suggestedMessage(messageStudent):messageType)==="renewal"?"Yenileme mesajı":"WhatsApp mesajı"}</strong>
+            <button type="button" aria-label="Kapat" onClick={()=>closeMessage()}>×</button>
+          </header>
+          <div className="sprScroll">
+            <div className="sprPerson"><b>{initials(messageStudent)}</b>
+              <div><strong>{studentName(messageStudent)}</strong><br/>
+              <small>{[messageStudent.ageText,messageStudent.is_adult?"Kursiyer":"Veli"].filter(Boolean).join(" · ")}</small></div>
+              <img src="/sprint-logo.png" alt="Sprint Yüzme Okulu" width="64" height="64"/>
             </div>
-
-            <label className="paymentField">
-              <span>Mesaj Türü</span>
-
-              <select
+            <div className="sprInfo">
+              <div>Aktif paket<strong>{messageStudent.package_name||"—"}</strong></div>
+              <div>Kalan ders<strong style={{color:"#a65200"}}>{messageStudent.remaining_lessons}</strong></div>
+              <div>Dönem ücreti<strong>{tl(messageStudent.package_price)}</strong></div>
+              <div>Dönem borcu<strong style={{color:messageStudent.remaining_payment>0?"#b13b22":"#007546"}}>{tl(messageStudent.remaining_payment)}</strong></div>
+            </div>
+            <label className="sprType"><PaymentIcon name="spark"/>
+              <select aria-label="Mesaj türü"
                 value={messageType}
                 onChange={(event) =>
                   changeMessageType(
@@ -2135,99 +2252,76 @@ export default function PaymentsClient({
                 </option>
               </select>
             </label>
-
-            <div className="paymentMessageInfo">
-              <div>
-                <span>
-                  Aktif Paket
-                </span>
-
-                <strong>
-                  {messageStudent.package_name ||
-                    "—"}
-                </strong>
-              </div>
-
-              <div>
-                <span>Kalan Ders</span>
-
-                <strong>
-                  {
-                    messageStudent.remaining_lessons
-                  }
-                </strong>
-              </div>
-
-              <div>
-                <span>
-                  Mevcut Dönem Borcu
-                </span>
-
-                <strong>
-                  {money(
-                    messageStudent.remaining_payment
-                  )}
-                </strong>
-              </div>
-
-              <div>
-                <span>
-                  Mevcut Dönem Ücreti
-                </span>
-
-                <strong>
-                  {money(
-                    messageStudent.package_price
-                  )}
-                </strong>
-              </div>
+            <div className="sprLabel"><strong>Mesaj önizlemesi</strong>
+              <button type="button" onClick={()=>setEditing(!editing)}>{editing?"Önizle":"Düzenle"}</button>
             </div>
-
-            <label className="paymentField">
-              <span>
-                Mesaj Önizleme
-              </span>
-
-              <textarea
-                value={messageText}
-                onChange={(event) =>
-                  setMessageText(
-                    event.target.value
-                  )
-                }
-                rows={18}
-              />
-            </label>
-
-            <div className="paymentModalActions">
-              <button
-                type="button"
-                onClick={() =>
-                  setMessageText(
-                    buildMessage(
-                      messageStudent,
-                      messageType,
-                      messageBodies,
-                    )
-                  )
-                }
-              >
-                Mesajı Yenile
-              </button>
-
-              <button
-                type="button"
-                className="whatsappButton"
-                onClick={openWhatsApp}
-              >
-                WhatsApp&apos;ta Aç
-              </button>
-            </div>
+            {editing?<textarea autoFocus aria-label="Mesajı düzenle" rows={13} value={messageText} onChange={e=>setMessageText(e.target.value)}/>:
+              <div className="sprPreview">{messageText.split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div>}
           </div>
-        </div>
+          <footer>
+            <button type="button" onClick={()=>{setMessageText(buildMessage(messageStudent,messageType,messageBodies));setEditing(false)}}><PaymentIcon name="refresh"/>Mesajı yenile</button>
+            <button type="button" disabled={!messageText.trim()} onClick={openWhatsApp}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 17a10 10 0 1 1 3 3l-5 2z"/><path d="M8 7q0 8 9 10l1-3-3-1-1 1q-3-1-4-4l1-1-1-2z"/></svg>WhatsApp’ta aç</button>
+          </footer>
+        </dialog>
       ) : null}
 
       <style jsx>{`
+dialog.sprMessage{position:fixed;inset:0;margin:auto;background:white;color:#10294c;width:min(100%,560px);max-width:100%;height:min(900px,100dvh);max-height:100dvh;overflow:hidden;padding:0;border:none;border-radius:20px;font:16px/1.38 system-ui;text-align:left}
+dialog.sprMessage[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+dialog.sprMessage::backdrop{background:#071c3c88}
+.sprMessage *{box-sizing:border-box;min-width:0}
+.sprMessage header,.sprMessage footer,.sprLabel,.sprPerson,.sprType,.sprCompact>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sprMessage header,.sprMessage footer{position:static;background:white;padding:8px 14px;border-bottom:1px solid #d9e5f4}
+.sprMessage header{padding-top:max(8px,env(safe-area-inset-top));display:grid;grid-template-columns:1fr auto 1fr;text-align:center}
+.sprMessage button,.sprCompact button,.sprFilters button,.sprPager button{background:white;display:inline-flex;justify-content:center;align-items:center;gap:6px;color:#0d315a;font:inherit;font-weight:650;min-height:44px;border:none;cursor:pointer;padding:4px;border-radius:11px}
+.sprMessage header button:first-child{justify-self:start;font-size:15px}
+.sprMessage header button span{font-size:22px}
+.sprMessage header button:last-child{justify-self:end;width:44px;font-size:28px;background:#e0eeff;line-height:1}
+.sprMessage footer{border-top:1px solid #d9e5f4;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.sprMessage footer button,.sprCompact button,.sprPager button,.sprFilters button{flex:1;border:1px solid #a9c4e5;color:#114791;font-size:14px}
+.sprMessage footer button:last-child{color:#066841;border-color:#159765;flex:1.2}
+.sprMessage svg,.sprCompact svg{width:21px;height:21px;flex:none}
+.sprScroll{overflow:auto;overscroll-behavior:contain;padding:8px 16px 18px;overflow-wrap:anywhere}
+.sprPerson{margin-bottom:10px;gap:12px}
+.sprPerson>div{flex:1;font-size:19px}
+.sprPerson img{object-fit:contain}
+.sprPerson b,.sprCompact b.sprAvatar{display:grid;place-items:center;background:#cfe5ff;border-radius:50%;width:48px;height:48px;color:#0b3767;flex:none}
+.sprInfo{display:grid;grid-template-columns:1.25fr 1fr;background:#eaf4ff;border-radius:15px;padding:5px;color:#375679;font-size:13px}
+.sprInfo>div{padding:9px}
+.sprInfo>div:nth-child(even){border-left:1px solid #c2d9f1}
+.sprInfo>div:nth-child(n+3){border-top:1px solid #c2d9f1}
+.sprInfo strong{display:block;color:#0c2443;font-size:16px}
+.sprType,.sprPreview,.sprMessage textarea{width:100%;border:1px solid #bed2e9;border-radius:12px;background:white;padding:13px;color:#10294c;font:inherit}
+.sprType{color:#125dcc;margin:12px 0 3px;padding:4px 10px}
+.sprType select{flex:1;font:inherit;color:#0c2645;font-weight:650;border:0;background:white;min-height:42px}
+.sprLabel button{color:#095dcc;font-size:15px}
+.sprPreview,.sprMessage textarea{white-space:pre-wrap;line-height:1.48}
+.sprCompact,.sprFilters,.sprPager{display:none}
+.paymentStudentCard[data-recent=true]{outline:2px solid #1362eb;background:#edf6ff}
+.sprRecent{font-size:13px;color:#124aac;background:#dbeeff;padding:6px 10px;border-radius:9px;margin:6px 0;font-weight:650}
+@media(max-width:760px){
+dialog.sprMessage{border-radius:0;height:100dvh}
+.sprMessage header strong{font-size:clamp(15px,4.4vw,19px)}
+.sprMessage footer{padding-inline:8px}
+.paymentStudentGrid{grid-template-columns:minmax(0,1fr)!important}
+.paymentStudentGrid .paymentStudentCard{padding:12px;min-width:0;scroll-margin-block:160px 30px}
+.sprCompact{display:grid;gap:8px;color:#10294c;overflow-wrap:anywhere}
+.sprCompact>div>div{min-width:0;flex:1}
+.sprCompact strong{display:block;font-size:17px}
+.sprCompact small{color:#506581}
+.sprCompact em{font:700 14px system-ui;color:#984200;background:#fff0d8;border-radius:10px;padding:7px}
+.sprCompact .sprPack{border-top:1px solid #dce6f2;padding-top:8px;font-size:14px}
+.sprPack span:last-child{flex:none}
+.sprCompact button:disabled,.sprPager button:disabled{opacity:.5}
+.sprCompact button.sprExpand{border:0;background:transparent;font-size:13px}
+.sprDetails:not(.sprOpen),.sprHideMobile{display:none!important}
+.sprFilters,.sprPager{display:flex;align-items:center;gap:9px;margin:12px 0;color:#133a67;font-weight:700}
+.sprFilters span{max-width:42%;background:#125fd5;color:white;border-radius:12px;padding:9px;font-size:14px}
+.sprFilters button,.sprPager button{padding:6px 12px;flex:none}
+.sprPager{justify-content:center;gap:22px}
+.sprPager button{width:48px;font-size:21px}
+}
+
         .paymentSummaryGrid {
           display: grid;
           grid-template-columns: repeat(
