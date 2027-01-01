@@ -80,8 +80,77 @@ main.studentFilePage #scActions :is(button,a){min-width:0;overflow-wrap:anywhere
 @media print{.scJump,.scFileDialog{display:none!important}}
 main.studentFilePage #scActions a.scDirect{display:flex;align-items:center;justify-content:center;gap:7px;background:#075edb;color:#fff;border-radius:13px;text-decoration:none;text-align:center;padding:9px;font:700 13px/1.5 system-ui}
 main.studentFilePage #scActions a.scDirect svg{width:18px;height:18px}
-main.studentFilePage .scJump button:last-child{display:none}
-main.studentFilePage .scJump{grid-template-columns:1fr 1fr}
-main.studentFilePage[data-active-tab=gelisim] .scJump button:last-child{display:block}
-main.studentFilePage[data-active-tab=gelisim] .scJump{grid-template-columns:repeat(3,1fr)}
-main.studentFilePage[data-active-tab=gelisim] #islemler[data-expanded=false] .scToggle{display:none}
+
+/* Student detail only. Search result cards retain their own navigation. */
+@media screen {
+main.studentFilePage .scJump{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:white;
+  border:1px solid #ccddef;gap:0;padding:0;overflow:hidden;margin:12px 0
+}
+main.studentFilePage .scJump button{
+  display:flex;justify-content:center;align-items:center;gap:clamp(4px,1.5vw,10px);
+  font-size:clamp(13px,3.4vw,16px);min-width:0;padding:8px 3px;min-height:52px;
+  color:#445873;border-radius:12px;line-height:1.2
+}
+main.studentFilePage .scJump svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;flex:none}
+main.studentFilePage .scJump button[aria-pressed=true]{background:linear-gradient(120deg,#095fe9,#064abf);color:white}
+main.studentFilePage .scJump[data-view=quick] button[aria-pressed=true]{background:linear-gradient(120deg,#00847d,#00675f)}
+main.studentFilePage .scJump button[aria-pressed=false]:hover{background:#eff5fd}
+main.studentFilePage .scJump button:focus-visible{outline:3px solid #ffae36;outline-offset:-4px}
+main.studentFilePage .scJump span{font-size:16px}
+main.studentFilePage .scJump[data-view=quick] ~ :is(.studentFileTabsHost,[data-file-tab],[data-file-tab-container],.metricGrid),
+main.studentFilePage .scJump[data-view=quick] ~ #gelisim[data-file-panel]{display:none!important}
+main.studentFilePage .scInlineSlot:empty{display:none}
+main.studentFilePage .scInline .scQuick{padding:10px 0 0;gap:10px}
+main.studentFilePage .scInline .scRights{order:-1;min-height:213px;border-color:#bddfdc}
+.scInline .scRightsTitle{font-size:17px;display:block;margin-bottom:12px}
+.scInline .scStats strong,.scInline .scLine button{color:#006e66}
+.scInline .scInlineHead{display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:16px}
+.scInline .scInlineHead button{font-size:13px;color:#006e66}
+.scInline .scTiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+main.studentFilePage .scInline .scTiles button{flex-direction:row;border:1px solid #bee7e1;background:#eafaf7;color:#073d42;min-height:52px;font-size:14px;gap:9px}
+main.studentFilePage .scInline .scTiles button svg{color:#00776d}
+main.studentFilePage .scInline .scTiles button:hover{background:#d4f5ef}
+main.studentFilePage .scInline .scData{font-size:13px}
+main.studentFilePage .scContact{padding:10px 12px;display:grid;align-items:center;gap:7px 10px;grid-template-columns:minmax(0,1fr) minmax(196px,40%)}
+main.studentFilePage .scContact .scPair{margin:0;grid-template-columns:2fr 3fr;gap:6px}
+main.studentFilePage .scContact .scPair :is(button,a){font-size:13px}
+main.studentFilePage .scContact>:not(.scLine,.scPair){grid-column:1/-1}
+main.studentFilePage .scContact:has(>.scLine button) .scLine,main.studentFilePage .scContact:has(>.scLine button) .scPair{grid-column:1/-1}
+main.studentFilePage .scContact .scLine strong{font-size:16px}
+main.studentFilePage .scContact .scLine b{font-size:13px}
+main.studentFilePage .scContact button:disabled{opacity:1;color:#526477;background:#f2f5f8;border-color:#dae3eb}
+main.studentFilePage #islemler .scToggle{background:#072f60;border-radius:13px;min-height:49px;font-size:15px}
+main.studentFilePage #islemler .scToggle[aria-expanded=true] svg{transform:rotate(180deg)}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs{gap:0!important;padding:0!important;background:white;overflow:hidden!important;border:1px solid #cddff2;margin:12px 0}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs:before{background:linear-gradient(110deg,#075ce0,#0646ac);color:#fff;padding:13px 16px}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button{padding:10px 12px!important;border:0!important;border-bottom:1px solid #e6eef8!important;border-radius:0!important;color:#112f56;box-shadow:none;gap:10px!important}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button span{font-size:14px!important}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button svg{color:#065dd3}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button[aria-current=page]{background:#e8f2ff!important;color:#0647ae;box-shadow:inset 4px 0 #075fea}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button:after{content:"›";color:#536e8a;font:500 22px/1 system-ui}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button:not(:has(em)):after{margin-left:auto}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button em{background:#e6effa;color:#204d82}
+main.studentFilePage .studentFileTabsHost nav.studentFileTabs button:focus-visible{outline:2px solid #0064dc;outline-offset:-3px}
+main.studentFilePage .identityTop{padding-block:12px}
+main.studentFilePage .identitySchedule{padding-block:10px;gap:6px}
+main.studentFilePage .identityLevel{padding-block:9px}
+}
+@media screen and (max-width:850px){
+ main.studentFilePage .studentFileTabsHost nav.studentFileTabs{grid-template-columns:minmax(0,1fr)!important}
+ main.studentFilePage .studentFileTabsHost nav.studentFileTabs button{min-height:45px!important;padding-inline:15px!important}
+}
+@media screen and (max-width:540px){
+ main.studentFilePage .scContact{grid-template-columns:minmax(0,1fr) 150px;padding:9px}
+ main.studentFilePage .scContact .scLine>svg{display:none}
+ main.studentFilePage .scContact .scPair button{font-size:0;gap:0}
+ main.studentFilePage .scContact .scPair button:after{content:"Mesaj";font-size:13px;margin-left:4px}
+ main.studentFilePage .scContact .scPair :is(button,a) svg{width:16px}
+ main.studentFilePage .scContact .scLine strong{font-size:14px}
+}
+@media screen and (max-width:400px){
+ main.studentFilePage .scContact{grid-template-columns:1fr}
+ main.studentFilePage .scContact .scLine>svg{display:block}
+ main.studentFilePage .scContact .scPair{grid-template-columns:1fr 1fr}
+}
+@media print{.scInlineSlot{display:none!important}}
