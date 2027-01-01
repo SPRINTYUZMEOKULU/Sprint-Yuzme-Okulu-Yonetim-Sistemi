@@ -436,7 +436,7 @@ export default function StudentFileOperations({
     node?.setAttribute("tabindex","-1");
     node?.focus({preventScroll:true});
   }
-  function triggerHero/(selector:string){
+  function triggerHero(selector:string){
     const target=document.querySelector<HTMLButtonElement>(".studentHero "+selector);
     if(target && !target.disabled)target.click();
     else document.querySelector(".studentHero")?.scrollIntoView({block:"start"});
