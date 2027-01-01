@@ -72,14 +72,18 @@ export function QuickStudent({s,back,go,status,inFile}:{s:Identity&{branchName?:
  const [loading,wait]=useState("");
  function open(hash:string,title:string){wait(title);go("/ogrenciler/"+encodeURIComponent(s.id)+hash)}
  return <div className="scQuick">
- <div className="scTop"><button type="button" onClick={back}>{inFile?"‹ Geri":"‹ Sonuçlar"}</button>Hızlı kart<button type="button" aria-label="İşlem menüsü" data-student-action="" onClick={()=>open("#islemler","Tüm işlemler")}>{loading?"Açılıyor…":"•••"}</button></div>
+ {!inFile&&<> <div className="scTop"><button type="button" onClick={back}>{inFile?"‹ Geri":"‹ Sonuçlar"}</button>Hızlı kart<button type="button" aria-label="İşlem menüsü" data-student-action="" onClick={()=>open("#islemler","Tüm işlemler")}>{loading?"Açılıyor…":"•••"}</button></div>
  <div className="scHero"><div className="scLine"><b>{s.name.split(/\s+/).filter(Boolean).map(x=>x[0]).filter((_,i,a)=>!i||i===a.length-1).join("").toLocaleUpperCase("tr")}</b><div><strong>{s.name}</strong><small>{[s.age!=null?s.age+" yaş":"",s.studentNumber].filter(Boolean).join(" · ")}</small></div><em data-active={status.startsWith("Aktif")}>{status.replace(" Öğrenci","")}</em></div>
  <div><Icons.branch/>{s.branchName||"Şube atanmadı"}</div><div><Icons.clock/>Grup · {label||group}</div>{data?.weekdays&&<div><Icons.calendar/>Katılım · {data.weekdays}</div>}</div>
- <Contacts s={s} links={data?.contacts}/>
- <div className="scBox" role="status">{r?<><div className="scStats"><div>Kalan ders<strong>{r.normal}<small> / {count}</small></strong></div><div>Telafi hakkı<strong>{r.compensation}</strong></div><div>Toplam kalan<strong>{r.total}</strong></div></div>
- <div className="scBar" aria-hidden="true">{Array.from({length:Math.min(32,count)},(_,i)=><i key={i} style={{background:i<r.used*Math.min(32,count)/count?"#0965ee":"#dbe8fb"}}/>)}</div>
+ <Contacts s={s} links={data?.contacts}/></>}
+ {inFile&&<div className="scInlineHead"><strong>Hızlı işlemler</strong><button type="button" onClick={back}>‹ Dosyaya dön</button></div>}
+ {inFile&&<div className="scTiles" aria-label="Hızlı işlemler">{tiles.slice(1,5).map(([name,icon,hash])=>{
+   const Icon=Icons[icon];return <button key={name} type="button" data-student-action="" onClick={()=>open(hash,name)}><Icon/>{name}</button>
+ })}</div>}
+ <div className="scBox scRights" role="status">{inFile&&<strong className="scRightsTitle">Ders özeti</strong>}{r?<><div className="scStats"><div>Kalan ders<strong>{r.normal}<small> / {count}</small></strong></div><div>Telafi hakkı<strong>{r.compensation}</strong></div><div>Toplam kalan<strong>{r.total}</strong></div></div>
+ <div className="scBar" aria-hidden="true">{Array.from({length:Math.min(32,count)},(_,i)=><i key={i} style={{background:i<r.used*Math.min(32,count)/count?(inFile?"#008579":"#0965ee"):"#dbe8fb"}}/>)}</div>
  <div className="scData">Normal bitiş<b>{date(data?.normalEnd)}</b></div><div className="scData">Telafi bitiş<b>{data?.makeupEnd?date(data.makeupEnd):r.compensation?"Planlanacak":"—"}</b></div></>:data?.error||"Ders hakları yükleniyor…"}</div>
- <div className="scTiles">{tiles.map(([name,icon,hash])=>{const Icon=Icons[icon];return <button key={name} type="button" data-student-action="" onClick={()=>open(hash,name)}><Icon/>{loading===name?"Açılıyor…":name}</button>})}</div>
+ {!inFile&&<div className="scTiles">{tiles.map(([name,icon,hash])=>{const Icon=Icons[icon];return <button key={name} type="button" data-student-action="" onClick={()=>open(hash,name)}><Icon/>{loading===name?"Açılıyor…":name}</button>})}</div>}
  <div className="scBox"><div className="scLine"><b>Kurs bilgileri</b><button type="button" data-student-action="" onClick={()=>open("#duzenle","Düzenle")}>Düzenle</button></div>
  <div className="scData">Seviye<b>{s.swimmingLevel||"Değerlendirilmedi"}</b></div>
  <div className="scData">Grup eğitmeni<b>{data?.coach||"—"}</b></div>
