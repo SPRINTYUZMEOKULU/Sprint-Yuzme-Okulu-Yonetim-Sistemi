@@ -73,9 +73,11 @@
 .preRegPage{--ink:#081c3d;--edge:#c5d3e2;--sea:#00897e;--sprint-blue:#00897e;color:var(--ink);padding:0;display:block}
 .preRegPage .preRegShell{margin:auto;max-width:720px;min-height:100dvh;overflow:visible;border:0;border-radius:0}
 .preRegPage .preRegContent{padding:12px clamp(14px,4vw,32px);background:#f6f9fd;overflow:visible;display:block}
-.swimHead{display:flex;align-items:center;justify-content:space-between;padding:14px 6%;color:white;background:linear-gradient(100deg,#031d41 7%,#06457240 60%,#021f44),#053863 url(https://sprintyuzmekursu.com/wp-content/uploads/2026/12/sprint-su-isik.webp) center/cover}
+.swimHead{display:flex;align-items:center;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top, 0px)) 5% 8px;color:white;background:linear-gradient(100deg,#031d41 7%,#06457240 60%,#021f44),#053863 url(https://sprintyuzmekursu.com/wp-content/uploads/2026/12/sprint-su-isik.webp) center/cover}
 .swimHead>a{color:white;text-decoration:none;font:italic 900 25px/1 system-ui;letter-spacing:1px}
-.swimHead>a small{display:block;font-size:12px;margin-top:4px;letter-spacing:1.4px}
+.swimHead .swimSchoolLogo{display:block;flex:none;width:clamp(74px,20vw,88px);aspect-ratio:1;background:#fff;border-radius:14px;box-shadow:0 3px 12px #0015312e}
+.swimHead .swimSchoolLogo img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}
+.swimHead .swimSchoolLogo:focus-visible{outline:3px solid #76fff2;outline-offset:3px}
 .swimHead details{position:relative}
 .swimHead summary{list-style:none;font-size:26px;cursor:pointer;padding:6px}
 .swimHead nav{position:absolute;right:0;z-index:10;background:white;border-radius:14px;box-shadow:0 12px 42px #00173133;color:#102953;width:min(275px,80vw);padding:18px;display:grid;gap:12px;font-size:14px}
