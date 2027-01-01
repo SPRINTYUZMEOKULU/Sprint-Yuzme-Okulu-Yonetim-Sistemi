@@ -1,3 +1,5 @@
+import SchoolMenu from "./school-menu";
+import "./school-menu.css";
 import { publicOptionsResponse } from "@/lib/registrations/public-options";
 import Image from "next/image";
 import { publicRegistrationSettings } from "@/lib/settings/public";
@@ -41,16 +43,7 @@ export default async function PreRegistrationPage({
       <section className="preRegShell">
         <header className="swimHead">
           {schoolLogo}
-          <details>
-            <summary aria-label="Menü">☰</summary>
-            <nav>
-              <strong>Butik gruplar · Uzman antrenörler · Hızlı dönüş</strong>
-              <a href="https://sprintyuzmekursu.com/">Ana sayfa</a>
-              <a href="/login">SprintOS girişi</a>
-              {!!brand.phone && <a href={"tel:"+String(brand.phone).replace(/[^+0-9]/g,"")}>{String(brand.phone)}</a>}
-              <a href="https://sprintyuzmekursu.com/gizlilik-politikasi/">Kişisel verilerin korunması</a>
-            </nav>
-          </details>
+          <SchoolMenu phone={String(brand.phone || "")} />
         </header>
         <div className="preRegContent">
 
