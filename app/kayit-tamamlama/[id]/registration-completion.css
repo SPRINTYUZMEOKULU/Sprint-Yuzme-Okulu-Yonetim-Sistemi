@@ -86,7 +86,8 @@
   gap: 9px;
 }
 
-.headerLinks a {
+.headerLinks .completionBack {cursor:pointer;font:inherit}
+.headerLinks .completionBack, .headerLinks a {
   min-height: 42px;
 
   display: inline-flex;
