@@ -383,6 +383,19 @@ function messageLabel(type: MessageType) {
   }
 }
 
+function paymentSubject(body:string, original:string, label:string) {
+  const clean=(s:string)=>s.replace(/\r\n?/g,"\n").trim();
+  const text=clean(body);
+  if(text===clean(original))return /için dönem ve ödeme özeti/iu.test(text)?"Dönem ve ödeme özeti":label;
+  for(const line of text.split("\n").slice(0,6)){
+    const title=line.trim().replace(/^[*_~]+|[*_~]+$/g,"").trim();
+    if(!title || /^spr[iİıI]nt yüzme (okulu|kursu)$/iu.test(title))continue;
+    if(/^(\*|_)/.test(line.trim()) && title.length<=70 && !/^(merhaba|sayın|değerli)\b/iu.test(title) && !/https?:|\d{5}|@/.test(title))return title;
+    break;
+  }
+  return "SPRİNT Bilgilendirme";
+}
+
 function buildMessage(
   student: PaymentStudent,
   requestedType: MessageType,
@@ -1000,10 +1013,10 @@ export default function PaymentsClient({
   ) {
     trigger.current=document.activeElement as HTMLElement;
     const row=document.getElementById("payment-row-"+student.id);
-    const point={id:student.id,search,branch:branchFilter,passive:showPassive,expanded,end:listWindow.end,page:currentPage,filtersOpen,y:window.scrollY,top:row?.getBoundingClientRect().top,handoff};
+    const point={id:student.id,search,branch:branchFilter,passive:showPassive,expanded,end:listWindow.end,page:currentPage,filtersOpen,y:window.scrollY,top:row?.getBoundingClientRect().top,handoff:""};
     history.replaceState({...history.state,sprintPaymentList:point},"");
     history.pushState({sprintMessage:true,sprintPaymentList:point},"");
- setAppPreview(false);setCopyHint("");if(!deliveryAttempt.current.busy)deliveryAttempt.current.key="";
+ setAppPreview(false);setCustomTitle(null);setCopyHint("");if(!deliveryAttempt.current.busy)deliveryAttempt.current.key="";
     setEditing(false);
     setMessageStudent(student);
     setMessageType(type);
@@ -1016,7 +1029,7 @@ export default function PaymentsClient({
     type: MessageType
   ) {
     setMessageType(type);
-
+    setCustomTitle(null);setCopyHint("");
     if (messageStudent) {
       setMessageText(
         buildMessage(
@@ -1028,6 +1041,9 @@ export default function PaymentsClient({
     }
   }
 
+  const [customTitle,setCustomTitle]=useState<string|null>(null);
+  const autoTitle=messageStudent?paymentSubject(messageText,buildMessage(messageStudent,messageType,messageBodies),messageLabel(messageType==="smart"?suggestedMessage(messageStudent):messageType)):"";
+  const finalTitle=customTitle?.trim()||autoTitle;
   const [sending,setSending]=useState(false);
   const [delivery,setDelivery]=useState<{student:string;status:string}|null>(null);
   const deliveryAttempt=useRef({key:"",id:"",busy:false});
@@ -1037,7 +1053,7 @@ export default function PaymentsClient({
     const phone=normalizePhone(messageStudent.contact_phone);
     if(!phone){alert("Telefon bilgisi yok.");return;}
     const text=messageText.trim();
-    const key=JSON.stringify([studentId,phone,text]);
+    const key=JSON.stringify([studentId,phone,text,finalTitle]);
     if(deliveryAttempt.current.key!==key)deliveryAttempt.current={key,id:crypto.randomUUID(),busy:false};
     const attempt=deliveryAttempt.current;
     attempt.busy=true;
@@ -1049,14 +1065,16 @@ export default function PaymentsClient({
       if(normalizePhone(recipient)!==phone)throw Error("Telefon değişti. Sayfayı yenileyip alıcıyı kontrol edin.");
       const response=await fetch("/api/whatsapp-interactions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
         studentId,recipient,message:text,sourcePath:"/odemeler",queueEvent:"opened",interactionId:attempt.id,
-        templateTitle:messageLabel(messageType==="smart"?suggestedMessage(messageStudent):messageType)
+        templateTitle:finalTitle
       })});
       const result=await response.json();
       if(!response.ok||!result.ok||result.studentId!==studentId)throw Error(result.message||"İşlem doğrulanamadı. Tekrar deneyin.");
       const status=result.portalSaved>0?(result.portalFailed?"Uygulamaya kaydedildi · Bildirim veya alıcı kontrolü gerekli":"Uygulamaya kaydedildi"):"Uygulamaya kaydedilemedi";
       setDelivery({student:studentId,status});
       if(!result.portalSaved&&!window.confirm("Uygulama kopyası kaydedilemedi. Veli erişimini ve mesaj izinlerini kontrol edin. Yalnızca WhatsApp ile devam edilsin mi?")){popup?.close();return;}
-      navigateWhatsapp(popup,"https://wa.me/"+phone+"?text="+encodeURIComponent(text));
+      const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+      const destination=mobileDevice?"https://wa.me/"+phone+"?text=":"https://web.whatsapp.com/send?phone="+phone+"&text=";
+      navigateWhatsapp(popup,destination+encodeURIComponent(text));
       closeMessage(true);
     }catch(error){popup?.close();alert(error instanceof Error?error.message:"Bağlantıyı kontrol edin.");}
     finally{attempt.busy=false;setSending(false);}
@@ -1534,7 +1552,7 @@ export default function PaymentsClient({
                   <em>{student.remaining_lessons} ders</em></div>
                   <div className="sprPack"><span><SprintIcons.package width={17} height={17}/> {student.package_name||"Aktif paket yok"}</span><span>Borç <b style={{color:student.remaining_payment>0?"#aa3617":"#067446"}}>{tl(student.remaining_payment)}</b></span></div>
                 </div>
-                {recent===student.id && <div className="sprRecent" role="status">{handoff===student.id?"WhatsApp’a yönlendirildi"+(delivery?.student===student.id?" · "+delivery.status:""):"Son işlem · Mesaj önizlemesi"}</div>}
+                {recent===student.id && <div className="sprRecent" role="status">{handoff===student.id?(delivery?.student===student.id?delivery.status+" · ":"")+"WhatsApp teslimi doğrulanmadı":"Son işlem · Mesaj önizlemesi"}</div>}
                 <div className="sprCompact">
                   <div>
                     <button type="button" disabled={String(student.status).toLocaleLowerCase("tr-TR")==="passive"} onClick={()=>openPaymentModal(student)}><PaymentIcon name="wallet"/>Ödeme Al</button>
@@ -2368,13 +2386,17 @@ export default function PaymentsClient({
                 </option>
               </select>
             </label>
+<label className="paymentSubject">Uygulamadaki başlık
+  <input type="text" maxLength={80} value={customTitle??autoTitle} placeholder={autoTitle}
+    onChange={e=>setCustomTitle(e.target.value)} onBlur={()=>{if(!customTitle?.trim())setCustomTitle(null)}}/>
+</label>
 <div className="sprLabel"><strong>Mesajınız</strong>
               <button type="button" onClick={()=>setEditing(!editing)}>{editing?"Önizle":"Düzenle"}</button>
             </div></>}
-{appPreview?<div className="osBubble"><MessageText text={messageText}/></div>:
-            editing?<textarea autoFocus aria-label="Mesajı düzenle" rows={13} value={messageText} onChange={e=>setMessageText(e.target.value)}/>:
+{appPreview?<div className="osBubble"><strong className="subjectPreview">{finalTitle}</strong><MessageText text={messageText}/></div>:
+            editing?<textarea autoFocus aria-label="Mesajı düzenle" rows={13} value={messageText} onChange={e=>{setMessageText(e.target.value);setCopyHint("")}}/>:
               <div className="sprPreview"><MessageText text={messageText}/></div>}
-{!appPreview&&<div className="osTools">            <button type="button" onClick={()=>{setMessageText(buildMessage(messageStudent,messageType,messageBodies));setEditing(false)}}><PaymentIcon name="refresh"/>Mesajı yenile</button>
+{!appPreview&&<div className="osTools">            <button type="button" onClick={()=>{setCustomTitle(null);setCopyHint("");setMessageText(buildMessage(messageStudent,messageType,messageBodies));setEditing(false)}}><PaymentIcon name="refresh"/>Mesajı yenile</button>
 <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(messageText);setCopyHint("Kopyalandı")}catch{setCopyHint("Kopyalanamadı")}}}>⧉ Kopyala</button><small role="status">{copyHint}</small></div>}
 </div>
 <footer>{!appPreview&&<small>İzinli veli hesaplarına hemen kaydedilir. WhatsApp’ta ayrıca Gönder’e dokunun.</small>}{appPreview?<button type="button" onClick={()=>setAppPreview(false)}>Mesaja dön</button>:<>
@@ -3310,6 +3332,9 @@ dialog.sprMessage footer button:first-of-type{background:#00855f;color:white;fon
 .osDetail .smartPrompt strong{display:block;font-size:15px;line-height:1.28;font-weight:650;color:#102847}
 .osDetail .smartPrompt button{flex:0 0 auto;width:auto;min-height:44px;height:auto;margin:0;padding:10px 13px;background:#1260ed;color:white;border:0;border-radius:12px;font-size:15px;line-height:1.25;font-weight:700;white-space:nowrap;cursor:pointer}
 .osDetail .smartPrompt button:focus-visible{outline:3px solid #122952;outline-offset:2px}
+.sprScroll .paymentSubject{display:grid;gap:5px;margin:10px 0;color:#304768;font-size:14px;font-weight:650}
+.paymentSubject input{width:100%;min-height:44px;padding:9px 12px;font:16px system-ui;border:1px solid #bed2e9;border-radius:12px;color:#092448;background:white}
+.osBubble .subjectPreview{display:block;margin-bottom:12px;border-bottom:1px solid #c1daef;padding-bottom:10px;color:#072852;font-size:18px;white-space:normal}
 `}</style>
     </>
   );
