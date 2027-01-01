@@ -4,6 +4,7 @@ import {mediaKeys,notice,type Choices} from "@/app/components/media";
 import { createPortal } from "react-dom";
 import { normalizeCourseType, publicPackageMatches } from "@/lib/registrations/course-type";
 import {
+  type ReactNode,
   FormEvent,
   useEffect,
   useMemo,
@@ -94,9 +95,11 @@ function SymbolIcon({d}:{d:string}) {
 }
 
 export default function PreRegistrationForm({
+  schoolLogo,
   preferredBranchName,
   preferredCourseType,
 }: {
+  schoolLogo: ReactNode;
   preferredBranchName?: string;
   preferredCourseType?: string;
 }) {
@@ -526,7 +529,7 @@ export default function PreRegistrationForm({
           .sprintWelcome button{background:white;color:#082451;min-height:48px;border:2px solid #103460;border-radius:13px;font:700 16px system-ui;width:100%;cursor:pointer}
         `}</style>
         <article>
-          <header className="swimHead"><a href="https://sprintyuzmekursu.com/">SPRİNT<small>YÜZME OKULU</small></a><a href="/login">SprintOS</a></header>
+          <header className="swimHead">{schoolLogo}<a href="/login">SprintOS</a></header>
           <div className="pool" aria-hidden="true">
             <svg viewBox="0 0 520 36" preserveAspectRatio="none" style={{position:"absolute",bottom:-1,left:0,width:"100%",height:36}}>
               <path d="M0 7 Q120 54 265 15 T520 12 V36 H0Z" fill="#5bd8df"/>
