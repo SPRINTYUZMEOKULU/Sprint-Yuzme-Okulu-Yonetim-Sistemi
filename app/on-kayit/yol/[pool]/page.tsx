@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 type Props={params:Promise<{pool:string}>};
 async function venue(p:Props){
  const {pool}=await p.params;
- if(pool!=="meltem" && pool!=="muratpasa")notFound();
+ if(pool!=="meltem" && pool!=="muratpasa" && pool!=="ogretmenevi" && pool!=="lara")notFound();
  return pools[pool];
 }
 export async function generateMetadata(p:Props){

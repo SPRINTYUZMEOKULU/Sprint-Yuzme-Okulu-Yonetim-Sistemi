@@ -654,7 +654,7 @@ export default function PreRegistrationForm({
                       setBranchId(branch.id);setGroupId("");setReviewPackageId("");
                     }}/>
                   </label>
-                  {info && <a target="_blank" rel="noreferrer" aria-label={branch.name+" yol tarifi"} href={directions(branch.name)}><SymbolIcon d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>Yol tarifi</a>}
+                  {directions(branch.name) && <a target="_blank" rel="noreferrer" aria-label={branch.name+" yol tarifi"} href={directions(branch.name)}><SymbolIcon d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>Yol tarifi</a>}
                 </div>
               })}
             </fieldset>
