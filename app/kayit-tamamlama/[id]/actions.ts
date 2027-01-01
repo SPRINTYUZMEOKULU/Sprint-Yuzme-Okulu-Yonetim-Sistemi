@@ -1257,9 +1257,9 @@ export async function completeRegistration(
   if (packageId) {
     const [{data: chosenPackage, error: packageError},{data: chosenGroup, error: groupError}] = await Promise.all([
       supabase.from("course_packages").select("id,course_type,is_active,price").eq("organization_id",profile.organization_id).eq("id",packageId).maybeSingle(),
-      supabase.from("training_groups").select("id,course_type").eq("organization_id",profile.organization_id).eq("id",groupId).maybeSingle(),
+      supabase.from("training_groups").select("id,course_type,branch_id,is_active").eq("organization_id",profile.organization_id).eq("id",groupId).maybeSingle(),
     ]);
-    if (packageError || groupError || !chosenPackage || !chosenGroup || (agreed ? Number(agreed.package_price)!==Number(chosenPackage.price) : chosenPackage.is_active === false) ||
+    if (packageError || groupError || !chosenPackage || !chosenGroup || !chosenGroup.is_active || chosenGroup.branch_id!==branchId || (agreed ? Number(agreed.package_price)!==Number(chosenPackage.price) : chosenPackage.is_active === false) ||
         (!packageMatchesCourse(chosenPackage.course_type,chosenGroup.course_type) && !bool(formData,"allow_cross_course_package"))) {
       redirect(`/kayit-tamamlama/${studentId}?error=${encodeURIComponent("Paket ve grup seçimini kontrol ediniz. Farklı kurs türü paketi için açık seçim gerekir.")}`);
     }

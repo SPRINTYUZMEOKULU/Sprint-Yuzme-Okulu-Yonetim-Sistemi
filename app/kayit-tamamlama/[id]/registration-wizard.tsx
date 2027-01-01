@@ -1376,20 +1376,13 @@ export default function RegistrationWizard({
    * ==========================================================
    */
 
-  const timeText =
-    selectedGroup
-      ?.schedules
-      ?.length
-      ? `${selectedGroup.schedules[0].start_time.slice(
-          0,
-          5
-        )} - ${selectedGroup.schedules[0].end_time.slice(
-          0,
-          5
-        )}`
-
-      : student.preferred_time ||
-        "—";
+  const hoursForDay = (day:number) => [...new Set((selectedGroup?.schedules || [])
+    .filter(slot=>slot.weekday===day)
+    .map(slot=>slot.start_time.slice(0,5)+" - "+slot.end_time.slice(0,5)))].sort().join(" / ");
+  const slotsByDay = [...new Set(weekdays)].sort((a,b)=>(a||7)-(b||7))
+    .map(day=>({day,hours:hoursForDay(day) || "—"}));
+  const timeText = !slotsByDay.length ? "—" : slotsByDay.every(slot=>slot.hours===slotsByDay[0].hours)
+    ? slotsByDay[0].hours : slotsByDay.map(slot=>dayNames[slot.day]+" "+slot.hours).join(" · ");
 
   /*
    * ==========================================================
@@ -1971,7 +1964,13 @@ _Antalya'nın En Köklü Yüzme Okulu_`
   const currentLines=planLines(generatedMessage);
   const compatible=Boolean(confirmedMessageAt && confirmedMessageBody && pendingRegistration && currentLines.length===11 && JSON.stringify(currentLines)===JSON.stringify(planLines(confirmedMessageBody)));
   const reused=compatible && reuseKey===registrationPlanKey && !message;
-  const messageSent = rawMessageSent && (reused || (!obsoleteCopy(message || generatedMessage) && ((confirmedInSession || confirmedMessageBody) ? (message || generatedMessage) === (confirmedInSession || confirmedMessageBody) : true)));
+  const messageSent = rawMessageSent && (!pendingRegistration || !confirmedMessageBody || Boolean(confirmedInSession) || compatible) && (reused || (!obsoleteCopy(message || generatedMessage) && ((confirmedInSession || confirmedMessageBody) ? (message || generatedMessage) === (confirmedInSession || confirmedMessageBody) : true)));
+
+  useEffect(()=>{
+    if(pendingRegistration && message && !confirmedInSession && message===confirmedMessageBody && !compatible){
+      setMessage("");setMessageSent(false);setWhatsappOpened(false);
+    }
+  },[pendingRegistration,message,confirmedInSession,confirmedMessageBody,compatible]);
 
   const periodOverview = (
     <div style={{gridColumn:"1 / -1",minWidth:0,background:"linear-gradient(115deg,#092550,#104b97)",color:"white",borderRadius:18,padding:18,marginBlock:14,overflowWrap:"anywhere"}} aria-live="polite">
@@ -1989,6 +1988,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
       </div>
       <div style={{height:3,borderRadius:4,background:"linear-gradient(90deg,#ff9739,#ffd084,#69dfdf)",marginBlock:14}}/>
       <div>{lessonCount} ders · Haftada {weekdays.length} gün</div>
+      {selectedGroup && <div style={{marginTop:6}}>{timeText}</div>}
       {selectedPackage && <div style={{fontWeight:700}}>Kalan tutar · {remainingPayment.toLocaleString("tr-TR",{style:"currency",currency:"TRY"})}</div>}
     </div>
   );
@@ -2145,7 +2145,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
           <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,138px),1fr))",gap:8,padding:0,listStyle:"none"}}>
             {plannedSessions.map((date,i) => <li key={date} style={{borderRadius:10,padding:10,background:i===0 || i===plannedSessions.length-1?"#def7f2":"#eff5fc"}}>
               {i+1}. ders · {new Date(date+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"})}
-              <div style={{fontWeight:700}}>{formatNumericDate(date)}</div>
+              <div style={{fontWeight:700}}>{formatNumericDate(date)}</div><small>{hoursForDay(new Date(date+"T12:00:00").getDay())}</small>
             </li>)}
           </ol>
         </details>
@@ -2523,6 +2523,11 @@ _Antalya'nın En Köklü Yüzme Okulu_`
           </label>
 
         </div>
+        {plannedSessions[0] && plannedSessions[0]!==startDate && <div role="status" style={{padding:14,borderRadius:12,background:"#fff6e8",color:"#773600",gridColumn:"1/-1"}}>
+          Seçilen tarihte ders yok. İlk ders {formatNumericDate(plannedSessions[0])} günü yapılacak.
+          <button type="button" onClick={()=>handleStartDate(plannedSessions[0])}>İlk dersi başlangıç yap</button>
+          {dueDateManual && <small>Elle seçilen ödeme vadesi korunur.</small>}
+        </div>}
 
         {/*
          * ---------------------------------------------------
