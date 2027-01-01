@@ -90,10 +90,28 @@ grep -Eq '^NEXT_PUBLIC_SUPABASE_(ANON_KEY|PUBLISHABLE_KEY)=.+' "$ENVFILE" || die
 docker buildx build --load --build-arg "SPRINT_REVISION=$sha" --builder sprintos-limited --label "org.opencontainers.image.revision=$sha" -f "$DIR/Dockerfile" "${args[@]}" -t "sprintos:$sha" .
 cd "$D"
 docker buildx stop sprintos-limited
-docker run -d --restart unless-stopped --memory 5g --cpus 3 --label sprintos.managed=yes --name "$new" --env-file "$ENVFILE" -p 127.0.0.1::3000 "sprintos:$sha" >/dev/null
+# Keep the active and rollback containers running. Docker owns the final bind.
+reserved=$(docker ps --format '{{.Ports}}')
+slot=$(python3 - "$old" "$reserved" <<'PY'
+import socket, sys
+for port in range(23181, 23185):
+    if str(port) == sys.argv[1] or f":{port}->" in sys.argv[2]:
+        continue
+    with socket.socket() as sock:
+        try:
+            sock.bind(("127.0.0.1", port))
+        except OSError:
+            continue
+        print(port)
+        break
+else:
+    sys.exit("No free release port")
+PY
+)
+docker run -d --restart unless-stopped --memory 5g --cpus 3 --label sprintos.managed=yes --name "$new" --env-file "$ENVFILE" -p "127.0.0.1:$slot:3000" "sprintos:$sha" >/dev/null
 started=1
 next=$(docker port "$new" 3000/tcp | sed -n 's/^127\.0\.0\.1://p')
-[[ $next =~ ^[0-9]+$ && $next != "$old" ]] || die "Invalid candidate port"
+[[ $next == "$slot" && $next != "$old" ]] || die "Invalid candidate port"
 probe(){ curl -fsS --max-time 8 "$1/login" -o "$work/page" && grep -qi 'SPRINT' "$work/page"; }
 for i in {1..20}; do probe "http://127.0.0.1:$next" && break; sleep 2; done
 probe "http://127.0.0.1:$next" || die "Candidate unavailable"
