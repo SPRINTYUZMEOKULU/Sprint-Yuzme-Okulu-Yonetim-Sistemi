@@ -268,6 +268,29 @@ function isPast(value?: string | null) {
   return date.getTime() < startOfToday().getTime();
 }
 
+function detailRows(student: PaymentStudent) {
+  const clean = (v: string) => v.trim().replace(/\s+/g," ");
+  const key = (v: string) => clean(v).toLocaleLowerCase("tr-TR");
+  const branch = clean(student.branch_name || "");
+  const parts = (student.group_name || "").split(/[·•|]/).map(clean).filter(Boolean);
+  const group: string[] = [];
+  let category = "";
+  for (let part of parts) {
+    if (branch && key(part) === key(branch)) continue;
+    if (branch && key(part).startsWith(key(branch)+" ")) {
+      part = part.slice(branch.length).replace(/^[\s–—:-]+/,"");
+    }
+    if (["çocuk","yetişkin","master","takım","altyapı"].includes(key(part))) {
+      category=part;
+    } else if (part) {
+      group.push(part.replace(/(\p{L})\s*[-–]\s*(?=\p{L})/gu,"$1 – "));
+    }
+  }
+  const last=student.payments.filter(isCollectedPayment).sort((a,b)=>
+    (b.received_at||b.created_at||"").localeCompare(a.received_at||a.created_at||""))[0];
+  return {branch, group:group.join(" · "), category, last};
+}
+
 function normalizePhone(value?: string | null) {
   if (!value) return "";
 
@@ -1492,6 +1515,7 @@ export default function PaymentsClient({
                 student
               );
 
+            const rows=detailRows(student);
             const paymentStatus =
               !student.enrollment_id ? "Aktif dönem yok" : student.package_price <= 0
                 ? "Paket Ücreti Tanımsız"
@@ -1520,13 +1544,24 @@ export default function PaymentsClient({
                 </div>
                 <div className={"sprDetails"+(expanded.includes(student.id)?" sprOpen":"")}>
 {expanded.includes(student.id) && <div className="osDetail">
-<div className="osNav"><button type="button" onClick={()=>setExpanded(prev=>prev.filter(id=>id!==student.id))}>‹ Geri</button><img src="/sprint-logo.png" width="58" height="52" alt="Sprint"/><button type="button" aria-label="Ayrıntıları kapat" onClick={()=>setExpanded(prev=>prev.filter(id=>id!==student.id))}>×</button></div>
-<h2>Öğrenci ayrıntıları</h2>
-<div className="osIdentity"><b>{initials(student)}</b><div><strong>{studentName(student)}</strong><small>{[student.ageText,student.branch_name,student.group_name].filter(Boolean).join(" · ")}</small></div>
-<div className="osDebt"><mark style={student.remaining_payment>0?{background:"#ffecd5",color:"#813200"}:undefined}>{student.status==="passive"?"Pasif":paymentStatus==="Mevcut paket ödendi"?"✓ Ödendi":paymentStatus}</mark>Borç {tl(student.remaining_payment)}</div></div>
+<div className="osNav"><button type="button" onClick={()=>setExpanded(prev=>prev.filter(id=>id!==student.id))}>‹ Geri</button><h2>Öğrenci ayrıntıları</h2><button type="button" aria-label="Ayrıntıları kapat" onClick={()=>setExpanded(prev=>prev.filter(id=>id!==student.id))}>×</button></div>
+<div className="osIdentity osStudent">
+  <div className="osName"><b>{initials(student)}</b><strong>{studentName(student)}</strong>
+    <mark className={student.status==="passive"?"inactive":paymentStatus==="Mevcut paket ödendi"?"paid":"due"}>{student.status==="passive"?"Pasif":paymentStatus==="Mevcut paket ödendi"?"✓ Ödendi":paymentStatus}</mark>
+  </div>
+  <div className="osRows">
+    <span>{[student.ageText,rows.category].filter(Boolean).join("  ·  ")}</span>
+    {rows.branch&&<span><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>{rows.branch}</span>}
+    {rows.group&&<span><PaymentIcon name="calendar"/>{rows.group}</span>}
+  </div>
+  <div className="osBalance"><span>Kalan borç</span><strong>{tl(student.remaining_payment)}</strong></div>
+</div>
 <div className="osPackage"><strong><SprintIcons.package width={20} height={20}/> {student.package_name||"—"}</strong>
 <div className="osMetrics"><span>Bitiş<b>{formatDate(student.end_date)}</b></span><span>Normal<b>{student.normal_remaining}</b></span><span>Telafi<b>{student.compensation_remaining}</b></span><span>Vade<b>{formatDate(student.due_date)}</b></span></div>
-<button type="button" onClick={()=>setHistoryStudent(student)}>Son ödeme · {student.payments[0]?[formatDate(student.payments[0].received_at),student.last_payment_method?paymentMethodLabel(student.last_payment_method):"",money(student.payments[0].amount)].filter(Boolean).join(" · "):"Kayıt yok"} ›</button></div>
+<button type="button" className="osLast" onClick={()=>setHistoryStudent(student)}>
+  <span>Son ödeme<small>{rows.last?[formatDate(rows.last.received_at),rows.last.payment_method?paymentMethodLabel(rows.last.payment_method):""].filter(Boolean).join(" · "):"Kayıt yok"}</small></span>
+  <b>{rows.last?tl(rows.last.amount):""} ›</b>
+</button></div>
                 <div className="paymentActions">
                   <button
                     type="button"
@@ -1577,19 +1612,7 @@ export default function PaymentsClient({
                   </Link>
                 </div>
                 <div className="paymentSuggestion">
-                  <div style={{display:"grid",gap:6}}>
-                    <span className="paymentSuggestionLabel">
-                      <PaymentIcon name="spark" />
-                      Önerilen Mesaj
-                    </span>
-
-                    <strong>
-                      {messageLabel(
-                        suggested
-                      )}
-                    </strong>
-                  </div>
-
+                  <div><b>Önerilen:</b> {messageLabel(suggested)}</div>
                   <button
                     type="button"
                     onClick={() =>
@@ -3258,6 +3281,41 @@ dialog.sprMessage footer button:first-of-type{background:#00855f;color:white;fon
 .sprCompact button.sprExpand{background:#edf5ff;font-size:15px;color:#103e80;border-radius:12px}
 .sprCompact button.sprExpand:after{content:"›";font-size:21px}
 }
+@media(max-width:760px){
+.paymentStudentCard:has(.sprOpen){padding:10px!important;border:0!important;box-shadow:none!important;background:#f5f8ff!important}
+.osDetail .osNav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px;margin-bottom:10px}
+.osDetail .osNav button{padding:0;background:transparent}
+.osDetail .osNav h2{text-align:center;margin:0;font-size:clamp(16px,5vw,21px);letter-spacing:-.4px}
+.osDetail .osStudent{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:14px 12px;background:repeating-radial-gradient(ellipse at 120% 125%,transparent 0 10px,#55c8ff20 11px,transparent 12px 17px),linear-gradient(115deg,#10436f,#001936 90%)}
+.osName,.osBalance,.osLast,.osRows span{display:flex;align-items:center;gap:8px}
+.osName{flex-wrap:wrap}
+.osName>b{display:grid;place-items:center;width:44px;height:44px;background:linear-gradient(130deg,#83e1ff,#00a5f3);border-radius:50%;font-size:19px}
+.osName strong{flex:1 1 115px;min-width:0;font-size:clamp(18px,5vw,21px)}
+.osName mark{margin-left:auto;font-weight:750}
+.osName mark.paid{background:#d4fae3;color:#055d39}
+.osName mark.due{background:#fff0d9;color:#863600}
+.osStudent .osRows{display:grid;gap:5px;font-size:15px;line-height:1.35;font-weight:450}
+.osRows span:empty{display:none}
+.osRows span :global(svg){width:17px;height:17px;flex:none}
+.osBalance{border-top:1px solid #ffffff66;padding-top:8px;justify-content:space-between;font-size:15px;font-weight:500;flex-wrap:wrap}
+.osBalance strong{font-size:18px}
+.osDetail .osPackage{background:white;border-color:#c6d6eb;padding:12px}
+.osPackage>strong{display:flex;align-items:center;gap:7px;line-height:1.3}
+.osPackage .osMetrics{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:0}
+.osMetrics span{min-width:0;color:#455268;font-size:13px;overflow-wrap:anywhere}
+.osMetrics span+span{padding-left:7px;border-left:1px solid #dbe2ef}
+.osMetrics span b{color:#092044;font-size:14px}
+.osPackage button.osLast{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:16px;text-align:left;background:#e6f0ff;padding:10px 12px}
+.osLast small{display:block;font-size:14px;color:#485c77;font-weight:500;margin-top:3px}
+.osLast b{margin-left:auto;font-size:17px}
+.osDetail .paymentActions button,.osDetail .paymentActions a{min-height:46px;font-size:16px;color:#0b2043}
+.osDetail .paymentActions button:first-child{color:white}
+.osDetail .paymentSuggestion{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px;gap:8px;background:#e4f1ff}
+.osDetail .paymentSuggestion>div{flex:1 1 130px;font-size:15px;color:#0d2544;font-weight:500}
+.osDetail .paymentSuggestion b{color:#0658d8}
+.osDetail .paymentSuggestion button{width:auto;flex:0 0 auto;font-size:16px;padding:10px 14px;margin:0}
+}
+@media(max-width:370px){.osPackage .osMetrics{grid-template-columns:1fr 1fr;row-gap:10px}.osMetrics span:nth-child(3){border:0;padding:0}}
 `}</style>
     </>
   );
