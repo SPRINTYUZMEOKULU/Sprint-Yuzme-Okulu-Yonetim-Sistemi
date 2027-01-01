@@ -24,7 +24,11 @@ export default function WhatsAppGroupPolicy() {
   const [opened, setOpened] = useState(false);
 
   useEffect(() => {
-    setHost(document.querySelector("#whatsapp"));
+    const sync = () => setHost(document.querySelector("#whatsapp"));
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.querySelector(".completionPage") || document.body,{childList:true,subtree:true});
+    return () => observer.disconnect();
   }, []);
 
   function openGroupInvite() {
@@ -51,9 +55,9 @@ export default function WhatsAppGroupPolicy() {
   return createPortal(
     <div className="whatsappGroupInviteCard">
       <div>
-        <strong>2. mesaj · WhatsApp grubu daveti</strong>
+        <strong>WhatsApp grubu daveti</strong>
         <span>
-          Kayıt bilgilendirme mesajı kısa kalır. Grup bağlantısı ayrı mesaj olarak gönderilir.
+          Duyuru grubu bağlantısı ayrı bir mesaj olarak açılır.
         </span>
       </div>
       <button type="button" onClick={openGroupInvite}>
