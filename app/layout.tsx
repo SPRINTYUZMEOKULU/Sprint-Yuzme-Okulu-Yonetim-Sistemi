@@ -1,3 +1,4 @@
+import PanelOnly from "./public-form-boundary";
 import type {
   Metadata,
   Viewport,
@@ -54,7 +55,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="tr">
       <body>
-        <SprintLaunchSplash />
+        <PanelOnly><SprintLaunchSplash />
         <PortalOpeningRecovery />
         <UiClickSound />
         <WhatsAppSafeOpen />
@@ -62,7 +63,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <GlobalMobileNav />
           <GlobalDesktopNav />
         </Suspense>
+        </PanelOnly>
         {children}
+        <PanelOnly>
         <AssistantHelpLink />
         <DashboardLiveOperations />
         <DashboardAttendanceLinks />
@@ -78,7 +81,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Suspense fallback={null}><RenewalDecisionCenter /></Suspense>
         <Suspense fallback={null}><PermissionUiGuard /></Suspense>
         <PWARegister />
-        <LiveNotificationCenter />
+        <LiveNotificationCenter /></PanelOnly>
       </body>
     </html>
   );

@@ -161,3 +161,9 @@
 .swimHead summary{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:13px;border:1px solid #d6e4f5;background:#f6faff;font-size:22px}
 .swimHead summary::-webkit-details-marker{display:none}
 .swimHead nav{top:calc(100% + 6px)}
+
+.preRegPage .registrationForm .swimPool>label{grid-template-columns:minmax(0,1fr) 22px;min-height:58px;padding:12px 14px;cursor:pointer}
+.preRegPage .swimPool span{grid-column:1;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.preRegPage .swimPool input[type=radio]{grid-column:2;grid-row:1}
+.preRegPage .swimHead .swimSchoolLogo{width:clamp(88px,24vw,108px);background:transparent}
+.preRegPage .swimHead{background:linear-gradient(110deg,#eefaff,white 36%,white 64%,#eff8ff);padding-block:6px}

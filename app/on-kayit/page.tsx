@@ -1,3 +1,4 @@
+import { publicOptionsResponse } from "@/lib/registrations/public-options";
 import Image from "next/image";
 import { publicRegistrationSettings } from "@/lib/settings/public";
 
@@ -20,11 +21,18 @@ export default async function PreRegistrationPage({
   const preferredCourseType = kurs === "cocuk"
     ? "Çocuk Yüzme Kursu"
     : kurs === "yetiskin" ? "Yetişkin Yüzme Kursu" : undefined;
-  const { brand, registration } = await publicRegistrationSettings();
+  const [{brand,registration},initialOptions] = await Promise.all([
+    publicRegistrationSettings(),
+    publicOptionsResponse().then(async response=>{
+      if(!response.ok)return null;
+      const {branches,groups,schedules,packages,levels}=await response.json();
+      return {branches,groups,schedules,packages,levels};
+    }).catch(()=>null)
+  ]);
   const schoolLogo = (
     <a className="swimSchoolLogo" href="https://sprintyuzmekursu.com/">
       <Image unoptimized priority src={String(brand.logo_url || "/sprint-logo.png?v=6")}
-        alt={String(brand.display_name)} width={88} height={88} />
+        alt={String(brand.display_name)} width={108} height={108} />
     </a>
   );
   return (
@@ -46,7 +54,7 @@ export default async function PreRegistrationPage({
         </header>
         <div className="preRegContent">
 
-          {registration.public_enabled ? <PreRegistrationForm schoolLogo={schoolLogo} preferredBranchName={isMuratpasa ? "Süleyman Erol Olimpik" : isMeltem ? "Meltem Hasan Subaşı" : undefined} preferredCourseType={preferredCourseType} /> : <div role="status" style={{padding:24,borderRadius:16,background:"#eef5ff",lineHeight:1.7}}>{String(registration.closed_text)}</div>}
+          {registration.public_enabled ? <PreRegistrationForm initialOptions={initialOptions} schoolLogo={schoolLogo} preferredBranchName={isMuratpasa ? "Süleyman Erol Olimpik" : isMeltem ? "Meltem Hasan Subaşı" : undefined} preferredCourseType={preferredCourseType} /> : <div role="status" style={{padding:24,borderRadius:16,background:"#eef5ff",lineHeight:1.7}}>{String(registration.closed_text)}</div>}
           <footer style={{marginTop:24,fontSize:12,lineHeight:1.8,color:"#5e7189"}}>
             {registration.public_enabled ? <p>{String(registration.welcome_text)}</p> : null}
             <strong>{String(brand.legal_name || brand.display_name)}</strong>
