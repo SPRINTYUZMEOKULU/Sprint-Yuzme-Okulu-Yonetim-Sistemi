@@ -1,6 +1,6 @@
 "use client";
 
-import { directions } from "@/lib/registrations/directions";
+import { poolPage } from "@/lib/registrations/directions";
 import { openConfirmation, shareCard } from "@/lib/registrations/open-confirmation";
 import { confirmPortalSetupSent } from "@/app/veliler/portal-credential-actions";
 import { packageMatchesCourse } from "@/lib/registrations/course-type";
@@ -1433,7 +1433,7 @@ export default function RegistrationWizard({
    */
 
   const locationUrl =
-    directions(selectedBranch?.name || "") ||
+    poolPage(selectedBranch?.name || "") ||
     communicationFallback;
 
   /*
@@ -3073,7 +3073,7 @@ export default function RegistrationWizard({
             </h2>
 
             <span>
-              Seçili şubenin konum bilgisi mesaj içerisine otomatik olarak eklenir.
+              Seçilen havuzun web sayfası mesaja otomatik eklenir.
             </span>
 
           </div>
@@ -3118,7 +3118,7 @@ export default function RegistrationWizard({
             >
 
               {locationUrl !== communicationFallback
-                ? "Şube konum bağlantısını aç"
+                ? "Havuz sayfasını aç"
 
                 : "Şube özel konumu yok · İletişim sayfası kullanılacak"}
 
