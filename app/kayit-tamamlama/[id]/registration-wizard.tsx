@@ -712,10 +712,7 @@ function RegistrationFinalActions({requiresManagerApproval,customApprovalApprove
           </div>
         ) : null}
 
-        {!hasActiveEnrollment ? <p role="status" style={{ padding: "12px 16px", borderRadius: 12, background: "#fff7ed", color: "#9a3412" }}>
-          Kesin kayıt henüz tamamlanmadı. Mesajı göndermek veya taslağı kaydetmek kaydı aktifleştirmez.
-          “Kaydı Tamamla ve Öğrenciye Aktar” işlemi başarıyla bittiğinde öğrenci otomatik aktif olur.
-        </p> : null}
+          <p>Taslak kaydı etkinleştirmez. Onaydan sonra kayıt mesajı hazırlanır.</p>
 
         <div className="finalButtons">
 
@@ -750,7 +747,7 @@ function RegistrationFinalActions({requiresManagerApproval,customApprovalApprove
               pending ||
               (requiresManagerApproval && !customApprovalApproved
                 ? customApprovalPending
-                : !rulesAccepted || !messageSent)
+              : !rulesAccepted)
             }
             data-final-registration={
               !requiresManagerApproval || customApprovalApproved
@@ -772,9 +769,7 @@ function RegistrationFinalActions({requiresManagerApproval,customApprovalApprove
                   ? customApprovalRejected
                     ? "Yeniden Yönetici Onayına Gönder"
                     : "Yönetici Onayına Gönder"
-                  : !messageSent
-                    ? "Önce WhatsApp Mesajını Gönderin"
-                    : "Kaydı Tamamla ve Öğrenciye Aktar"}
+              : "Kaydı Onayla ve Öğrenciye Aktar"}
 
           </button>
 
@@ -805,8 +800,7 @@ export default function RegistrationWizard({
 
   const draftData =
     (
-      draft?.draft_data ||
-      {}
+      activeEnrollment ? {...(draft?.draft_data || {}),group_id:activeEnrollment.group_id,branch_id:student.branch_id,package_id:activeEnrollment.package_id,start_date:activeEnrollment.start_date,lesson_weekdays:activeEnrollment.lesson_weekdays,total_lessons:activeEnrollment.total_lessons} : draft?.draft_data || {}
     ) as Record<
       string,
       unknown
@@ -1089,45 +1083,10 @@ export default function RegistrationWizard({
    * ==========================================================
    */
 
-  /*
-   * Mesaj şablonu Ayarlar / Hazır Mesajlar merkezinden değiştiğinde
-   * eski taslak metin yeni şablonun önüne geçmesin.
-   * Eski kayıt mesajı başlığını taşımayan taslaklar güvenli biçimde
-   * yeniden merkezi şablondan üretilir.
-   */
-  const pendingRegistration = !activeEnrollment && student.status !== "active";
-  const selfApplicant = consent?.registration_for === "adult" ||
-    (!consent?.registration_for && !student.guardian_name && !student.guardian_phone);
-  const obsoleteCopy = (text:string) =>
-    (pendingRegistration && /tamamlanmıştır|tamamlandı|tamamlanmış bulunmaktadır/i.test(text)) ||
-    (selfApplicant && /Velimiz/i.test(text));
+  const pendingRegistration = !activeEnrollment || student.status!=="active";
+  const [message,setMessage]=useState("");
+  const [copied,setCopied]=useState(false);
 
-  const savedMessageDraft =
-    String(
-      draft?.message_draft ||
-        ""
-    ).trim();
-
-  const draftUsesCurrentRegistrationTemplate =
-    !obsoleteCopy(savedMessageDraft) && savedMessageDraft.includes(
-      "SPRİNT YÜZME OKULU | KAYIT BİLGİLENDİRMESİ"
-    );
-
-  const [
-    message,
-    setMessage,
-  ] =
-    useState(
-      draftUsesCurrentRegistrationTemplate
-        ? savedMessageDraft
-        : (confirmedMessageBody && !obsoleteCopy(confirmedMessageBody) ? confirmedMessageBody : "")
-    );
-
-  const [
-    copied,
-    setCopied,
-  ] =
-    useState(false);
 
 
   const messageInteractionId = useRef<string | null>(null);
@@ -1149,7 +1108,7 @@ export default function RegistrationWizard({
   async function confirmRegistrationMessage() {
     if (messageSaving || !whatsappOpened) return;
     setMessageSaving(true);setMessageSaveFeedback("");
-    try { await recordRegistrationMessage(true);setConfirmedInSession(message || generatedMessage);setMessageSent(true);setMessageSaveFeedback("Gönderim onayınız kaydedildi. Kesin kaydı tamamlamak için son işlem düğmesini kullanın."); }
+    try { await recordRegistrationMessage(true);setConfirmedInSession(message || generatedMessage);setMessageSent(true);setMessageSaveFeedback("Gönderim onayınız kaydedildi."); }
     catch(error) {setMessageSaveFeedback(error instanceof Error ? error.message : "Gönderim onayı kaydedilemedi.");}
     finally {setMessageSaving(false);}
   }
@@ -1164,20 +1123,8 @@ export default function RegistrationWizard({
     };
   }, []);
 
-  const initialWhatsappOpened =
-    Boolean(confirmedMessageAt) || (draftUsesCurrentRegistrationTemplate &&
-    draftData.whatsapp_opened === true);
-
-  const [
-    rawMessageSent,
-    setMessageSent,
-  ] =
-    useState(
-      Boolean(
-        confirmedMessageAt || (draft?.message_sent &&
-        initialWhatsappOpened)
-      )
-    );
+  const initialWhatsappOpened=Boolean(template && confirmedMessageAt && template===confirmedMessageBody);
+  const [rawMessageSent,setMessageSent]=useState(initialWhatsappOpened);
 
   const [
     whatsappOpening,
@@ -1490,200 +1437,11 @@ export default function RegistrationWizard({
    * MESAJ DEĞİŞKENLERİ
    * ==========================================================
    */
-
-  function packageDisplay(name:string,count:number) {
+    function packageDisplay(name:string,count:number) {
     const base=name.trim().replace(/\s*(?:[·-]\s*)?\(?\d+\s*ders\)?\s*$/i,"").trim();
     return [base,count+" Ders"].filter(Boolean).join(" · ");
   }
-
-  const variables =
-    useMemo(
-      () => ({
-        veli_adi:
-          selfApplicant ? student.first_name + " " + student.last_name : student.guardian_name || "Değerli Velimiz",
-
-        ogrenci_adi:
-          `${student.first_name} ${student.last_name}`,
-
-        ogrenci_no:
-          student.student_number ||
-          "Kayıt tamamlandığında oluşturulacak",
-
-        sube:
-          selectedBranch?.name ||
-          "—",
-
-        kurs_turu:
-          selectedGroup?.course_type ||
-          "—",
-
-        grup:
-          selectedGroup?.name ||
-          "—",
-
-        gunler:
-          weekdays
-            .map(
-              (day) =>
-                dayNames[day]
-            )
-            .join(
-              " - "
-            ) ||
-          "—",
-
-        saat:
-          timeText,
-
-        paket:
-          selectedPackage
-            ? packageDisplay(selectedPackage.name, Number(selectedPackage.lesson_count))
-            : "Özel Ders Sayısı",
-
-        ders_sayisi:
-          String(
-            lessonCount
-          ),
-
-        baslangic:
-          formatDate(
-            startDate
-          ),
-
-        bitis:
-          formatDate(
-            endDate
-          ),
-
-        vade_tarihi:
-          formatDate(
-            paymentDueDate
-          ),
-
-        egitmen:
-          selectedCoach?.full_name ||
-          "Sprint Yüzme Okulu Antrenörü",
-
-        /*
-         * Şimdilik branches.material_list kullanılır.
-         *
-         * İleride tek kaynak Malzemeler modülü olacaktır.
-         */
-
-        malzemeler:
-          selectedBranch?.material_list ||
-          "Ders için gerekli malzeme bilgileri şubeniz tarafından paylaşılacaktır.",
-
-        konum:
-          locationUrl,
-
-        telefon:
-          selectedBranch?.contact_phone ||
-          "+90 (551) 896 83 19",
-      }),
-
-      [
-        student,
-        selfApplicant,
-        selectedBranch,
-        selectedGroup,
-        selectedPackage,
-        selectedCoach,
-        weekdays,
-        timeText,
-        lessonCount,
-        startDate,
-        endDate,
-        paymentDueDate,
-        locationUrl,
-      ]
-    );
-
-  /*
-   * ==========================================================
-   * MESAJ
-   * ==========================================================
-   */
-
-  const professionalTemplate = `*SPRİNT YÜZME OKULU | KAYIT BİLGİLENDİRMESİ*
-
-Değerli Velimiz,
-
-*{{ogrenci_adi}}* adına yüzme okulumuzdaki kayıt işlemleri *başarıyla tamamlanmıştır.* Aramıza hoş geldiniz.
-
-_Kurs başlangıcınız ve kayıt bilgileriniz aşağıda yer almaktadır._
-
-*KURS BİLGİLERİ*
-• Öğrenci No: *{{ogrenci_no}}*
-• Şube: *{{sube}}*
-• Kurs: *{{kurs_turu}}*
-• Grup: *{{grup}}*
-• Günler: *{{gunler}}*
-• Saat: *{{saat}}*
-• Paket: *{{paket}}*
-• Ders Sayısı: *{{ders_sayisi}}*
-
-*EĞİTİM TARİHLERİ*
-• Başlangıç Tarihi: *{{baslangic}}*
-• Planlanan Bitiş Tarihi: *{{bitis}}*
-
-*ÖDEME BİLGİSİ*
-• Ödeme Vade Tarihi: *{{vade_tarihi}}*
-
-*DERS İÇİN GEREKLİ MALZEMELER*
-• *Sprint Yüzme Bonesi* — Öğrencimize yüzme okulumuz tarafından _hediye edilmektedir._
-• *Yüzücü Gözlüğü* — Kendi gözlüğünüzü kullanabilir veya yüzme okulumuzdan temin edebilirsiniz.
-• *Yüzme Kıyafeti* — Mayo, bikini, yüzme şortu veya haşema kullanılabilir.
-• *Terlik* — Havuz alanında kullanılmak üzere kaymaz tabanlı terlik önerilmektedir.
-• *Havlu ve Kişisel Malzemeler* — Havlu ve ihtiyaç duyulan kişisel bakım malzemeleri getirilebilir.
-
-*ÖNEMLİ HATIRLATMA*
-Ders başlangıç saatinden *en az 15 dakika önce* tesiste hazır bulunmanızı rica ederiz.
-
-_Bu sayede öğrencimizin hazırlanma ve havuza giriş süreci ders süresini etkilemeden tamamlanabilir._
-
-*İLETİŞİM*
-*{{telefon}}*
-
-*KONUM*
-{{konum}}
-
-Yeni eğitim dönemimizin öğrencimiz için keyifli, verimli ve başarılı geçmesini dileriz.
-
-*SPRİNT YÜZME OKULU*
-_Antalya'nın En Köklü Yüzme Okulu_`
-
-  /*
-   * message_templates içindeki registration_completed kaydı varsa
-   * ana kaynak odur. Böylece ileride Hazır Mesajlar / Ayarlar modülünden
-   * metni değiştirdiğimizde bu ekrana yeniden kod yazmak gerekmez.
-   * Kayıt yoksa yukarıdaki güvenli varsayılan şablon kullanılır.
-   */
-  const activeMessageTemplate =
-    template?.trim()
-      ? template
-      : professionalTemplate;
-
-  const opening = selfApplicant ? "Sayın *{{ogrenci_adi}}*," : "Değerli Velimiz,";
-  const planIntro = selfApplicant
-    ? "Ön kaydınızı aldık. Aşağıdaki ders planını kontrol edip uygunluğunuzu bize iletebilir misiniz?"
-    : "*{{ogrenci_adi}}* için ön kaydınızı aldık. Aşağıdaki ders planını kontrol edip uygunluğunuzu bize iletebilir misiniz?";
-  const pendingTemplate = professionalTemplate.slice(0,professionalTemplate.indexOf("Değerli Velimiz,")) +
-    opening + "\n\n" + planIntro +
-    "\n\n_Kesin kayıt ve ders tarihleri kayıt ekibimizin onayıyla netleşir._\n\n" +
-    professionalTemplate.slice(professionalTemplate.indexOf("*KURS BİLGİLERİ*"))
-      .replace("*EĞİTİM TARİHLERİ*","*PLANLANAN EĞİTİM TARİHLERİ*")
-      .replace("• Ödeme Vade Tarihi", "• Planlanan ödeme tarihi");
-  const registrationText = pendingRegistration ? pendingTemplate : activeMessageTemplate;
-  const generatedMessage = fillTemplate(
-    selfApplicant ? registrationText
-      .replace(/Değerli Velimiz/gi,"Sayın *{{ogrenci_adi}}*")
-      .replace("*{{ogrenci_adi}}* adına yüzme okulumuzdaki kayıt işlemleri","Yüzme okulumuzdaki kayıt işlemleriniz")
-      .replace("{{ogrenci_adi}} adına Sprint Yüzme Okulu","Sprint Yüzme Okulu")
-      .replace(/Öğrencimize/g,"Size").replace(/öğrencimizin hazırlanma/g,"hazırlanma")
-      .replace(/öğrencimiz için/g,"sizin için") : registrationText,
-    variables
-  );
+  const generatedMessage = pendingRegistration ? "" : template;
 
   /*
    * ==========================================================
@@ -1711,20 +1469,23 @@ _Antalya'nın En Köklü Yüzme Okulu_`
    * ==========================================================
    */
 
-  function scrollTo(
-    ref: RefObject<
-      HTMLElement | null
-    >
-  ) {
-    ref.current
-      ?.scrollIntoView({
-        behavior:
-          "smooth",
-
-        block:
-          "start",
-      });
+  const [step,setStep]=useState(0);
+  const bar=useRef<HTMLDivElement>(null);
+  function go(index:number){
+    setStep(index);
+    requestAnimationFrame(()=>bar.current?.scrollIntoView({block:"start"}));
   }
+  useEffect(()=>{
+    function sync(){
+      const hash=window.location.hash;
+      if(["#registration-review","#whatsapp"].includes(hash))go(3);
+      else if(["#notlar","#onaylar"].includes(hash))go(2);
+      else if(hash==="#odeme")go(1);
+      else if(hash==="#kayit-plani")go(0);
+    }
+    sync();window.addEventListener("hashchange",sync);
+    return ()=>window.removeEventListener("hashchange",sync);
+  },[]);
 
   /*
    * ==========================================================
@@ -1952,25 +1713,12 @@ _Antalya'nın En Köklü Yüzme Okulu_`
   }, [startDate, weekdays, lessonCount]);
 
   const registrationPlanKey=JSON.stringify([branchId,groupId,packageId,startDate,lessonCount,[...weekdays].sort(),paymentDueDate,coachId]);
-  const [reuseKey,setReuseKey]=useState("");
-  const previousRegistrationPlan=useRef(registrationPlanKey);
-  useEffect(()=>{
-    if(previousRegistrationPlan.current === registrationPlanKey)return;
-    previousRegistrationPlan.current=registrationPlanKey;
-    setReuseKey("");setMessage("");setMessageSent(false);setWhatsappOpened(false);setConfirmedInSession(null);messageInteractionId.current=null;
-  },[registrationPlanKey]);
-
-  const planLines=(body:string)=>body.split("\n").filter(line=>/^• (Öğrenci No|Şube|Kurs|Grup|Günler|Saat|Paket|Ders Sayısı|Başlangıç Tarihi|Planlanan Bitiş Tarihi|Ödeme Vade Tarihi|Planlanan ödeme tarihi):/.test(line)).map(line=>line.replace(/^(• Paket: .+) \((\d+) Ders\)\*$/, "$1 · $2 Ders*").replace("Planlanan ödeme tarihi:","Ödeme Vade Tarihi:").trim());
-  const currentLines=planLines(generatedMessage);
-  const compatible=Boolean(confirmedMessageAt && confirmedMessageBody && pendingRegistration && currentLines.length===11 && JSON.stringify(currentLines)===JSON.stringify(planLines(confirmedMessageBody)));
-  const reused=compatible && reuseKey===registrationPlanKey && !message;
-  const messageSent = rawMessageSent && (!pendingRegistration || !confirmedMessageBody || Boolean(confirmedInSession) || compatible) && (reused || (!obsoleteCopy(message || generatedMessage) && ((confirmedInSession || confirmedMessageBody) ? (message || generatedMessage) === (confirmedInSession || confirmedMessageBody) : true)));
-
-  useEffect(()=>{
-    if(pendingRegistration && message && !confirmedInSession && message===confirmedMessageBody && !compatible){
-      setMessage("");setMessageSent(false);setWhatsappOpened(false);
-    }
-  },[pendingRegistration,message,confirmedInSession,confirmedMessageBody,compatible]);
+  const originalPlan=useRef(registrationPlanKey);
+  const messageSent=rawMessageSent && (message||generatedMessage)===(confirmedInSession||confirmedMessageBody);
+  function editText(value:string){
+    setMessage(value);setWhatsappOpened(false);setMessageSent(false);
+    setMessageSaveFeedback("");messageInteractionId.current=null;
+  }
 
   const periodOverview = (
     <div style={{gridColumn:"1 / -1",minWidth:0,background:"linear-gradient(115deg,#092550,#104b97)",color:"white",borderRadius:18,padding:18,marginBlock:14,overflowWrap:"anywhere"}} aria-live="polite">
@@ -1995,18 +1743,14 @@ _Antalya'nın En Köklü Yüzme Okulu_`
 
   return (
     <form
-      action={
-        completeRegistration
-      }
-      className="registrationShell"
+      action={saveRegistrationDraft}
+      className="registrationShell sprintFlow" onSubmit={e=>{if(!(e.nativeEvent as SubmitEvent).submitter)e.preventDefault()}} data-step={step}
+      onInvalidCapture={event=>{
+        const field=event.target as HTMLInputElement;
+        setStep(field.closest(".paymentCard")?1:field.closest(".planCard")?0:2);
+        requestAnimationFrame(()=>field.focus());
+      }}
     >
-      {pendingRegistration && <section role="status" style={{gridColumn:"1/-1",background:"#eef6ff",color:"#092958",padding:16,borderRadius:16,borderLeft:"4px solid #ff881b"}}>
-        <strong>Ön kayıt · Kesin onay bekliyor</strong>
-        <p>{messageSent ? "Gönderim teyit edildi. Son kontrolde kaydı tamamlayın." : confirmedMessageAt ? "Önceki gönderim kaydı bulundu. Tarih, grup ve paketi kontrol edin." : "Mesaj gönderimi ve kesin kayıt ayrı adımlardır."}</p>
-        {confirmedMessageBody && <details><summary>Önceki mesajı incele</summary><div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{confirmedMessageBody}</div></details>}
-        {compatible && !messageSent && !message && <button type="button" onClick={()=>{setReuseKey(registrationPlanKey);setWhatsappOpened(true);setMessageSent(true)}}>Plan aynı · Önceki gönderimi kullan</button>}
-        {messageSent && <a href="#registration-review">Son kontrole git →</a>}
-      </section> 
 
       {/*
        * =====================================================
@@ -2047,10 +1791,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
       <input
         type="hidden"
         name="message_body"
-        value={reused ? confirmedMessageBody || "" :
-          message ||
-          generatedMessage
-        }
+        value={message || generatedMessage}
       />
 
       <input
@@ -2075,69 +1816,14 @@ _Antalya'nın En Köklü Yüzme Okulu_`
        * =====================================================
        */}
 
-      <div className="stickyCommandBar">
-
-        <div className="commandTabs">
-
-          <button
-            type="button"
-            onClick={() =>
-              scrollTo(
-                planRef
-              )
-            }
-          >
-            Kayıt Planı
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              scrollTo(
-                paymentRef
-              )
-            }
-          >
-            Ödeme & Vade
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              scrollTo(
-                consentRef
-              )
-            }
-          >
-            Sağlık & Kurallar
-          </button>
-
-          {student.status !== "active" ? (
-            <button
-              type="button"
-              onClick={() => scrollTo(notesRef)}
-            >
-              Notlar
-            </button>
-          ) : null}
-
-          <button
-            type="button"
-            onClick={() =>
-              scrollTo(
-                messageRef
-              )
-            }
-          >
-            WhatsApp
-          </button>
-
-        </div>
-
-        <SaveDraftButton />
-
+      {step===3 && pendingRegistration && !consent?.rules_accepted && <p role="alert">Ön kayıt kurallarının kabulü eksik. Kontrol bölümüne dönün.</p>}
+      <div className="flowTabs" ref={bar}>
+        {(["calendar","wallet","health","whatsapp"] as const).map((icon,i)=>
+          <button key={icon} type="button" aria-pressed={step===i} onClick={()=>go(i)}>
+            <Icon name={icon}/>{["Plan","Ödeme","Kontrol","Mesaj & Onay"][i]}
+          </button>)}
       </div>
-      {periodOverview}
+      <div hidden={step!==0} className="flowDates">
       {plannedSessions.length > 0 && (
         <details style={{gridColumn:"1 / -1",minWidth:0,marginBlock:12,padding:14,border:"1px solid #cedff2",borderRadius:14,background:"white",color:"#102951"}}>
           <summary style={{cursor:"pointer",fontWeight:700}}>Ders takvimi · {plannedSessions.length} seans</summary>
@@ -2150,7 +1836,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
           </ol>
         </details>
       )}
-
+      </div>
       {/*
        * =====================================================
        * 01 KAYIT PLANI
@@ -2839,7 +2525,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
               }}
               className="hiddenCheckbox"
             />
-
+            <button type="button" className="sectionLink buttonLink" onClick={()=>handleDueDate(startDate)}>Başlangıç tarihini kullan</button>
             <small>
 
               {dueDateManual
@@ -3370,7 +3056,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
        * =====================================================
        */}
 
-      <section
+      {!pendingRegistration && generatedMessage && originalPlan.current===registrationPlanKey ? <section
         ref={messageRef}
         id="whatsapp"
         className="wizardCard messageCard"
@@ -3389,7 +3075,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
             </p>
 
             <h2>
-              {pendingRegistration ? "Ön Kayıt ve Ders Planı Mesajı" : "Kayıt Tamamlandı Mesajı"}
+              Kayıt onayı ve eğitim bilgileri
             </h2>
 
             <span>
@@ -3401,11 +3087,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
           <button
             type="button"
             className="sectionLink buttonLink"
-            onClick={() =>
-              setMessage(
-                generatedMessage
-              )
-            }
+            onClick={()=>editText(generatedMessage)}
           >
             Mesajı Yenile
           </button>
@@ -3458,22 +3140,18 @@ _Antalya'nın En Köklü Yüzme Okulu_`
          * ---------------------------------------------------
          */}
 
+        <details><summary>WhatsApp önizlemesi</summary><div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",padding:14,background:"#e1f9e9",borderRadius:14}}>{(message||generatedMessage).split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div></details>
         <textarea
           className="messageTextarea"
           value={
             message ||
             generatedMessage
           }
-          onChange={(
-            event
-          ) =>
-            setMessage(
-              event.target.value
-            )
-          }
+          onChange={event=>editText(event.target.value)}
           rows={18}
         />
 
+        {consent?.whatsapp_permission===false && <p role="alert">WhatsApp izni kapalı.</p>}
         <div className="messageActions">
 
           <button
@@ -3490,13 +3168,12 @@ _Antalya'nın En Köklü Yüzme Okulu_`
           </button>
 
           <a
-            href={
-              whatsappUrl
-            }
+            href={consent?.whatsapp_permission===false ? undefined : whatsappUrl}
             target="_blank"
             rel="noreferrer"
             onClick={(event) => {
-              if (whatsappOpening || messageSaving) { event.preventDefault(); return; }
+              if (whatsappOpening || messageSaving || !/^\d{10,15}$/.test(whatsappPhone) || consent?.whatsapp_permission===false || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000) { event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin."); return; }
+              if((messageSent||confirmedMessageAt) && !window.confirm("Önceki gönderim kaydı var. Tekrar açmak istiyor musunuz?")){event.preventDefault();return;}
               if (!message) {
                 setMessage(generatedMessage);
               }
@@ -3541,7 +3218,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
               checked={
                 messageSent
               }
-              disabled={!whatsappOpened || messageSaving}
+              disabled={!whatsappOpened || messageSaving || messageSent}
               onChange={(event) => {
                 if(event.target.checked) void confirmRegistrationMessage();
                 else setMessageSent(false);
@@ -3554,7 +3231,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
                 ? "Gönderim personel tarafından onaylandı ✓"
                 : whatsappOpened
                   ? "WhatsApp'ta gönderdiğimi onaylıyorum"
-                  : "Önce WhatsApp'ta Aç butonuna basın"}
+                  : "WhatsApp gönderiminden sonra doğrulayın"}
 
             </span>
 
@@ -3562,7 +3239,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
 
         </div>
 
-      </section>
+      </section> : !pendingRegistration && step===3 ? <p role="alert">Onay mesajı için kayıtlı program ve ödeme bilgilerini kontrol edip sayfayı yenileyin.</p> : null}
 
       {/*
        * =====================================================
@@ -3570,8 +3247,8 @@ _Antalya'nın En Köklü Yüzme Okulu_`
        * =====================================================
        */}
 
-      {periodOverview}
-      <section className="finalPanel">
+      {step===3 && periodOverview}
+      {pendingRegistration && <section className="finalPanel">
 
         <div>
 
@@ -3590,9 +3267,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
         </div>
 
         <div style={{ display: "grid", gap: 8, margin: "14px 0" }}>
-          <div className={messageSent ? "requirementOk" : "requirementMissing"}>
-            <strong>{messageSent ? "✓ WhatsApp bilgilendirmesi gönderildi" : "WhatsApp bilgilendirmesi bekleniyor"}</strong>
-          </div>
+          <strong>Onay sonrası tek WhatsApp mesajı hazırlanır. Gönderim ayrıca yapılır.</strong>
           <div
             className={
               !requiresManagerApproval || customApprovalApproved
@@ -3618,8 +3293,10 @@ _Antalya'nın En Köklü Yüzme Okulu_`
 
         <div id="registration-review" style={{scrollMarginTop:140}}/>
         <RegistrationFinalActions requiresManagerApproval={requiresManagerApproval} customApprovalApproved={customApprovalApproved} customApprovalPending={customApprovalPending} customApprovalRejected={customApprovalRejected} messageSent={messageSent} rulesAccepted={Boolean(consent?.rules_accepted)} hasActiveEnrollment={Boolean(activeEnrollment)}/>
-
-      </section>
+      </section>}
+      {step<3 && <div className="flowFooter"><SaveDraftButton/><button type="button" onClick={()=>go(step+1)}>{["Ödemeye geç","Kontrole geç","Son kontrole geç"][step]}</button></div>}
+      {step===3 && !pendingRegistration && <SaveDraftButton/>}
+      {step===3 && !pendingRegistration && <a href={"/ogrenciler/"+student.id}>Öğrenci dosyasını aç</a>}
 
     </form>
   );
