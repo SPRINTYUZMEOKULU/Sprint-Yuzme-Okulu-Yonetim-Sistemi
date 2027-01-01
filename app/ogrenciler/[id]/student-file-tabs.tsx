@@ -234,12 +234,11 @@ export default function StudentFileTabs() {
                 if (root) applyVisibility(root, tab.id);
                 window.history.replaceState(null, "", `#${tab.id}`);
                 window.requestAnimationFrame(() => {
-                  const tabsHost = root?.querySelector<HTMLElement>(".studentFileTabsHost");
-                  if (!tabsHost) return;
-                  const headerHeight = document.querySelector<HTMLElement>(".proTopNav")?.offsetHeight || 0;
-                  const mobileInset = window.matchMedia("(max-width: 850px)").matches ? 170 : 0;
-                  tabsHost.style.scrollMarginTop = Math.max(mobileInset, headerHeight + 12) + "px";
-                  tabsHost.scrollIntoView({ behavior: "instant", block: "start" });
+                  const target = document.getElementById(tab.id);
+                  if (!target) return;
+                  target.setAttribute("tabindex","-1");
+                  target.focus({preventScroll:true});
+                  target.scrollIntoView({ behavior:"instant",block:"start" });
                 });
               }}
             >
@@ -272,7 +271,7 @@ export default function StudentFileTabs() {
     const portalHost = document.createElement("div");
     portalHost.className = "studentFileTabsHost";
     const alerts = root.querySelector(".fileCommandBar") || root.querySelector(".smartAlertPanel");
-    if (alerts) alerts.insertAdjacentElement("afterend", portalHost);
+    if (alerts) alerts.insertAdjacentElement("beforebegin", portalHost);
     else root.querySelector(".studentHero")?.insertAdjacentElement("afterend", portalHost);
     if (!portalHost.parentElement) root.prepend(portalHost);
     setHost(portalHost);
@@ -293,7 +292,7 @@ export default function StudentFileTabs() {
       if (scrollTarget) {
         window.requestAnimationFrame(() => {
           document.getElementById(scrollTarget)?.scrollIntoView({
-            behavior: "smooth",
+            behavior: "instant",
             block: "start",
           });
         });
@@ -301,7 +300,7 @@ export default function StudentFileTabs() {
     };
 
     const syncFromHash = () => {
-      if(window.location.hash==="#islemler"){applyVisibility(root,activeTab);return;}
+      if(window.location.hash==="#islemler"){applyTab(tabForHash(root.dataset.activeTab || entryTab));return;}
       const target = window.location.hash.replace(/^#/, "") || entryTab;
       if(target==="gelisim-notu"){
         applyTab("notlar","notlar");

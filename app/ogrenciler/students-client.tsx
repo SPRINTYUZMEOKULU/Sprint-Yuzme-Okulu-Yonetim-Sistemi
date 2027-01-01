@@ -1814,6 +1814,7 @@ function closeLessonAction() {
 
   const filteredStudents = useMemo(() => {
     const query = normalizeText(search);
+    const phoneQuery = /^[+\d ().-]+$/.test(query) ? query.replace(/\D/g,"").replace(/^(?:0090|90|0)(?=5)/,"") : "";
 
     const result = students.filter((student) => {
       const fullName = `${student.first_name || ""} ${
@@ -1823,6 +1824,8 @@ function closeLessonAction() {
       const searchMatch =
         !query ||
         normalizeText(fullName).includes(query) ||
+        normalizeText(student.student_number).includes(query) ||
+        (!!phoneQuery && [student.phone,student.guardian_phone].some(value=>value?.replace(/\D/g,"").includes(phoneQuery))) ||
         normalizeText(student.branch_name).includes(query) ||
         normalizeText(student.group_name).includes(query) ||
         normalizeText(student.phone).includes(query) ||
@@ -3013,7 +3016,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Öğrenci, telefon, şube veya grup ara..."
+            placeholder="Ad, öğrenci no, telefon, şube veya grup ara…"
           />
         </div>
 
