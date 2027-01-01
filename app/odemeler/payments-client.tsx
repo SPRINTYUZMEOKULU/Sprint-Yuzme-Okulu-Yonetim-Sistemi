@@ -1611,20 +1611,13 @@ export default function PaymentsClient({
                     <span>Öğrenci Dosyası</span>
                   </Link>
                 </div>
-                <div className="paymentSuggestion">
-                  <div><b>Önerilen:</b> {messageLabel(suggested)}</div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openMessage(
-                        student,
-                        "smart"
-                      )
-                    }
-                  >
-                    Mesaj Yaz
-                  </button>
-                </div>
+                <section className="smartPrompt" aria-label="Akıllı Öneriler">
+                  <div>
+                    <small><PaymentIcon name="spark"/>Akıllı Öneriler</small>
+                    <strong>{messageLabel(suggested)}</strong>
+                  </div>
+                  <button type="button" onClick={()=>openMessage(student,"smart")}>Mesaj Yaz</button>
+                </section>
 </div>}
 <details className="osExtra" key={mobile?"phone":"wide"} open={!mobile || student.extra_debt>0 || (student.package_price>0 && student.total_paid>student.package_price)}><summary>Ödeme, fatura ve telafi ayrıntıları</summary>
                 <div className="paymentCardTop">
@@ -3256,11 +3249,9 @@ dialog.sprMessage footer button:first-child:not(:only-child){background:#009962;
 .osMetrics b{font-size:15px}
 .osPackage button{background:#e3f0ff;color:#102949;font-weight:700;border:none;border-radius:10px;padding:10px;width:100%;min-height:44px}
 .osDetail .paymentActions{display:grid!important;grid-template-columns:1fr!important;gap:8px}
-.osDetail .paymentActions button,.osDetail .paymentActions a,.osDetail .paymentSuggestion button{display:flex!important;align-items:center;justify-content:flex-start;gap:10px;grid-column:1!important;width:100%;min-height:46px;border-radius:12px;border:1px solid #d2ddec;color:#091d3c;background:white;font-size:16px;font-weight:750;padding:10px}
+.osDetail .paymentActions button,.osDetail .paymentActions a{display:flex!important;align-items:center;justify-content:flex-start;gap:10px;grid-column:1!important;width:100%;min-height:46px;border-radius:12px;border:1px solid #d2ddec;color:#091d3c;background:white;font-size:16px;font-weight:750;padding:10px}
 .osDetail .paymentActions button:not(:first-child):after,.osDetail .paymentActions a:after{content:"›";margin-left:auto}
-.osDetail .paymentActions button:first-child,.osDetail .paymentSuggestion button{background:#008b71;color:white;justify-content:center;font-size:18px}
-.osDetail .paymentSuggestion{display:grid;grid-template-columns:1fr;background:#e7f3ff;padding:13px;border-radius:14px;margin-top:12px;gap:10px}
-.osDetail .paymentSuggestion button{background:#1260f6}
+.osDetail .paymentActions button:first-child{background:#008b71;color:white;justify-content:center;font-size:18px}
 }
 
 .osIdentity,.sprCompact.osSummary>div:first-child{background:repeating-radial-gradient(ellipse at 118% 135%,transparent 0 9px,#37c3ff29 10px,transparent 11px 16px),linear-gradient(120deg,#113e68,#001837 80%)}
@@ -3310,12 +3301,15 @@ dialog.sprMessage footer button:first-of-type{background:#00855f;color:white;fon
 .osLast b{margin-left:auto;font-size:17px}
 .osDetail .paymentActions button,.osDetail .paymentActions a{min-height:46px;font-size:16px;color:#0b2043}
 .osDetail .paymentActions button:first-child{color:white}
-.osDetail .paymentSuggestion{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px;gap:8px;background:#e4f1ff}
-.osDetail .paymentSuggestion>div{flex:1 1 130px;font-size:15px;color:#0d2544;font-weight:500}
-.osDetail .paymentSuggestion b{color:#0658d8}
-.osDetail .paymentSuggestion button{width:auto;flex:0 0 auto;font-size:16px;padding:10px 14px;margin:0}
 }
 @media(max-width:370px){.osPackage .osMetrics{grid-template-columns:1fr 1fr;row-gap:10px}.osMetrics span:nth-child(3){border:0;padding:0}}
+.osDetail .smartPrompt{display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;margin:12px 0 4px;border:1px solid #c6defb;border-radius:14px;background:#e7f2ff;height:auto;min-height:0}
+.osDetail .smartPrompt>div{flex:1 1 auto;min-width:0;text-align:left;overflow-wrap:anywhere}
+.osDetail .smartPrompt small{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:#1257bd;line-height:1.3;margin:0 0 3px}
+.smartPrompt small :global(svg){width:15px;height:15px;flex:none}
+.osDetail .smartPrompt strong{display:block;font-size:15px;line-height:1.28;font-weight:650;color:#102847}
+.osDetail .smartPrompt button{flex:0 0 auto;width:auto;min-height:44px;height:auto;margin:0;padding:10px 13px;background:#1260ed;color:white;border:0;border-radius:12px;font-size:15px;line-height:1.25;font-weight:700;white-space:nowrap;cursor:pointer}
+.osDetail .smartPrompt button:focus-visible{outline:3px solid #122952;outline-offset:2px}
 `}</style>
     </>
   );
