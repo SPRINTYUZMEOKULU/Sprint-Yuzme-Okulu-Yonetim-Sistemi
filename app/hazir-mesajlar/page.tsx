@@ -1,3 +1,4 @@
+import { loadConfirmations } from "@/lib/registrations/confirmation";
 import { realStudent, periodColumns, bestPeriod, describePeriod, todayTR, type Info } from "@/lib/messaging/target";
 import { periodFields } from "@/lib/messaging/record-fields";
 import { guardianBulletinNumbers } from "./actions";
@@ -76,6 +77,8 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
       }
     }
     if (!current.size) return;
+    const notices = canDirectWhatsApp && profile.is_active && !scope
+      ? await loadConfirmations(supabase,organizationId!,batch) : {};
     const lessons = await supabase.from("student_compensation_lessons").select("enrollment_id,lesson_date,status,students!inner(status,is_active,is_deleted)").eq("students.status","active").eq("students.is_active",true).eq("students.is_deleted",false)
       .eq("organization_id", organizationId).eq("status", "planned")
       .in("enrollment_id", [...current.values()].map(period => period.id))
@@ -84,6 +87,7 @@ export default async function ReadyMessagesPage({searchParams}:{searchParams:Pro
     for (const period of current.values()) {
       const planned = lessons.error ? null : (lessons.data || []).filter(lesson => lesson.enrollment_id === period.id);
       records[period.student_id] = {
+        kayit_onayi:notices[period.student_id] || null,
         ...periodFields(period,latestPlans.get(period.student_id),planned),
         kayit_grubu:groupNames.get(period.group_id) || null,
       };
