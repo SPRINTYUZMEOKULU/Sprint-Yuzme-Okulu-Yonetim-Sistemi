@@ -1,3 +1,4 @@
+import { directions } from "./directions";
 import { isReceivedPayment } from "../guardian/payment-summary";
 
 const days = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
@@ -23,7 +24,7 @@ export function confirmationText(student:Row, period:Row, rows:Record<string,Row
     for(const slot of slots){
       const duration=minutes(slot.end_time)-minutes(slot.start_time);
       if(!(duration>0))return "";
-      program.push("🔹 *"+days[day]+" | "+slot.start_time.slice(0,5)+" – "+slot.end_time.slice(0,5)+"* · "+duration+" dk");
+      program.push("*"+days[day]+" | "+slot.start_time.slice(0,5)+" – "+slot.end_time.slice(0,5)+"* · "+duration+" dk");
     }
   }
   if(!program.length)return "";
@@ -41,22 +42,17 @@ export function confirmationText(student:Row, period:Row, rows:Record<string,Row
   const kind=rows.consents.find(x=>x.student_id===student.id)?.registration_for;
   const adult=kind==="adult" || (!kind&&!student.guardian_name&&!student.guardian_phone);
   const name=[student.first_name,student.last_name].filter(Boolean).join(" ");
-  const greeting=adult ? "Sayın *"+name+"*," : student.guardian_name ? "Sayın Velimiz *"+student.guardian_name+"*," : "Değerli Velimiz,";
-  const location=/^https?:\/\//i.test(branch.location_url||"") ? branch.location_url : "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(branch.name+" Yüzme Havuzu Antalya");
+  const location=directions(branch.name,branch.latitude,branch.longitude);
+  const start=dateLabel(period.start_date),firstLabel=dateLabel(first.toISOString().slice(0,10));
   const result=[
-    "🏊‍♂️ *SPRİNT YÜZME OKULU*\n_KAYIT ONAYI VE EĞİTİM BİLGİLENDİRMESİ_",
-    greeting,
-    adult ? "✅ *KAYDINIZ ONAYLANMIŞTIR.*" : "✅ *"+name+"* adlı öğrencimizin *kaydı onaylanmıştır.*",
-    "Sprint Yüzme Okulu ailesine hoş geldiniz. 💙\nSizi aramızda görmekten mutluluk duyuyor, keyifli ve başarılı bir eğitim dönemi diliyoruz.",
-    ["👤 *KURSİYER BİLGİLERİ*","Ad soyad • *"+name+"*","Öğrenci no • *"+student.student_number+"*","Şube • *"+branch.name+"*","Eğitim • *"+group.course_type+"*","Grup • *"+group.name+"*","Antrenör • *"+coach+"*","Kayıt durumu • *Kesin kayıt ✓*"].join("\n"),
-    ["📅 *EĞİTİM PROGRAMINIZ*",...new Set(program),"Paket • *"+(pack?.name||"Özel program")+"*","*"+period.total_lessons+" ders · Haftada "+weekdays.length+" gün*","Başlangıç • *"+dateLabel(period.start_date)+"*","🟢 İlk ders • *"+dateLabel(first.toISOString().slice(0,10))+"*","🏁 Planlanan bitiş • *"+dateLabel(period.planned_end_date)+"*"].join("\n"),
-    ["💳 *ÖDEME BİLGİLERİNİZ*","Eğitim ücreti • *"+money(amount)+"*","Ödenen • *"+money(paid)+"*","Kalan • *"+money(remaining)+"*","Vade • *"+dateLabel(period.payment_due_date||period.start_date)+"*","Durum • *"+(!remaining?"Ödendi":paid?"Kısmi ödeme":"Bekleniyor")+"*"].join("\n"),
-    ["🎒 *DERS İÇİN GEREKLİ MALZEMELER*","🎁 *Sprint yüzücü bonesi* okulumuzun hediyesidir.","🥽 *Yüzücü gözlüğü* getirebilir veya okulumuzdan temin edebilirsiniz.","*Yüzme kıyafeti* olarak mayo, bikini, yüzme şortu veya haşema kullanabilirsiniz.","🩴 Kaymaz tabanlı *terlik* öneriyoruz.","*Havlu ve kişisel bakım malzemelerinizi* yanınızda bulundurmanızı rica ederiz."].join("\n"),
-    "📍 *EĞİTİM TESİSİ VE KONUM*\n*"+branch.name+"*\nYol tarifi\n"+location,
-    "📱 *SPRİNTOS DİJİTAL KURSİYER PANELİ*\n✓ Ders programı ve kalan ders hakları\n✓ Yoklama ve katılım\n✓ Ödeme bilgileri ve telafi dersleri\n✓ Gelişim raporları\n✓ Duyurular ve okul kuralları\n✓ Talep ve iletişim işlemleri\n\n🔐 *Kursiyer paneline giriş*\nhttps://panel.larayuzmekursu.com/veli-paneli\n_Giriş bilgileriniz ayrıca iletilecektir._",
-    "📢 *ÖNEMLİ HATIRLATMALAR*\nHazırlık ve havuza giriş işlemleri için dersten *en az 15 dakika önce* tesiste olmanızı rica ederiz.\nGüncel duyuruları WhatsApp grubumuzdan ve dijital panelimizden takip edebilirsiniz.",
-    "📞 *İLETİŞİM VE DESTEK*\n*"+(branch.contact_phone||"+90 (551) 896 83 19")+"*\n🌐 sprintyuzmekursu.com",
-    "*Birlikte nice başarılı kulaçlara!*\n💙 *SPRİNT YÜZME OKULU*\n_Antalya’nın En Köklü Yüzme Okulu_"
+    "*SPRİNT YÜZME OKULU*\n"+(adult?"Sayın "+name+",":student.guardian_name?"Sayın "+student.guardian_name+",":"Değerli Velimiz,")+"\n"+(adult?"*KAYDINIZ ONAYLANMIŞTIR.*":"*"+name+" için kayıt onaylandı.*")+" Hoş geldiniz.",
+    [branch.name+" · "+student.student_number,group.course_type+" · "+group.name,coachId && rows.coaches.some(x=>x.id===coachId)?"Antrenör · "+coach:""].filter(Boolean).join("\n"),
+    [...new Set(program),(pack?.name?pack.name+" · ":"")+period.total_lessons+" ders · Haftada "+weekdays.length+" gün",
+    (start===firstLabel?"Başlangıç ve ilk ders · ":"Başlangıç · ")+start,firstLabel!==start?"İlk ders · "+firstLabel:"","Planlanan bitiş · "+dateLabel(period.planned_end_date)].filter(Boolean).join("\n"),
+    "*Ödeme* · "+(!remaining?"Ödendi":paid?"Kısmi ödeme":"Bekleniyor")+"\nÜcret "+money(amount)+" · Ödenen "+money(paid)+"\nKalan *"+money(remaining)+"* · Vade "+dateLabel(period.payment_due_date||period.start_date),
+    "Lütfen 15 dakika erken gelin. Mayo, gözlük, terlik ve havlu getirin. Sprint yüzücü bonesi hediyemizdir.",
+    location?"*Yol tarifi*\n"+location:"Yol tarifi için okulumuzu arayabilirsiniz.",
+    "*İletişim* · "+(branch.contact_phone||"0551 896 83 19")
   ].join("\n\n");
   return /[{}�]|undefined|NaN/.test(result)||result.length>4000 ? "" : result;
 }
@@ -74,7 +70,7 @@ export async function loadConfirmations(db:any,org:string,ids:string[]){
     members:byStudent("student_group_memberships","student_id,group_id").eq("is_active",true),
     consents:byStudent("registration_consents","student_id,registration_for").order("accepted_at",{ascending:false}),
     extra:byStudent("student_activity_logs","new_value").eq("activity_type","financial_obligation_payment"),
-    branches:read("branches","id,name,location_url,contact_phone"),
+    branches:read("branches","id,name,latitude,longitude,contact_phone"),
     coaches:read("profiles","id,full_name").eq("role","coach"),
     groups:read("training_groups","id,name,branch_id,course_type,primary_coach_id"),
     slots:read("lesson_schedules","group_id,weekday,start_time,end_time").eq("is_active",true),

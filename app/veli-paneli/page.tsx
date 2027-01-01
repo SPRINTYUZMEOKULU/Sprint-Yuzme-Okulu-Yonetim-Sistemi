@@ -1,3 +1,4 @@
+import { directions } from "@/lib/registrations/directions";
 import PassivePanel,{Students} from "./passive-panel";
 import {directory,choosePassive} from "@/lib/guardian/passive";
 import MonthGrid from "./month-grid";
@@ -53,7 +54,7 @@ async function GuardianOverview({query,identity}:{query:GuardianPageQuery & {vie
   const sub=(v:string)=>to("/veli-paneli?view="+v);
   const person=data.selected.first_name+" "+data.selected.last_name;
   const place=data.branch?.name||"Şube bilgisi bekleniyor";
-  const address=safePortalUrl(data.branch?.location_url);
+  const address=directions(place) || safePortalUrl(data.branch?.location_url?.includes("maps/search") ? "" : data.branch?.location_url);
   const {rows,failed,paused,total}=view==="takvim"||view==="telafi"||view==="havuz"?buildPeriod(data,istanbulDate()):{rows:[],failed:false,paused:false,total:0};
   const today=istanbulDate(),hm=istanbulTime();
   const pending=data.upcomingMakeups.filter(m=>makeupState(m.lesson_date,m.schedule?.end_time,"planned",today,hm)==="pending");

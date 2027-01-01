@@ -1,4 +1,5 @@
 "use server";
+import { directions } from "@/lib/registrations/directions";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
@@ -86,13 +87,12 @@ export async function approvedTrialMessage(studentId: string) {
   const name=[student.first_name,student.last_name].filter(Boolean).join(" ");
   const pool=venue?.name || String(trial.new_value.group_name || "").split("·")[0].trim();
   const group=String(trial.new_value.group_name || "").split("·").map((x:string)=>x.trim()).filter((x:string)=>x && x!==pool && x!==clock(at)).join(" · ");
-  const pin=venue?.latitude != null && venue?.longitude != null
-    ? "https://www.google.com/maps/dir/?api=1&destination="+venue.latitude+","+venue.longitude : "";
+  const pin=directions(pool,venue?.latitude,venue?.longitude);
   const message=[
     "🏊 *SPRİNT YÜZME OKULU*",
     ownAccount ? `Sayın Kursiyerimiz *${name}*,\nDeneme dersiniz onaylandı. Sizi havuzda ağırlamak için sabırsızlanıyoruz!` : `Sayın Velimiz,\n*${name}* için deneme dersi başvurunuz onaylandı. Sizi havuzda görmek için sabırsızlanıyoruz!`,
     `📅 *${date}*\n🕒 Ders başlangıcı *${clock(at)}*\nHazırlık için lütfen *${clock(new Date(at.getTime()-900000))}* saatinde tesiste olun.`,
-    [pool && "📍 *"+pool+"*",group,venue?.address,pin && "Yol tarifi 👇",pin].filter(Boolean).join("\n"),
+    [pool && "📍 *"+pool+"*",group,venue?.address,pin && "Yol tarifi",pin].filter(Boolean).join("\n"),
     "🎒 *Yanınızda getirmeniz gerekenler*\n• Mayo ve bone\n• Yüzücü gözlüğü\n• Havlu ve havuz terliği",
     "Boneniz yoksa *okulumuzdan bone talep edebilirsiniz.*",
     "Deneme dersine kişi başına bir kez katılabilirsiniz. Gelemeyecekseniz lütfen bu mesaja yanıt vererek önceden haber verin.",
