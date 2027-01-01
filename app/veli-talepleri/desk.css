@@ -1,0 +1,37 @@
+.tdesk{max-width:800px;margin:auto;padding:12px 0 100px;color:#102e55;font-size:15px;overflow-wrap:anywhere}
+.tdesk *{box-sizing:border-box}
+.tdesk a{color:#095bce;text-decoration:none;font-weight:700}
+.tdesk header,.tdesk nav,.tdesk .tline,.tdesk .tfind{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tdesk header{padding:18px 14px;background:linear-gradient(105deg,#08294f,#104d89);border-left:5px solid #ff8623;border-radius:16px;margin-bottom:14px}
+.tdesk header h1{color:white;font-size:clamp(18px,5vw,25px);margin:0}
+.tdesk header a{color:white;white-space:nowrap;font-size:13px}
+.tdesk nav{border-bottom:1px solid #dae4ef;margin:10px 0 14px;overflow:auto}
+.tdesk nav a{padding:12px 2px;color:#526783;font-size:clamp(12px,3.25vw,15px)}
+.tdesk nav a[aria-current]{color:#075de0;border-bottom:3px solid}
+.tdesk .tfind input,.tdesk .tfind button{height:46px;border:1px solid #bfd2ea;border-radius:13px;padding:0 12px;background:white;font-size:16px;min-width:0;flex:1}
+.tdesk .tfind button{background:#095edf;color:white;flex:0 0 60px;font-weight:700}
+.tdesk .tline{font-size:14px;flex-wrap:wrap}
+.tdesk .tline b{font-size:17px;flex:1;min-width:120px}
+.tdesk .tcard,.tdesk .requestBubble,.tdesk .guardianResponse,.tdesk .tgrant{display:block;padding:16px;background:white;border:1px solid #dae4ef;border-radius:17px;margin:12px 0;color:#102e55;font-weight:400}
+.tdesk a.tcard:hover{border-color:#8bbaf3}
+.tdesk small,.tdesk time{font-size:13px;color:#536985;display:block;margin:4px 0}
+.tdesk .tsub,.tdesk .tclip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tdesk .tsub{border-top:1px solid #e0e9f4;margin:10px 0;padding-top:10px;font-size:16px;font-weight:700}
+.tdesk .tclip{color:#4c627e;line-height:1.45;margin:8px 0 12px;font-size:14px}
+.tdesk .tline strong{color:#075ed7}
+.tdesk .tbadge{background:#e7f1ff;color:#075bcf;padding:6px 11px;font-size:12px;border-radius:20px;font-weight:700}
+.tdesk .closed{background:#edf0f6;color:#52647f}
+.tdesk .answered,.tdesk .tgrant{color:#077251;background:#e2f7ef}
+.tdesk .tgreen,.tdesk .tgrant strong{color:#077251}
+.tdesk .tgrant strong{font-size:25px;margin:9px 0}
+.tdesk dl{display:grid;grid-template-columns:32% 1fr;gap:10px}
+.tdesk dt{color:#526783}.tdesk dd{margin:0;font-weight:700}
+.tdesk p{white-space:pre-wrap;line-height:1.55}
+.tdesk .requestBubble{width:100%;max-width:none;margin:10px 0}
+.tdesk .requestBubble.staff strong{color:#085dcc}
+.tdesk .requestDelivery{display:none}
+.tdesk summary{cursor:pointer;background:#095edf;padding:15px;border-radius:13px;color:white;text-align:center;font-weight:700}
+.tdesk details[open]>summary{margin-bottom:15px}
+.tdesk .guardianForm{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.tdesk [role=alert]{color:#aa2515}
+@media(max-width:820px){body:has(.globalMobileSearch input[placeholder="Veli, öğrenci veya talep no ara"]) .tdesk .tfind{display:none}.tdesk{padding-top:0}}
