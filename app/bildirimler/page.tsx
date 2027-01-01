@@ -102,7 +102,9 @@ function UiIcon({
   }
 }
 
-export default async function BildirimlerPage() {
+export default async function BildirimlerPage({searchParams}:{searchParams:Promise<{notice?:string}>}) {
+  const rawId=(await searchParams).notice||"";
+  const focusId=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(rawId)?rawId:"";
   const supabase = await createClient();
 
   const {
@@ -251,13 +253,22 @@ export default async function BildirimlerPage() {
       .order("created_at", { ascending: false }),
   ]);
 
+  if(focusId && notificationsResult.data && !notificationsResult.data.some((row:{id:string})=>row.id===focusId)){
+    const {data:focused}=await admin.from("system_notifications")
+      .select("id,title,body,message,category,notification_type,event_key,student_id,source_type,source_id,entity_id,severity,priority,target_path,is_read,push_required,push_requested,push_sent,push_sent_at,metadata,created_at")
+      .eq("organization_id",profile.organization_id).eq("id",focusId)
+      .or(`recipient_profile_id.eq.${profile.id},recipient_user_id.eq.${user.id},and(recipient_profile_id.is.null,recipient_user_id.is.null)`)
+      .or(dueAssistantReminders(new Date().toISOString())).maybeSingle();
+    if(focused)notificationsResult.data.unshift(focused);
+  }
   const decorated=await decorateNoteReminders(admin,profile.organization_id,notificationsResult.data||[]);
   const notifications =
     ((decorated as (NotificationItem & { metadata?: { reminder_at?: string } | null })[] | null) ?? [])
       .map((item:any) => {
         const finished = item.reminderCompleted || item.metadata?.resolved_reason === "source_completed"
           || item.event_key === "shared_notification_task_completed";
-        return finished ? {...item, is_read:true, taskFinished:true} : item;
+        const notice=item.target_path==="/bildirimler"?{...item,target_path:null}:item;
+        return finished ? {...notice, is_read:true, taskFinished:true} : notice;
       })
       .filter((item) => {
         if (!["registration_note_reminder", "student_note_reminder"].includes(item.notification_type || "")) return true;
@@ -424,7 +435,7 @@ export default async function BildirimlerPage() {
         <section className="content-grid">
           <div className="main-column">
             <BildirimMerkeziClient
-              notifications={notifications}
+              notifications={notifications} key={focusId}
             />
           </div>
 

@@ -289,6 +289,22 @@ export default function BildirimMerkeziClient({
     useTransition();
 
   const router = useRouter();
+  useEffect(()=>{
+    const params=new URLSearchParams(location.search);
+    const focus=params.get("notice");
+    const saved=FILTERS.find(x=>x.key===params.get("filter"));
+    if(focus){
+      setActiveFilter("all");
+      const handle=requestAnimationFrame(()=>document.getElementById("notice-"+focus)?.scrollIntoView({block:"center"}));
+      return ()=>cancelAnimationFrame(handle);
+    }
+    if(saved)setActiveFilter(saved.key);
+  },[]);
+  function changeFilter(key:FilterKey){
+    const url=new URL(location.href);
+    url.searchParams.delete("notice");url.hash="";url.searchParams.set("filter",key);
+    history.replaceState(history.state,"",url);setActiveFilter(key);
+  }
   useEffect(() => {
     setLocalNotifications(notifications);
   }, [notifications]);
@@ -542,7 +558,7 @@ export default function BildirimMerkeziClient({
                   key={filter.key}
                   type="button"
                   onClick={() =>
-                    setActiveFilter(filter.key)
+                    changeFilter(filter.key)
                   }
                   className={`filter-button ${
                     isActive ? "active" : ""
@@ -649,7 +665,7 @@ export default function BildirimMerkeziClient({
 
                 return (
                   <article
-                    key={notification.id}
+                    key={notification.id} id={"notice-"+notification.id}
                     className={`notification-card ${
                       !notification.is_read
                         ? "unread"

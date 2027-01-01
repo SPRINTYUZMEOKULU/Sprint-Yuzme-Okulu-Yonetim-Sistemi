@@ -1,5 +1,6 @@
 "use client";
 
+import {backWithinPanel} from "../components/panel-origin";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
@@ -7,11 +8,7 @@ export default function AttendanceBackButton({ children }: { children: ReactNode
   const router = useRouter();
 
   function goBack() {
-    if (window.history.length > 1) {
-      router.back();
-    } else {
-      router.replace("/");
-    }
+    backWithinPanel(router,()=>router.replace(location.pathname==="/yoklama"?"/":"/yoklama"));
   }
 
   return (
