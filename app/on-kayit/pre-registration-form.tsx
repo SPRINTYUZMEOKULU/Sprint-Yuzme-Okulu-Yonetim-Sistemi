@@ -476,7 +476,7 @@ export default function PreRegistrationForm({
             "Kayıt oluşturulamadı."
         );
       }
-      setReceipt({ref:result.studentId ? "SPR-"+new Date(result.acceptedAt || Date.now()).toLocaleDateString("tr-TR",{year:"numeric",timeZone:"Europe/Istanbul"})+"-"+String(result.studentId).replace(/-/g,"").slice(0,10).toUpperCase() : "", method:String(payload.contactRequest)});
+      setReceipt({ref:result.studentNumber || (result.studentId ? "SPR-"+new Date(result.acceptedAt || Date.now()).toLocaleDateString("tr-TR",{year:"numeric",timeZone:"Europe/Istanbul"})+"-"+String(result.studentId).replace(/-/g,"").slice(0,10).toUpperCase() : ""), method:String(payload.contactRequest)});
       setMedia({});setStage(1);setReview([]);setSelectedDays([]);
       setStatus("success");
 
@@ -537,7 +537,7 @@ export default function PreRegistrationForm({
           <div style={{paddingInline:16}}>
             <h1 id="sprintWelcomeTitle" tabIndex={-1} ref={el=>{if(el) el.focus({preventScroll:true})}}>Ön kaydınız alındı!</h1>
             {receipt.ref && <div className="swimRef">Başvuru no <b>{receipt.ref}</b></div>}
-            <p>Ekibimiz kontenjanı kontrol edip {receipt.method==="call_me"?"sizi arayacak.":receipt.method==="whatsapp_info"?"size WhatsApp’tan ulaşacak.":"sizinle iletişime geçecek."}</p>
+            <p>Ekibimiz kontenjanı kontrol edecek. {receipt.method==="call_me"?"Aranma talebiniz kaydedildi.":receipt.method==="whatsapp_info"?"WhatsApp’tan bilgi talebiniz kaydedildi.":"İletişim tercihiniz kaydedildi."}</p>
 
             <div className="next">
               <strong style={{fontSize:21}}>Sırada ne var?</strong>
@@ -650,7 +650,7 @@ export default function PreRegistrationForm({
                       setBranchId(branch.id);setGroupId("");setReviewPackageId("");
                     }}/>
                   </label>
-                  {info && <a target="_blank" rel="noreferrer" aria-label={branch.name+" yol tarifi"} href={"https://www.google.com/maps/dir/?api=1&destination="+info.coords}>Yol tarifi ↗</a>}
+                  {info && <a target="_blank" rel="noreferrer" aria-label={branch.name+" yol tarifi"} href={"https://www.google.com/maps/dir/?api=1&destination="+info.coords}><SymbolIcon d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>Yol tarifi</a>}
                 </div>
               })}
             </fieldset>

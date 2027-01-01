@@ -910,7 +910,7 @@ export async function POST(
           coursePackage?.id ||
           null,
       })
-      .select("id")
+      .select("id,student_number")
       .single();
 
     if (
@@ -1714,6 +1714,7 @@ export async function POST(
 
       studentId:
         student.id,
+      studentNumber: student.student_number,
 
       registrationFor,
 
