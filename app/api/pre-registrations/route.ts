@@ -831,6 +831,10 @@ export async function POST(
           { status: 400 }
         );
       }
+      if (body.displayedPrice == null || String(body.displayedPrice).trim() === "" ||
+          Number(body.displayedPrice) !== Number(data.price)) {
+        return NextResponse.json({field:"packageId",error:"Paket ücreti değişti. Sayfayı yenileyip güncel tutarı kontrol ederek tekrar onaylayın."},{status:409});
+      }
       coursePackage =
         data;
     }

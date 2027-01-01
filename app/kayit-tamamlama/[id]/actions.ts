@@ -1246,12 +1246,20 @@ export async function completeRegistration(
     );
   }
 
+  const {data: accepted, error: priceReadError} = await supabase.from("registration_consents")
+    .select("form_snapshot").eq("organization_id",profile.organization_id).eq("student_id",studentId)
+    .eq("rules_accepted",true).not("form_snapshot->course->>package_id","is",null)
+    .order("accepted_at",{ascending:false}).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if (priceReadError) throw new Error("Onaylanan ücret doğrulanamadı.");
+  const quote = (accepted?.form_snapshot as {course?:{package_id?:string;package_price?:number}} | null)?.course;
+  const agreed = studentBefore.status==="pre_registration" && quote?.package_id ? quote : null;
+  if (agreed && agreed.package_id!==packageId) redirect("/kayit-tamamlama/"+studentId+"?error="+encodeURIComponent("Paket değişikliği için yeniden onay alın."));
   if (packageId) {
     const [{data: chosenPackage, error: packageError},{data: chosenGroup, error: groupError}] = await Promise.all([
-      supabase.from("course_packages").select("id,course_type,is_active").eq("organization_id",profile.organization_id).eq("id",packageId).maybeSingle(),
+      supabase.from("course_packages").select("id,course_type,is_active,price").eq("organization_id",profile.organization_id).eq("id",packageId).maybeSingle(),
       supabase.from("training_groups").select("id,course_type").eq("organization_id",profile.organization_id).eq("id",groupId).maybeSingle(),
     ]);
-    if (packageError || groupError || !chosenPackage || !chosenGroup || chosenPackage.is_active === false ||
+    if (packageError || groupError || !chosenPackage || !chosenGroup || (agreed ? Number(agreed.package_price)!==Number(chosenPackage.price) : chosenPackage.is_active === false) ||
         (!packageMatchesCourse(chosenPackage.course_type,chosenGroup.course_type) && !bool(formData,"allow_cross_course_package"))) {
       redirect(`/kayit-tamamlama/${studentId}?error=${encodeURIComponent("Paket ve grup seçimini kontrol ediniz. Farklı kurs türü paketi için açık seçim gerekir.")}`);
     }

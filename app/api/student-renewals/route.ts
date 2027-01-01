@@ -144,7 +144,7 @@ export async function GET(request: NextRequest) {
       [
         supabase
           .from("course_packages")
-          .select("id,name,lesson_count,price,is_active")
+          .select("id,name,lesson_count,price,is_active,tariff_family")
           .eq("organization_id", organizationId)
           .eq("is_active", true)
           .order("lesson_count", { ascending: true })
@@ -189,14 +189,14 @@ export async function GET(request: NextRequest) {
       try { datePlan = await renewalPlan(supabase,organizationId,studentId,enrollmentResult.data,(schedules.data||[]).map(s=>Number(s.weekday))); }
       catch (error) { return fail("renewal-dates",error,409); }
     }
+    const previous = enrollmentResult.data?.package_id || studentResult.data.preferred_package_id;
+    const {data: prior} = previous ? await supabase.from("course_packages").select("tariff_family").eq("organization_id",organizationId).eq("id",previous).maybeSingle() : {data:null};
+    const current = packagesResult.data?.find(item=>item.id===previous || (prior?.tariff_family && item.tariff_family===prior.tariff_family));
     return NextResponse.json({
       ok: true, datePlan,
       packages: packagesResult.data || [],
       scheduledEnrollment:scheduledResult.data||null,
-      selectedPackageId:
-        enrollmentResult.data?.package_id ||
-        studentResult.data.preferred_package_id ||
-        packagesResult.data?.[0]?.id ||
+      selectedPackageId: current?.id ||
         "",
     });
   } catch (error) {
