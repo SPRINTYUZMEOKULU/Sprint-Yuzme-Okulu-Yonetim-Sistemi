@@ -67,3 +67,83 @@
 #preSteps li[aria-current]>button{border-color:#ff943c}
 #preSteps li>button:is(:hover,:focus-visible){background:#ffffff17;outline:2px solid #84e9ff;outline-offset:1px}
 @media(max-width:380px){#preSteps{padding-inline:8px}#preSteps ol{gap:2px}}
+
+
+/* Online başvuru */
+.preRegPage{--ink:#081c3d;--edge:#c5d3e2;--sea:#00897e;--sprint-blue:#00897e;color:var(--ink);padding:0;display:block}
+.preRegPage .preRegShell{margin:auto;max-width:720px;min-height:100dvh;overflow:visible;border:0;border-radius:0}
+.preRegPage .preRegContent{padding:12px clamp(14px,4vw,32px);background:#f6f9fd;overflow:visible;display:block}
+.swimHead{display:flex;align-items:center;justify-content:space-between;padding:14px 6%;color:white;background:linear-gradient(100deg,#031d41 7%,#06457240 60%,#021f44),#053863 url(https://sprintyuzmekursu.com/wp-content/uploads/2026/12/sprint-su-isik.webp) center/cover}
+.swimHead>a{color:white;text-decoration:none;font:italic 900 25px/1 system-ui;letter-spacing:1px}
+.swimHead>a small{display:block;font-size:12px;margin-top:4px;letter-spacing:1.4px}
+.swimHead details{position:relative}
+.swimHead summary{list-style:none;font-size:26px;cursor:pointer;padding:6px}
+.swimHead nav{position:absolute;right:0;z-index:10;background:white;border-radius:14px;box-shadow:0 12px 42px #00173133;color:#102953;width:min(275px,80vw);padding:18px;display:grid;gap:12px;font-size:14px}
+.swimHead nav a{color:#064f98;padding:6px}
+.preRegPage #preSteps{background:none;padding:0;position:relative}
+#preSteps>div{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#preSteps ol{margin:0;gap:0}
+#preSteps li,#preSteps li.reached,#preSteps li[aria-current]{color:#243855;position:relative;font-size:clamp(11px,3vw,14px)}
+#preSteps li:not(:last-child):after{content:"";height:3px;background:#cbd8e5;position:absolute;top:12px;left:50%;width:100%;pointer-events:none}
+#preSteps li.reached:after{background:#3294c7}
+#preSteps li>button{border:0;padding:4px 0;line-height:1.4}
+#preSteps li>button:before{content:"";position:relative;display:block;box-sizing:border-box;width:18px;height:18px;border-radius:100%;border:3px solid #b6c4d2;background:white;margin:0 auto 6px;z-index:1}
+#preSteps li.reached>button:before{content:"✓";border:none;color:white;background:#217cab;font:bold 13px/18px system-ui}
+#preSteps li[aria-current]>button{font-weight:850;color:var(--ink)}
+#preSteps li[aria-current]>button:before{background:#00b6a6;border:2px solid #009f92;box-shadow:inset 0 0 0 3px white}
+.preRegPage .swimTitle{margin:0;color:var(--ink);font:850 clamp(27px,6vw,34px)/1.2 system-ui;letter-spacing:-1px}
+.swimTitle:after{content:"";display:block;width:66px;height:5px;border-radius:6px;background:#00c8bb;margin-top:7px}
+.preRegPage .registrationForm .formSection{border-radius:13px;padding:14px;box-shadow:none;color:var(--ink);min-width:0}
+.preRegPage .registrationForm [data-stage="1"] .formSection{background:none;border:0;padding:0}
+.preRegPage .registrationForm :is(h3,legend,.formSectionTitle strong){font:800 19px/1.25 system-ui;color:var(--ink);margin:0 0 8px;padding:0;letter-spacing:-.45px}
+.preRegPage .registrationForm .formSectionTitle{background:none;padding:0;margin-bottom:10px}
+.preRegPage .registrationForm .formGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.preRegPage .registrationForm .formGrid>label{min-width:0;position:relative;gap:5px;color:var(--ink);font-size:15px}
+.preRegPage .registrationForm :is(input:not([type=radio],[type=checkbox]),select,textarea){border:1px solid #afbed1;border-radius:9px;min-height:44px;padding:10px;background:white;color:var(--ink);font-size:16px;width:100%}
+.preRegPage .registrationForm fieldset{border:0;margin:0;padding:0;min-width:0}
+.swimPools>small{display:block;margin-top:-4px}
+.swimPool{position:relative;margin-top:9px}
+.preRegPage .registrationForm :is(.swimPool,.swimPacks,.requestOptions)>label{display:grid;align-items:center;grid-template-columns:34% minmax(0,1fr) 20px;gap:10px;border:1px solid var(--edge);border-radius:12px;background:white;color:var(--ink);padding:8px;font-size:15px;line-height:1.25;cursor:pointer;min-width:0}
+.preRegPage .registrationForm :is(.swimPool,.swimPacks,.requestOptions)>label:has(:checked),.preRegPage .registrationForm .scheduleChoice.isSelected{background:#e7fbf8;border-color:#00a897;box-shadow:inset 0 0 0 1px #00a897}
+.preRegPage .registrationForm :is(.swimPool,.swimPacks,.requestOptions)>label:focus-within{outline:3px solid #246bbb;outline-offset:2px}
+.swimPool img{width:100%;height:100%;min-height:88px;max-height:130px;object-fit:cover;border-radius:8px}
+.swimPool span{grid-column:2;display:grid;justify-items:start;gap:3px;padding-bottom:24px;overflow-wrap:anywhere}
+.swimPool a{position:absolute;bottom:5px;left:calc(34% + 12px);padding:4px 0;color:#064b95;font-size:14px;font-weight:650;text-decoration:underline}
+.swimPool em,.swimAge{font:700 12px system-ui;background:#aaf2e9;color:#00504d;border-radius:20px;padding:3px 9px}
+.preRegPage .registrationForm :is(.swimPool,.swimPacks) input[type=radio]{appearance:auto;width:20px;height:20px;min-height:0;accent-color:var(--sea);margin:0;padding:0;position:static}
+.preRegPage .registrationForm .selectedGroupCard{margin:14px 0;padding:12px;background:white;border-radius:12px;color:var(--ink);box-shadow:none}
+.preRegPage .registrationForm .selectedGroupCard :is(span,strong,p,b,small,time){color:var(--ink)}
+.preRegPage .registrationForm .selectedGroupCard>div:first-child{display:none}
+.preRegPage .registrationForm .selectedSchedule,.preRegPage .registrationForm .swimPacks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+.preRegPage .registrationForm .selectedSchedule .scheduleChoiceCopy{flex-direction:column;align-items:start;gap:3px}
+.preRegPage .registrationForm .scheduleChoice{padding:9px;gap:6px;min-width:0}
+.preRegPage .registrationForm .swimPacks>label{grid-template-columns:1fr auto;gap:4px;padding:12px}
+.swimPacks input{grid-area:1/2}
+.swimPacks :is(strong,small){grid-column:1/-1}
+.swimPacks strong{font:850 clamp(20px,5vw,26px)/1.2 system-ui}
+.swimGift,.swimEdit{display:flex;align-items:center;gap:12px;margin:14px 0 0;font:700 14px system-ui;color:#12345a}
+.swimEdit{margin:0 0 12px;background:#dbecff;border:0;border-radius:10px;justify-content:space-between;padding:10px 15px;cursor:pointer;width:100%}
+.swimEdit span{font-size:22px}
+.preRegPage .registrationForm [data-stage="2"] .formGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-stage="2"] .formGrid>:nth-child(n+3){grid-column:1/-1}
+.swimAge{position:absolute;right:42px;bottom:11px}
+.preRegPage .registrationForm .requestOptions{grid-template-columns:1fr;gap:8px}
+.preRegPage .registrationForm .requestOptions>label{grid-template-columns:24px 1fr 22px;padding:10px;font-size:14px}
+.requestOptions label input{grid-area:1/3}
+.preRegPage .registrationForm .consent{font-size:14px!important;line-height:1.45}
+.swimHero{width:100%;height:clamp(120px,30vw,210px);object-fit:cover;border-radius:12px;margin-bottom:10px}
+.swimReview{overflow-wrap:anywhere;font:15px/1.45 system-ui}
+.swimReview p{margin:6px 0}
+.swimReview button{float:right;border:0;background:none;color:#054c99;text-decoration:underline;font-weight:700;cursor:pointer;padding:4px}
+.preRegPage .registrationForm .preNav{position:sticky;bottom:0;background:#f6f9fdf7;z-index:3;padding:10px 0 max(12px,env(safe-area-inset-bottom));display:flex;gap:10px}
+.preRegPage .registrationForm .preNav button{font:800 18px system-ui;border-radius:10px;min-height:50px;padding:8px 14px}
+.preRegPage .registrationForm .preNav .submitButton,.sprintWelcome .swimCta{background:linear-gradient(100deg,#ff7900,#ff971d);color:#07152b;border:0;box-shadow:none}
+.preRegPage .registrationForm .preNav .submitButton:not(:disabled):after{content:" →"}
+.preRegPage .registrationForm .preNav button[type=button]{border:1px solid var(--ink);font-size:23px;min-width:56px}
+.swimCta,.swimRef,.swimPanel{display:block;margin:16px auto;padding:12px;border-radius:12px;font-size:15px}
+.swimRef{background:#ccfaf3;overflow-wrap:anywhere}
+.swimPanel{background:#052a55;color:white;text-align:left;padding:18px}
+.swimPanel b{font:italic 850 24px system-ui}
+.swimCta{font:800 18px system-ui;text-decoration:none}
+.sprintWelcome article .swimHead>a:last-child{font-size:16px}
+@media(max-width:360px){.preRegPage .registrationForm .selectedSchedule{grid-template-columns:1fr}.preRegPage .registrationForm .swimPacks>label{padding:9px}.swimAge{position:static;justify-self:start}}

@@ -1,6 +1,5 @@
 "use client";
 
-
 import {mediaKeys,notice,type Choices} from "@/app/components/media";
 import { createPortal } from "react-dom";
 import { normalizeCourseType, publicPackageMatches } from "@/lib/registrations/course-type";
@@ -86,6 +85,14 @@ function packageLabel(item: Package, team: boolean) {
     .filter(Boolean).join(" · ");
 }
 
+function poolInfo(name: string) {
+  if (/Erol/i.test(name)) return { area:"Muratpaşa", coords:"36.87367542421872%2C30.722743785720525", map:"https://larayuzmekursu.com/wp-content/plugins/sprint-alt/m0.webp" };
+  if (/Hasan Subaşı/i.test(name)) return { area:"Meltem", coords:"36.887373%2C30.666044", map:"https://meltemyuzmekursu.com/wp-content/plugins/sprint-alt/m1.webp" };
+}
+function SymbolIcon({d}:{d:string}) {
+  return <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>;
+}
+
 export default function PreRegistrationForm({
   preferredBranchName,
   preferredCourseType,
@@ -152,6 +159,9 @@ export default function PreRegistrationForm({
   const [stage,setStage]=useState(1);
   const [review,setReview]=useState<string[]>([]);
   const titles=["Program","Katılımcı","Beyanlar","Son kontrol"];
+  const [receipt,setReceipt]=useState({ref:"",method:""});
+  const born=new Date(birthDate+"T00:00:00");
+  const age=today.getFullYear()-born.getFullYear()-Number(new Date(today.getFullYear(),born.getMonth(),born.getDate())>today);
   // Store only navigation metadata. Participant and consent details stay in React.
   const flow = useRef("");
   useEffect(() => {
@@ -414,14 +424,12 @@ export default function PreRegistrationForm({
       if(target===4){
         const info=new FormData(formElement);
         const contact=formElement.querySelector<HTMLInputElement>('input[name="contactRequest"]:checked');
-        setReview([String(info.get("firstName"))+" "+String(info.get("lastName")),birthDate.split("-").reverse().join("."),String(info.get("guardianName")||""),String(info.get("phone")||""),contact?.closest("label")?.textContent?.trim()||""]);
+        setReview([String(info.get("firstName"))+" "+String(info.get("lastName")),birthDate.split("-").reverse().join("."),String(info.get("guardianName")||""),String(info.get("phone")||"").replace(/\D/g,"").replace(/^(.{2}).*(.{2})$/, "$1•• ••• •• $2"),contact?.closest("label")?.textContent?.trim()||"",String(info.get("swimmingLevel")||"")]);
       }
       go(target,fromHistory);return;
     }
     setStatus("sending");
     setMessage("");
-
-
 
     const payload =
       Object.fromEntries(
@@ -468,7 +476,7 @@ export default function PreRegistrationForm({
             "Kayıt oluşturulamadı."
         );
       }
-
+      setReceipt({ref:result.studentId ? "SPR-"+new Date(result.acceptedAt || Date.now()).toLocaleDateString("tr-TR",{year:"numeric",timeZone:"Europe/Istanbul"})+"-"+String(result.studentId).replace(/-/g,"").slice(0,10).toUpperCase() : "", method:String(payload.contactRequest)});
       setMedia({});setStage(1);setReview([]);setSelectedDays([]);
       setStatus("success");
 
@@ -518,7 +526,7 @@ export default function PreRegistrationForm({
           .sprintWelcome button{background:white;color:#082451;min-height:48px;border:2px solid #103460;border-radius:13px;font:700 16px system-ui;width:100%;cursor:pointer}
         `}</style>
         <article>
-          <img src="/sprint-logo.png?v=6" alt="Sprint Yüzme Okulu" width="94" height="94" style={{display:"block",margin:"8px auto 0",objectFit:"contain"}}/>
+          <header className="swimHead"><a href="https://sprintyuzmekursu.com/">SPRİNT<small>YÜZME OKULU</small></a><a href="/login">SprintOS</a></header>
           <div className="pool" aria-hidden="true">
             <svg viewBox="0 0 520 36" preserveAspectRatio="none" style={{position:"absolute",bottom:-1,left:0,width:"100%",height:36}}>
               <path d="M0 7 Q120 54 265 15 T520 12 V36 H0Z" fill="#5bd8df"/>
@@ -526,20 +534,21 @@ export default function PreRegistrationForm({
             </svg>
           </div>
           <svg aria-hidden="true" className="mark" viewBox="0 0 48 48"><path d="M12 24l8 8 16-17" fill="none" stroke="white" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-          <div className="accepted">ÖN KAYDINIZ ALINDI</div>
           <div style={{paddingInline:16}}>
-            <h1 id="sprintWelcomeTitle">Sprint’e hoş geldiniz!</h1>
-            <p>Bize duyduğunuz güven için teşekkür ederiz. Sizi havuz başında karşılamak için sabırsızlanıyoruz.</p>
+            <h1 id="sprintWelcomeTitle" tabIndex={-1} ref={el=>{if(el) el.focus({preventScroll:true})}}>Ön kaydınız alındı!</h1>
+            {receipt.ref && <div className="swimRef">Başvuru no <b>{receipt.ref}</b></div>}
+            <p>Ekibimiz kontenjanı kontrol edip {receipt.method==="call_me"?"sizi arayacak.":receipt.method==="whatsapp_info"?"size WhatsApp’tan ulaşacak.":"sizinle iletişime geçecek."}</p>
+
             <div className="next">
               <strong style={{fontSize:21}}>Sırada ne var?</strong>
-              <div className="step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#096abe" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6M17 2v6M3 10h18M8 15l3 3 5-5"/></svg>Ekibimiz seçtiğiniz grubun kontenjanını kontrol edecek.</div>
+              <div className="step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#096abe" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6M17 2v6M3 10h18M8 15l3 3 5-5"/></svg>Grup ve ders saatinizi birlikte teyit edeceğiz.</div>
               <div className="step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#096abe" strokeWidth="2"><path d="M3 6q0-3 3-3h12q3 0 3 3v9q0 3-3 3H9l-6 4zM7 9h10M7 13h7"/></svg>Ders tarihleri ve kesin kayıt adımları hakkında sizi bilgilendireceğiz.</div>
             </div>
-            <button type="button" autoFocus onClick={() => {
-              setStatus("idle");
-              setMessage("");
-              requestAnimationFrame(() => window.scrollTo(0,0));
-            }}>＋ Yeni ön kayıt oluştur</button>
+            <div className="swimPanel"><b>SprintOS</b><br/>Kesin kayıttan sonra derslerinizi buradan takip edebilirsiniz.</div>
+            <a className="swimCta" href="/login">SprintOS’a git →</a>
+            <a href="https://sprintyuzmekursu.com/">Ana sayfaya dön</a>
+            <button type="button" onClick={()=>window.location.reload()}>＋ Yeni ön kayıt oluştur</button>
+
           </div>
         </article>
       </div>, document.body
@@ -560,6 +569,7 @@ export default function PreRegistrationForm({
         <div aria-live="polite"><strong>{titles[stage-1]}</strong><span>Adım {stage} / 4</span></div>
         <ol>{titles.map((t,i)=><li key={t} aria-current={stage===i+1?"step":undefined} className={i<stage?"reached":""}><button type="button" aria-current={stage===i+1?"step":undefined} disabled={status==="sending"} onClick={e=>{if(e.currentTarget.form)void navigate(e.currentTarget.form,i+1)}}>{t}</button></li>)}</ol>
       </div>
+      <h1 className="swimTitle">{["Ön Kayıt Formu","Katılımcı bilgileri","Beyanlar","Son kontrol"][stage-1]}</h1>
       <input
         className="hiddenField"
         type="text"
@@ -570,21 +580,6 @@ export default function PreRegistrationForm({
 
 <div data-stage="1" hidden={stage!==1}>
       <section className="formSection">
-        <div className="formSectionTitle">
-          
-
-          <div>
-            <strong>
-              Kurs, grup ve paket
-              tercihi
-            </strong>
-
-            <span>
-              Aktif gruplar sistemden
-              otomatik gelir
-            </span>
-          </div>
-        </div>
 
         {loading ? (
           <div className="optionsLoading">
@@ -637,44 +632,28 @@ export default function PreRegistrationForm({
               </select>
             </label>
 
-            <label>
-              Şube
-
-              <select
-                name="branchId"
-                required
-                value={branchId}
-                onChange={(event) => {
-                  setBranchId(
-                    event.target.value
-                  );
-
-                  setGroupId(""); setReviewPackageId("");
-                }}
-              >
-                <option
-                  value=""
-                  disabled
-                >
-                  Şube seçin
-                </option>
-
-                {availableBranches.map(
-                  (branch) => (
-                    <option
-                      value={
-                        branch.id
-                      }
-                      key={
-                        branch.id
-                      }
-                    >
-                      {branch.name}
-                    </option>
-                  )
-                )}
-              </select>
-            </label>
+            <fieldset className="swimPools">
+              <legend>Havuz seçin</legend>
+              <small>{preferredBranchId ? "Önerilen havuzu değiştirebilirsiniz." : "Ders almak istediğiniz havuzu seçin."}</small>
+              {options.branches.filter(b=>options.groups.some(g=>g.branch_id===b.id)).sort((a,b)=>Number(b.id===preferredBranchId)-Number(a.id===preferredBranchId)).map(branch=>{
+                const info=poolInfo(branch.name);
+                const changeCourse=!availableBranches.some(b=>b.id===branch.id);
+                return <div className="swimPool" key={branch.id}>
+                  <label>
+                    <img src={info?.map || "/sprint-indoor.svg"} alt="" width="144" height="94" onError={e=>{e.currentTarget.hidden=true}}/>
+                    <span><b>{branch.name}</b>{branch.id===preferredBranchId && <em>Önerilen</em>}
+                      {info && <small>{info.area}</small>}
+                      {changeCourse && <small>Bu havuz için yeniden kurs seçin.</small>}
+                    </span>
+                    <input required type="radio" name="branchId" value={branch.id} checked={branchId===branch.id} onChange={()=>{
+                      if(changeCourse) setCourseType("");
+                      setBranchId(branch.id);setGroupId("");setReviewPackageId("");
+                    }}/>
+                  </label>
+                  {info && <a target="_blank" rel="noreferrer" aria-label={branch.name+" yol tarifi"} href={"https://www.google.com/maps/dir/?api=1&destination="+info.coords}>Yol tarifi ↗</a>}
+                </div>
+              })}
+            </fieldset>
 
             <label className="wideGroupSelect">
               Aktif grup, gün ve saat
@@ -682,6 +661,7 @@ export default function PreRegistrationForm({
               <select
                 name="groupId"
                 required
+                disabled={!courseType || !branchId}
                 value={groupId}
                 onChange={(event) =>
                   setGroupId(
@@ -715,65 +695,6 @@ export default function PreRegistrationForm({
               </select>
             </label>
 
-            <label>
-              Yüzme seviyesi
-
-              <select
-                name="swimmingLevel"
-                defaultValue=""
-              >
-                <option value="">
-                  Seçiniz
-                </option>
-
-                {options.levels.map(
-                  (level) => (
-                    <option
-                      key={
-                        level.id
-                      }
-                    >
-                      {level.name}
-                    </option>
-                  )
-                )}
-
-                <option>
-                  Bilmiyorum
-                </option>
-              </select>
-            </label>
-
-            <label>
-              Paket tercihi
-
-              <select
-                name="packageId"
-                key={packageCourse}
-                value={reviewPackage?.id || ""}
-                onChange={event => setReviewPackageId(event.target.value)}
-                required
-              >
-                <option value="">
-                  {availablePackages.length ? "Paket seçin" : "Uygun paket bulunamadı"}
-                </option>
-
-                {availablePackages.map(
-                  (item) => (
-                    <option
-                      value={
-                        item.id
-                      }
-                      key={
-                        item.id
-                      }
-                    >
-                      {packageLabel(item, kind === "team")}
-                    </option>
-                  )
-                )}
-              </select>
-            </label>
           </div>
         )}
 
@@ -804,7 +725,7 @@ export default function PreRegistrationForm({
             </div>
 
             <div className="scheduleChoiceHeading">
-              <div><b>Gün ve saat</b><p>Katılacağınız ders günlerini seçin.</p></div>
+              <div><b>Ders günleri</b></div>
               <span>{selectedDays.length} gün seçildi</span>
             </div>
             <div className="selectedSchedule">
@@ -880,7 +801,51 @@ export default function PreRegistrationForm({
             />
           </div>
         ) : null}
+        {selectedGroup && <>
+          <div className="formGrid">            <label>
+              Yüzme seviyesi
 
+              <select
+                name="swimmingLevel"
+                defaultValue=""
+              >
+                <option value="">
+                  Seçiniz
+                </option>
+
+                {options.levels.map(
+                  (level) => (
+                    <option
+                      key={
+                        level.id
+                      }
+                    >
+                      {level.name}
+                    </option>
+                  )
+                )}
+
+                <option>
+                  Bilmiyorum
+                </option>
+              </select>
+            </label></div>
+          <fieldset className="swimPacks">
+            <legend>Paket seçin</legend>
+            {!availablePackages.length && <label>Paket tercihi<select name="packageId" required><option value="">Uygun paket bulunamadı</option></select></label>}
+            {availablePackages.map(item=>{
+              const price=Number(item.price),count=Number(item.lesson_count);
+              return <label key={item.id}>
+                <input type="radio" name="packageId" required checked={reviewPackageId===item.id} value={item.id} onChange={()=>setReviewPackageId(item.id)}/>
+                <b>{count} ders</b>
+                {(kind==="team" || availablePackages.filter(p=>p.lesson_count===item.lesson_count).length>1) && <small>{packageLabel(item,kind==="team").split(" · ")[0]}</small>}
+                {price>0 && <><strong>{price.toLocaleString("tr-TR")} TL</strong>
+                {count>0 && <small>{(price/count).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2})} TL / ders</small>}</>}
+              </label>
+            })}
+          </fieldset>
+          {(kind==="child"||kind==="adult") && <div className="swimGift"><SymbolIcon d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C-3 8 7-5 12 8C27 8 17-5 12 8"/>SPRİNT bonesi hediye</div>}
+        </>}
         {!loading &&
         !options.groups.length ? (
           <div className="noGroupWarning">
@@ -893,20 +858,9 @@ export default function PreRegistrationForm({
 
 </div>
 <div data-stage="2" hidden={stage!==2}>
+      <button type="button" className="swimEdit" aria-label="Programı düzenle" onClick={()=>go(1)}>{courseType} · {reviewPackage?.lesson_count} ders <span>✎</span></button>
       <section className="formSection">
-        <div className="formSectionTitle">
-          
-
-          <div>
-            <strong>
-              Katılımcı bilgileri
-            </strong>
-
-            <span>
-              Kursa katılacak kişinin bilgilerini girin.
-            </span>
-          </div>
-        </div>
+        <h3>{registrationFor==="child"?"Çocuk bilgileri":"Kursiyer bilgileri"}</h3>
 
         <input type="hidden" name="registrationFor" value={registrationFor} />
         {courseType && kind !== "child" && kind !== "adult" && !minor && <div className="registrationType">
@@ -1007,11 +961,12 @@ export default function PreRegistrationForm({
               value={birthDate}
               onChange={event => setBirthDate(event.target.value)}
             />
+            {birthDate && age>=0 && <em className="swimAge">{age} yaş</em>}
           </label>
 
           {registrationFor ===
             "child" && (
-            <label>
+          <><h3>Veli bilgileri</h3><label>
               Veli adı soyadı
 
               <input
@@ -1020,7 +975,7 @@ export default function PreRegistrationForm({
                 maxLength={120}
                 placeholder="Veli adı soyadı"
               />
-            </label>
+          </label></>
           )}
 
           <label>
@@ -1042,21 +997,7 @@ export default function PreRegistrationForm({
       </section>
 
       <section className="formSection">
-        <div className="formSectionTitle">
-          
-
-          <div>
-            <strong>
-              İletişim talebiniz
-            </strong>
-
-            <span>
-              Ekibimizin size nasıl
-              dönüş yapmasını
-              istediğinizi seçin
-            </span>
-          </div>
-        </div>
+        <h3>Nasıl iletişime geçelim?</h3>
 
         <div className="requestOptions">
           <label>
@@ -1066,7 +1007,7 @@ export default function PreRegistrationForm({
               value="call_me"
               required
             />
-            Beni aramanızı istiyorum
+            <SymbolIcon d="M4 3h5l2 5-3 2q2 4 6 6l2-3 5 2v5Q5 23 4 3Z"/>Beni arayın
           </label>
 
           <label>
@@ -1075,8 +1016,8 @@ export default function PreRegistrationForm({
               name="contactRequest"
               value="whatsapp_info"
             />
-            WhatsApp üzerinden detaylı
-            bilgi almak istiyorum
+            <SymbolIcon d="M4 16a9 9 0 1 1 4 4l-6 2zM8 8q2 6 8 8"/>WhatsApp’tan bilgi almak istiyorum
+
           </label>
 
           <label>
@@ -1085,8 +1026,8 @@ export default function PreRegistrationForm({
               name="contactRequest"
               value="ready_to_start"
             />
-            Kaydım tamamlandığında
-            doğrudan kursa başlayacağım
+            <SymbolIcon d="M3 5h18v16H3zM3 10h18M7 3v4m10-4v4"/>Kayıt sonrası doğrudan başlayacağım
+
           </label>
 
           <label>
@@ -1095,13 +1036,13 @@ export default function PreRegistrationForm({
               name="contactRequest"
               value="need_information"
             />
-            Karar vermeden önce detaylı
-            bilgi almak istiyorum
+            <SymbolIcon d="M12 3a9 9 0 1 0 .1 0M12 11v5m0-9v1"/>Karar vermeden önce bilgi almak istiyorum
+
           </label>
         </div>
 
       </section>
-
+      <a className="swimGift" href="https://sprintyuzmekursu.com/gizlilik-politikasi/" target="_blank" rel="noreferrer"><SymbolIcon d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>Kişisel verilerin korunması</a>
 </div>
 <div data-stage="3" hidden={stage!==3}>
       <section className="formSection">
@@ -1186,7 +1127,7 @@ export default function PreRegistrationForm({
 
           <div>
             <strong>
-              Kurallar ve onaylar
+              Okul kuralları
             </strong>
 
             <span>
@@ -1271,7 +1212,9 @@ export default function PreRegistrationForm({
             anladım ve kabul ediyorum.
           </span>
         </label>
-
+      </section>
+      <section className="formSection">
+        <h3>İletişim ve izinler</h3>
         <label className="consent">
           <input
             type="checkbox"
@@ -1293,7 +1236,7 @@ export default function PreRegistrationForm({
             if(e.currentTarget.checked) for(const k of mediaKeys) next[k]="yes";
             setMedia(next);
           }}/>
-          <span>Katılımcı veya yasal temsilcisi olarak fotoğraf ve video çekimine, SPRİNT’in web sitesinde, Instagram, Facebook, Google ve ücretli reklamlarda tanıtım amaçlı paylaşımına izin veriyorum. <strong>(İsteğe bağlı)</strong></span>
+          <span><b>Fotoğraf ve video izni · İsteğe bağlı</b><br/>Katılımcı veya yasal temsilcisi olarak fotoğraf ve video çekimine, SPRİNT’in web sitesinde, Instagram, Facebook, Google ve ücretli reklamlarda tanıtım amaçlı paylaşımına izin veriyorum.</span>
         </label>
         {media.capture==="yes"&&mediaKeys.map(k=><input key={k} type="hidden" name={"media_"+k} value="yes"/>)}
         <details className="rulesDetails"><summary>İzin ayrıntıları</summary><p>{notice}</p></details>
@@ -1301,48 +1244,36 @@ export default function PreRegistrationForm({
 
 </div>
 <div data-stage="4" hidden={stage!==4}>
-      <div
-        style={{
-          marginTop: 16,
-          padding: "14px 16px",
-          borderRadius: 12,
-          background: "#eff6ff",
-          border: "1px solid #bfdbfe",
-          color: "#1e3a8a",
-          fontSize: 13,
-          lineHeight: 1.55,
-        }}
-      >
-        <strong>Başvurunuz gönderildikten sonra:</strong>{" "}
-        Başvurunuzu inceleyip sizi bilgilendireceğiz.
-      </div>
-
-      {selectedGroup && (
-        <section aria-label="Başvuru özeti" aria-live="polite"
-          style={{padding:18,marginBlock:16,background:"linear-gradient(115deg,#092550,#104b97)",color:"white",borderRadius:18,overflowWrap:"anywhere",lineHeight:1.6}}>
-          <div style={{fontSize:12,letterSpacing:1.1,color:"#bde4ff",fontWeight:700}}>BAŞVURU ÖZETİ</div>
-          <div style={{fontSize:19,fontWeight:800,marginBlock:6}}>{selectedGroup.name}</div>
-          <div>{options.branches.find(b => b.id === selectedGroup.branch_id)?.name}</div>
-          {chosenSchedules.map((slot,i) => <div key={i}>{days[slot.weekday]} · {slot.start_time.slice(0,5)}–{slot.end_time.slice(0,5)}</div>)}
-          {!chosenSchedules.length && <div>Gün ve saat seçimini kontrol edin.</div>}
-          <div style={{borderTop:"1px solid #ffffff55",marginTop:12,paddingTop:10,fontWeight:700}}>
-            {reviewPackage ? packageLabel(reviewPackage, kind === "team") : "Paket seçin"}
-          </div>
-          <div style={{fontSize:13,color:"#deedff",marginTop:6}}>Başlangıç ve bitiş tarihleri kesin kayıt sırasında belirlenir.</div>
+      {stage===4 && selectedGroup && <>
+        <img className="swimHero" src="/sprint-indoor.svg" alt=""/>
+        <section className="formSection swimReview">
+          <button type="button" disabled={status==="sending"} aria-label="Programı düzenle" onClick={()=>go(1)}>✎ Düzenle</button>
+          <h3>Başvuru özeti</h3>
+          <p>{courseType} · {selectedGroup.name}</p>
+          <p>{options.branches.find(b=>b.id===branchId)?.name}</p>
+          {review[5] && <p>Yüzme seviyesi · {review[5]}</p>}
+          {chosenSchedules.map(s=><p key={s.id}>{days[s.weekday]} · {s.start_time.slice(0,5)}–{s.end_time.slice(0,5)}</p>)}
+          {!chosenSchedules.length && <p>Gün ve saat seçimini kontrol edin.</p>}
+          <h3>{reviewPackage && packageLabel(reviewPackage,kind==="team")}</h3>
+          <small>Başlangıç ve bitiş tarihleri kesin kayıtta belirlenir.</small>
         </section>
-      )}
+        <section className="formSection swimReview">
+          <button type="button" disabled={status==="sending"} aria-label="Bilgileri düzenle" onClick={()=>go(2)}>✎ Düzenle</button>
+          <h3>Katılımcı bilgileri</h3>
+          {review.slice(0,5).map((v,i)=>v?<p key={i}>{["Katılımcı","Doğum tarihi","Veli","Telefon","İletişim"][i]} · <b>{v}</b></p>:null)}
+        </section>
+        <section className="formSection swimReview">
+          <button type="button" disabled={status==="sending"} aria-label="Beyanları düzenle" onClick={()=>go(3)}>✎ Düzenle</button>
+          <b>✓ Zorunlu beyanlar tamamlandı</b>
+          <p>Sağlık beyanı, kurs kuralları ve WhatsApp onayı işaretlendi.</p>
+          <p>Fotoğraf ve video izni · {media.capture==="yes"?"İzin verildi":"İzin verilmedi"}</p>
+          <small>Başvurunuzu inceleyip sizi bilgilendireceğiz.</small>
+        </section>
+      </>}
 
-      {stage===4 && <section className="formSection preReview">
-        <h3>Başvurunuzu kontrol edin</h3>
-        {review.map((value,i)=>value?<div key={i}><span>{["Katılımcı","Doğum tarihi","Veli","Telefon","İletişim tercihi"][i]}</span><strong>{value}</strong></div>:null)}
-        <p>Sağlık beyanı, kurs kuralları ve WhatsApp onayı işaretlendi.</p>
-        <p>Fotoğraf ve video izni · {media.capture==="yes"?"İzin verildi":"İzin verilmedi"}</p>
-        <button type="button" disabled={status==="sending"} onClick={()=>go(1)}>Programı düzenle</button>
-        <button type="button" disabled={status==="sending"} onClick={()=>go(2)}>Bilgileri düzenle</button>
-      </section>}
       </div>
       <div className="submitRow preNav">
-        {stage>1 && <button type="button" disabled={status==="sending"} onClick={()=>go(stage-1)}>Geri</button>}
+        {stage>1 && <button type="button" disabled={status==="sending"} onClick={()=>go(stage-1)} aria-label="Geri">←</button>}
         <button
           className="submitButton"
           disabled={
