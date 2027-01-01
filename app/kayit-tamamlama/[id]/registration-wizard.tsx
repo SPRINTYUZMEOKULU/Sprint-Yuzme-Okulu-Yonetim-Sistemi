@@ -1092,6 +1092,13 @@ export default function RegistrationWizard({
    * Eski kayıt mesajı başlığını taşımayan taslaklar güvenli biçimde
    * yeniden merkezi şablondan üretilir.
    */
+  const pendingRegistration = !activeEnrollment && student.status !== "active";
+  const selfApplicant = consent?.registration_for === "adult" ||
+    (!consent?.registration_for && !student.guardian_name && !student.guardian_phone);
+  const obsoleteCopy = (text:string) =>
+    (pendingRegistration && /tamamlanmıştır|tamamlandı|tamamlanmış bulunmaktadır/i.test(text)) ||
+    (selfApplicant && /Velimiz/i.test(text));
+
   const savedMessageDraft =
     String(
       draft?.message_draft ||
@@ -1099,7 +1106,7 @@ export default function RegistrationWizard({
     ).trim();
 
   const draftUsesCurrentRegistrationTemplate =
-    savedMessageDraft.includes(
+    !obsoleteCopy(savedMessageDraft) && savedMessageDraft.includes(
       "SPRİNT YÜZME OKULU | KAYIT BİLGİLENDİRMESİ"
     );
 
@@ -1110,7 +1117,7 @@ export default function RegistrationWizard({
     useState(
       draftUsesCurrentRegistrationTemplate
         ? savedMessageDraft
-        : confirmedMessageBody || ""
+        : (confirmedMessageBody && !obsoleteCopy(confirmedMessageBody) ? confirmedMessageBody : "")
     );
 
   const [
@@ -1488,12 +1495,16 @@ export default function RegistrationWizard({
    * ==========================================================
    */
 
+  function packageDisplay(name:string,count:number) {
+    const base=name.trim().replace(/\s*(?:[·-]\s*)?\(?\d+\s*ders\)?\s*$/i,"").trim();
+    return [base,count+" Ders"].filter(Boolean).join(" · ");
+  }
+
   const variables =
     useMemo(
       () => ({
         veli_adi:
-          student.guardian_name ||
-          "Değerli Velimiz",
+          selfApplicant ? student.first_name + " " + student.last_name : student.guardian_name || "Değerli Velimiz",
 
         ogrenci_adi:
           `${student.first_name} ${student.last_name}`,
@@ -1530,7 +1541,7 @@ export default function RegistrationWizard({
 
         paket:
           selectedPackage
-            ? `${selectedPackage.name} (${selectedPackage.lesson_count} Ders)`
+            ? packageDisplay(selectedPackage.name, Number(selectedPackage.lesson_count))
             : "Özel Ders Sayısı",
 
         ders_sayisi:
@@ -1577,6 +1588,7 @@ export default function RegistrationWizard({
 
       [
         student,
+        selfApplicant,
         selectedBranch,
         selectedGroup,
         selectedPackage,
@@ -1656,8 +1668,24 @@ _Antalya'nın En Köklü Yüzme Okulu_`
       ? template
       : professionalTemplate;
 
+  const opening = selfApplicant ? "Sayın *{{ogrenci_adi}}*," : "Değerli Velimiz,";
+  const planIntro = selfApplicant
+    ? "Ön kaydınızı aldık. Aşağıdaki ders planını kontrol edip uygunluğunuzu bize iletebilir misiniz?"
+    : "*{{ogrenci_adi}}* için ön kaydınızı aldık. Aşağıdaki ders planını kontrol edip uygunluğunuzu bize iletebilir misiniz?";
+  const pendingTemplate = professionalTemplate.slice(0,professionalTemplate.indexOf("Değerli Velimiz,")) +
+    opening + "\n\n" + planIntro +
+    "\n\n_Kesin kayıt ve ders tarihleri kayıt ekibimizin onayıyla netleşir._\n\n" +
+    professionalTemplate.slice(professionalTemplate.indexOf("*KURS BİLGİLERİ*"))
+      .replace("*EĞİTİM TARİHLERİ*","*PLANLANAN EĞİTİM TARİHLERİ*")
+      .replace("• Ödeme Vade Tarihi", "• Planlanan ödeme tarihi");
+  const registrationText = pendingRegistration ? pendingTemplate : activeMessageTemplate;
   const generatedMessage = fillTemplate(
-    activeMessageTemplate,
+    selfApplicant ? registrationText
+      .replace(/Değerli Velimiz/gi,"Sayın *{{ogrenci_adi}}*")
+      .replace("*{{ogrenci_adi}}* adına yüzme okulumuzdaki kayıt işlemleri","Yüzme okulumuzdaki kayıt işlemleriniz")
+      .replace("{{ogrenci_adi}} adına Sprint Yüzme Okulu","Sprint Yüzme Okulu")
+      .replace(/Öğrencimize/g,"Size").replace(/öğrencimizin hazırlanma/g,"hazırlanma")
+      .replace(/öğrencimiz için/g,"sizin için") : registrationText,
     variables
   );
 
@@ -1935,7 +1963,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
     setMessage("");setMessageSent(false);setWhatsappOpened(false);setConfirmedInSession(null);messageInteractionId.current=null;
   },[registrationPlanKey]);
 
-  const messageSent = rawMessageSent && ((confirmedInSession || confirmedMessageBody) ? (message || generatedMessage) === (confirmedInSession || confirmedMessageBody) : true);
+  const messageSent = rawMessageSent && !obsoleteCopy(message || generatedMessage) && ((confirmedInSession || confirmedMessageBody) ? (message || generatedMessage) === (confirmedInSession || confirmedMessageBody) : true);
 
   const periodOverview = (
     <div style={{gridColumn:"1 / -1",minWidth:0,background:"linear-gradient(115deg,#092550,#104b97)",color:"white",borderRadius:18,padding:18,marginBlock:14,overflowWrap:"anywhere"}} aria-live="polite">
@@ -2328,10 +2356,8 @@ _Antalya'nın En Köklü Yüzme Okulu_`
                       item.id
                     }
                   >
-                    {item.name}
+                    {packageDisplay(item.name, Number(item.lesson_count))}
                     {" · "}
-                    {item.lesson_count}
-                    {" Ders · "}
                     {money(
                       item.price
                     )}
@@ -3344,7 +3370,7 @@ _Antalya'nın En Köklü Yüzme Okulu_`
             </p>
 
             <h2>
-              Kayıt Tamamlandı Mesajı
+              {pendingRegistration ? "Ön Kayıt ve Ders Planı Mesajı" : "Kayıt Tamamlandı Mesajı"}
             </h2>
 
             <span>
