@@ -43,6 +43,18 @@ export default async function RegistrationCompletionPage({ params, searchParams 
     supabase.from("student_activity_logs").select("id,student_id,activity_type,title,description,performed_at,reminder_at,reminder_completed,reminder_completed_at,performed_by").eq("organization_id", profile.organization_id).eq("student_id", id).eq("activity_type", "registration_note").order("performed_at", { ascending: false }).limit(50),
   ]);
   if (!student) notFound();
+  const {data: accepted, error: priceReadError} = await supabase.from("registration_consents")
+    .select("form_snapshot").eq("organization_id",profile.organization_id).eq("student_id",id)
+    .eq("rules_accepted",true).not("form_snapshot->course->>package_id","is",null)
+    .order("accepted_at",{ascending:false}).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if (priceReadError) throw new Error("Onaylanan ücret doğrulanamadı.");
+  const quote = (accepted?.form_snapshot as {course?:{package_id?:string;package_price?:number}} | null)?.course;
+  const fixedId = activeEnrollment?.package_id || (student.status==="pre_registration" ? quote?.package_id : null);
+  const {data: fixed} = fixedId ? await supabase.from("course_packages")
+    .select("id,name,lesson_count,price,course_type").eq("organization_id",profile.organization_id).eq("id",fixedId).maybeSingle() : {data:null};
+  if (fixedId && (!fixed || (!activeEnrollment && Number(fixed.price)!==Number(quote?.package_price)))) throw new Error("Onaylanan paket doğrulanamadı.");
+  const locked = !activeEnrollment && fixed && student.status==="pre_registration";
+  const offered = fixed ? (locked ? [fixed] : [fixed,...(packages||[]).filter(item=>item.id!==fixed.id)]) : packages || [];
   const {data:registrationMessages}=await supabase.from("message_logs")
     .select("template_key,status,sent_at,metadata,message_body").eq("organization_id",profile.organization_id).eq("student_id",id)
     .in("template_key",REGISTRATION_MESSAGE_KEYS).eq("status","sent").order("sent_at",{ascending:false}).limit(20);
@@ -70,7 +82,7 @@ export default async function RegistrationCompletionPage({ params, searchParams 
     {query.follow_up_saved === "1" ? <div className="successBanner" role="status">Takip işlemi kaydedildi.</div> : null}
     {followUpError ? <div className="successBanner" role="status">İletişim takip bilgileri yüklenemedi. Kayıt işlemine devam edebilirsiniz.</div> : null}
     {student.status === "pre_registration" || contactNeedsFollowUp(consent?.contact_request) ? <CandidateFollowUp canManageTrial={student.status === "pre_registration" && !followUpError} studentId={id} consent={consent || null} contacts={(followUps || []).filter(row=>row.activity_type === "contact_request_resolved")} trial={trial} groups={groups}/> : null}
-    <RegistrationWizard confirmedMessageBody={confirmedRegistrationMessage?.message_body} confirmedMessageAt={confirmedMessageAt} student={student} branches={branches || []} groups={groups} packages={packages || []} coaches={coaches || []} template={templateRow?.body || fallbackTemplate} consent={consent || null} draft={draft || null} activeEnrollment={activeEnrollment || null} payments={payments || []} notes={notes || []} />
+    <RegistrationWizard confirmedMessageBody={confirmedRegistrationMessage?.message_body} confirmedMessageAt={confirmedMessageAt} student={locked ? {...student,preferred_package_id:fixed?.id} : student} branches={branches || []} groups={groups} packages={offered} coaches={coaches || []} template={templateRow?.body || fallbackTemplate} consent={consent || null} draft={locked && draft ? {...draft,draft_data:{...(draft.draft_data || {}),package_id:fixed?.id}} : draft || null} activeEnrollment={activeEnrollment || null} payments={payments || []} notes={notes || []} />
     <LegacyTransferControls studentId={student.id} visible={missingElectronicConsent} canManagerConfirm={canManagerConfirm} />
   </main>;
 }

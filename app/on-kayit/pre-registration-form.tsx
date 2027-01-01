@@ -391,9 +391,7 @@ export default function PreRegistrationForm({
             },
 
             body:
-              JSON.stringify(
-                payload
-              ),
+              JSON.stringify({ ...payload, displayedPrice: reviewPackage?.price }),
           }
         );
 
