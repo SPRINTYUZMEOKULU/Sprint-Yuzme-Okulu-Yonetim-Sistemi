@@ -99,7 +99,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
       if (draft?.trim() && draft.length <= 12000) setAssistantDraft(draft);
     } catch { /* The message editor still accepts pasted text. */ }
   }, [assistantUserId]);
-  const [message,setMessage] = useState(noticeBranch?"":templates[0].body);
+  const [message,setMessage] = useState(noticeBranch?"":"{kayit_onayi}");
   const editor=useRef<HTMLTextAreaElement>(null);
   const [moreFields,setMoreFields]=useState(false);
   function insertRecordField(key:string) {
@@ -269,10 +269,12 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
     };
   }
 
-  const selectedFields = templateFields(message);
+  const useNotice=!bulletin && message.includes("{kayit_onayi}");
+  const selectedFields = templateFields(message.replaceAll("{kayit_onayi}",""));
   const recordKeys=selectedFields.filter(key=>Object.hasOwn(recordLabels,key));
-  const missingRecords=recordKeys.length ? activeStudents.flatMap(student=>{
+  const missingRecords=useNotice || recordKeys.length ? activeStudents.flatMap(student=>{
     const info=recordFor(student);
+    if(useNotice && !info.kayit_onayi)return [studentName(student)+" · Onaylı kayıt, grup, dönem veya ücret bilgisi eksik."];
     const absent=recordKeys.filter(key=>!info[key]?.trim());
     return absent.length ? [studentName(student)+" · "+absent.map(key=>recordLabels[key]).join(", ")] : [];
   }) : [];
@@ -286,6 +288,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
   const missingDates = templateKey === "compensation" && selectedFields.includes("telafi_bitis_tarihi")
     ? activeStudents.filter(student => !compensationDates[student.id]?.telafi_bitis_tarihi) : [];
   function validateMessage(){
+    if(useNotice && recipients.some(s=>combined(family(s)).length+mediaUrl.length+2>4000)){window.alert("Mesaj çok uzun. Kardeşleri ayrı ayrı seçin.");return false;}
     if(missingRecords.length){window.alert("Eksik kayıt bilgilerini kontrol edin veya ilgili alanı metinden kaldırın.");return false;}
     if(!activeStudents.length){window.alert("Önce alıcı seçin.");return false;}
     if(activeStudents.some(s=>composeFor(s).length+(mediaUrl?mediaUrl.length+22:0)>4000)){
@@ -305,6 +308,11 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
   const draft=draftMessage(templateKey,selectedTemplate?.title||"SPRINT Yüzme Okulu",message,selectedTemplate?.body||"");
   const deliveryKey=templateKey==="registration" && draft.title!==selectedTemplate?.title?"general":templateKey;
   function composeFor(student?: Student) {
+    if(useNotice && student){
+      const text=records[student.id]?.kayit_onayi;
+      if(!text)return "Kesin kayıt ve ders planı doğrulanamadı.";
+      return renderSprintMessage(message.replaceAll("{kayit_onayi}","SPRINT_NOTICE_SLOT"),variablesFor(student)).replace("SPRINT_NOTICE_SLOT",()=>text);
+    }
     const raw=bulletin?message.trim():renderSprintMessage(draft.body,variablesFor(student));
     if(student && nameOnly)return nameOnlyMessage(raw,student);
     return student?addressedMessage(raw,student):raw;
@@ -317,6 +325,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
   }
   function combined(group:Student[]){
     const first=group[0];
+    if(useNotice)return group.map(s=>composeFor(s)).join("\n\n────────\n\n");
     if(group.length===1)return composeFor(first);
     const raw=group.map(s=>bulletin?message.trim():renderSprintMessage(draft.body,variablesFor(s)));
     if(nameOnly){
@@ -358,7 +367,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
     }
     const t=templates.find(x=>x.key===key); if(!t)return;
     if(!custom&&!selected.length&&!emptySelection&&tab!=="history"&&!bulletin)changeTarget(suggested(key),false);
-    setTemplateKey(key); setMessage(t.body); setTab("compose"); setQueue([]); setApiResult("");
+    setTemplateKey(key); setMessage(key==="registration"?"{kayit_onayi}":t.body); setTab("compose"); setQueue([]); setApiResult("");
   }
 
   function toggleStudent(id:string){
@@ -713,6 +722,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
             <small>Metinde eklemek istediğiniz yere dokunun. Önizlemede her öğrencinin kendi bilgisi görünür. Bitiş tarihi, telafiler hariç normal kayıt bitişidir.</small>
           </div>}
           <p className={styles.note}>Uygulama başlığı · <strong>{draft.title}</strong></p>
+          {templateKey==="registration" && !bulletin && <div className={styles.recordTools}><b>Kayıt onayı · Her alıcı için kesin kayıt bilgileri kullanılır.</b><button type="button" disabled={!!queue.length} onClick={()=>setMessage("{kayit_onayi}")}>Kapsamlı onay</button><button type="button" disabled={!!queue.length} onClick={()=>setMessage(selectedTemplate?.body||"")}>Kayıtlı özel şablon</button></div>}
           <textarea ref={editor} disabled={portalSending||!!queue.length} id="ready-message-body" className={styles.textarea} value={message} onChange={e=>{setMessage(e.target.value);setQueue([]);}} rows={13}/>
           {missingRecords.length>0 && <div className={styles.error} role="alert">
             <b>{missingRecords.length} kayıtta bilgi eksik. Gönderim durduruldu.</b>
