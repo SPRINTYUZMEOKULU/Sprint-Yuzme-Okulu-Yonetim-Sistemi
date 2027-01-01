@@ -1786,3 +1786,26 @@
   }
 
 }
+
+/* Keep every form field mounted while switching sections. */
+.completionPage .sprintFlow{display:flex;flex-direction:column;gap:12px;max-width:960px}
+.sprintFlow>.wizardCard,.sprintFlow>.finalPanel{display:none!important;position:static!important;min-width:0;width:100%;box-sizing:border-box}
+.sprintFlow[data-step="0"]>.planCard,.sprintFlow[data-step="1"]>.paymentCard,
+.sprintFlow[data-step="2"]>:is(#onaylar,.notesCard,.materialsCard),
+.sprintFlow[data-step="3"]>:is(.messageCard,.finalPanel){display:block!important}
+.sprintFlow .flowDates{order:1}
+.sprintFlow .flowFooter{order:2;position:sticky;bottom:0;background:white;padding:10px 8px max(10px,env(safe-area-inset-bottom));box-shadow:0 -6px 22px #0925500d;z-index:5;border-radius:18px}
+.sprintFlow .flowTabs,.sprintFlow .flowFooter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.sprintFlow .flowTabs{grid-template-columns:repeat(4,minmax(0,1fr));scroll-margin-top:190px;padding:5px;background:white;border:1px solid #d6e2f4;border-radius:17px}
+.sprintFlow :is(.flowTabs,.flowFooter) button{display:flex;align-items:center;justify-content:center;background:white!important;color:#0a315c!important;border:1px solid #ccdbed;min-height:48px;gap:5px;min-width:0;font-size:14px;font-weight:750;padding:6px;border-radius:12px;line-height:1.25;white-space:normal;box-shadow:none}
+.sprintFlow .flowTabs button{flex-direction:column;border:none}
+.sprintFlow .flowTabs [aria-pressed=true],.sprintFlow .flowFooter button:last-child{background:#095cd7!important;color:white!important}
+.completionPage .completionHeader{max-width:960px;margin:0 auto 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:linear-gradient(115deg,#092550,#124c86);border-radius:19px;padding:18px}
+.completionPage .completionHeader :is(h1,p,strong){color:white;margin:0;line-height:1.45}
+.completionPage .completionHeader h1{font-size:24px}
+.flowShortcuts summary,.flowFollow summary{cursor:pointer;font-weight:750;list-style:revert}
+.flowShortcuts summary{color:white;padding:8px 0}
+.flowFollow{margin:0 auto 12px;max-width:960px;padding:12px;background:#fff8ed;border:1px solid #ffdfa3;border-radius:14px;color:#754401}
+.sprintFlow :is(input,select,textarea){box-sizing:border-box;min-width:0;max-width:100%}
+.sprintFlow .messageTextarea{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){.sprintFlow .flowTabs{gap:2px}.sprintFlow .flowTabs button{font-size:12px;padding:6px 1px}.sprintFlow .wizardCard{padding:14px}.sprintFlow .sectionHeading h2{font-size:19px}.completionPage .completionHeader{padding:14px}}
