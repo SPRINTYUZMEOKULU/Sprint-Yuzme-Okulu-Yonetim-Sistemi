@@ -394,23 +394,57 @@ export default function StudentFileOperations({
 
   const [recipient,choose]=useState<Contact|null>(null);
   const messagePhone=recipient?.number||phone;
-  const [currentContact,setCurrentContact]=useState<Contact|null>(null);
+
   const [expanded,expand]=useState(false);
   const [quick,showQuick]=useState(false);
-  const quickDialog=useRef<HTMLDialogElement>(null);
-  useEffect(()=>{if(quick)quickDialog.current?.showModal()},[quick]);
+  const switcher=useRef<HTMLDivElement>(null);
+  function switchView(next:boolean) {
+    showQuick(next);
+    expand(false);
+    requestAnimationFrame(()=>{
+      const node=switcher.current;
+      if(!node)return;
+      if(node.getBoundingClientRect().top < 140) node.scrollIntoView({block:"start"});
+    });
+  }
+  useEffect(()=>{
+    if(!quick)return;
+    const restore=()=>showQuick(false);
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key==="Escape"&&!document.querySelector('[role="dialog"],dialog[open]')){
+        switchView(false);
+        switcher.current?.querySelector("button")?.focus();
+      }
+    };
+    const action=(event:MouseEvent)=>{
+      if((event.target as Element)?.closest?.(".smartAlertGrid a,.smartAlertGrid button,.studentFileTabs button"))restore();
+    };
+    window.addEventListener("hashchange",restore);
+    document.addEventListener("keydown",escape);
+    document.addEventListener("click",action,true);
+    return ()=>{
+      window.removeEventListener("hashchange",restore);
+      document.removeEventListener("keydown",escape);
+      document.removeEventListener("click",action,true);
+    };
+  },[quick]);
   const identity={id:student.id,name:fullName,phone:student.phone,guardianName:student.guardian_name,guardianPhone:student.guardian_phone,
     age:student.age,studentNumber:student.studentNumber,swimmingLevel:student.swimmingLevel,branchName:student.branch_name,groupName:student.group_name};
   function navigateFile(path:string){
     setResult("");
-    quickDialog.current?.close();
+    expand(false);
     showQuick(false);
     const target=path.split("#")[1]||"genel-bilgiler";
     if(target==="islemler")expand(true);
     else if(target==="genel-bilgiler")expand(false);
     window.history.replaceState(null,"","#"+target);
     window.dispatchEvent(new Event("hashchange"));
-    if(target==="genel-bilgiler")requestAnimationFrame(()=>document.querySelector(".studentHero")?.scrollIntoView({block:"start"}));
+    if(target!=="islemler")requestAnimationFrame(()=>{
+      const node=document.getElementById(target);
+      node?.setAttribute("tabindex","-1");
+      node?.focus({preventScroll:true});
+      node?.scrollIntoView({block:"start",behavior:"instant"});
+    });
   }
   function triggerHero(selector:string){
     const target=document.querySelector<HTMLButtonElement>(".studentHero "+selector);
@@ -632,27 +666,28 @@ export default function StudentFileOperations({
 
   return (
     <>
-      <div className="scJump">
-        <button type="button" onClick={()=>navigateFile("")}>Dijital dosya</button>
-        <button type="button" onClick={()=>showQuick(true)}>Hızlı kart</button>
-        <button type="button" onClick={()=>navigateFile("#islemler")}>Tüm işlemler</button>
+      <div id="fileViews" ref={switcher} className="scJump" role="group" aria-label="Öğrenci görünümü" data-view={quick?"quick":"file"}>
+        <button type="button" aria-pressed={!quick} onClick={()=>switchView(false)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+          Dijital dosya{!quick&&<span aria-hidden="true">✓</span>}
+        </button>
+        <button type="button" aria-pressed={quick} onClick={()=>switchView(true)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg>
+          Hızlı kart{quick&&<span aria-hidden="true">✓</span>}
+        </button>
       </div>
-      {quick&&<dialog aria-label="Hızlı kart" ref={quickDialog} className="scFileDialog" onClose={()=>showQuick(false)}>
-        <QuickStudent s={identity} inFile status={document.querySelector(".studentHero .studentStatusButton")?.textContent?.replace(" ⇄","")||student.status||""}
-          go={navigateFile} back={()=>quickDialog.current?.close()}/>
-      </dialog>}
-      <FileContacts s={identity} onMessage={openMessage} onContact={setCurrentContact}/>
+      <FileContacts s={identity} onMessage={openMessage}/>
+      <div className="scInlineSlot">
+        {quick&&<section className="scFileDialog scInline" aria-label="Hızlı kart">
+          <QuickStudent s={identity} inFile status={student.status||""} go={navigateFile} back={()=>switchView(false)}/>
+        </section>}
+      </div>
       <section className="fileCommandBar" id="islemler" data-expanded={expanded}>
         <button className="scToggle" type="button" aria-expanded={expanded} aria-controls="scActions" onClick={()=>expand(!expanded)}>
-          <FileIcon name="plus"/> {expanded?"İşlemleri kapat":"Tüm işlemler"}
+          {expanded?"İşlemleri kapat":"Tüm işlemler"} <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div className="fileCommandActions" id="scActions">
-          <h3>İletişim</h3>
-          {currentContact?<a className="scDirect" href={"tel:+"+currentContact.number}><FileIcon name="users"/><span>Ara · {currentContact.name||currentContact.role}<br/>{display(currentContact.number)}</span></a>:<button type="button" disabled>Ara · Numara yok</button>}
-          <button type="button" className="orange" disabled={!currentContact?.message} onClick={()=>currentContact && openMessage(currentContact)}>
-            <FileIcon name="message" /> Mesaj / WhatsApp
-          </button>
-
+          {(guardianCenterHref || student.status==="active")&&<h3>İletişim ve erişim</h3>}
           {guardianCenterHref && (
             <button type="button" className="blue" onClick={() => router.push(guardianCenterHref)}>
               <FileIcon name="users" /> Veli Merkezi
@@ -725,7 +760,7 @@ export default function StudentFileOperations({
           </button>}
 
           {student.allowLevel&&<button type="button" onClick={()=>triggerHero(".planLevelButton")}><FileIcon name="edit"/> Seviye Değiştir</button>}
-          {student.allowStatus&&<button type="button" onClick={()=>triggerHero(".studentStatusButton")}><FileIcon name="transfer"/> Durumu Değiştir</button>}
+          {student.allowStatus&&<button type="button" onClick={()=>triggerHero(".studentStatusButton")}><FileIcon name="transfer"/> {["active","aktif"].includes(student.status||"")?"Pasife Al / Ayrılma":"Aktife Al"}</button>}
           <button type="button" onClick={() => window.print()}>
             <FileIcon name="print" /> A4 Çıktı Al
           </button>
