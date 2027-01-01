@@ -71,7 +71,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/api/pre-registrations") ||
     pathname.startsWith("/api/public-registration-options");
 
-  if (isPublicApi) {
+  if (isPublicApi || (pathname === "/on-kayit" && request.method === "GET")) {
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   }

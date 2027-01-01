@@ -1,6 +1,5 @@
 "use client";
 
-import { directions } from "@/lib/registrations/directions";
 import {mediaKeys,notice,type Choices} from "@/app/components/media";
 import { createPortal } from "react-dom";
 import { normalizeCourseType, publicPackageMatches } from "@/lib/registrations/course-type";
@@ -87,19 +86,18 @@ function packageLabel(item: Package, team: boolean) {
     .filter(Boolean).join(" · ");
 }
 
-function poolInfo(name: string) {
-  if (/Erol/i.test(name)) return { area:"Muratpaşa", coords:"36.87367542421872%2C30.722743785720525", map:"https://larayuzmekursu.com/wp-content/plugins/sprint-alt/m0.webp" };
-  if (/Hasan Subaşı/i.test(name)) return { area:"Meltem", coords:"36.887373%2C30.666044", map:"https://meltemyuzmekursu.com/wp-content/plugins/sprint-alt/m1.webp" };
-}
+
 function SymbolIcon({d}:{d:string}) {
   return <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>;
 }
 
 export default function PreRegistrationForm({
+  initialOptions,
   schoolLogo,
   preferredBranchName,
   preferredCourseType,
 }: {
+  initialOptions?: Options|null;
   schoolLogo: ReactNode;
   preferredBranchName?: string;
   preferredCourseType?: string;
@@ -116,7 +114,7 @@ export default function PreRegistrationForm({
     useState("");
 
   const [options, setOptions] =
-    useState<Options>({
+    useState<Options>(initialOptions ?? {
       branches: [],
       groups: [],
       schedules: [],
@@ -124,8 +122,9 @@ export default function PreRegistrationForm({
       levels: [],
     });
 
-  const [loading, setLoading] =
-    useState(true);
+  const [loading, setLoading] = useState(!initialOptions);
+  const initialBranch=initialOptions?.branches.find(b=>b.name===preferredBranchName && options.groups.some(g=>g.branch_id===b.id));
+  const initialCourse=preferredCourseType && initialOptions?.groups.some(g=>g.course_type===preferredCourseType && (!initialBranch||g.branch_id===initialBranch.id)) ? preferredCourseType : "";
 
   const [
     otherApplicant,
@@ -135,8 +134,7 @@ export default function PreRegistrationForm({
       "child"
     );
 
-  const [courseType, setCourseType] =
-    useState("");
+  const [courseType, setCourseType] = useState(initialCourse);
 
   const [birthDate, setBirthDate] = useState("");
   const kind = normalizeCourseType(courseType);
@@ -222,8 +220,7 @@ export default function PreRegistrationForm({
     setMessage("");
   }
 
-  const [branchId, setBranchId] =
-    useState("");
+  const [branchId, setBranchId] = useState(initialBranch?.id || "");
 
   const preferredBranchId = options.branches.find(
     (branch) => branch.name === preferredBranchName &&
@@ -236,6 +233,7 @@ export default function PreRegistrationForm({
   const [selectedDays, setSelectedDays] = useState<number[]>([]);
 
   useEffect(() => {
+    if(initialOptions)return;
     fetch(
       "/api/public-registration-options",
       {
@@ -275,7 +273,7 @@ export default function PreRegistrationForm({
       .finally(() =>
         setLoading(false)
       );
-  }, [preferredBranchName, preferredCourseType]);
+  }, [initialOptions, preferredBranchName, preferredCourseType]);
 
   const courseTypes =
     useMemo(
@@ -640,13 +638,10 @@ export default function PreRegistrationForm({
               <legend>Havuz seçin</legend>
               <small>{preferredBranchId ? "Önerilen havuzu değiştirebilirsiniz." : "Ders almak istediğiniz havuzu seçin."}</small>
               {options.branches.filter(b=>options.groups.some(g=>g.branch_id===b.id)).sort((a,b)=>Number(b.id===preferredBranchId)-Number(a.id===preferredBranchId)).map(branch=>{
-                const info=poolInfo(branch.name);
                 const changeCourse=!availableBranches.some(b=>b.id===branch.id);
                 return <div className="swimPool" key={branch.id}>
                   <label>
-                    <img src={info?.map || "/sprint-indoor.svg"} alt="" width="144" height="94" onError={e=>{e.currentTarget.hidden=true}}/>
                     <span><b>{branch.name}</b>{branch.id===preferredBranchId && <em>Önerilen</em>}
-                      {info && <small>{info.area}</small>}
                       {changeCourse && <small>Bu havuz için yeniden kurs seçin.</small>}
                     </span>
                     <input required type="radio" name="branchId" value={branch.id} checked={branchId===branch.id} onChange={()=>{
@@ -654,13 +649,12 @@ export default function PreRegistrationForm({
                       setBranchId(branch.id);setGroupId("");setReviewPackageId("");
                     }}/>
                   </label>
-                  {directions(branch.name) && <a target="_blank" rel="noreferrer" aria-label={branch.name+" yol tarifi"} href={directions(branch.name)}><SymbolIcon d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>Yol tarifi</a>}
                 </div>
               })}
             </fieldset>
 
             <label className="wideGroupSelect">
-              Aktif grup, gün ve saat
+              Grup ve saat
 
               <select
                 name="groupId"
