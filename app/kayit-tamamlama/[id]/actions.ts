@@ -1078,11 +1078,7 @@ export async function completeRegistration(
       ) || 0
     );
 
-  const messageBody =
-    text(
-      formData,
-      "message_body"
-    );
+  const messageBody = "";
 
   const recipient =
     text(
@@ -1111,17 +1107,7 @@ export async function completeRegistration(
       "payment_note"
     );
 
-  const messageSent =
-    bool(
-      formData,
-      "message_sent"
-    );
-
-  const whatsappOpened =
-    bool(
-      formData,
-      "whatsapp_opened"
-    );
+  const messageSent = false; // Confirmation is tracked separately after persistence.
 
   const swimCapDelivered =
     bool(
@@ -1257,9 +1243,9 @@ export async function completeRegistration(
   if (packageId) {
     const [{data: chosenPackage, error: packageError},{data: chosenGroup, error: groupError}] = await Promise.all([
       supabase.from("course_packages").select("id,course_type,is_active,price").eq("organization_id",profile.organization_id).eq("id",packageId).maybeSingle(),
-      supabase.from("training_groups").select("id,course_type").eq("organization_id",profile.organization_id).eq("id",groupId).maybeSingle(),
+      supabase.from("training_groups").select("id,course_type,branch_id,is_active").eq("organization_id",profile.organization_id).eq("id",groupId).maybeSingle(),
     ]);
-    if (packageError || groupError || !chosenPackage || !chosenGroup || (agreed ? Number(agreed.package_price)!==Number(chosenPackage.price) : chosenPackage.is_active === false) ||
+    if (packageError || groupError || !chosenPackage || !chosenGroup || !chosenGroup.is_active || chosenGroup.branch_id!==branchId || (agreed ? Number(agreed.package_price)!==Number(chosenPackage.price) : chosenPackage.is_active === false) ||
         (!packageMatchesCourse(chosenPackage.course_type,chosenGroup.course_type) && !bool(formData,"allow_cross_course_package"))) {
       redirect(`/kayit-tamamlama/${studentId}?error=${encodeURIComponent("Paket ve grup seçimini kontrol ediniz. Farklı kurs türü paketi için açık seçim gerekir.")}`);
     }
@@ -1297,13 +1283,7 @@ export async function completeRegistration(
     );
   }
 
-  if (!whatsappOpened || !messageSent) {
-    redirect(
-      `/kayit-tamamlama/${studentId}?error=${encodeURIComponent(
-        "Kayıt tamamlanmadan önce WhatsApp'ta Aç butonuyla mesajı açınız, WhatsApp üzerinden gönderiniz ve ardından gönderim teyidini işaretleyiniz."
-      )}#whatsapp`
-    );
-  }
+
 
   if (totalLessons !== 8 && totalLessons !== 12) {
     const { data: approvedRequest } = await supabase
@@ -1617,132 +1597,6 @@ export async function completeRegistration(
       }
     );
 
-  /*
-   * ==========================================================
-   * WHATSAPP MESAJ GEÇMİŞİ
-   * ==========================================================
-   */
-
-  if (
-    messageBody
-  ) {
-    await supabase
-      .from(
-        "message_logs"
-      )
-      .insert({
-        organization_id:
-          profile.organization_id,
-
-        student_id:
-          studentId,
-
-        template_key:
-          "registration_completed",
-
-        channel:
-          "whatsapp",
-
-        recipient:
-          recipient ||
-          null,
-
-        subject:
-          "Kayıt Tamamlandı",
-
-        message_body:
-          messageBody,
-
-        status:
-          messageSent
-            ? "opened"
-            : "prepared",
-
-        prepared_by:
-          profile.id,
-
-        sent_by:
-          messageSent
-            ? profile.id
-            : null,
-
-        sent_at:
-          messageSent
-            ? now
-            : null,
-
-        metadata: {
-          coach_id:
-            coachId,
-
-          enrollment_id:
-            enrollment.id,
-
-          student_number:
-            updatedStudent.student_number,
-
-          planned_end_date:
-            enrollment.planned_end_date,
-
-          payment_due_date:
-            enrollment.payment_due_date,
-
-          total_lessons:
-            totalLessons,
-
-          lesson_weekdays:
-            weekdays,
-        },
-      });
-
-    /*
-     * --------------------------------------------------------
-     * İletişim geçmişi
-     * --------------------------------------------------------
-     */
-
-    await supabase
-      .from(
-        "student_contact_logs"
-      )
-      .insert({
-        organization_id:
-          profile.organization_id,
-
-        student_id:
-          studentId,
-
-        contact_type:
-          "registration",
-
-        channel:
-          "whatsapp",
-
-        recipient_phone:
-          recipient ||
-          null,
-
-        message_text:
-          messageBody,
-
-        status:
-          messageSent
-            ? "sent"
-            : "prepared",
-
-        handled_by:
-          profile.id,
-
-        prepared_at:
-          now,
-
-        sent_at:
-          messageSent
-            ? now
-            : null,
-      });
-  }
-
   await supabase.from("system_notifications").update({ is_read: true, read_at: new Date().toISOString() })
     .eq("organization_id", profile.organization_id).eq("student_id", studentId)
     .eq("event_key", "registration_completion_required").eq("is_read", false);
@@ -1830,6 +1684,6 @@ export async function completeRegistration(
    */
 
   redirect(
-    `/ogrenciler/${studentId}?saved=registration`
+    `/kayit-tamamlama/${studentId}?completed=1#whatsapp`
   );
 }
