@@ -14,3 +14,6 @@
 .schoolMenu nav a>svg{width:16px}
 .schoolMenu nav small{display:block;color:#465d77;font:400 14px/1.5 system-ui}
 .schoolMenu nav>div{text-align:center;color:#04666c;background:#e3f8f6;padding:10px 4px;border-radius:10px;font:500 13px/1.45 system-ui}
+
+.preRegPage .swimHead details.schoolMenu[open] > .menuShade{display:block!important;width:100vw;height:100dvh;pointer-events:auto}
+.preRegPage .swimHead details.schoolMenu[open] > nav{top:calc(var(--headHalf) + 5px)!important}
