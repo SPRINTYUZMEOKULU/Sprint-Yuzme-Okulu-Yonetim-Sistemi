@@ -12,7 +12,7 @@ import { resolvePortalRecipient } from "@/lib/guardian/portal-recipient";
 import { portalCredentialContact } from "@/app/veliler/portal-credential-actions";
 import PortalCredentialManager from "@/app/veliler/portal-credential-manager";
 import { rememberPortalCredential } from "@/lib/guardian/credential-draft";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 
 import { prepareGuardianAccountBatch, type GuardianBulkResult } from "../../veliler/ogrenciden-olustur/bulk-account-actions";
@@ -399,13 +399,9 @@ export default function StudentFileOperations({
   const [quick,showQuick]=useState(false);
   const switcher=useRef<HTMLDivElement>(null);
   function switchView(next:boolean) {
-    showQuick(next);
-    expand(false);
-    requestAnimationFrame(()=>{
-      const node=switcher.current;
-      if(!node)return;
-      if(node.getBoundingClientRect().top < 140) node.scrollIntoView({block:"start"});
-    });
+    flushSync(()=>{showQuick(next);expand(false);});
+    const node=switcher.current;
+    if(node && node.getBoundingClientRect().top < 140) node.scrollIntoView({block:"start",behavior:"instant"});
   }
   useEffect(()=>{
     if(!quick)return;
@@ -431,22 +427,16 @@ export default function StudentFileOperations({
   const identity={id:student.id,name:fullName,phone:student.phone,guardianName:student.guardian_name,guardianPhone:student.guardian_phone,
     age:student.age,studentNumber:student.studentNumber,swimmingLevel:student.swimmingLevel,branchName:student.branch_name,groupName:student.group_name};
   function navigateFile(path:string){
-    setResult("");
-    expand(false);
-    showQuick(false);
+    // Commit the visible view before calculating its position. No delayed second scroll.
     const target=path.split("#")[1]||"genel-bilgiler";
-    if(target==="islemler")expand(true);
-    else if(target==="genel-bilgiler")expand(false);
-    window.history.replaceState(null,"","#"+target);
+    flushSync(()=>{setResult("");expand(target==="islemler");showQuick(false);});
+    window.history.replaceState(window.history.state,"","#"+target);
     window.dispatchEvent(new Event("hashchange"));
-    if(target!=="islemler")requestAnimationFrame(()=>{
-      const node=document.getElementById(target);
-      node?.setAttribute("tabindex","-1");
-      node?.focus({preventScroll:true});
-      node?.scrollIntoView({block:"start",behavior:"instant"});
-    });
+    const node=document.getElementById(target);
+    node?.setAttribute("tabindex","-1");
+    node?.focus({preventScroll:true});
   }
-  function triggerHero(selector:string){
+  function triggerHero/(selector:string){
     const target=document.querySelector<HTMLButtonElement>(".studentHero "+selector);
     if(target && !target.disabled)target.click();
     else document.querySelector(".studentHero")?.scrollIntoView({block:"start"});
