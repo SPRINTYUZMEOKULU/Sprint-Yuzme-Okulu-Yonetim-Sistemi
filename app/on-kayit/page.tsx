@@ -15,8 +15,8 @@ export default async function PreRegistrationPage({
 }) {
   const { sube, kurs, utm_source } = await searchParams;
   const source = typeof utm_source === "string" ? utm_source.toLowerCase().trim().replace(/^www\./,"") : "";
-  const isMeltem = sube === "meltem" || (!sube && source === "meltemyuzmekursu.com");
-  const isMuratpasa = sube === "muratpasa" || (!sube && source === "muratpasayuzmekursu.com");
+  const isMeltem = sube === "meltem" || (!sube && ["meltemyuzmekursu.com", "konyaaltiyuzmekursu.net"].includes(source));
+  const isMuratpasa = sube === "muratpasa" || (!sube && ["muratpasayuzmekursu.com", "larayuzmekursu.com"].includes(source));
   const preferredCourseType = kurs === "cocuk"
     ? "Çocuk Yüzme Kursu"
     : kurs === "yetiskin" ? "Yetişkin Yüzme Kursu" : undefined;
@@ -102,10 +102,10 @@ export default async function PreRegistrationPage({
             <div>
               <p>ONLINE BAŞVURU</p>
 
-              <h2>{isMuratpasa ? "Muratpaşa Ön Kayıt" : isMeltem ? "Meltem Ön Kayıt" : "Ön Kayıt Formu"}</h2>
+              <h2>Ön Kayıt Formu</h2>
 
               <span>
-                {isMuratpasa ? "Süleyman Erol Olimpik Yüzme Havuzu" : isMeltem ? "Meltem Hasan Subaşı" : String(registration.welcome_text)}
+                {isMuratpasa || isMeltem ? "Önerilen havuzu Şube alanından değiştirebilirsiniz." : String(registration.welcome_text)}
               </span>
             </div>
           </header>
