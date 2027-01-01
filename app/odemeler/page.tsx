@@ -81,7 +81,7 @@ export default async function PaymentsPage({
         <p>{week.start} – {week.last}</p>
         {directPayments.length ? <ul>{directPayments.flatMap(payment => {
           const name = names.get(payment.student_id);
-          return name ? [<li key={payment.id}><a href={`/ogrenciler/${payment.student_id}`}>{name}</a> · {payment.amount.toLocaleString("tr-TR")} TL · {new Date(payment.received_at!).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</li>] : [];
+          return name ? [<li key={payment.id}><a href={`/ogrenciler/${payment.student_id}?payment=history#odeme`}>{name}</a> · {payment.amount.toLocaleString("tr-TR")} TL · {new Date(payment.received_at!).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" })}</li>] : [];
         })}</ul> : <p>Bu hafta kayıtlı tahsilat bulunamadı.</p>}
         <a href="/odemeler">Tüm ödemeleri göster</a>
       </section> : <>
@@ -95,7 +95,7 @@ export default async function PaymentsPage({
         {audit.details.map(r=><details key={r.id} style={{padding:"10px 0",borderTop:"1px solid #dae5ee"}}>
           <summary style={{cursor:"pointer"}}>{r.name} · {r.balance!==r.current?"Paket farkı "+amount(r.balance-r.current):"Diğer açık kalemler"}</summary>
           <p>Paket {amount(r.balance)} · Aynı dönem taksiti {amount(r.current)} · Diğer taksitler {amount(r.other)} · Ek borç {amount(r.extra)}</p>
-          <a href={"/ogrenciler/"+r.id}>Öğrenci kartını incele</a>
+          <a href={"/ogrenciler/"+r.id+"#odeme"}>Öğrenci kartını incele</a>
         </details>)}
       </details>}
       <PaymentsClient

@@ -3276,7 +3276,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
                   </span>
 
                   <h3>
-                    <Link href={`/ogrenciler/${student.id}`} style={{color:"inherit",textDecoration:"none"}} onClick={event => {
+                    <Link prefetch={false} href={`/ogrenciler/${student.id}`} style={{color:"inherit",textDecoration:"none"}} onClick={event => {
                       event.stopPropagation();
                       if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) rememberStudentList(student.id);
                     }}>{student.first_name} {student.last_name}</Link>
@@ -3499,7 +3499,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
                 <div>
                   <span>Ödeme</span>
                   <Link
-                    href={`/ogrenciler/${student.id}#odeme`}
+                    prefetch={false} href={`/ogrenciler/${student.id}#odeme`}
                     style={{textDecoration:"none"}}
                     className={`paymentStatusButton ${payment.className}`}
                     onClick={(event) => {
@@ -3569,7 +3569,7 @@ thead{display:table-header-group}tr{break-inside:avoid}
     <Link
       className="studentActionButton"
       style={{textDecoration:"none",scrollMarginBlock:"180px 92px"}}
-      href={`/ogrenciler/${student.id}`}
+      prefetch={false} href={`/ogrenciler/${student.id}`}
       onClick={event => {
         event.stopPropagation();
         if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) rememberStudentList(student.id);

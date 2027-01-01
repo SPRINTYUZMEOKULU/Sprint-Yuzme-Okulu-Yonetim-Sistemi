@@ -3,14 +3,11 @@
 import { usePathname, useRouter } from "next/navigation";
 import UiIcon from "./ui-icon";
 
-type NavigationHistory = {
-  currentEntry?: { index: number };
-  entries(): { index: number; url?: string | null }[];
-};
+import {backWithinPanel,usePanelOrigin} from "./panel-origin";
 
 export function panelParent(pathname: string): string {
   const [module, detail] = pathname.split("/").filter(Boolean);
-  if (module === "kayit-tamamlama") return "/kesin-kayit-merkezi";
+  if (module === "kayit-tamamlama") return "/on-kayitlar";
   if (module === "odeme-bilgileri") return "/fatura-merkezi/guvenli";
   if (module === "fatura-merkezi") {
     return detail && detail !== "guvenli" ? "/fatura-merkezi/guvenli" : "/";
@@ -21,13 +18,9 @@ export function panelParent(pathname: string): string {
 export default function PanelBackButton({className}: {className: string}) {
   const pathname = usePathname();
   const router = useRouter();
+  usePanelOrigin();
   function goBack() {
-    const history = (window as Window & {navigation?: NavigationHistory}).navigation;
-    const index = history?.currentEntry?.index;
-    const previous = index === undefined ? undefined : history?.entries().find(entry => entry.index === index - 1);
-    if (previous?.url && new URL(previous.url).origin === window.location.origin) {
-      router.back();
-    } else {
+    backWithinPanel(router,()=>{
       // The student list saves its own tab-local state before opening a file.
       // Safari does not expose the Navigation API; use that exact list URL.
       if (/^\/ogrenciler\/[^/]+$/.test(pathname)) {
@@ -48,7 +41,7 @@ export default function PanelBackButton({className}: {className: string}) {
         } catch { /* keep the ordinary module fallback */ }
       }
       router.replace(panelParent(pathname));
-    }
+    });
   }
   return <button type="button" className={className} onClick={goBack} aria-label="Geri dön" title="Geri dön">
     <UiIcon name="arrowLeft" size={22}/>

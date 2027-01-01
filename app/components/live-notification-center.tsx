@@ -2,6 +2,7 @@
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Icons } from "@/app/components/dashboard-icons";
+import {rememberOrigin} from "./panel-origin";
 import {usePathname} from "next/navigation";
 import { formatDatesInText } from "@/lib/dates/display";
 
@@ -332,6 +333,7 @@ export default function LiveNotificationCenter() {
     setNavigating(true);
     rememberHandled(logicalKey(current));
     if (!isSharedTask(current)) void markRead(current.id);
+    rememberOrigin(current.targetPath || "/bildirimler");
     window.location.assign(current.targetPath || "/bildirimler");
   };
 

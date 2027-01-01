@@ -460,7 +460,7 @@ export async function saveAttendance(input: SaveAttendanceInput) {
 
     const { data: previousAttendance, error: previousError } = await supabase
       .from("attendance_records")
-      .select("student_id,status,coach_note,recorded_by")
+      .select("student_id,status,coach_note,recorded_by,coach_id")
       .eq("organization_id", organizationId)
       .eq("group_id", input.groupId)
       .eq("schedule_id", input.scheduleId)
@@ -498,10 +498,11 @@ export async function saveAttendance(input: SaveAttendanceInput) {
       schedule_id: input.scheduleId,
 
       coach_id:
+        previousRows.get(record.studentId)?.coach_id ??
         schedule.coach_id ??
         input.coachId ??
         group.primary_coach_id ??
-        null,
+        (profile.role==="coach" && !previousRows.has(record.studentId) ? profile.id : null),
 
       lesson_date: input.lessonDate,
 

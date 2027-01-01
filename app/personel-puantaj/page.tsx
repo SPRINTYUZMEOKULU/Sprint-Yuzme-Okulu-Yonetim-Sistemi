@@ -67,7 +67,7 @@ export default async function PersonelPuantajPage({ searchParams }: { searchPara
 
           {directoryError ? <p role="alert">Personel listesi yüklenemedi.</p> : null}
           {directory.length?<TeamHub full/>:null}
-          <details open={!directory.length}><summary style={{cursor:"pointer",fontWeight:700,padding:"16px 0"}}>Seans planı, puantaj ve ödemeler</summary>
+          <details open={!directory.length || initialSection==="attendance"}><summary style={{cursor:"pointer",fontWeight:700,padding:"16px 0"}}>Seans planı, puantaj ve ödemeler</summary>
           <PersonelPuantajClient key={initialDate} currentRole={profile.role} initialDate={initialDate} />
           {canManagePay ? <div style={{ marginTop: 16 }}><PersonelOdemeleri /></div> : null}
           </details>

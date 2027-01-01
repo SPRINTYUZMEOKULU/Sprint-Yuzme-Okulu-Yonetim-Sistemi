@@ -203,8 +203,8 @@ function readTabMeta(root: HTMLElement): TabMeta {
 export default function StudentFileTabs() {
   const pathname = usePathname();
   const query = useSearchParams();
-  const entryTab = query.get("bildirim") === "odeme" || query.get("payment") === "history" ? "odeme"
-    : query.get("bildirim") === "yenileme" || query.get("renewalApproval") === "approved" ? "kurs-kaydi" : "";
+  const entryTab = query.get("bildirim") === "odeme" || ["history","collect"].includes(query.get("payment")||"") ? "odeme"
+    : query.get("bildirim") === "yenileme" || query.get("renewalApproval") === "approved" ? "kurs-kaydi" : query.get("tab")==="yoklama" ? "yoklama" : query.get("tab")==="lessons" ? "ders-hareketleri" : query.get("noteId") ? "notlar" : "";
   const [activeTab, setActiveTab] = useState<TabId>("genel-bilgiler");
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [meta, setMeta] = useState<TabMeta>({});
