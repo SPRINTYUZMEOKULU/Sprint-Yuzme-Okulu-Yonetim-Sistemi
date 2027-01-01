@@ -4,14 +4,14 @@ function moduleFrom(file,imports={}){
   const code=require("typescript").transpileModule(read(file),{compilerOptions:{target:7,module:1}}).outputText;
   const exports={};new Function('exports','require',code)(exports,name=>imports[name]);return exports;
 }
-const {confirmationText}=moduleFrom("lib/registrations/confirmation.ts",{"../guardian/payment-summary":moduleFrom("lib/guardian/payment-summary.ts")});
+const {confirmationText}=moduleFrom("lib/registrations/confirmation.ts",{"./directions":moduleFrom("lib/registrations/directions.ts"),"../guardian/payment-summary":moduleFrom("lib/guardian/payment-summary.ts")});
 const student={id:"1",student_number:"SPR-2027-000002",first_name:"Sprint Test",last_name:"Ocak Deneme",branch_id:"b",status:"active",is_active:true};
 const period={id:"p",student_id:"1",status:"active",group_id:"g",package_id:"k",start_date:"2027-01-06",planned_end_date:"2027-01-29",total_lessons:8};
 const rows={plans:[{student_id:"1",group_id:"g",enrollment_id:"p",selected_weekdays:[3,5]}],members:[{student_id:"1",group_id:"g"}],branches:[{id:"b",name:"Meltem Hasan Subaşı"}],groups:[{id:"g",branch_id:"b",name:"Yetişkin Grubu",course_type:"VIP Yetişkin Yüzme Kursu"}],slots:[3,5,0].map(weekday=>({weekday,group_id:"g",start_time:"21:00",end_time:"22:00"})),coaches:[],audit:[],fees:[],extra:[],payments:[],packages:[{id:"k",name:"VIP",price:5500}],consents:[]};
 test("one final confirmation with all sections",()=>{
  const body=confirmationText(student,period,rows);
- for(const label of ["KAYDINIZ ONAYLANMIŞTIR","06.01.2027 Çarşamba","29.01.2027 Cuma","5.500 TL","60 dk","Yol tarifi","15 dakika","veli-paneli","Antrenör","8 ders","Sprint yüzücü bonesi","İLETİŞİM"])assert.ok(body.includes(label),label);
- assert.doesNotMatch(body,/PROGRAMI ONAYLIYORUM|[{}]|undefined|NaN/);
+ for(const label of ["KAYDINIZ ONAYLANMIŞTIR","06.01.2027 Çarşamba","29.01.2027 Cuma","5.500 TL","60 dk","Yol tarifi","15 dakika","/on-kayit/yol/meltem","8 ders","Sprint yüzücü bonesi","İletişim"])assert.ok(body.includes(label),label);
+ assert.doesNotMatch(body,/maps\\?search|Antalyaspor|PROGRAMI ONAYLIYORUM|[{}]|undefined|NaN/);
 });
 test("do not prepare until approval, membership and plan exist",()=>{
  for(const key of ["members","plans","slots","groups","branches"])assert.equal(confirmationText(student,period,{...rows,[key]:[]}),"");
@@ -27,4 +27,28 @@ test("registration keeps consent and integrity checks, no WhatsApp gate",()=>{
  const code=read("app/kayit-tamamlama/[id]/actions.ts");
  assert.doesNotMatch(code,/!whatsappOpened/);
  for(const value of ["!consent?.rules_accepted","confirmedMembership.error","confirmedPlan.error","approvedRequest","?completed=1#whatsapp"])assert.ok(code.includes(value));
+});
+test("school routes and concise text",()=>{
+ const {directions}=moduleFrom("lib/registrations/directions.ts");
+ assert.match(directions("Süleyman Erol Olimpik"),/yol\/muratpasa$/);
+ assert.match(directions("Meltem Hasan Subaşı"),/yol\/meltem$/);
+ assert.equal(directions("Unknown"),"");
+ const body=confirmationText(student,period,rows);
+ assert.ok(body.length<900);
+ assert.doesNotMatch(body,/maps\/search|\/s#|\p{Extended_Pictographic}/u);
+});
+test("only outgoing WhatsApp receives the one-use link",async()=>{
+ const original=global.window;
+ try{
+ global.window={location:{origin:"https://example.test"}};
+ let target="";
+ const {openConfirmation}=moduleFrom("lib/registrations/open-confirmation.ts",{
+ "@/app/veliler/registration-access":{registrationAccess:async ids=>ids.length?{ok:true,setupPath:"/s#sample",dispatchId:"event"}:{ok:false,message:"blocked"}},
+ "@/lib/messaging/current-recipient":{navigateWhatsapp:(_,url)=>target=url}
+ });
+ await assert.rejects(openConfirmation([],"905000000000","test",null),/blocked/);
+ assert.equal(target,"");
+ assert.equal(await openConfirmation(["1"],"905000000000","test",null),"event");
+ assert.match(new URL(target).searchParams.get("text"),/https:\/\/example.test\/s#sample/);
+ }finally{global.window=original}
 });

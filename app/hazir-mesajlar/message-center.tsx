@@ -15,6 +15,8 @@ import {
   type SprintMessageTemplate,
 } from "@/lib/messaging/sprint-message-catalog";
 import { readyAudience, recipientName, nameOnlyMessage, addressedMessage, participant, guardianName, brokenMessage } from "@/lib/messaging/ready-recipient";
+import { openConfirmation } from "@/lib/registrations/open-confirmation";
+import { confirmPortalSetupSent } from "@/app/veliler/portal-credential-actions";
 import { currentRecipient, navigateWhatsapp } from "@/lib/messaging/current-recipient";
 import { labels, suggested, matches, type Target, type Info } from "@/lib/messaging/target";
 import { checkMessageTarget, guardianBulletinNumbers, addGiftLessons } from "./actions";
@@ -27,7 +29,7 @@ type Student = { student_number?:string|null; guardian_name?:string|null; id:str
 type Membership = { student_id:string; group_id:string; is_active:boolean };
 type AttendancePlan = { student_id:string; group_id?:string|null; selected_weekdays?:number[]|null; is_active:boolean };
 type Props = { details?:Record<string,Info>; noticeBranch?:string; records?:Record<string,Record<string,string|null>>; verified?:Record<string,string>|null; allowBulletins?:boolean; assistantUserId?: string; editableTemplates: EditableTemplate[] | null; compensationDates: Record<string, Record<string, string | null>>; templates?:SprintMessageTemplate[]; branches:Branch[]; groups:Group[]; schedules:Schedule[]; students:Student[]; memberships:Membership[]; attendancePlans:AttendancePlan[]; whatsappApiReady?:boolean };
-type QueueItem = { target?:Target; targetBranch?:string; nameOnly?:boolean; copies?:QueueItem[]; draft?:string; bulletin?:boolean; interactionId?:string; portalDeliveryId?:string; templateKey?:string; templateTitle?:string; studentId:string; studentName:string; phone:string; message:string; status:"waiting"|"opened"|"sent"|"error" };
+type QueueItem = { registrationNotice?:boolean; setupDispatch?:string; target?:Target; targetBranch?:string; nameOnly?:boolean; copies?:QueueItem[]; draft?:string; bulletin?:boolean; interactionId?:string; portalDeliveryId?:string; templateKey?:string; templateTitle?:string; studentId:string; studentName:string; phone:string; message:string; status:"waiting"|"opened"|"sent"|"error" };
 
 const STATUS_LABELS:Record<string,string>={sent:"Gönderildi",confirmed:"Gönderim onaylandı",opened:"WhatsApp açıldı · Onay bekliyor",failed:"Gönderilemedi",prepared:"Hazırlandı"};
 const CATEGORY_LABELS:Record<string,string>={registration:"Kayıt ve yenileme",lesson:"Ders ve katılım",payment:"Ödeme ve banka",operation:"Program ve duyurular",gift:"Hediye ders",general:"Genel iletişim"};
@@ -486,7 +488,7 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
     const prepared:QueueItem[]=recipients.flatMap(s=>{
       const group=family(s),copies=individual.filter(q=>group.some(x=>x.id===q.studentId));
       if(!copies.length)return [];
-      return [{...copies[0],nameOnly,draft:bulletin||nameOnly?message:undefined,...(copies.length>1?{copies,studentName:group.map(participant).join(" ve "),message:combined(group)+(mediaUrl?"\n\n"+mediaUrl:"")}:{})}];
+      return [{...copies[0],registrationNotice:useNotice,nameOnly,draft:bulletin||nameOnly?message:undefined,...(copies.length>1?{copies,studentName:group.map(participant).join(" ve "),message:combined(group)+(mediaUrl?"\n\n"+mediaUrl:"")}:{})}];
     });
     if(!prepared.length){ window.alert("Seçili kursiyerlerde WhatsApp için geçerli telefon numarası bulunamadı."); return; }
     const unique=new Set<string>();
@@ -533,6 +535,8 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
     queueBusyRef.current=true;setQueueBusy(true);
     try{
       if(opened>=0){
+        const dispatch=next[opened].setupDispatch;
+        if(dispatch){const result=await confirmPortalSetupSent(dispatch);if(!result.ok)throw Error(result.message);}
         const portalFailed = await recordQueueEvent(next[opened],"confirmed");
         if (portalFailed) setPortalResult("WhatsApp onaylandı. Uygulama kopyası veya cihaz bildirimi tamamlanamadı.");
         next=next.map((q,i)=>i===opened?{...q,status:"sent" as const}:q);
@@ -550,7 +554,8 @@ export default function MessageCenter({details={},noticeBranch,records={},verifi
       const item={...next[index],phone:await currentRecipient(next[index].studentId,next[index].phone)};
       if (item.phone !== cleanPhone(next[index].phone)) throw new Error("Alıcı telefonu değişti. Sayfayı yenileyip mesajı yeniden hazırlayın.");
       next=next.map((q,i)=>i===index?item:q);
-      navigateWhatsapp(popup,`https://wa.me/${item.phone}?text=${encodeURIComponent(item.message)}`);
+      if(item.registrationNotice)item.setupDispatch=await openConfirmation((item.copies||[item]).map(q=>q.studentId),item.phone,item.message,popup);
+      else navigateWhatsapp(popup,`https://wa.me/${item.phone}?text=${encodeURIComponent(item.message)}`);
       setQueue(next.map((q,i)=>i===index?{...q,status:"opened"}:q));
       popup=null;
       try{

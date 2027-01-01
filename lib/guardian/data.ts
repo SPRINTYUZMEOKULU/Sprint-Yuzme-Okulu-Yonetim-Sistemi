@@ -1,3 +1,4 @@
+import { directions } from "@/lib/registrations/directions";
 import { istanbulDate } from "@/lib/enrollment/dates";
 import { sessionCoaches } from "./portal-sessions";
 import { visibleSchedules } from "./presentation";
@@ -282,7 +283,7 @@ export async function getGuardianContext(userId: string, selectedId?: string, vi
         const branch = venuesResult.data?.find(b=>b.id===g.branch_id);
         if(branch?.name) {
           venues.set(g.id,branch.name);
-          if(branch.location_url) venueUrls.set(g.id,branch.location_url);
+          const route=directions(branch.name) || (branch.location_url?.includes("maps/search")?"":branch.location_url); if(route) venueUrls.set(g.id,route);
         }
       }
     }

@@ -1,5 +1,8 @@
 "use client";
 
+import { directions } from "@/lib/registrations/directions";
+import { openConfirmation } from "@/lib/registrations/open-confirmation";
+import { confirmPortalSetupSent } from "@/app/veliler/portal-credential-actions";
 import { packageMatchesCourse } from "@/lib/registrations/course-type";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/dates/display";
 import Link from "next/link";
@@ -1089,6 +1092,7 @@ export default function RegistrationWizard({
 
 
 
+  const setupDispatch=useRef("");
   const messageInteractionId = useRef<string | null>(null);
   const [confirmedInSession, setConfirmedInSession] = useState<string | null>(null);
   const [messageSaving, setMessageSaving] = useState(false);
@@ -1097,7 +1101,7 @@ export default function RegistrationWizard({
     if (!messageInteractionId.current) messageInteractionId.current = crypto.randomUUID();
     const response = await fetch("/api/whatsapp-interactions", {
       method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({studentId:student.id,recipient:student.guardian_phone || student.phone,
+      body:JSON.stringify({studentId:student.id,recipient:whatsappPhone,
         message:message || generatedMessage,sourcePath:`/kayit-tamamlama/${student.id}`,
         queueEvent:confirmed ? "confirmed" : "opened",interactionId:messageInteractionId.current,
         templateKey:"registration",templateTitle:"Kayıt bilgilendirmesi"}),
@@ -1108,7 +1112,7 @@ export default function RegistrationWizard({
   async function confirmRegistrationMessage() {
     if (messageSaving || !whatsappOpened) return;
     setMessageSaving(true);setMessageSaveFeedback("");
-    try { await recordRegistrationMessage(true);setConfirmedInSession(message || generatedMessage);setMessageSent(true);setMessageSaveFeedback("Gönderim onayınız kaydedildi."); }
+    try { if(setupDispatch.current){const log=await confirmPortalSetupSent(setupDispatch.current);if(!log.ok)throw Error(log.message);setupDispatch.current="";} await recordRegistrationMessage(true);setConfirmedInSession(message || generatedMessage);setMessageSent(true);setMessageSaveFeedback("Gönderim onayınız kaydedildi."); }
     catch(error) {setMessageSaveFeedback(error instanceof Error ? error.message : "Gönderim onayı kaydedilemedi.");}
     finally {setMessageSaving(false);}
   }
@@ -1429,7 +1433,7 @@ export default function RegistrationWizard({
    */
 
   const locationUrl =
-    selectedBranch?.location_url ||
+    directions(selectedBranch?.name || "") ||
     communicationFallback;
 
   /*
@@ -1451,17 +1455,7 @@ export default function RegistrationWizard({
 
   const whatsappPhone =
     normalizeWhatsAppPhone(
-      student.guardian_phone ||
-        student.phone ||
-        ""
-    );
-
-  const whatsappUrl =
-    `https://wa.me/${whatsappPhone}` +
-    `?text=${encodeURIComponent(
-      message ||
-        generatedMessage
-    )}`;
+      (consent?.registration_for==="adult"?student.phone:student.guardian_phone) || "");
 
   /*
    * ==========================================================
@@ -3123,7 +3117,7 @@ export default function RegistrationWizard({
               rel="noreferrer"
             >
 
-              {selectedBranch?.location_url
+              {locationUrl !== communicationFallback
                 ? "Şube konum bağlantısını aç"
 
                 : "Şube özel konumu yok · İletişim sayfası kullanılacak"}
@@ -3140,7 +3134,7 @@ export default function RegistrationWizard({
          * ---------------------------------------------------
          */}
 
-        <details><summary>WhatsApp önizlemesi</summary><div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",padding:14,background:"#e1f9e9",borderRadius:14}}>{(message||generatedMessage).split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div></details>
+        <details><summary>Mesaj önizlemesi · Şifre bağlantısı WhatsApp açılırken eklenir</summary><div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",padding:14,background:"#e1f9e9",borderRadius:14}}>{(message||generatedMessage).split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div></details>
         <textarea
           className="messageTextarea"
           value={
@@ -3163,15 +3157,12 @@ export default function RegistrationWizard({
 
             {copied
               ? "Kopyalandı ✓"
-              : "Metni Kopyala"}
+              : "Metni kopyala (şifre bağlantısız)"}
 
           </button>
 
           <a
-            href={consent?.whatsapp_permission===false ? undefined : whatsappUrl}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(event) => {
+            href="#whatsapp" onClick={async (event) => { event.preventDefault();
               if (whatsappOpening || messageSaving || !/^\d{10,15}$/.test(whatsappPhone) || consent?.whatsapp_permission===false || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000) { event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin."); return; }
               if((messageSent||confirmedMessageAt) && !window.confirm("Önceki gönderim kaydı var. Tekrar açmak istiyor musunuz?")){event.preventDefault();return;}
               if (!message) {
@@ -3186,6 +3177,11 @@ export default function RegistrationWizard({
                */
               setMessageSent(false);
               setWhatsappOpening(true);
+              try {
+                const popup=window.open("about:blank","_blank");
+                if(popup)popup.opener=null;
+                setupDispatch.current=await openConfirmation([student.id],whatsappPhone,message||generatedMessage,popup);
+              } catch(e){setWhatsappOpening(false);setMessageSaveFeedback(e instanceof Error?e.message:"Portal bağlantısı hazırlanamadı.");return;}
               setWhatsappOpened(true);
               messageInteractionId.current = crypto.randomUUID();
               void recordRegistrationMessage(false).catch(() => setMessageSaveFeedback("WhatsApp açıldı; açılış kaydı kaydedilemedi. Gönderimden sonra onaylayın."));
