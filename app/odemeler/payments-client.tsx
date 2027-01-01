@@ -967,6 +967,8 @@ export default function PaymentsClient({
     requestAnimationFrame(()=>document.getElementById("sprList")?.scrollIntoView({block:"start"}));
   }
 
+ const [appPreview,setAppPreview]=useState(false);
+  const [copyHint,setCopyHint]=useState("");
   function openMessage(
     student: PaymentStudent,
     type: MessageType = "smart"
@@ -976,6 +978,7 @@ export default function PaymentsClient({
     const point={id:student.id,search,branch:branchFilter,passive:showPassive,expanded,end:listWindow.end,page:currentPage,filtersOpen,y:window.scrollY,top:row?.getBoundingClientRect().top,handoff};
     history.replaceState({...history.state,sprintPaymentList:point},"");
     history.pushState({sprintMessage:true,sprintPaymentList:point},"");
+ setAppPreview(false);setCopyHint("");
     setEditing(false);
     setMessageStudent(student);
     setMessageType(type);
@@ -1508,6 +1511,91 @@ export default function PaymentsClient({
                   <button type="button" className="sprExpand" aria-expanded={expanded.includes(student.id)} onClick={()=>setExpanded(prev=>prev.includes(student.id)?prev.filter(id=>id!==student.id):[...prev,student.id])}>{expanded.includes(student.id)?"Ayrıntıları kapat":"Ayrıntılar ve diğer işlemler"}</button>
                 </div>
                 <div className={"sprDetails"+(expanded.includes(student.id)?" sprOpen":"")}>
+{expanded.includes(student.id) && <div className="osDetail">
+<div className="osNav"><button type="button" onClick={()=>setExpanded(prev=>prev.filter(id=>id!==student.id))}>‹ Geri</button><img src="/sprint-logo.png" width="58" height="52" alt="Sprint"/><button type="button" aria-label="Ayrıntıları kapat" onClick={()=>setExpanded(prev=>prev.filter(id=>id!==student.id))}>×</button></div>
+<h2>Öğrenci ayrıntıları</h2>
+<div className="osIdentity"><b>{initials(student)}</b><div><strong>{studentName(student)}</strong><small>{[student.ageText,student.branch_name,student.group_name].filter(Boolean).join(" · ")}</small></div>
+<div className="osDebt"><mark style={student.remaining_payment>0?{background:"#ffecd5",color:"#813200"}:undefined}>{student.status==="passive"?"Pasif":paymentStatus==="Mevcut paket ödendi"?"✓ Ödendi":paymentStatus}</mark>Borç {tl(student.remaining_payment)}</div></div>
+<div className="osPackage"><strong><SprintIcons.package width={20} height={20}/> {student.package_name||"—"}</strong>
+<div className="osMetrics"><span>Bitiş<b>{formatDate(student.end_date)}</b></span><span>Normal<b>{student.normal_remaining}</b></span><span>Telafi<b>{student.compensation_remaining}</b></span><span>Vade<b>{formatDate(student.due_date)}</b></span></div>
+<button type="button" onClick={()=>setHistoryStudent(student)}>Son ödeme · {student.payments[0]?[formatDate(student.payments[0].received_at),student.last_payment_method?paymentMethodLabel(student.last_payment_method):"",money(student.payments[0].amount)].filter(Boolean).join(" · "):"Kayıt yok"} ›</button></div>
+                <div className="paymentActions">
+                  <button
+                    type="button"
+                    className="primaryPaymentButton"
+                    disabled={String(student.status || "").toLocaleLowerCase("tr-TR") === "passive"}
+                    title={String(student.status || "").toLocaleLowerCase("tr-TR") === "passive" ? "Pasif öğrenciye yeni tahsilat girilemez." : undefined}
+                    onClick={() =>
+                      openPaymentModal(
+                        student
+                      )
+                    }
+                  >
+                    <PaymentIcon name="wallet" />
+                    <span>Ödeme Al</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setHistoryStudent(
+                        student
+                      )
+                    }
+                  >
+                    <PaymentIcon name="history" />
+                    <span>Ödeme Geçmişi</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={String(student.status || "").toLocaleLowerCase("tr-TR") === "passive"}
+                    title={String(student.status || "").toLocaleLowerCase("tr-TR") === "passive" ? "Pasif öğrenci için aktif vade değişikliği yapılamaz." : undefined}
+                    onClick={() =>
+                      openDueDateModal(
+                        student
+                      )
+                    }
+                  >
+                    <PaymentIcon name="calendar" />
+                    <span>Vade Belirle</span>
+                  </button>
+
+                  <Link
+                    href={`/ogrenciler/${student.id}`}
+                  >
+                    <PaymentIcon name="file" />
+                    <span>Öğrenci Dosyası</span>
+                  </Link>
+                </div>
+                <div className="paymentSuggestion">
+                  <div style={{display:"grid",gap:6}}>
+                    <span className="paymentSuggestionLabel">
+                      <PaymentIcon name="spark" />
+                      Önerilen Mesaj
+                    </span>
+
+                    <strong>
+                      {messageLabel(
+                        suggested
+                      )}
+                    </strong>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openMessage(
+                        student,
+                        "smart"
+                      )
+                    }
+                  >
+                    Mesaj Yaz
+                  </button>
+                </div>
+</div>}
+<details className="osExtra" key={mobile?"phone":"wide"} open={!mobile || student.extra_debt>0 || (student.package_price>0 && student.total_paid>student.package_price)}><summary>Ödeme, fatura ve telafi ayrıntıları</summary>
                 <div className="paymentCardTop">
                   <div>
                     <p><SprintIcons.users width={19} height={19} aria-hidden="true" />
@@ -1595,6 +1683,7 @@ export default function PaymentsClient({
                   {!student.payments.length && <small>Bu dönem için tahsilat bulunmuyor.</small>}
                 </section>
 
+<div className="osOriginal">
                 <div className="paymentActions">
                   <button
                     type="button"
@@ -1657,7 +1746,7 @@ export default function PaymentsClient({
                     <span>Öğrenci Dosyası</span>
                   </Link>
                 </div>
-
+</div>
                 <div className="paymentPackageBox">
                   <div>
                     <span>
@@ -1720,6 +1809,7 @@ export default function PaymentsClient({
                   {student.extra_debt > 0 && <strong>Paket dışı ek borç · {money(student.extra_debt)}</strong>}
                 </section>
 
+<div className="osOriginal">
                 <div className="paymentSuggestion">
                   <div style={{display:"grid",gap:6}}>
                     <span className="paymentSuggestionLabel">
@@ -1746,7 +1836,7 @@ export default function PaymentsClient({
                     Mesajı Aç
                   </button>
                 </div>
-
+</div>
                 <div className="paymentContact">
                   <span>İletişim</span>
 
@@ -1770,6 +1860,7 @@ export default function PaymentsClient({
                       : ""}
                   </div>
                 ) : null}
+</details>
                 </div>
               </article>
             );
@@ -2194,25 +2285,26 @@ export default function PaymentsClient({
       ) : null}
 
       {messageStudent ? (
-        <dialog ref={dialog} className="sprMessage" aria-labelledby="sprMessageTitle" onCancel={e=>{e.preventDefault();closeMessage()}}>
+        <dialog ref={dialog} className="sprMessage" aria-labelledby="sprMessageTitle" onCancel={e=>{e.preventDefault();appPreview?setAppPreview(false):closeMessage()}}>
           <header>
-            <button type="button" onClick={()=>closeMessage()}><span aria-hidden="true">←</span> Geri</button>
-            <strong id="sprMessageTitle">{(messageType==="smart"?suggestedMessage(messageStudent):messageType)==="renewal"?"Yenileme mesajı":"WhatsApp mesajı"}</strong>
+            <button type="button" onClick={()=>appPreview?setAppPreview(false):closeMessage()}><span aria-hidden="true">←</span> Geri</button>
+              <img src="/sprint-logo.png" alt="Sprint Yüzme Okulu" width="64" height="64"/>
             <button type="button" aria-label="Kapat" onClick={()=>closeMessage()}>×</button>
           </header>
           <div className="sprScroll">
-            <div className="sprPerson"><b>{initials(messageStudent)}</b>
-              <div><strong>{studentName(messageStudent)}</strong><br/>
-              <small>{[messageStudent.ageText,messageStudent.is_adult?"Kursiyer":"Veli"].filter(Boolean).join(" · ")}</small></div>
-              <img src="/sprint-logo.png" alt="Sprint Yüzme Okulu" width="64" height="64"/>
-            </div>
+<h2 id="sprMessageTitle">{appPreview?"Uygulama İçi Önizleme":"Mesaj Yaz"}</h2>
+<div className="osIdentity"><b>{initials(messageStudent)}</b><div><strong>{studentName(messageStudent)}</strong> <mark>{messageStudent.is_adult?"Kursiyer":"Veli"}</mark>
+{!messageStudent.is_adult&&<small>{messageStudent.guardian_name||"Veli adı kayıtlı değil"}</small>}<small>{messageStudent.contact_phone||"Telefon bilgisi yok"}</small></div></div>
+{!appPreview&&<><details><summary>Paket ve ödeme bilgileri · {messageStudent.ageText}</summary>
             <div className="sprInfo">
               <div>Aktif paket<strong>{messageStudent.package_name||"—"}</strong></div>
               <div>Kalan ders<strong style={{color:"#a65200"}}>{messageStudent.remaining_lessons}</strong></div>
               <div>Dönem ücreti<strong>{tl(messageStudent.package_price)}</strong></div>
               <div>Dönem borcu<strong style={{color:messageStudent.remaining_payment>0?"#b13b22":"#007546"}}>{tl(messageStudent.remaining_payment)}</strong></div>
             </div>
-            <label className="sprType"><PaymentIcon name="spark"/>
+</details>
+<b>Şablon</b>
+            <label className="sprType"><PaymentIcon name="refresh"/>
               <select aria-label="Mesaj türü"
                 value={messageType}
                 onChange={(event) =>
@@ -2223,7 +2315,7 @@ export default function PaymentsClient({
                 }
               >
                 <option value="smart">
-                  Akıllı Öneri
+{messageLabel(suggestedMessage(messageStudent))} · Akıllı
                 </option>
 
                 <option value="payment_reminder">
@@ -2252,15 +2344,18 @@ export default function PaymentsClient({
                 </option>
               </select>
             </label>
-            <div className="sprLabel"><strong>Mesaj önizlemesi</strong>
+<div className="sprLabel"><strong>Mesajınız</strong>
               <button type="button" onClick={()=>setEditing(!editing)}>{editing?"Önizle":"Düzenle"}</button>
-            </div>
-            {editing?<textarea autoFocus aria-label="Mesajı düzenle" rows={13} value={messageText} onChange={e=>setMessageText(e.target.value)}/>:
+            </div></>}
+{appPreview?<div className="osBubble">{messageText.replace(/([*_])([^*_\n]+)\1/g,"$2")}</div>:
+            editing?<textarea autoFocus aria-label="Mesajı düzenle" rows={13} value={messageText} onChange={e=>setMessageText(e.target.value)}/>:
               <div className="sprPreview">{messageText.split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div>}
-          </div>
-          <footer>
-            <button type="button" onClick={()=>{setMessageText(buildMessage(messageStudent,messageType,messageBodies));setEditing(false)}}><PaymentIcon name="refresh"/>Mesajı yenile</button>
-            <button type="button" disabled={!messageText.trim()} onClick={openWhatsApp}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 17a10 10 0 1 1 3 3l-5 2z"/><path d="M8 7q0 8 9 10l1-3-3-1-1 1q-3-1-4-4l1-1-1-2z"/></svg>WhatsApp’ta aç</button>
+{!appPreview&&<div className="osTools">            <button type="button" onClick={()=>{setMessageText(buildMessage(messageStudent,messageType,messageBodies));setEditing(false)}}><PaymentIcon name="refresh"/>Mesajı yenile</button>
+<button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(messageText);setCopyHint("Kopyalandı")}catch{setCopyHint("Kopyalanamadı")}}}>⧉ Kopyala</button><small role="status">{copyHint}</small></div>}
+</div>
+<footer>{appPreview?<button type="button" onClick={()=>setAppPreview(false)}>Mesaja dön</button>:<>
+            <button type="button" disabled={!messageText.trim()} onClick={openWhatsApp}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 17a10 10 0 1 1 3 3l-5 2z"/><path d="M8 7q0 8 9 10l1-3-3-1-1 1q-3-1-4-4l1-1-1-2z"/></svg>WhatsApp’ta Aç</button>
+<button type="button" disabled={!messageText.trim()} onClick={()=>setAppPreview(true)}>◉ Uygulama İçi Önizleme</button></>}
           </footer>
         </dialog>
       ) : null}
@@ -3093,6 +3188,48 @@ dialog.sprMessage{border-radius:0;height:100dvh}
   .historyModal .paymentHistoryItem > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 10px; }
   .historyModal .paymentHistoryItem strong { font-variant-numeric:tabular-nums; }
   .historyModal .paymentModalHeader button { min-width:44px; min-height:44px; }
+}
+
+.osDetail,.osExtra>summary{display:none}
+.osOriginal{display:contents}
+.osIdentity{display:flex;align-items:center;gap:10px;background:radial-gradient(ellipse at right bottom,#0067a3,transparent 47%),linear-gradient(125deg,#123d67,#001939);color:white;border-radius:17px;padding:16px 12px;margin:0 0 12px;overflow-wrap:anywhere;flex-wrap:wrap}
+.osIdentity>b{display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#7cdfff,#00a9f6);height:50px;width:50px;font-size:20px}
+.osIdentity>div{flex:1 1 125px;min-width:0}
+.osIdentity strong,.osIdentity small{color:white;font-size:20px;font-weight:800;line-height:1.24}
+.osIdentity small{display:block;font-size:15px;font-weight:550;color:#d8efff;margin-top:4px}
+.osIdentity mark{display:inline-block;background:#bceaff;color:#082441;border-radius:8px;font-size:13px;font-weight:750;padding:3px 7px}
+.osIdentity .osDebt{flex:0 1 auto;font-weight:800;display:grid;gap:4px;text-align:right}
+.osDebt mark{background:#dcfce7;color:#075835}
+.osDetail h2,.sprScroll h2{font-size:26px;font-weight:850;line-height:1.2;letter-spacing:-.7px;color:#081a37;margin:6px 0 14px}
+.osNav,.osTools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.osNav img,.sprMessage header img{object-fit:contain}
+.osNav button,.sprMessage header button,.sprMessage header button:last-child{min-width:44px;min-height:44px;border:none;background:white;color:#061d41;font-weight:750;font-size:16px}
+.osNav button:last-child,.sprMessage header button:last-child{font-size:26px}
+.sprScroll summary,.osExtra summary{font-weight:650;font-size:14px;color:#375576;padding:12px 0;cursor:pointer}
+.sprScroll .sprType{background:#edf5ff;border:1px solid #508cff;margin:6px 0 12px}
+.sprType select{background:transparent;font-size:18px;font-weight:800}
+.sprScroll .sprPreview,.sprMessage textarea,.osBubble{font:16px/1.5 system-ui;white-space:pre-wrap;overflow-wrap:anywhere;padding:15px;border-radius:14px;color:#0d2038}
+.osBubble{background:#e1efff}
+.osTools button{font-size:14px;color:#124ec1}
+.osTools small{width:100%;text-align:right}
+dialog.sprMessage footer{display:grid;grid-template-columns:1fr;gap:8px;padding-inline:16px}
+dialog.sprMessage footer button{border:1px solid #165eff;color:#104fd1;font-size:17px;font-weight:750;border-radius:13px;min-height:48px}
+dialog.sprMessage footer button:first-child:not(:only-child){background:#009962;color:white;border:0}
+@media(max-width:760px){
+.paymentStudentCard:has(.sprOpen)>.sprCompact,.sprOpen .osOriginal{display:none!important}
+.osDetail{display:block;color:#081d3a}
+.osExtra>summary{display:list-item}
+.osPackage{border:1px solid #a2b7d9;padding:12px;border-radius:16px;font-size:18px;margin-bottom:12px}
+.osMetrics{display:flex;flex-wrap:wrap;gap:8px;margin:13px 0}
+.osMetrics span{display:grid;gap:4px;font-size:13px;flex:auto}
+.osMetrics b{font-size:15px}
+.osPackage button{background:#e3f0ff;color:#102949;font-weight:700;border:none;border-radius:10px;padding:10px;width:100%;min-height:44px}
+.osDetail .paymentActions{display:grid!important;grid-template-columns:1fr!important;gap:8px}
+.osDetail .paymentActions button,.osDetail .paymentActions a,.osDetail .paymentSuggestion button{display:flex!important;align-items:center;justify-content:flex-start;gap:10px;grid-column:1!important;width:100%;min-height:46px;border-radius:12px;border:1px solid #d2ddec;color:#091d3c;background:white;font-size:16px;font-weight:750;padding:10px}
+.osDetail .paymentActions button:not(:first-child):after,.osDetail .paymentActions a:after{content:"›";margin-left:auto}
+.osDetail .paymentActions button:first-child,.osDetail .paymentSuggestion button{background:#008b71;color:white;justify-content:center;font-size:18px}
+.osDetail .paymentSuggestion{display:grid;grid-template-columns:1fr;background:#e7f3ff;padding:13px;border-radius:14px;margin-top:12px;gap:10px}
+.osDetail .paymentSuggestion button{background:#1260f6}
 }
 `}</style>
     </>
