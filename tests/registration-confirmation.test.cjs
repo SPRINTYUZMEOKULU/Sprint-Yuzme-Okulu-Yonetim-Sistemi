@@ -32,6 +32,8 @@ test("school routes and concise text",()=>{
  const {directions}=moduleFrom("lib/registrations/directions.ts");
  assert.match(directions("Süleyman Erol Olimpik"),/yol\/muratpasa$/);
  assert.match(directions("Meltem Hasan Subaşı"),/yol\/meltem$/);
+ assert.match(directions("Öğretmenevi Yüzme Havuzu"),/yol\/ogretmenevi$/);
+ assert.match(directions("Lara City Live Hotel"),/yol\/lara$/);
  assert.equal(directions("Unknown"),"");
  const body=confirmationText(student,period,rows);
  assert.ok(body.length<900);
