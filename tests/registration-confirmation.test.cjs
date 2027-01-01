@@ -10,7 +10,7 @@ const period={id:"p",student_id:"1",status:"active",group_id:"g",package_id:"k",
 const rows={plans:[{student_id:"1",group_id:"g",enrollment_id:"p",selected_weekdays:[3,5]}],members:[{student_id:"1",group_id:"g"}],branches:[{id:"b",name:"Meltem Hasan Subaşı"}],groups:[{id:"g",branch_id:"b",name:"Yetişkin Grubu",course_type:"VIP Yetişkin Yüzme Kursu"}],slots:[3,5,0].map(weekday=>({weekday,group_id:"g",start_time:"21:00",end_time:"22:00"})),coaches:[],audit:[],fees:[],extra:[],payments:[],packages:[{id:"k",name:"VIP",price:5500}],consents:[]};
 test("one final confirmation with all sections",()=>{
  const body=confirmationText(student,period,rows);
- for(const label of ["Kaydınız onaylandı.","06.01.2027 Çarşamba","29.01.2027 Cuma","5.500 TL","60 dk","Havuz yol tarifi","15 dakika","/on-kayit/yol/meltem","8 ders","Sprint yüzücü bonesi","Sprint Yüzme Okulu"])assert.ok(body.includes(label),label);
+ for(const label of ["Kaydınız onaylandı.","06.01.2027 Çarşamba","29.01.2027 Cuma","5.500 TL","60 dk","Havuz yol tarifi","15 dakika","https://sprintyuzmekursu.com/iletisim/#havuz-meltem","8 ders","Sprint yüzücü bonesi","Sprint Yüzme Okulu"])assert.ok(body.includes(label),label);
  assert.doesNotMatch(body,/maps\\?search|Antalyaspor|PROGRAMI ONAYLIYORUM|[{}]|undefined|NaN/);
 });
 test("do not prepare until approval, membership and plan exist",()=>{
@@ -30,10 +30,10 @@ test("registration keeps consent and integrity checks, no WhatsApp gate",()=>{
 });
 test("school routes and concise text",()=>{
  const {directions}=moduleFrom("lib/registrations/directions.ts");
- assert.match(directions("Süleyman Erol Olimpik"),/yol\/muratpasa$/);
- assert.match(directions("Meltem Hasan Subaşı"),/yol\/meltem$/);
- assert.match(directions("Öğretmenevi Yüzme Havuzu"),/yol\/ogretmenevi$/);
- assert.match(directions("Lara City Live Hotel"),/yol\/lara$/);
+ assert.match(directions("Süleyman Erol Olimpik"),/havuz-suleyman-erol$/);
+ assert.match(directions("Meltem Hasan Subaşı"),/havuz-meltem$/);
+ assert.match(directions("Öğretmenevi Yüzme Havuzu"),/havuz-ogretmenevi$/);
+ assert.match(directions("Lara City Live Hotel"),/havuz-terracity$/);
  assert.equal(directions("Unknown"),"");
  const body=confirmationText(student,period,rows);
  assert.ok(body.length<900);
