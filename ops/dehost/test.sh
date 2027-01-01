@@ -24,7 +24,10 @@ echo "$1 $2" >> "$T/log"
 case "$1 $2" in
 "inspect -f") if [[ "$3" == *NetworkMode* ]]; then echo host; else echo "$T/nginx-production.conf"; fi;;
 "buildx build") [[ $CASE != build ]];;
-"port "*) echo "127.0.0.1:30222";;
+"ps "*) echo '127.0.0.1:23181->3000/tcp, 127.0.0.1:23182->3000/tcp'
+ if [[ $CASE == full ]]; then echo '127.0.0.1:23183->3000/tcp, 127.0.0.1:23184->3000/tcp'; fi;;
+"run "*) [[ "$*" == *" -p 127.0.0.1:23183:3000 "* ]] || exit 1;;
+"port "*) if [[ $CASE == drift ]]; then echo "127.0.0.1:39999"; else echo "127.0.0.1:23183"; fi;;
 esac
 MOCK
 cat > "$T/bin/curl" <<'MOCK'
@@ -35,7 +38,7 @@ if [[ "$*" == *sprintos-version* ]]; then
  exit
 fi
 if [[ "$*" == *" -o "* ]]; then
- if [[ $CASE == candidate && "$*" == *30222* ]]; then exit 1; fi
+ if [[ $CASE == candidate && "$*" == *23183* ]]; then exit 1; fi
  echo 'SPRINT "/_next/static/app.js"' > "${!#}"
 fi
 MOCK
@@ -48,7 +51,7 @@ echo 'PASS no implicit deployment'
 bash "$T/run" check "$T/state/source.git"
 if grep -q '^run ' "$T/log"; then exit 1; fi
 echo 'PASS check only'
-for CASE in build candidate mismatch; do
+for CASE in build full drift candidate mismatch; do
  export CASE
  if bash "$T/run" publish "$T/state/source.git"; then exit 1; fi
  grep -q ':19280;' "$T/nginx-production.conf"
@@ -59,11 +62,11 @@ for CASE in build candidate mismatch; do
 done
 export CASE=success
 bash "$T/run" publish "$T/state/source.git"
-grep -q ':30222;' "$T/nginx-production.conf"
+grep -q ':23183;' "$T/nginx-production.conf"
 test "$(cat "$T/state/current")" = "$SHA"
 echo 'PASS success'
 bash "$T/run" publish "$T/state/source.git"
-test "$(grep -c '^run ' "$T/log")" = 3
+test "$(grep -c '^run ' "$T/log")" = 4
 echo 'PASS no duplicate'
 bash "$T/run" rollback
 grep -q ':19280;' "$T/nginx-production.conf"
