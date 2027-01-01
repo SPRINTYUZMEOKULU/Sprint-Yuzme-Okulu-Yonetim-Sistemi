@@ -3,7 +3,8 @@ import { Icons } from "@/app/components/dashboard-icons";
 import UiIcon from "@/app/components/ui-icon";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Suspense } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import PanelBackButton from "./panel-back-button";
 import GlobalSearch from "@/app/components/global-search";
@@ -116,7 +117,7 @@ export default function GlobalMobileNav({ managementRequests = false }: { manage
           <img className="sprintNavLogo" src="/sprint-logo.png?v=6" width={64} height={64} alt="Sprint Yüzme Okulu"/>
         </Link>
         <PanelBackButton className="globalMobileHomeButton"/>
-        <div className="globalMobileSearch"><GlobalSearch /></div>
+        <div className="globalMobileSearch">{pathname==="/veliler"||pathname==="/veli-talepleri"?<Suspense fallback={null}><ScopedLookup path={pathname}/></Suspense>:<GlobalSearch />}</div>
       </header></>}
 
       {open ? (
@@ -204,3 +205,12 @@ export default function GlobalMobileNav({ managementRequests = false }: { manage
 }
 
 
+
+function ScopedLookup({path}:{path:string}){
+ const params=useSearchParams();
+ const requests=path==="/veli-talepleri";
+ return <form action={path} style={{display:"flex",width:"100%",background:"white",border:"1px solid #abc7ef",borderRadius:14,padding:4}}>
+ {(requests?["filter","student","guardian","sort"]:["status","branch","group","link"]).map(k=>params.get(k)?<input key={k} type="hidden" name={k} value={params.get(k)!}/>:null)}
+ <input style={{minWidth:0,flex:1,fontSize:16,border:0,padding:"0 8px",background:"white",color:"#12345b"}} type="search" name="q" key={params.toString()} defaultValue={params.get("q")||""} placeholder={requests?"Veli, öğrenci veya talep no ara":"Veli listesinde ara"} aria-label={requests?"Taleplerde ara":"Veli listesinde ara"}/>
+ <button type="submit" style={{background:"#0861dd",color:"white",border:0,borderRadius:11,width:46,height:40}} aria-label="Ara"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button></form>
+}

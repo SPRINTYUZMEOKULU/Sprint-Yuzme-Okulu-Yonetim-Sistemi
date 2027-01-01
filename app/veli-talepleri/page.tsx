@@ -1,3 +1,4 @@
+import Desk from "./desk";
 import GlobalMobileNav from "@/app/components/global-mobile-nav";
 import ManagementResponse from "./management-response";
 import RequestThread, {loadRequestThreads} from "./request-thread";
@@ -28,6 +29,7 @@ export default async function GuardianRequestsPage({searchParams}:{searchParams:
  const context=guardian?await getGuardianContext(profile.id,query.child,"access",undefined,profile):null;
  if(guardian&&query.child&&!context?.students.some(c=>c.id===query.child))return <main className="guardianShell"><Link href={"/veli-paneli?child="+encodeURIComponent(query.child)}>Kayıt durumunu kontrol et →</Link></main>;
  const db=guardian?await createClient():adminClient();const org=profile.organization_id!;
+ if(!guardian)return <><GlobalMobileNav managementRequests/><UstGezinme/><Desk db={db} org={org} q={query}/></>;
  const pageSize=12;
  const currentPage=query.request?1:Math.min(100000,Math.max(1,Math.floor(Number(query.page)||1)));
  const pageUrl=(page:number)=>{

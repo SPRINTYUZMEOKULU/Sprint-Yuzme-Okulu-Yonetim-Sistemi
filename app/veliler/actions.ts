@@ -257,7 +257,10 @@ export async function manageGuardianRequest(formData: FormData) {
 
   if(requestRow?.student_id)revalidateGuardianConnection(requestRow.guardian_id,requestRow.student_id);
   revalidatePath("/veli-talepleri");
-  back(`/veli-talepleri?request=${encodeURIComponent(requestId)}`, "saved", notificationOk?(cleanupFailed?"Talep kaydedildi. Önceki personel uyarıları güncellenemedi.":"Talep ve görüşme geçmişi güncellendi."):"Yanıt kaydedildi; veli bildirimi oluşturulamadı.");
+  const fromList=new URLSearchParams(text(formData,"list_state",1500));
+  const dest=new URLSearchParams({request:requestId});
+  for(const k of ["q","page","filter","guardian","student","sort"])if(fromList.get(k))dest.set(k,fromList.get(k)!);
+  back("/veli-talepleri?"+dest, "saved", notificationOk?(cleanupFailed?"Talep kaydedildi. Önceki personel uyarıları güncellenemedi.":"Talep ve görüşme geçmişi güncellendi."):"Yanıt kaydedildi; veli bildirimi oluşturulamadı.");
 }
 
 export async function replyGuardianRequest(formData:FormData){
