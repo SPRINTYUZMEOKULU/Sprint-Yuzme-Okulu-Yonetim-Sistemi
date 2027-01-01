@@ -233,13 +233,11 @@ export default function StudentFileTabs() {
                 setActiveTab(tab.id);
                 if (root) applyVisibility(root, tab.id);
                 window.history.replaceState(null, "", `#${tab.id}`);
-                window.requestAnimationFrame(() => {
-                  const target = document.getElementById(tab.id);
-                  if (!target) return;
-                  target.setAttribute("tabindex","-1");
-                  target.focus({preventScroll:true});
-                  target.scrollIntoView({ behavior:"instant",block:"start" });
-                });
+                const target = document.getElementById(tab.id);
+                if (!target) return;
+                target.setAttribute("tabindex","-1");
+                target.focus({preventScroll:true});
+                target.scrollIntoView({ behavior:"instant",block:"start" });
               }}
             >
               <Icon width={18} height={18}/><span>{tab.label}</span>
@@ -290,12 +288,7 @@ export default function StudentFileTabs() {
       applyVisibility(root, tab);
       setMeta(readTabMeta(root));
       if (scrollTarget) {
-        window.requestAnimationFrame(() => {
-          document.getElementById(scrollTarget)?.scrollIntoView({
-            behavior: "instant",
-            block: "start",
-          });
-        });
+        document.getElementById(scrollTarget)?.scrollIntoView({behavior:"instant",block:"start"});
       }
     };
 
