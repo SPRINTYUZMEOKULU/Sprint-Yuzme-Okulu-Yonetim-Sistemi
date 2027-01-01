@@ -1,0 +1,1 @@
+alter table public.push_subscriptions add column if not exists last_push_attempt_at timestamptz, add column if not exists last_push_http_status integer;

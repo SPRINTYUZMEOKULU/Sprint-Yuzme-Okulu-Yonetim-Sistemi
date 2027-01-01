@@ -81,7 +81,7 @@ type PushSubscriptionRow = {
   device_name: string | null;
 };
 type RecipientRoute = { profileId: string; pushEnabled: boolean };
-type InsertedNotification = { id: string; recipient_profile_id: string | null; push_required: boolean | null };
+type InsertedNotification = { id: string; recipient_profile_id: string | null; push_required: boolean | null; target_path: string | null };
 
 type NotificationInsertRow = {
   id?: string;
@@ -338,19 +338,22 @@ async function sendPushToProfile(params: NotificationPushTarget) {
   let failed = 0;
 
   for (const subscription of subscriptions) {
+    let status: number | null = null;
     try {
       const ttl = remainingSeconds(params.deliveryDeadline);
       if (ttl === 0) break;
-      await webpush.sendNotification(
+      const response = await webpush.sendNotification(
         { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth_key } },
         payload,
         { ...(params.urgency ? { urgency: params.urgency, timeout: 5000 } : { timeout: 6000 }),
           ...(ttl == null ? {} : { TTL: ttl }) }
       );
+      status = response.statusCode;
       sent += 1;
     } catch (error: unknown) {
       failed += 1;
       const pushError = error as { statusCode?: number; message?: string };
+      status = pushError.statusCode ?? 0;
       console.error("SprintOS push delivery error:", {
         subscriptionId: subscription.id,
         device: subscription.device_name,
@@ -359,6 +362,13 @@ async function sendPushToProfile(params: NotificationPushTarget) {
       });
       if (pushError.statusCode === 404 || pushError.statusCode === 410) {
         await deactivateDeadSubscription(subscription.id);
+      }
+    } finally {
+      if (status !== null) {
+        try {
+          const {error} = await admin.from("push_subscriptions").update({last_push_attempt_at:new Date().toISOString(),last_push_http_status:status}).eq("id",subscription.id).eq("profile_id",params.profileId);
+          if(error) console.warn("Push durum kaydı başarısız",error.code);
+        } catch { console.warn("Push durum kaydı yapılamadı"); }
       }
     }
   }
@@ -473,7 +483,7 @@ export async function createNotification(input: CreateNotificationInput): Promis
   const insert = input.dedupeKey
     ? table.upsert(rows, { onConflict: "id", ignoreDuplicates: true })
     : table.insert(rows);
-  const { data: insertedRows, error: insertError } = await insert.select("id,recipient_profile_id,push_required");
+  const { data: insertedRows, error: insertError } = await insert.select("id,recipient_profile_id,push_required,target_path");
 
   if(insertError){
     if(claim)await admin.from("attendance_notification_claims").delete().eq("organization_id",claim.organization_id).eq("schedule_id",claim.schedule_id).eq("lesson_date",claim.lesson_date).eq("claim_token",claim.claim_token);
@@ -548,7 +558,7 @@ export async function createNotification(input: CreateNotificationInput): Promis
       category: input.category,
       severity,
       foregroundCard: ["payment_due", "renewal_decision_required", "shared_notification_task_completed"].includes(input.eventKey || ""),
-      targetPath: input.targetPath ?? "/bildirimler",
+      targetPath: notification.target_path ?? input.targetPath ?? "/bildirimler",
     });
     totalPushSent += result.sent;
     totalPushFailed += result.failed;
