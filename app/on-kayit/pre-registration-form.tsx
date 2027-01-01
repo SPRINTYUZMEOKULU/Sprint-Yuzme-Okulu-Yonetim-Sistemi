@@ -8,6 +8,7 @@ import {
   FormEvent,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -70,6 +71,20 @@ const days = [
   "Cuma",
   "Cumartesi",
 ];
+
+function weeklyOrder(a: Schedule, b: Schedule) {
+  return (a.weekday + 6) % 7 - (b.weekday + 6) % 7 ||
+    a.start_time.localeCompare(b.start_time);
+}
+
+function packageLabel(item: Package, team: boolean) {
+  const count = item.lesson_count;
+  const base = item.name.trim().replace(/\s*\b\d+\s+ders\s*$/i, "").trim();
+  const label = team && /^çocuk$/i.test(base) ? "Takım / Altyapı (Çocuk)" : base;
+  const amount = Number(item.price);
+  return [label, count + " ders", amount > 0 ? amount.toLocaleString("tr-TR") + " TL" : ""]
+    .filter(Boolean).join(" · ");
+}
 
 export default function PreRegistrationForm({
   preferredBranchName,
@@ -137,7 +152,41 @@ export default function PreRegistrationForm({
   const [stage,setStage]=useState(1);
   const [review,setReview]=useState<string[]>([]);
   const titles=["Program","Katılımcı","Beyanlar","Son kontrol"];
-  function go(n:number){
+  // Store only navigation metadata. Participant and consent details stay in React.
+  const flow = useRef("");
+  useEffect(() => {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    flow.current = id;
+    history.replaceState({ ...history.state, sprintFlow: id, sprintStage: 1 }, "");
+    return () => { flow.current = ""; };
+  }, []);
+
+  useEffect(() => {
+    function onHistory(event: PopStateEvent) {
+      const entry = event.state;
+      if (entry?.sprintFlow !== flow.current || status === "success") return;
+      const target = entry.sprintStage;
+      if (!Number.isInteger(target) || target < 1 || target > 4) return;
+      if (status === "sending") return;
+      const form = document.getElementById("preSteps")?.closest("form");
+      if (target === stage && issue) return;
+      if (form) void navigate(form, target, true);
+    }
+    window.addEventListener("popstate", onHistory);
+    return () => window.removeEventListener("popstate", onHistory);
+  });
+
+  function go(n:number, fromHistory=false){
+    if (!fromHistory && flow.current && history.state?.sprintFlow === flow.current) {
+      const current = history.state.sprintStage;
+      if (n < current) {
+        history.go(n - current);
+        return;
+      }
+      for (let k = current + 1; k <= n; k++) {
+        history.pushState({ sprintFlow: flow.current, sprintStage: k }, "");
+      }
+    }
     setIssue(null);
     setStatus("idle");
     setMessage("");
@@ -146,7 +195,13 @@ export default function PreRegistrationForm({
   }
   function warn(control: HTMLElement, text: string) {
     const step=control.closest<HTMLElement>("[data-stage]");
-    if(step) setStage(Number(step.dataset.stage));
+    if(step) {
+      const n = Number(step.dataset.stage);
+      if (history.state?.sprintFlow === flow.current && history.state.sprintStage > n) {
+        history.go(n - history.state.sprintStage);
+      }
+      setStage(n);
+    }
     const host = control.closest<HTMLElement>("label") || control;
     setIssue({ control, host, text });
     setStatus("idle");
@@ -277,7 +332,7 @@ export default function PreRegistrationForm({
       (schedule) =>
         schedule.group_id ===
         groupId
-    );
+    ).sort(weeklyOrder);
 
   useEffect(() => {
     setSelectedDays(Array.from(new Set(options.schedules.filter((s) => s.group_id === groupId).map((s) => s.weekday))));
@@ -302,7 +357,7 @@ export default function PreRegistrationForm({
         (schedule) =>
           schedule.group_id ===
           group.id
-      );
+      ).sort(weeklyOrder);
 
     const dayText =
       Array.from(
@@ -338,9 +393,9 @@ export default function PreRegistrationForm({
 
     return navigate(event.currentTarget,stage+1);
   }
-  async function navigate(formElement:HTMLFormElement,target:number){
+  async function navigate(formElement:HTMLFormElement,target:number,fromHistory=false){
     if(status==="sending")return;
-    if(target<=stage){go(target);return;}
+    if(target<=stage){go(target,fromHistory);return;}
     if(loading || !options.groups.length) return;
     const invalid = Array.from(formElement.querySelectorAll<HTMLInputElement>("input:invalid, select:invalid, textarea:invalid")).find(el=>Number(el.closest<HTMLElement>("[data-stage]")?.dataset.stage||0)<target);
     if (invalid) {
@@ -361,7 +416,7 @@ export default function PreRegistrationForm({
         const contact=formElement.querySelector<HTMLInputElement>('input[name="contactRequest"]:checked');
         setReview([String(info.get("firstName"))+" "+String(info.get("lastName")),birthDate.split("-").reverse().join("."),String(info.get("guardianName")||""),String(info.get("phone")||""),contact?.closest("label")?.textContent?.trim()||""]);
       }
-      go(target);return;
+      go(target,fromHistory);return;
     }
     setStatus("sending");
     setMessage("");
@@ -713,16 +768,7 @@ export default function PreRegistrationForm({
                         item.id
                       }
                     >
-                      {item.name} ·{" "}
-                      {item.lesson_count}{" "}
-                      ders
-                      {item.price
-                        ? ` · ${Number(
-                            item.price
-                          ).toLocaleString(
-                            "tr-TR"
-                          )} ₺`
-                        : ""}
+                      {packageLabel(item, kind === "team")}
                     </option>
                   )
                 )}
@@ -1280,8 +1326,7 @@ export default function PreRegistrationForm({
           {chosenSchedules.map((slot,i) => <div key={i}>{days[slot.weekday]} · {slot.start_time.slice(0,5)}–{slot.end_time.slice(0,5)}</div>)}
           {!chosenSchedules.length && <div>Gün ve saat seçimini kontrol edin.</div>}
           <div style={{borderTop:"1px solid #ffffff55",marginTop:12,paddingTop:10,fontWeight:700}}>
-            {reviewPackage ? <>{reviewPackage.name} · {reviewPackage.lesson_count} ders
-              {reviewPackage.price ? " · " + Number(reviewPackage.price).toLocaleString("tr-TR",{style:"currency",currency:"TRY"}) : ""}</> : "Paket seçin"}
+            {reviewPackage ? packageLabel(reviewPackage, kind === "team") : "Paket seçin"}
           </div>
           <div style={{fontSize:13,color:"#deedff",marginTop:6}}>Başlangıç ve bitiş tarihleri kesin kayıt sırasında belirlenir.</div>
         </section>
