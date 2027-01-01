@@ -107,8 +107,11 @@
 .preRegPage .registrationForm :is(.swimPool,.swimPacks,.requestOptions)>label:has(:checked),.preRegPage .registrationForm .scheduleChoice.isSelected{background:#e7fbf8;border-color:#00a897;box-shadow:inset 0 0 0 1px #00a897}
 .preRegPage .registrationForm :is(.swimPool,.swimPacks,.requestOptions)>label:focus-within{outline:3px solid #246bbb;outline-offset:2px}
 .swimPool img{width:100%;height:100%;min-height:88px;max-height:130px;object-fit:cover;border-radius:8px}
-.swimPool span{grid-column:2;display:grid;justify-items:start;gap:3px;padding-bottom:24px;overflow-wrap:anywhere}
-.swimPool a{position:absolute;bottom:5px;left:calc(34% + 12px);padding:4px 0;color:#064b95;font-size:14px;font-weight:650;text-decoration:underline}
+.swimPool span{grid-column:2;display:grid;justify-items:start;gap:3px;padding-bottom:36px;overflow-wrap:anywhere}
+.swimPool a{display:inline-flex;align-items:center;gap:5px;position:absolute;bottom:4px;left:calc(34% + 12px);min-height:40px;padding:0 6px 0 0;color:#006d65;font:700 14px system-ui;text-decoration:none;border-radius:6px}
+.swimPool a svg{width:17px;height:17px;stroke-width:2}
+.swimPool a:is(:hover,:focus-visible){color:#004942;background:#d2f5ee}
+.swimPool a:focus-visible{outline:2px solid #006d65;outline-offset:1px}
 .swimPool em,.swimAge{font:700 12px system-ui;background:#aaf2e9;color:#00504d;border-radius:20px;padding:3px 9px}
 .preRegPage .registrationForm :is(.swimPool,.swimPacks) input[type=radio]{appearance:auto;width:20px;height:20px;min-height:0;accent-color:var(--sea);margin:0;padding:0;position:static}
 .preRegPage .registrationForm .selectedGroupCard{margin:14px 0;padding:12px;background:white;border-radius:12px;color:var(--ink);box-shadow:none}
