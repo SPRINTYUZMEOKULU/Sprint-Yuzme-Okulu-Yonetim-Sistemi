@@ -1,5 +1,6 @@
 "use server";
 
+import { directions } from "@/lib/registrations/directions";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import { firstLessons,welcomeText } from "@/lib/enrollment/first-day";
@@ -33,7 +34,7 @@ export async function prepareWelcome(studentId:string,enrollmentId:string,confir
   if(!recipient) return {note:child?"Veli telefonunu kontrol edin.":"Kursiyer telefonunu kontrol edin."};
   if(!logs.data?.some(l=>normalize(l.recipient)===recipient && Date.parse(l.sent_at)>=Date.parse(row.created_at))) return {note:"Önce bu numaraya kayıt mesajının gönderildiğini teyit edin."};
   const {name,latitude,longitude}=branch.data;
-  const map=latitude!=null && longitude!=null ? "https://www.google.com/maps/search/?api=1&query="+latitude+","+longitude : "";
+  const map=directions(name,latitude,longitude);
   const message=welcomeText(child,[student.first_name,student.last_name].filter(Boolean).join(" "),contact.data.guardian_name?.trim()||"",day,lesson.startTime,name,map);
   const token=whatsappInteractionId(org,studentId,JSON.stringify([row.id,recipient,lesson.date,message]));
   if(!confirmToken) return {note:"",message,token,url:"https://wa.me/"+recipient+"?text="+encodeURIComponent(message)};
