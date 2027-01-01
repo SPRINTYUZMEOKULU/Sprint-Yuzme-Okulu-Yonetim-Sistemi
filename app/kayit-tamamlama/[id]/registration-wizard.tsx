@@ -1,7 +1,7 @@
 "use client";
 
 import { directions } from "@/lib/registrations/directions";
-import { openConfirmation } from "@/lib/registrations/open-confirmation";
+import { openConfirmation, shareCard } from "@/lib/registrations/open-confirmation";
 import { confirmPortalSetupSent } from "@/app/veliler/portal-credential-actions";
 import { packageMatchesCourse } from "@/lib/registrations/course-type";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/dates/display";
@@ -3134,7 +3134,28 @@ export default function RegistrationWizard({
          * ---------------------------------------------------
          */}
 
-        <details><summary>Mesaj önizlemesi · Şifre bağlantısı WhatsApp açılırken eklenir</summary><div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",padding:14,background:"#e1f9e9",borderRadius:14}}>{(message||generatedMessage).split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div></details>
+        <div style={{maxWidth:520,margin:"12px auto",borderRadius:16,overflow:"hidden",border:"1px solid #dce6ef"}}>
+          <img src="/sprint-onay.png" width="100%" alt="Sprint Yüzme Okulu · Kaydınız onaylandı" />
+          <div style={{padding:14,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.45}}>{(message||generatedMessage).split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div>
+          <small style={{display:"block",padding:14}}>Şifre bağlantısı paylaşım sırasında eklenir. WhatsApp’ta {whatsappPhone} numarasını ve açıklamayı kontrol edin.</small>
+          <button type="button" disabled={whatsappOpening||messageSaving} onClick={async e=>{
+            if(!/^\d{10,15}$/.test(whatsappPhone)||consent?.whatsapp_permission===false||!((message||generatedMessage).trim())||/[{}�]/.test(message||generatedMessage))return setMessageSaveFeedback("Telefon, izin ve mesajı kontrol edin.");
+            if((messageSent||confirmedMessageAt)&&!window.confirm("Önceki gönderim kaydı var. Yeniden paylaşmak istiyor musunuz?"))return;
+            setWhatsappOpening(true);
+            try{
+              const dispatch=await shareCard([student.id],whatsappPhone,message||generatedMessage);
+              setupDispatch.current=dispatch;
+              setMessageSent(false);setWhatsappOpened(true);
+              messageInteractionId.current=crypto.randomUUID();
+              await recordRegistrationMessage(false);
+              setMessageSaveFeedback("Yalnızca WhatsApp’ta gönderdiyseniz gönderimi onaylayın.");
+            }catch(err){setMessageSaveFeedback(err instanceof Error?err.message:"Paylaşım açılamadı.")}
+            finally{setWhatsappOpening(false)}
+          }}>Logolu kartı paylaş</button>
+          <a href="/sprint-onay.png" download="Sprint-Onay.png">Kartı indir</a>
+          <small style={{display:"block",padding:12}}>Bilgisayarda kartı indirin. WhatsApp’ta açılan metni kesip fotoğrafın açıklamasına yapıştırın.</small>
+        </div>
+
         <textarea
           className="messageTextarea"
           value={
