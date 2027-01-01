@@ -25,93 +25,25 @@ export default async function PreRegistrationPage({
     <main className="preRegPage">
       <PreRegEnhancements />
       <section className="preRegShell">
-        <aside className="preRegBrand">
-          <div className="preRegBrandTop">
-            <Image
-              className="preRegLogo"
-              unoptimized
-              src={String(brand.logo_url || "/sprint-logo.png?v=6")}
-              alt={String(brand.display_name)}
-              width={116}
-              height={116}
-              priority
-            />
-
-            <div className="preRegMobileBrandText">
-              <p className="preRegBrandEyebrow">
-                {String(brand.display_name)}
-              </p>
-
-              <h1>
-                Yüzmeye ilk adımınız{" "}
-                <span>burada başlıyor.</span>
-              </h1>
-            </div>
-          </div>
-
-          <div className="preRegBrandDesktopText">
-            <p className="preRegBrandEyebrow">
-              {String(brand.display_name)}
-            </p>
-
-            <h1>
-              Yüzmeye ilk adımınız{" "}
-              <span>burada başlıyor.</span>
-            </h1>
-          </div>
-
-          <p className="preRegBrandDescription">
-            Size uygun şube, grup ve kurs seçeneğini belirleyin.
-            Başvurunuz doğrudan kayıt ekibimize ulaşsın.
-          </p>
-
-          <div className="preRegBenefits">
-            <div className="preRegBenefit">
-              <i>✓</i>
-
-              <div>
-                <strong>Butik gruplar</strong>
-                <small>Kontrollü ve verimli eğitim</small>
-              </div>
-            </div>
-
-            <div className="preRegBenefit">
-              <i>⌁</i>
-
-              <div>
-                <strong>Uzman antrenörler</strong>
-                <small>Seviyeye uygun planlama</small>
-              </div>
-            </div>
-
-            <div className="preRegBenefit">
-              <i>⚡</i>
-
-              <div>
-                <strong>Hızlı dönüş</strong>
-                <small>
-                  Başvurunuz doğrudan ekibimize düşer
-                </small>
-              </div>
-            </div>
-          </div>
-        </aside>
-
+        <header className="swimHead">
+          <a href="https://sprintyuzmekursu.com/" aria-label={String(brand.display_name)}>SPRİNT<small>YÜZME OKULU</small></a>
+          <details>
+            <summary aria-label="Menü">☰</summary>
+            <nav>
+              <Image unoptimized src={String(brand.logo_url || "/sprint-logo.png?v=6")} alt={String(brand.display_name)} width={70} height={70}/>
+              <strong>Butik gruplar · Uzman antrenörler · Hızlı dönüş</strong>
+              <a href="https://sprintyuzmekursu.com/">Ana sayfa</a>
+              <a href="/login">SprintOS girişi</a>
+              {!!brand.phone && <a href={"tel:"+String(brand.phone).replace(/[^+0-9]/g,"")}>{String(brand.phone)}</a>}
+              <a href="https://sprintyuzmekursu.com/gizlilik-politikasi/">Kişisel verilerin korunması</a>
+            </nav>
+          </details>
+        </header>
         <div className="preRegContent">
-          <header className="preRegTop">
-            <div>
-              <p>ONLINE BAŞVURU</p>
-
-              <h2>Ön Kayıt Formu</h2>
-
-              <span>
-                {isMuratpasa || isMeltem ? "Önerilen havuzu Şube alanından değiştirebilirsiniz." : String(registration.welcome_text)}
-              </span>
-            </div>
-          </header>
 
           {registration.public_enabled ? <PreRegistrationForm preferredBranchName={isMuratpasa ? "Süleyman Erol Olimpik" : isMeltem ? "Meltem Hasan Subaşı" : undefined} preferredCourseType={preferredCourseType} /> : <div role="status" style={{padding:24,borderRadius:16,background:"#eef5ff",lineHeight:1.7}}>{String(registration.closed_text)}</div>}
           <footer style={{marginTop:24,fontSize:12,lineHeight:1.8,color:"#5e7189"}}>
+            {registration.public_enabled ? <p>{String(registration.welcome_text)}</p> : null}
             <strong>{String(brand.legal_name || brand.display_name)}</strong>
             {brand.phone ? <div>{String(brand.phone)}</div> : null}
             {brand.email ? <div>{String(brand.email)}</div> : null}
