@@ -10,7 +10,7 @@ const period={id:"p",student_id:"1",status:"active",group_id:"g",package_id:"k",
 const rows={plans:[{student_id:"1",group_id:"g",enrollment_id:"p",selected_weekdays:[3,5]}],members:[{student_id:"1",group_id:"g"}],branches:[{id:"b",name:"Meltem Hasan Subaşı"}],groups:[{id:"g",branch_id:"b",name:"Yetişkin Grubu",course_type:"VIP Yetişkin Yüzme Kursu"}],slots:[3,5,0].map(weekday=>({weekday,group_id:"g",start_time:"21:00",end_time:"22:00"})),coaches:[],audit:[],fees:[],extra:[],payments:[],packages:[{id:"k",name:"VIP",price:5500}],consents:[]};
 test("one final confirmation with all sections",()=>{
  const body=confirmationText(student,period,rows);
- for(const label of ["KAYDINIZ ONAYLANMIŞTIR","06.01.2027 Çarşamba","29.01.2027 Cuma","5.500 TL","60 dk","Yol tarifi","15 dakika","/on-kayit/yol/meltem","8 ders","Sprint yüzücü bonesi","İletişim"])assert.ok(body.includes(label),label);
+ for(const label of ["Kaydınız onaylandı.","06.01.2027 Çarşamba","29.01.2027 Cuma","5.500 TL","60 dk","Havuz yol tarifi","15 dakika","/on-kayit/yol/meltem","8 ders","Sprint yüzücü bonesi","Sprint Yüzme Okulu"])assert.ok(body.includes(label),label);
  assert.doesNotMatch(body,/maps\\?search|Antalyaspor|PROGRAMI ONAYLIYORUM|[{}]|undefined|NaN/);
 });
 test("do not prepare until approval, membership and plan exist",()=>{
@@ -53,4 +53,24 @@ test("only outgoing WhatsApp receives the one-use link",async()=>{
  assert.equal(await openConfirmation(["1"],"905000000000","test",null),"event");
  assert.match(new URL(target).searchParams.get("text"),/https:\/\/example.test\/s#sample/);
  }finally{global.window=original}
+});
+
+test("card and caption travel together, cancellation does not confirm",async()=>{
+ let shared, cancel=false;
+ const {shareCard}=moduleFrom("lib/registrations/open-confirmation.ts",{
+ "@/app/veliler/registration-access":{registrationAccess:async()=>({ok:true,setupPath:"/s#sample",dispatchId:"event"})},
+ "@/lib/messaging/current-recipient":{}
+ });
+ const originalNav=Object.getOwnPropertyDescriptor(global,"navigator"),fetchBefore=global.fetch,win=global.window;
+ try {
+ global.window={location:{origin:"https://example.test"}};
+ Object.defineProperty(global,"navigator",{configurable:true,value:{canShare:()=>true,share:async v=>{if(cancel)throw Error("cancel");shared=v}}});
+ global.fetch=async()=>new Response(fs.readFileSync("public/sprint-onay.png"),{headers:{"Content-Type":"image/png"}});
+ assert.equal(await shareCard(["1"],"905000000000","test"),"event");
+ assert.equal(shared.files.length,1);
+ assert.equal(shared.files[0].type,"image/png");
+ assert.match(shared.text,/test[\s\S]+https:\/\/example.test\/s#sample/);
+ cancel=true;
+ await assert.rejects(shareCard(["1"],"905000000000","test"),/cancel/);
+ }finally{global.fetch=fetchBefore;global.window=win;if(originalNav)Object.defineProperty(global,"navigator",originalNav);else delete global.navigator;}
 });
