@@ -1,4 +1,4 @@
-import { directions } from "./directions";
+import { poolPage } from "./directions";
 import { isReceivedPayment } from "../guardian/payment-summary";
 
 const days = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
@@ -42,14 +42,16 @@ export function confirmationText(student:Row, period:Row, rows:Record<string,Row
   const kind=rows.consents.find(x=>x.student_id===student.id)?.registration_for;
   const adult=kind==="adult" || (!kind&&!student.guardian_name&&!student.guardian_phone);
   const name=[student.first_name,student.last_name].filter(Boolean).join(" ");
-  const location=directions(branch.name,branch.latitude,branch.longitude);
+  const location=poolPage(branch.name);
   const start=dateLabel(period.start_date),firstLabel=dateLabel(first.toISOString().slice(0,10));
   const result=[
     (adult?"Sayın *"+name+"*,":student.guardian_name?"Sayın *"+student.guardian_name+"*,":"Değerli Velimiz,")+"\n"+(adult?"*Kaydınız onaylandı.*":"*"+name+" için kayıt onaylandı.*"),
     ["*"+group.course_type+"*",branch.name,coachId && rows.coaches.some(x=>x.id===coachId)?"Antrenör · "+coach:"",...new Set(program),period.total_lessons+" ders · Haftada "+weekdays.length+" gün",start+" – "+dateLabel(period.planned_end_date),firstLabel!==start?"İlk ders · "+firstLabel:""].filter(Boolean).join("\n"),
-    "*Ödeme bilgileri*"+(!remaining?" · Ödendi":paid?" · Kısmi ödeme":"")+"\nÜcret "+money(amount)+(paid?" · Ödenen "+money(paid):"")+" · Kalan *"+money(remaining)+"*"+(remaining?"\nSon ödeme "+dateLabel(period.payment_due_date||period.start_date):""),
-    location?"*Havuz yol tarifi*\n"+location:"Yol tarifi için okulumuzu arayabilirsiniz.",
-    "İlk dersinizden 15 dakika önce tesiste olmanızı rica ederiz. Mayo, gözlük, terlik ve havlu getirin. Sprint yüzücü bonesi hediyemizdir.",
+    "*Ödeme bilgileri*"+(!remaining?" · Ödendi":paid?" · Kısmi ödeme":"")+"\nÜcret "+money(amount)+(paid?" · Ödenen "+money(paid):"")+"\nKalan *"+money(remaining)+"*"+(remaining?"\nSon ödeme "+dateLabel(period.payment_due_date||period.start_date):""),
+    location?"*Havuz bilgileri ve yol tarifi*\n"+location:"Yol tarifi için okulumuzu arayabilirsiniz.",
+    "*İlk ders için hazırlık*\nHazırlık için ders başlamadan *15 dakika önce* tesiste olmanızı rica ederiz.",
+    "*Yanınızda bulunması gerekenler*\n• Mayo ve yüzücü gözlüğü\n• Kaymaz tabanlı terlik ve havlu",
+    "_Sprint yüzücü bonesi hediyemizdir._",
     "*Sprint Yüzme Okulu*\n"+(branch.contact_phone||"0551 896 83 19")
   ].join("\n\n");
   return /[{}�]|undefined|NaN/.test(result)||result.length>4000 ? "" : result;
