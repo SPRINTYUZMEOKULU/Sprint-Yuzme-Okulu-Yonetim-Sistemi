@@ -57,9 +57,12 @@ export default async function RegistrationCompletionPage({ params, searchParams 
   const locked = !activeEnrollment && fixed && student.status==="pre_registration";
   const offered = fixed ? (locked ? [fixed] : [fixed,...(packages||[]).filter(item=>item.id!==fixed.id)]) : packages || [];
   const {data:registrationMessages}=await supabase.from("message_logs")
-    .select("template_key,status,sent_at,metadata,message_body").eq("organization_id",profile.organization_id).eq("student_id",id)
+    .select("template_key,status,sent_at,metadata,message_body,recipient").eq("organization_id",profile.organization_id).eq("student_id",id)
     .in("template_key",REGISTRATION_MESSAGE_KEYS).eq("status","sent").order("sent_at",{ascending:false}).limit(20);
-  const confirmedRegistrationMessage=findConfirmedRegistrationMessage(registrationMessages || [],id);
+  const lastMessage=findConfirmedRegistrationMessage(registrationMessages || [],id);
+  const phoneKey=(value:unknown)=>String(value || "").replace(/\D/g,"").slice(-10);
+  const phone=phoneKey(student.guardian_phone || student.phone);
+  const confirmedRegistrationMessage=phone.length===10 && phoneKey(lastMessage?.recipient)===phone ? lastMessage : null;
   const confirmedMessageAt=confirmedRegistrationMessage?.sent_at || null;
 
   const {data: followUps, error: followUpError} = await supabase.from("student_activity_logs").select("activity_type,new_value,performed_at").eq("organization_id",profile.organization_id).eq("student_id",id).in("activity_type",["contact_request_resolved","trial_lesson"]).order("performed_at",{ascending:false}).limit(100);
@@ -73,7 +76,7 @@ export default async function RegistrationCompletionPage({ params, searchParams 
   const studentAge = ageFromBirthDate(student.birth_date);
   return <main className="completionPage" data-note-saved={query.note_saved === "1" ? "true" : "false"}>
     <header className="completionHeader"><div className="headerIdentity"><div className="headerKicker">SPRİNTOS · KESİN KAYIT OPERASYONU</div><h1>Kesin Kayıt Merkezi</h1><p><strong>{student.first_name} {student.last_name}</strong>{" · "}{student.student_number || "Öğrenci numarası kayıt tamamlandığında hazır olacak"}{student.birth_date ? <>{" · Doğum Tarihi: "}{formatDisplayDate(new Date(`${student.birth_date}T12:00:00`))}{studentAge !== null ? ` · Yaş: ${studentAge}` : ""}</> : null}</p></div>
-      <div className="headerLinks"><PanelBackButton className="completionBack"/>{query.arrival === "1" ? <Link href={attendanceHref}>✓ Öğrenci Geldi · Yoklama</Link> : null}<Link href={`/ogrenciler/${student.id}?portal=1&returnTo=${encodeURIComponent(`/kayit-tamamlama/${student.id}`)}`}>Portal Şifresi + WhatsApp</Link><Link href={`/ogrenciler/${student.id}`}>Öğrenci Dosyasını Aç</Link><Link href="/">Ana Sayfa</Link><Link href={`/on-kayitlar?student=${student.id}`}>Ön Kaydı Gör</Link><Link href="/on-kayitlar">Ön Kayıtlara Dön</Link></div></header>
+      <div className="headerLinks"><PanelBackButton className="completionBack"/>{query.arrival === "1" ? <Link href={attendanceHref}>✓ Öğrenci Geldi · Yoklama</Link> : null}<Link href={`/ogrenciler/${student.id}?portal=1&returnTo=${encodeURIComponent(`/kayit-tamamlama/${student.id}`)}`}>Veli hesabı ve şifre bağlantısı</Link><Link href={`/ogrenciler/${student.id}`}>Öğrenci Dosyasını Aç</Link><Link href="/">Ana Sayfa</Link><Link href={`/on-kayitlar?student=${student.id}`}>Ön Kaydı Gör</Link><Link href="/on-kayitlar">Ön Kayıtlara Dön</Link></div></header>
     {query.note_saved === "1" ? <style>{`.completionPage[data-note-saved="true"] .notesCard .noteComposer::after{content:"✓ Notunuz kaydedildi.";display:flex;align-items:center;min-height:42px;padding:0 14px;border:1px solid #bfe5cf;border-radius:12px;background:#edf9f2;color:#167442;font-size:13px;font-weight:900;box-sizing:border-box}.completionPage[data-note-saved="true"] .notesCard{scroll-margin-top:112px}@media(max-width:720px){.completionPage[data-note-saved="true"] .notesCard .noteComposer::after{width:100%;justify-content:center}}`}</style> : null}
     {query.arrival === "1" ? <div className="successBanner">İlk ders karşılama akışı açık. Kayıt mesajını WhatsApp’tan gönderebilir, portal şifresini hazırlayabilir ve öğrenciyi yoklamada “Geldi” olarak işleyebilirsiniz.</div> : null}
     {query.error ? <div className="errorBanner">{query.error}</div> : null}
