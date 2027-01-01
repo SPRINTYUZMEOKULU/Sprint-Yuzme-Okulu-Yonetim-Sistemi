@@ -316,6 +316,9 @@ export default function PreRegistrationCenter({
 
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLocaleLowerCase("tr-TR");
+    const phoneQuery = /^[+\d\s().-]+$/.test(q)
+      ? q.replace(/\D/g,"").replace(/^(?:0090|90|0)(?=5)/,"")
+      : "";
     const receivedToday = new Set(todayIds);
 
     return students.filter((student) => {
@@ -333,6 +336,14 @@ export default function PreRegistrationCenter({
       }
 
       if (!q) return true;
+      if (phoneQuery && [student.phone, student.guardian_phone].some(value =>
+        value?.replace(/\D/g,"").includes(phoneQuery))) return true;
+      // Success screens issued before student numbers were returned used a UUID prefix.
+      if (/^spr-\d{4}-[a-f0-9]{10}$/.test(q)) {
+        const year = new Date(consent?.accepted_at || student.created_at)
+          .toLocaleDateString("tr-TR",{year:"numeric",timeZone:"Europe/Istanbul"});
+        if (q === "spr-"+year+"-"+student.id.replace(/-/g,"").slice(0,10).toLowerCase()) return true;
+      }
 
       const haystack = [
         student.student_number,
@@ -369,6 +380,11 @@ export default function PreRegistrationCenter({
 
   const selectedConsent = selected
     ? consentByStudent.get(selected.id) || null
+    : null;
+
+  const requestPhone = (selected?.guardian_phone || selected?.phone || "").replace(/\D/g,"").replace(/^(?:0090|90|0)(?=5\d{9}$)/,"");
+  const requestLink = selectedConsent?.whatsapp_permission && selectedConsent.contact_request === "whatsapp_info" && /^5\d{9}$/.test(requestPhone)
+    ? "https://wa.me/90"+requestPhone+"?text="+encodeURIComponent("Merhaba, SPRİNT Yüzme Okulu’ndan yazıyoruz. Ön kayıt başvurunuzu aldık. Ders programı ve kontenjan hakkında bilgi vermek için size ulaşıyoruz.")
     : null;
 
   const selectedSnapshot = getSnapshot(selectedConsent);
@@ -465,7 +481,7 @@ export default function PreRegistrationCenter({
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 aria-label="Ön kayıt ara"
-                placeholder="Öğrenci, veli, telefon veya sağlık notu ara..."
+                placeholder="Başvuru no, öğrenci, veli veya telefon ara…"
               />
               {search && (
                 <button
@@ -633,6 +649,10 @@ export default function PreRegistrationCenter({
                 </button>
               </div>
 
+              {requestLink && detailTab==="current" && <p style={{padding:"10px 14px",background:"#e6f8f4",borderRadius:12,fontSize:14}}>
+                <a style={{fontWeight:750,color:"#006350"}} target="_blank" rel="noreferrer" href={requestLink}>WhatsApp yanıtını aç</a>
+                {" · "}Mesajı WhatsApp’ta kontrol edip gönderin.
+              </p>}
               <div className="preDetailTabs">
                 <button
                   type="button"
