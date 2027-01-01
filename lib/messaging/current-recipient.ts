@@ -23,6 +23,14 @@ export async function openCurrentWhatsapp(studentId: string, previousRecipient: 
     if (options?.rejectChangedRecipient && recipient !== normalizedNumber) {
       throw new Error("Kayıtlı telefon değişti. Mesajı açmadan önce kursiyerin iletişim bilgisini ve mesajı kontrol edin.");
     }
+    if(typeof window.location?.pathname==="string" && message.trim() && !/şifre|sifre|password|giriş bilg|doğrulama kodu|\/odeme-belge\/|[?&](?:token|code)=/iu.test(message)){
+      const payload={studentId,recipient,message,sourcePath:window.location.pathname};
+      const response=await fetch("/api/whatsapp-interactions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),keepalive:true});
+      const data=await response.json();
+      if(!response.ok || !data.ok || data.portalFailed || data.skipped){
+        if(!window.confirm("Uygulama kopyası veya bildirimi doğrulanamadı. WhatsApp’a devam edilsin mi?"))throw Error("WhatsApp açılmadı.");
+      }
+    }
     navigateWhatsapp(popup, `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`);
     return recipient;
   } catch (error) { popup?.close(); throw error; }

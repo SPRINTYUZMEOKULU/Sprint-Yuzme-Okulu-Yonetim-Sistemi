@@ -1,4 +1,6 @@
 "use client";
+import MessageText from "@/app/components/message-text";
+import {currentRecipient,navigateWhatsapp} from "@/lib/messaging/current-recipient";
 import { useListWindow } from "../components/list-window";
 
 import { isCollectedPayment } from "@/lib/guardian/payment-summary";
@@ -933,7 +935,7 @@ export default function PaymentsClient({
   },[messageStudent]);
 
   function closeMessage(whatsapp=false){
-    if(closing.current)return;
+    if(closing.current || (deliveryAttempt.current.busy&&!whatsapp))return;
     const point=history.state?.sprintPaymentList;
     if(whatsapp && point){
       setHandoff(point.id);
@@ -978,7 +980,7 @@ export default function PaymentsClient({
     const point={id:student.id,search,branch:branchFilter,passive:showPassive,expanded,end:listWindow.end,page:currentPage,filtersOpen,y:window.scrollY,top:row?.getBoundingClientRect().top,handoff};
     history.replaceState({...history.state,sprintPaymentList:point},"");
     history.pushState({sprintMessage:true,sprintPaymentList:point},"");
- setAppPreview(false);setCopyHint("");
+ setAppPreview(false);setCopyHint("");if(!deliveryAttempt.current.busy)deliveryAttempt.current.key="";
     setEditing(false);
     setMessageStudent(student);
     setMessageType(type);
@@ -1003,32 +1005,38 @@ export default function PaymentsClient({
     }
   }
 
-  function openWhatsApp() {
-    if (!messageStudent) return;
-
-    const phone = normalizePhone(
-      messageStudent.contact_phone
-    );
-
-    if (!phone) {
-      alert(
-        "Bu öğrenci için iletişim numarası bulunamadı."
-      );
-      return;
-    }
-
-    const url =
-      `https://wa.me/${phone}` +
-      `?text=${encodeURIComponent(
-        messageText
-      )}`;
-
-    window.open(
-      url,
-      "_blank",
-      "noopener,noreferrer"
-    );
-    closeMessage(true);
+  const [sending,setSending]=useState(false);
+  const [delivery,setDelivery]=useState<{student:string;status:string}|null>(null);
+  const deliveryAttempt=useRef({key:"",id:"",busy:false});
+  async function openWhatsApp() {
+    if(!messageStudent || sending || deliveryAttempt.current.busy || !messageText.trim())return;
+    const studentId=messageStudent.id;
+    const phone=normalizePhone(messageStudent.contact_phone);
+    if(!phone){alert("Telefon bilgisi yok.");return;}
+    const text=messageText.trim();
+    const key=JSON.stringify([studentId,phone,text]);
+    if(deliveryAttempt.current.key!==key)deliveryAttempt.current={key,id:crypto.randomUUID(),busy:false};
+    const attempt=deliveryAttempt.current;
+    attempt.busy=true;
+    setSending(true);
+    const popup=window.open("about:blank","_blank");
+    if(popup)popup.opener=null;
+    try{
+      const recipient=await currentRecipient(studentId,phone);
+      if(normalizePhone(recipient)!==phone)throw Error("Telefon değişti. Sayfayı yenileyip alıcıyı kontrol edin.");
+      const response=await fetch("/api/whatsapp-interactions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+        studentId,recipient,message:text,sourcePath:"/odemeler",queueEvent:"opened",interactionId:attempt.id,
+        templateTitle:messageLabel(messageType==="smart"?suggestedMessage(messageStudent):messageType)
+      })});
+      const result=await response.json();
+      if(!response.ok||!result.ok||result.studentId!==studentId)throw Error(result.message||"İşlem doğrulanamadı. Tekrar deneyin.");
+      const status=result.portalSaved>0?(result.portalFailed?"Uygulamaya kaydedildi · Bildirim veya alıcı kontrolü gerekli":"Uygulamaya kaydedildi"):"Uygulamaya kaydedilemedi";
+      setDelivery({student:studentId,status});
+      if(!result.portalSaved&&!window.confirm("Uygulama kopyası kaydedilemedi. Veli erişimini ve mesaj izinlerini kontrol edin. Yalnızca WhatsApp ile devam edilsin mi?")){popup?.close();return;}
+      navigateWhatsapp(popup,"https://wa.me/"+phone+"?text="+encodeURIComponent(text));
+      closeMessage(true);
+    }catch(error){popup?.close();alert(error instanceof Error?error.message:"Bağlantıyı kontrol edin.");}
+    finally{attempt.busy=false;setSending(false);}
   }
 
   const attempt = useRef<{key:string; id:string; locked:boolean} | null>(null);
@@ -1496,17 +1504,17 @@ export default function PaymentsClient({
 
             return (
               <article id={"payment-row-"+student.id} tabIndex={-1} data-recent={recent===student.id} className={student.status==="passive"?"paymentStudentCard passiveStudentCard":"paymentStudentCard"} key={student.id}>
-                <div className="sprCompact">
+                <div className="sprCompact osSummary">
                   <div><b className="sprAvatar">{initials(student)}</b>
                   <div><strong>{studentName(student)}</strong><small>{[student.ageText,student.branch_name,student.status==="passive"?"Pasif":""].filter(Boolean).join(" · ")}</small></div>
                   <em>{student.remaining_lessons} ders</em></div>
-                  <div className="sprPack"><span>{student.package_name||"Aktif paket yok"}</span><span>Borç <b style={{color:student.remaining_payment>0?"#aa3617":"#067446"}}>{tl(student.remaining_payment)}</b></span></div>
+                  <div className="sprPack"><span><SprintIcons.package width={17} height={17}/> {student.package_name||"Aktif paket yok"}</span><span>Borç <b style={{color:student.remaining_payment>0?"#aa3617":"#067446"}}>{tl(student.remaining_payment)}</b></span></div>
                 </div>
-                {recent===student.id && <div className="sprRecent" role="status">{handoff===student.id?"Son işlem · WhatsApp’a yönlendirildi":"Son işlem · Mesaj önizlemesi"}</div>}
+                {recent===student.id && <div className="sprRecent" role="status">{handoff===student.id?"WhatsApp’a yönlendirildi"+(delivery?.student===student.id?" · "+delivery.status:""):"Son işlem · Mesaj önizlemesi"}</div>}
                 <div className="sprCompact">
                   <div>
-                    <button type="button" disabled={String(student.status).toLocaleLowerCase("tr-TR")==="passive"} onClick={()=>openPaymentModal(student)}><PaymentIcon name="wallet"/>Ödeme al</button>
-                    <button type="button" onClick={()=>openMessage(student)}><PaymentIcon name="message"/>Mesaj</button>
+                    <button type="button" disabled={String(student.status).toLocaleLowerCase("tr-TR")==="passive"} onClick={()=>openPaymentModal(student)}><PaymentIcon name="wallet"/>Ödeme Al</button>
+                    <button type="button" onClick={()=>openMessage(student)}><PaymentIcon name="message"/>Mesaj Yaz</button>
                   </div>
                   <button type="button" className="sprExpand" aria-expanded={expanded.includes(student.id)} onClick={()=>setExpanded(prev=>prev.includes(student.id)?prev.filter(id=>id!==student.id):[...prev,student.id])}>{expanded.includes(student.id)?"Ayrıntıları kapat":"Ayrıntılar ve diğer işlemler"}</button>
                 </div>
@@ -2291,7 +2299,7 @@ export default function PaymentsClient({
               <img src="/sprint-logo.png" alt="Sprint Yüzme Okulu" width="64" height="64"/>
             <button type="button" aria-label="Kapat" onClick={()=>closeMessage()}>×</button>
           </header>
-          <div className="sprScroll">
+          <div className="sprScroll" aria-busy={sending} inert={sending}>
 <h2 id="sprMessageTitle">{appPreview?"Uygulama İçi Önizleme":"Mesaj Yaz"}</h2>
 <div className="osIdentity"><b>{initials(messageStudent)}</b><div><strong>{studentName(messageStudent)}</strong> <mark>{messageStudent.is_adult?"Kursiyer":"Veli"}</mark>
 {!messageStudent.is_adult&&<small>{messageStudent.guardian_name||"Veli adı kayıtlı değil"}</small>}<small>{messageStudent.contact_phone||"Telefon bilgisi yok"}</small></div></div>
@@ -2347,14 +2355,14 @@ export default function PaymentsClient({
 <div className="sprLabel"><strong>Mesajınız</strong>
               <button type="button" onClick={()=>setEditing(!editing)}>{editing?"Önizle":"Düzenle"}</button>
             </div></>}
-{appPreview?<div className="osBubble">{messageText.replace(/([*_])([^*_\n]+)\1/g,"$2")}</div>:
+{appPreview?<div className="osBubble"><MessageText text={messageText}/></div>:
             editing?<textarea autoFocus aria-label="Mesajı düzenle" rows={13} value={messageText} onChange={e=>setMessageText(e.target.value)}/>:
-              <div className="sprPreview">{messageText.split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div>}
+              <div className="sprPreview"><MessageText text={messageText}/></div>}
 {!appPreview&&<div className="osTools">            <button type="button" onClick={()=>{setMessageText(buildMessage(messageStudent,messageType,messageBodies));setEditing(false)}}><PaymentIcon name="refresh"/>Mesajı yenile</button>
 <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(messageText);setCopyHint("Kopyalandı")}catch{setCopyHint("Kopyalanamadı")}}}>⧉ Kopyala</button><small role="status">{copyHint}</small></div>}
 </div>
-<footer>{appPreview?<button type="button" onClick={()=>setAppPreview(false)}>Mesaja dön</button>:<>
-            <button type="button" disabled={!messageText.trim()} onClick={openWhatsApp}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 17a10 10 0 1 1 3 3l-5 2z"/><path d="M8 7q0 8 9 10l1-3-3-1-1 1q-3-1-4-4l1-1-1-2z"/></svg>WhatsApp’ta Aç</button>
+<footer>{!appPreview&&<small>İzinli veli hesaplarına hemen kaydedilir. WhatsApp’ta ayrıca Gönder’e dokunun.</small>}{appPreview?<button type="button" onClick={()=>setAppPreview(false)}>Mesaja dön</button>:<>
+            <button type="button" disabled={sending||!messageText.trim()} onClick={openWhatsApp}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 17a10 10 0 1 1 3 3l-5 2z"/><path d="M8 7q0 8 9 10l1-3-3-1-1 1q-3-1-4-4l1-1-1-2z"/></svg>{sending?"Kaydediliyor…":"Uygulamaya Gönder ve WhatsApp’ta Aç"}</button>
 <button type="button" disabled={!messageText.trim()} onClick={()=>setAppPreview(true)}>◉ Uygulama İçi Önizleme</button></>}
           </footer>
         </dialog>
@@ -3230,6 +3238,25 @@ dialog.sprMessage footer button:first-child:not(:only-child){background:#009962;
 .osDetail .paymentActions button:first-child,.osDetail .paymentSuggestion button{background:#008b71;color:white;justify-content:center;font-size:18px}
 .osDetail .paymentSuggestion{display:grid;grid-template-columns:1fr;background:#e7f3ff;padding:13px;border-radius:14px;margin-top:12px;gap:10px}
 .osDetail .paymentSuggestion button{background:#1260f6}
+}
+
+.osIdentity,.sprCompact.osSummary>div:first-child{background:repeating-radial-gradient(ellipse at 118% 135%,transparent 0 9px,#37c3ff29 10px,transparent 11px 16px),linear-gradient(120deg,#113e68,#001837 80%)}
+.osBubble,.sprPreview{border:1px solid #cfdef3;background:#f4f9ff;box-shadow:inset 4px 0 #1773ef}
+dialog.sprMessage footer small{font-size:13px;color:#385371;line-height:1.35}
+dialog.sprMessage footer button:first-of-type{background:#00855f;color:white;font-size:16px;padding:9px}
+@media(max-width:760px){
+.sprCompact.osSummary>div:first-child{border-radius:16px;color:white;padding:14px 12px;flex-wrap:wrap}
+.sprCompact.osSummary>div:first-child>div{flex:1 1 125px}
+.sprCompact.osSummary strong{font-size:19px;color:white;line-height:1.22;font-weight:800}
+.sprCompact.osSummary small{display:block;color:#d9efff;margin-top:5px;font-size:14px}
+.sprCompact.osSummary b.sprAvatar{background:linear-gradient(135deg,#7ad9ff,#00a6f0);color:white;font-size:20px}
+.sprCompact.osSummary em{color:#092648;background:#d6f2ff;font-style:normal;white-space:nowrap}
+.sprCompact.osSummary .sprPack{flex-wrap:wrap;padding:10px 6px;border:0;font-size:15px;font-weight:700}
+.sprPack span:first-child{display:flex;align-items:center;gap:6px}
+.sprCompact button:not(.sprExpand){background:#00866e;color:white;border:0;font-size:16px;min-height:48px;border-radius:13px}
+.sprCompact button:not(.sprExpand):last-child{background:#145ff1}
+.sprCompact button.sprExpand{background:#edf5ff;font-size:15px;color:#103e80;border-radius:12px}
+.sprCompact button.sprExpand:after{content:"›";font-size:21px}
 }
 `}</style>
     </>

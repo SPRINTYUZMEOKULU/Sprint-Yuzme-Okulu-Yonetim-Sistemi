@@ -7,8 +7,6 @@ function sanitizeWhatsAppText(value: string) {
   return String(value || "")
     .normalize("NFC")
     .replace(/\uFFFD/g, "")
-    .replace(/[\uD83C-\uDBFF][\uDC00-\uDFFF]/g, "")
-    .replace(/[\uFE0E\uFE0F\u200D]/g, "")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/\n{3,}/g, "\n\n")
@@ -97,7 +95,13 @@ function logWhatsAppInteraction(input: string | URL, studentId = extractStudentI
       ...(approval && { queueEvent: "opened", interactionId: approval.id, approvalSource: approval.source }),
     }),
     keepalive: true,
-  }).catch(() => undefined);
+  }).then(async response=>{
+    if(!response.json)return;
+    const result=await response.json();
+    if(!response.ok || !result.ok || result.portalFailed || result.reason==="student_not_resolved"){
+      window.alert("Uygulama kopyası doğrulanamadı. Öğrenciyi ve veli erişimini kontrol edin.");
+    }
+  }).catch(()=>{recentlyLogged.delete(key);window.alert("Uygulama kopyası doğrulanamadı. Bağlantınızı kontrol edin.");});
 }
 
 export default function WhatsAppSafeOpen() {

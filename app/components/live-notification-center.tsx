@@ -235,6 +235,7 @@ export default function LiveNotificationCenter() {
   useEffect(()=>{
     const box=toastRef.current;
     if(!current||!box)return;
+    if(pathname.startsWith("/odemeler")){box.dataset.inline="true";return;}
     let frame=0;
     const place=()=>{
       frame=0;

@@ -63,3 +63,9 @@
 @media (max-width: 600px) {
   .noteReplyForm .guardianPortalButton { width: 100%; }
 }
+
+.guardianShell .messageCard .spThread[open] {border:1px solid #d4e2f3;border-radius:17px;overflow:hidden;background:white;box-shadow:0 5px 16px #0c36560b;padding:0 14px 14px}
+.guardianShell .messageCard .spThread[open]>summary {background:linear-gradient(115deg,#103b67,#051e40);margin:0 -14px 14px;padding:15px;color:white;overflow-wrap:anywhere}
+.guardianShell .messageCard .spThread[open]>summary strong {font-weight:800;font-size:17px;color:white}
+.guardianShell .messageCard .spThread>p {border-left:3px solid #217aff;border-radius:4px 13px 13px 4px;background:#f2f8ff;color:#112d4c;padding:14px;font:400 16px/1.55 system-ui;overflow-wrap:anywhere}
+.guardianShell .messageCard .spThread>p strong {color:#09254b;font-weight:800}

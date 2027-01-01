@@ -132,6 +132,8 @@ export async function POST(request: Request) {
   }
 
   const supabase = await createClient();
+  const paymentQueue=sourcePath==="/odemeler"&&body?.queueEvent==="opened";
+  let portalSaved=0;
   let studentId = suppliedStudentId;
 
   if (studentId) {
@@ -142,7 +144,7 @@ export async function POST(request: Request) {
       .eq("id", studentId)
       .maybeSingle();
     if (!data) return NextResponse.json({ok:false,message:"Kursiyer doğrulanamadı."},{status:400});
-    if (assistantQueue && (data.is_deleted || ![cleanPhone(data.guardian_phone), cleanPhone(data.phone)].filter(Boolean).includes(recipient))) {
+    if ((paymentQueue || assistantQueue) && (data.is_deleted || ![cleanPhone(data.guardian_phone), cleanPhone(data.phone)].filter(Boolean).includes(recipient))) {
       return NextResponse.json({ ok: false, message: "Kursiyerin güncel WhatsApp numarası doğrulanamadı." }, { status: 409 });
     }
   }
@@ -153,7 +155,8 @@ export async function POST(request: Request) {
       const delivery = await deliverPortalMessage({
         organizationId, studentId, actorId: profile.id, title, message, deliveryId,
       });
-      return delivery.failed > 0;
+      portalSaved=delivery.saved;
+      return delivery.failed > 0 || (!delivery.saved && !("skipped" in delivery));
     } catch {
       return true;
     }
@@ -184,7 +187,7 @@ export async function POST(request: Request) {
   }
 
   // Queued messages carry the student ID because siblings can share a phone number.
-  if((approvalQueue || assistantQueue || sourcePath==="/hazir-mesajlar" || /^\/kayit-tamamlama\/[^/]+$/.test(sourcePath)) && body?.queueEvent){
+  if((paymentQueue || approvalQueue || assistantQueue || sourcePath==="/hazir-mesajlar" || /^\/kayit-tamamlama\/[^/]+$/.test(sourcePath)) && body?.queueEvent){
     if(!suppliedStudentId || !studentId || !/^[0-9a-f-]{36}$/i.test(interactionId) ||
        !["opened","confirmed"].includes(body.queueEvent) || !recipient){
       return NextResponse.json({ok:false,message:"Mesaj ve öğrenci bilgileri doğrulanamadı."},{status:400});
@@ -200,7 +203,7 @@ export async function POST(request: Request) {
     const kind=classify(approvalQueue || assistantQueue ? message : hint[body.templateKey||""]||"","");
     const title=String(body.templateTitle||"WhatsApp Bilgilendirmesi").slice(0,180);
     const sentAt=existing?.sent_at||now;
-    const metadata={...existing?.metadata,source:approvalQueue?"approval_center":assistantQueue?"assistant":sourcePath==="/hazir-mesajlar"?"ready_message_queue":"registration_wizard",source_path:sourcePath,
+    const metadata={...existing?.metadata,source:paymentQueue?"payments":approvalQueue?"approval_center":assistantQueue?"assistant":sourcePath==="/hazir-mesajlar"?"ready_message_queue":"registration_wizard",source_path:sourcePath,
       interaction_id:interactionId,template_key:body.templateKey||kind.templateKey,template_title:title,opened_at:existing?.metadata?.opened_at||now,
       delivery_confirmation:confirmed?"manual_confirmed":"whatsapp_opened",
       ...(confirmed?{confirmed_at:existing?.metadata?.confirmed_at||now,confirmed_by:profile.id}:{})};
@@ -230,11 +233,11 @@ export async function POST(request: Request) {
       ]);
       if(results.some(r=>r.error))return NextResponse.json({ok:false,message:"Geçmişin bir bölümü kaydedilemedi. Onayı tekrar deneyin."},{status:500});
     }
-    const portalFailed = !assistantQueue && (!approvalQueue || !confirmed) && await sendPortalCopy(
+    const portalFailed = (!assistantQueue || confirmed) && (!approvalQueue || !confirmed) && await sendPortalCopy(
       messageDeliveryIdPattern.test(body.portalDeliveryId || "") ? body.portalDeliveryId! : id,
       title,
     );
-    return NextResponse.json({ok:true,portalFailed,studentId,messageLogId:id,status:confirmed?"sent":existing?.status||"opened"});
+    return NextResponse.json({ok:true,portalFailed,portalSaved,studentId,messageLogId:id,status:confirmed?"sent":existing?.status||"opened"});
   }
 
   if (!studentId && recipient) {
@@ -243,7 +246,8 @@ export async function POST(request: Request) {
       .from("students")
       .select("id")
       .eq("organization_id", organizationId)
-      .or(`phone.eq.${recipient},phone.eq.${local},guardian_phone.eq.${recipient},guardian_phone.eq.${local}`)
+      .eq("status","active").eq("is_deleted",false)
+      .or(`phone.eq.${recipient},phone.eq.${local},guardian_phone.eq.${recipient},guardian_phone.eq.${local},phone.eq.+${recipient},guardian_phone.eq.+${recipient},phone.eq.${recipient.slice(-10)},guardian_phone.eq.${recipient.slice(-10)}`)
       .limit(2);
     // Shared family numbers cannot identify one specific student.
     studentId = data?.length === 1 ? data[0].id : "";
