@@ -23,11 +23,10 @@
       </nav>
 --- a/app/ogrenciler/[id]/digital-file.css
 +++ b/app/ogrenciler/[id]/digital-file.css
-@@ -227,2 +227,20 @@
+@@ -227,2 +227,18 @@
  main.df30 #mesajlar .dfHistoryMessage>span{color:#455d77;font-size:12px;text-align:left}
  main.df30 #mesajlar .dfHistoryMessage .contactMessagePreview{white-space:pre-line;font-weight:400;color:#152d4b}
-+
-+
++.sfcPanel .dfFinanceSummary>summary{cursor:pointer;color:#104b9c;min-height:44px;padding:12px 0;font:600 15px system-ui} @media(max-width:760px){  .sfcOverlay .sfcPanel .sfcHeader{padding:14px 16px;background:#0c2a51}  .sfcOverlay .sfcPanel .sfcHeader h2{font-size:20px}  .sfcOverlay .sfcPanel .sfcHeader p{font-size:13px;line-height:1.4}  .sfcOverlay .sfcPanel .sfcBody{padding:12px;gap:10px}  .sfcOverlay .sfcPanel .sfcHeroGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}  .sfcOverlay .sfcPanel .sfcHeroGrid article:first-child{grid-column:1/-1;background:linear-gradient(115deg,#071e3d,#0c407b);border-radius:15px;padding:16px;color:white}  .sfcOverlay .sfcPanel .sfcHeroGrid article:first-child :is(span,strong,small){color:white}  .sfcOverlay .sfcPanel .sfcHeroGrid article:first-child strong{font-size:26px}  .sfcOverlay .sfcPanel .sfcHistory article.dfReceipt{border:1px solid #dce6f3;padding:12px;border-radius:15px;box-shadow:none;background:white;overflow-wrap:anywhere}  .sfcOverlay .sfcPanel article.dfReceipt details[open]{background:#edf5ff;border-radius:12px;padding:0 10px}  .sfcOverlay .sfcPanel article.dfReceipt summary{min-height:44px;font-size:16px;color:#102b50}  .sfcOverlay .sfcPanel article.dfReceipt .sfcPaymentActions{width:100%;flex-wrap:wrap}  .sfcOverlay .sfcPanel article.dfReceipt .sfcPaymentActions button{min-height:44px;white-space:normal;flex:1 1 100%} }
 +@media screen and (max-width:760px){
 + main.df30 .dfSheet[open]{background:#f6f8fc;color:#0b2346;padding:10px 16px calc(14px + env(safe-area-inset-bottom));max-height:88dvh}
 + main.df30 .dfSheet .dfHead{font-size:19px;letter-spacing:-.45px;padding:0 0 6px}
@@ -43,14 +42,11 @@
 + main.df30 .dfSheet nav.studentFileTabs button.active{box-shadow:inset 3px 0 #095cf4;background:#eaf3ff}
 + .df30 .dfHistory article,.df30 .dfNotes article.managedNote{box-shadow:none;border:1px solid #e1e8f1;border-radius:14px}
 +}
-+
 --- a/app/ogrenciler/[id]/duzeltme/duzeltme.css
 +++ b/app/ogrenciler/[id]/duzeltme/duzeltme.css
-@@ -37,2 +37,21 @@
+@@ -37,2 +37,18 @@
  .correctionPage .correctionSection[data-payment-first=true]:not([hidden]){display:flex;flex-direction:column;min-width:0}
  .correctionPage [data-payment-first=true] #payment{order:-1;margin:0 0 16px;scroll-margin-top:clamp(80px,20vh,175px)}
-+
-+
 +@media screen and (max-width:760px){
 + main.correctionPage .correctionForm{gap:10px;margin-top:12px}
 + main.correctionPage .correctionSection{border:1px solid #dfe7f2;border-radius:17px;padding:14px;box-shadow:none}
@@ -67,7 +63,6 @@
 + main.correctionPage .dfSteps button{min-height:48px;background:#065bf3;border-radius:13px}
 + main.correctionPage .dfSteps button:first-child:not(:only-child){background:#e9f1fc}
 +}
-+
 --- a/app/onay-merkezi/approval-center-client-v2.tsx
 +++ b/app/onay-merkezi/approval-center-client-v2.tsx
 @@ -463,4 +463,5 @@
@@ -96,11 +91,9 @@
          </section>
 --- a/app/onay-merkezi/approval-center-premium.css
 +++ b/app/onay-merkezi/approval-center-premium.css
-@@ -192,2 +192,25 @@
+@@ -192,2 +192,22 @@
  .approvalPage[data-dossier=true] .filterCard :is(input,select){max-width:100%;min-width:0;font-size:16px}
  }
-+
-+
 +.approvalPage[data-dossier=false] :is(.dfApprovalSummary,.dfApprovalFilters,.dfApprovalFilters>div){display:contents}
 +.approvalPage[data-dossier=false] :is(.dfApprovalSummary,.dfApprovalFilters)>summary{display:none}
 +.approvalPage[data-dossier=true] :is(.dfApprovalSummary,.dfApprovalFilters)>summary{cursor:pointer;padding:13px 6px;font:600 14px system-ui;color:#164676}
@@ -121,7 +114,6 @@
 + main.approvalPage[data-dossier=true] .dfApprovalFilters[open]{grid-column:1/-1}
 + main.approvalPage[data-dossier=true] .approvalRow{background:white;box-shadow:none;border:1px solid #dce5f2;margin-bottom:8px}
 +}
-+
 --- a/app/ogrenciler/[id]/student-finance-center.tsx
 +++ b/app/ogrenciler/[id]/student-finance-center.tsx
 @@ -395,5 +395,5 @@
@@ -149,27 +141,3 @@
 +                            <div><dt>Tarih</dt><dd>{row.receivedAt ? formatDisplayDateTime(new Date(row.receivedAt)) : "—"}</dd></div>
                              <div><dt>Yöntem</dt><dd>{methodLabels[row.method]||row.method}</dd></div>
                              <div><dt>Ödeme notu</dt><dd>{row.description||"Not girilmedi"}</dd></div>
---- a/app/ogrenciler/[id]/student-finance-center.css
-+++ b/app/ogrenciler/[id]/student-finance-center.css
-@@ -26,2 +26,21 @@
- }
- 
-+
-+
-+.sfcPanel .dfFinanceSummary>summary{cursor:pointer;color:#104b9c;min-height:44px;padding:12px 0;font:600 15px system-ui}
-+@media(max-width:760px){
-+ .sfcOverlay .sfcPanel .sfcHeader{padding:14px 16px;background:#0c2a51}
-+ .sfcOverlay .sfcPanel .sfcHeader h2{font-size:20px}
-+ .sfcOverlay .sfcPanel .sfcHeader p{font-size:13px;line-height:1.4}
-+ .sfcOverlay .sfcPanel .sfcBody{padding:12px;gap:10px}
-+ .sfcOverlay .sfcPanel .sfcHeroGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-+ .sfcOverlay .sfcPanel .sfcHeroGrid article:first-child{grid-column:1/-1;background:linear-gradient(115deg,#071e3d,#0c407b);border-radius:15px;padding:16px;color:white}
-+ .sfcOverlay .sfcPanel .sfcHeroGrid article:first-child :is(span,strong,small){color:white}
-+ .sfcOverlay .sfcPanel .sfcHeroGrid article:first-child strong{font-size:26px}
-+ .sfcOverlay .sfcPanel .sfcHistory article.dfReceipt{border:1px solid #dce6f3;padding:12px;border-radius:15px;box-shadow:none;background:white;overflow-wrap:anywhere}
-+ .sfcOverlay .sfcPanel article.dfReceipt details[open]{background:#edf5ff;border-radius:12px;padding:0 10px}
-+ .sfcOverlay .sfcPanel article.dfReceipt summary{min-height:44px;font-size:16px;color:#102b50}
-+ .sfcOverlay .sfcPanel article.dfReceipt .sfcPaymentActions{width:100%;flex-wrap:wrap}
-+ .sfcOverlay .sfcPanel article.dfReceipt .sfcPaymentActions button{min-height:44px;white-space:normal;flex:1 1 100%}
-+}
-+
