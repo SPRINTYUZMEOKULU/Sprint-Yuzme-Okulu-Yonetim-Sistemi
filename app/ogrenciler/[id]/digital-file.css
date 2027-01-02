@@ -170,3 +170,45 @@ main.df30 .dfLocal>:is(a,button):not(.securePaymentFinance)::after,main.df30 .df
 main.df30 .dfLocal button>span[aria-hidden]{display:none}
 main.df30 .dfStats[open] summary::after{transform:rotate(90deg)}
 main.df30 .dfLocal :focus-visible{outline:2px solid #165de5;outline-offset:-3px}
+@media screen and (max-width:820px){
+ body:has(main.df30 .dfTop[data-compact=true]) :is(.globalMobileNavSpacer.sprintNavSpace,.globalMobileNavBar.sprintNav){display:none!important}
+ body:has(main.df30 .dfTop[data-compact=true]) main.studentFilePage.df30{padding-top:calc(4px + env(safe-area-inset-top,0px))!important}
+ main.df30:has(.dfTop[data-compact=true]) :is([id],[data-file-panel]){scroll-margin-top:12px}
+}
+.dfTop .dfMenu{display:flex;gap:12px;align-items:center;width:100%;min-height:49px;border:0;border-bottom:1px solid #e2ebf4;background:white;color:#0a2348;font:inherit;text-align:left}
+.df30 .identityName .dfBranch{display:none}
+main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .identityName .dfBranch{display:block;font-size:13px}
+main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .identityName .dfMeta{display:none}
+main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule{border:0;gap:4px;padding:0 0 9px;margin:0 14px 0 70px}
+main.df30 [data-identity] .identitySchedule svg{color:#c5e8ff;width:15px;height:15px}
+main.df30.studentFilePage header.studentHero[data-identity] .identityLevel{padding:0 14px 9px 70px}
+main.df30 [data-identity] .identityLevel small{display:none}
+main.df30 [data-identity] .identityLevel strong{font-size:13px!important}
+main.df30 .scContact[data-contact-card]{margin-top:8px}
+@media(min-width:375px) and (max-width:820px){
+ main.studentFilePage.df30 .scContact[data-contact-card]:not(:has(.scLine button)){grid-template-columns:minmax(0,1fr) 146px;gap:6px;padding:8px}
+ main.studentFilePage.df30 .scContact[data-contact-card] .scLine{gap:6px}
+ main.studentFilePage.df30 .scContact[data-contact-card] .scLine>svg{width:26px;height:26px;padding:4px;display:block}
+ main.studentFilePage.df30 .scContact[data-contact-card] .scPair{grid-template-columns:1fr 1.24fr;gap:4px}
+ main.studentFilePage.df30 .scContact[data-contact-card] .scPair :is(a,button){padding:4px;min-height:44px}
+}
+main.df30 .smartAlertPanel:has(.smartAlertGrid a:only-child) .smartAlertHead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+main.df30 .smartAlertPanel:has(.smartAlertGrid a:only-child){padding:0!important}
+main.df30 .smartAlertGrid a em{white-space:nowrap}
+main.df30 .dfSummary:has(.dfSegments){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px}
+main.df30 .dfSummary:has(.dfSegments)>a,main.df30 .dfSummary:has(.dfSegments)>p{grid-column:1/-1}
+main.df30 .dfSummary .dfSegments+div{flex-direction:column;align-items:stretch;gap:2px;margin-bottom:6px}
+main.df30 .dfSummary .dfSegments+div>span{display:flex;gap:6px;justify-content:space-between;border:0;font-size:12px}
+main.df30 .dfSummary .dfSegments+div b{font-size:13px}
+main.df30 .dfSummary .dfSegments{flex-wrap:wrap;justify-content:flex-start}
+main.df30 .dfSegments i{min-width:9px;max-width:30px}
+main.df30.studentFilePage header.studentHero[data-identity] .identityLevel small{display:inline;font-size:11px;letter-spacing:0}
+main.df30.studentFilePage header.studentHero[data-identity] .identityLevel small+strong{display:inline;margin-left:6px}
+main.df30 .dfNavy,main.df30.studentFilePage[data-active-tab=genel-bilgiler] header.studentHero[data-identity]{
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 56' fill='none' stroke='%2328bfff' stroke-width='1.6' opacity='.35'%3E%3Cpath d='M0 20 Q20 5 48 20 T96 20 L120 10 M0 28 Q20 13 48 28 T96 28 L120 18 M0 36 Q20 21 48 36 T96 36 L120 26'/%3E%3C/svg%3E") right bottom/27% auto no-repeat,linear-gradient(118deg,#071c3a,#053b79)!important
+}
+main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule,main.df30.studentFilePage header.studentHero[data-identity] .identityLevel{margin-right:0;padding-right:14px}
+@media(max-width:374px){
+ main.df30.studentFilePage header.studentHero[data-identity] .identityLevel{padding-left:12px;padding-right:12px}
+ main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule{margin-left:12px;padding-right:12px}
+}

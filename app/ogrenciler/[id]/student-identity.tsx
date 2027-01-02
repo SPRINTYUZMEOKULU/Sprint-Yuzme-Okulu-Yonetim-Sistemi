@@ -13,7 +13,7 @@ export default function StudentIdentity({ firstName,lastName,number,age,status,a
   const normalizedDays=(value:string)=>
     (value.toLocaleLowerCase("tr-TR").match(/pazartesi|salı|çarşamba|perşembe|cuma(?:rtesi)?|pazar/gu)||[]).sort().join(",");
   const sameDays=Boolean(normalizedDays(days)) && normalizedDays(days)===normalizedDays(program)
-    && days.replace(/pazartesi|salı|çarşamba|perşembe|cuma(?:rtesi)?|pazar|[ •]/giu,"")==="";
+    && days.toLocaleLowerCase("tr-TR").replace(/pazartesi|salı|çarşamba|perşembe|cuma(?:rtesi)?|pazar|\bve\b|[\s•,·–-]/gu,"")==="";
   const initials=(firstName?.[0]||"")+(lastName?.[0]||"");
   const metadata=[number,age!=null ? age+" yaş" : "Yaş bilgisi yok"].filter(Boolean);
   return <header className="studentHero" data-identity="">
@@ -21,7 +21,8 @@ export default function StudentIdentity({ firstName,lastName,number,age,status,a
       <div className="identityAvatar" aria-hidden="true">{initials.toLocaleUpperCase("tr-TR")}</div>
       <div className="identityName">
         <h1>{firstName} {lastName}</h1>
-        <div>{metadata.join(" · ")}</div>
+        <div className="dfMeta">{metadata.join(" · ")}</div>
+        <div className="dfBranch">{branch||"Şube atanmadı"}</div>
       </div>
       <div className="identityStatus" data-active={active}>{status}</div>
     </div>
