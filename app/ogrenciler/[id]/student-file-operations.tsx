@@ -436,6 +436,15 @@ export default function StudentFileOperations({
     });
     setNoHits(!!search.trim()&&!count);
   },[expanded,search,adminOnly]);
+  const [targets,setTargets]=useState<{program:HTMLElement|null,lessons:HTMLElement|null}>();
+  useEffect(()=>{
+    setTargets({program:document.getElementById("dfProgramActions"),lessons:document.getElementById("dfLessonActions")});
+  },[student.id]);
+  function requestMakeup(){
+    setResult("");
+    setCompensationRequestId("");
+    setPanel("compensation");
+  }
   const [quick,showQuick]=useState(false);
   const switcher=useRef<HTMLDivElement>(null);
   function switchView(next:boolean) {
@@ -714,6 +723,16 @@ export default function StudentFileOperations({
           <QuickStudent s={identity} inFile status={student.status||""} go={navigateFile} back={()=>switchView(false)}/>
         </section>}
       </div>
+      {targets?.program && createPortal(<div className="dfLocal">
+        <button type="button" onClick={openTransfer}>Grup veya şube değiştir</button>
+        <StudentRenewalButton />
+        {canRequestFreeze && <button type="button" onClick={()=>{setResult("");setPanel("freeze")}}>Kayıt dondur / başlat</button>}
+        {["pre_registration","waiting_payment","waiting_approval"].includes(student.status||"") &&
+          <a href={`/kayit-tamamlama/${student.id}`}>Ön kayıt ve kesin kayıt</a>}
+      </div>,targets.program)}
+      {targets?.lessons && createPortal(<div className="dfLocal">
+        <button type="button" onClick={requestMakeup}>Bireysel telafi</button>
+      </div>,targets.lessons)}
       <section className="fileCommandBar" id="islemler" data-expanded={expanded}>
         <div className="dfDock">
         {canFinance&&<button type="button" className="dfPay" data-student-finance-action={enrollmentId?"payment":undefined} onClick={()=>{if(!enrollmentId)document.querySelector<HTMLButtonElement>("#scActions .payment")?.click()}}><FileIcon name="wallet"/> Ödeme al</button>}
@@ -793,11 +812,7 @@ export default function StudentFileOperations({
           <button
             type="button"
             className="green"
-            onClick={() => {
-              setResult("");
-              setCompensationRequestId("");
-              setPanel("compensation");
-            }}
+            onClick={requestMakeup}
           >
             <FileIcon name="plus" /> Bireysel Telafi
           </button>

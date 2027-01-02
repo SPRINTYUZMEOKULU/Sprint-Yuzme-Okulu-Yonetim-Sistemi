@@ -45,6 +45,7 @@ import {
   updateStudentHealthAndConsents,
   updateStudentProfile,
 } from "./actions";
+import PaymentInfoShortcut from "../../components/payment-info-shortcut";
 import StudentFileOperations from "./student-file-operations";
 import ReactivationApproval from "./reactivation-approval";
 import StudentStatusButton from "./student-status-button";
@@ -1024,45 +1025,7 @@ async function StudentFile({
         <NextLesson key={student.id} id={student.id}/>
         <a href="#yoklama"><Icons.approval/> Yoklama <AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups}/></a>
       </section>
-      <section className="metricGrid" data-file-panel="registration">
-        <article>
-          <span>Normal Ders</span>
-          <strong>{normalTotal}</strong>
-        </article>
 
-        <article>
-          <span>Yoklama</span>
-          <AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups} />
-        </article>
-
-        <article>
-          <span>Kalan Ders</span>
-          <strong>{normalRemaining}</strong>
-        </article>
-
-        <article>
-          <span>Bu Dönemin Telafisi</span>
-          <strong>{rightsAvailable ? `+${compensationBalance}` : "—"}</strong>
-          {rightsAvailable && compensationBalance > 0 && <small>Son planlanan telafi: {makeupDateLabel}</small>}
-          {rightsAvailable && unscheduledMakeups > 0 && <small>{unscheduledMakeups} ders planlanacak</small>}
-          {canManageCompensation&&rightsAvailable&&unscheduledMakeups>0&&<MakeupCompletion key={openRights.map(r=>r.id).join(",")} options={openRights} remaining={compensationBalance} normal={normalRemaining}/>}
-        </article>
-
-        <article>
-          <span>Toplam Kalan</span>
-          <strong>{totalRights}</strong>
-        </article>
-
-        <article>
-          <span>Normal Bitiş</span>
-          <strong>{fmtDate(normalEndDate)}</strong>
-        </article>
-
-        <article>
-          <span>Telafili Bitiş</span>
-          <strong>{fmtDate(compensationEndDate)}</strong>
-        </article>
-      </section>
 
       {/* =====================================================
           GENEL BİLGİLER + KURS ÖZETİ
@@ -1162,6 +1125,7 @@ async function StudentFile({
                 date:c.lesson_date,time:cancellationSchedulesResult.data?.find(s=>s.id===c.target_schedule_id)?.start_time?.slice(0,5)||"Saat bekleniyor"
               }))}/>
           )}
+          <div id="dfProgramActions" />
           <div className="dfLinks"><a href="#yoklama">Yoklama</a><a href="#ders-hareketleri">Ders ve telafi</a></div>
           <div className="panelHead">
             <div>
@@ -1392,6 +1356,10 @@ async function StudentFile({
               <div data-open-balance={debt.totalDebt}><span>Toplam Açık Borç</span><strong>{money(debt.totalDebt)}</strong></div>
               {debt.dueDate && <div><span>İlk Açık Vade</span><strong>{fmtDate(debt.dueDate)}</strong></div>}
             </div>
+            {canReadFinance && <div className="dfLocal">
+              <PaymentInfoShortcut studentId={student.id} inFinancePanel />
+              {financeEnrollment?.id && activeEnrollmentRemainingPayment>0 && <a href={`/ogrenciler/${student.id}?bildirim=odeme`}>Hatırlatma gönder</a>}
+            </div>}
             <div className="studentFileFinanceActions">
               {financeEnrollment?.id && <button type="button" className="primaryButton" data-student-finance-action="payment">Ödeme Al</button>}
               <button type="button" data-student-finance-action="debt">Ek Borçlar</button>
@@ -1511,6 +1479,49 @@ async function StudentFile({
         <div className="dfNavy">Ders ve telafi<strong>{normalRemaining} normal · {rightsAvailable?compensationBalance:"—"} telafi</strong>
         <span>Normal bitiş · {fmtDate(normalEndDate)}</span><span>Telafili bitiş · {fmtDate(compensationEndDate)}</span>
         {rightsAvailable&&<span>Planlanmamış · {Math.max(0,unscheduledMakeups)}</span>}</div>
+        <div id="dfLessonActions" />
+        <details className="dfStats" open={!!(canManageCompensation && rightsAvailable && unscheduledMakeups>0)}>
+          <summary>Ders hakları ve yoklama ayrıntıları</summary>
+      <section className="metricGrid">
+        <article>
+          <span>Normal Ders</span>
+          <strong>{normalTotal}</strong>
+        </article>
+
+        <article>
+          <span>Yoklama</span>
+          <AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups} />
+        </article>
+
+        <article>
+          <span>Kalan Ders</span>
+          <strong>{normalRemaining}</strong>
+        </article>
+
+        <article>
+          <span>Bu Dönemin Telafisi</span>
+          <strong>{rightsAvailable ? `+${compensationBalance}` : "—"}</strong>
+          {rightsAvailable && compensationBalance > 0 && <small>Son planlanan telafi: {makeupDateLabel}</small>}
+          {rightsAvailable && unscheduledMakeups > 0 && <small>{unscheduledMakeups} ders planlanacak</small>}
+          {canManageCompensation&&rightsAvailable&&unscheduledMakeups>0&&<MakeupCompletion key={openRights.map(r=>r.id).join(",")} options={openRights} remaining={compensationBalance} normal={normalRemaining}/>}
+        </article>
+
+        <article>
+          <span>Toplam Kalan</span>
+          <strong>{totalRights}</strong>
+        </article>
+
+        <article>
+          <span>Normal Bitiş</span>
+          <strong>{fmtDate(normalEndDate)}</strong>
+        </article>
+
+        <article>
+          <span>Telafili Bitiş</span>
+          <strong>{fmtDate(compensationEndDate)}</strong>
+        </article>
+      </section>
+        </details>
         {rightsAvailable&&<div className="dfRecords">
           <div>Bu dönem planlanan telafiler <b>{periodCompensations.filter(item=>item.status==="planned").length}</b></div>
           <div>Tamamlanan telafiler <b>{periodCompensations.filter(item=>item.status==="completed").length}</b></div>
