@@ -69,29 +69,32 @@ export async function syncRegistrationReceipt(studentId:string, receiptId?:strin
  if(!contact.ok){
    const admin=createAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
    const numbers=portalPhoneCandidates(phone);
-   const [profiles,people,links]=await Promise.all([
+   const [profiles,links]=await Promise.all([
      admin.from("profiles").select("id,full_name,is_active").eq("organization_id",org).eq("role","guardian").in("phone",numbers).limit(2),
-     admin.from("guardians").select("id,auth_user_id,is_active,login_enabled,full_name,email").eq("organization_id",org).in("phone",numbers).limit(3),
      admin.from("guardian_students").select("guardian_id,portal_access,receives_messages,is_primary").eq("student_id",studentId)
    ]);
-   if(profiles.error||people.error||links.error||profiles.data.length>1||links.data.length>1)return fail(conflict);
+   if(profiles.error||links.error)return fail("Veli ve öğrenci bağlantısı okunamadı.");
+   if(profiles.data.length>1||links.data.length>1)return fail("Birden fazla hesap veya veli bağlantısı var. Veli Merkezi’nden kontrol edin.");
    const account=profiles.data[0], link=links.data[0];
    const name=(v:string|null)=>String(v||"").trim().replace(/\s+/g," ").toLocaleLowerCase("tr-TR");
-   const target=people.data.find(g=>g.auth_user_id && g.auth_user_id===account?.id);
-   const pending=people.data.find(g=>g.id===link?.guardian_id && !g.auth_user_id);
-   if(account && (!account.is_active || target?.is_active===false || target?.login_enabled===false))
-     return fail("Bu numaranın portal hesabı pasif. Veli Merkezi’nde erişimi kontrol edin.");
-   if(link && (!link.portal_access||!link.receives_messages||!link.is_primary||!pending))return fail(conflict);
-   if(people.data.some(g=>g.is_active===false || g.login_enabled===false ||
-     (g.auth_user_id ? g.id!==target?.id : g.id!==pending?.id)))return fail(conflict);
+   const fields="id,auth_user_id,is_active,login_enabled,full_name,email,phone";
+   const linked=link?await admin.from("guardians").select(fields).eq("organization_id",org).eq("id",link.guardian_id).single():null;
+   const pending=linked?.data;
+   if(link && (!pending || pending.auth_user_id || !link.portal_access || !link.receives_messages ||
+       !link.is_primary || pending.is_active===false || pending.login_enabled===false))
+     return fail("Öğrencinin mevcut portal bağlantısı veya mesaj izni uygun değil.");
+   if(pending?.phone && normalizePortalPhone(pending.phone)!==phone)return fail("Ön kayıt ile veli telefonu farklı.");
    if(account){
-     if(!target || !pending || !link || !s.guardian_name ||
-        name(pending.full_name)!==name(s.guardian_name) ||
-        name(target.full_name)!==name(account.full_name) ||
-        (pending.email && target.email && name(pending.email)!==name(target.email)))return fail(conflict);
+     const {data:target}=await admin.from("guardians").select(fields).eq("organization_id",org).eq("auth_user_id",account.id).maybeSingle();
+     if(!target||normalizePortalPhone(target.phone)!==phone)return fail("Portal hesabı ve veli telefonu eşleşmedi.");
+     if(!account.is_active || !target.is_active || !target.login_enabled)
+       return fail("Bu numaranın portal hesabı pasif. Veli Merkezi’nde erişimi kontrol edin.");
+     if(!pending || !link || !s.guardian_name || normalizePortalPhone(pending.phone)!==phone)
+       return fail("Kayıtlı veli telefonu ve birincil bağlantıyı kontrol edin.");
+     if(pending.email && target.email && name(pending.email)!==name(target.email))return fail("Veli e-posta bilgileri farklı.");
      const identity=await admin.auth.admin.getUserById(account.id);
-     if(identity.error || normalizePortalPhone(identity.data.user?.phone)!==phone)return fail(conflict);
-     if(name(account.full_name)!==name(s.guardian_name)){
+     if(identity.error || normalizePortalPhone(identity.data.user?.phone)!==phone)return fail("Giriş telefonu kayıtla eşleşmedi. Veli Merkezi’nde telefonu doğrulayın.");
+     if([account.full_name,pending.full_name,target.full_name].some(value=>name(value)!==name(s.guardian_name))){
        if(!["admin","owner"].includes(actor.role) && !actor.is_super_user)return fail("Veli adı farklı. Yönetici doğrulaması gerekiyor.");
        if(verifiedAccount!==account.id || receiptId!==log.id)return {
          ok:false,review:account.id as string,receipt:log.id as string,
@@ -100,7 +103,7 @@ export async function syncRegistrationReceipt(studentId:string, receiptId?:strin
        const move=await admin.from("guardian_students").update({guardian_id:target.id})
          .eq("guardian_id",pending.id).eq("student_id",studentId).eq("is_primary",true)
          .eq("portal_access",true).eq("receives_messages",true).select("student_id").single();
-       if(move.error || !move.data)return fail(conflict);
+       if(move.error || !move.data)return fail("Öğrenci bağlantısı güncellenemedi.");
        await admin.from("student_activity_logs").insert({organization_id:org,student_id:studentId,
          activity_type:"guardian_portal_linked",title:"Veli telefonu yönetici tarafından eşleştirildi",
          source_type:"guardian_portal",source_id:account.id,description:"Onaylayan yönetici: "+actor.id,performed_at:new Date().toISOString()});
@@ -109,12 +112,15 @@ export async function syncRegistrationReceipt(studentId:string, receiptId?:strin
        if(!result?.ok)return fail(conflict);
      }
    }else{
+     const others=await admin.from("guardians").select("id").eq("organization_id",org).in("phone",numbers).limit(2);
+     if(others.error||others.data.some(g=>g.id!==pending?.id))return fail(conflict);
      const [result]=await prepareGuardianAccountBatch([studentId],false);
      if(!result?.ok)return fail(conflict);
    }
    contact=await portalCredentialContact({studentId});
  }
- if(!contact.ok || normalizePortalPhone(contact.phone)!==phone)return fail(conflict);
+ if(!contact.ok)return fail(contact.message);
+ if(normalizePortalPhone(contact.phone)!==phone)return fail(conflict);
  const result=await deliverPortalMessage({organizationId:org,studentId,actorId:actor.id,deliveryId:log.id,
    recipientProfileId:contact.accountId,title:"Kayıt bilgilendirmesi",message:log.message_body});
  if(!result.saved)return fail("Mesaj kaydedilemedi. Portal erişimi ve mesaj iznini kontrol edin.");
