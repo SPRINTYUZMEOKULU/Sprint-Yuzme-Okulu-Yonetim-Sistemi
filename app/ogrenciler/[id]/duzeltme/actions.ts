@@ -15,6 +15,13 @@ function text(formData: FormData, key: string) {
   return String(formData.get(key) || "").trim();
 }
 
+function returnContext(formData: FormData) {
+  const tab = text(formData, "file_section");
+  const allowed = ["genel-bilgiler","kurs-kaydi","odeme","yoklama","ders-hareketleri","saglik","notlar","mesajlar","islem-gecmisi","gelisim"];
+  return (allowed.includes(tab) ? "&section="+tab : "") +
+    (text(formData,"file_origin")==="registration" ? "&from=registration" : "");
+}
+
 function nullable(formData: FormData, key: string) {
   const value = text(formData, key);
   return value || null;
@@ -59,7 +66,7 @@ export async function saveStudentIdentity(formData: FormData) {
     .maybeSingle();
 
   if (current.error || !current.data) {
-    redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Öğrenci bilgileri okunamadı.")}`);
+    redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Öğrenci bilgileri okunamadı.")}`);
   }
 
   const next = {
@@ -75,7 +82,7 @@ export async function saveStudentIdentity(formData: FormData) {
   };
 
   if (!next.first_name || !next.last_name) {
-    redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Ad ve soyad zorunludur.")}`);
+    redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Ad ve soyad zorunludur.")}`);
   }
 
   const updated = await supabase
@@ -85,7 +92,7 @@ export async function saveStudentIdentity(formData: FormData) {
     .eq("id", studentId);
 
   if (updated.error) {
-    redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent(`Kimlik ve iletişim bilgileri kaydedilemedi: ${updated.error.message}`)}`);
+    redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent(`Kimlik ve iletişim bilgileri kaydedilemedi: ${updated.error.message}`)}`);
   }
 
   await supabase.from("student_activity_logs").insert({
@@ -107,7 +114,7 @@ export async function saveStudentIdentity(formData: FormData) {
   revalidatePath(`/ogrenciler/${studentId}`);
   revalidatePath(`/ogrenciler/${studentId}/duzeltme`);
   revalidatePath("/ogrenciler");
-  redirect(`/ogrenciler/${studentId}/duzeltme?identitySaved=1`);
+  redirect(`/ogrenciler/${studentId}/duzeltme?period=active&identitySaved=1${returnContext(formData)}`);
 }
 
 export async function applyManagerCorrection(formData: FormData) {
@@ -122,7 +129,7 @@ export async function applyManagerCorrection(formData: FormData) {
 
   if (reason.length < 5) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Düzeltme gerekçesini en az 5 karakter yazınız.")}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Düzeltme gerekçesini en az 5 karakter yazınız.")}`,
     );
   }
 
@@ -149,13 +156,13 @@ export async function applyManagerCorrection(formData: FormData) {
     !selectedScheduleIds.length
   ) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Şube, grup, paket, başlangıç tarihi ve en az bir ders seansı seçilmelidir.")}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Şube, grup, paket, başlangıç tarihi ve en az bir ders seansı seçilmelidir.")}`,
     );
   }
 
   if (paymentDueDate && !validDate(paymentDueDate)) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Ödeme vade tarihi geçersiz.")}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Ödeme vade tarihi geçersiz.")}`,
     );
   }
 
@@ -243,7 +250,7 @@ export async function applyManagerCorrection(formData: FormData) {
     schedulesResult.error;
   if (loadError) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent(`Düzeltme verileri yüklenemedi: ${loadError.message}`)}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent(`Düzeltme verileri yüklenemedi: ${loadError.message}`)}`,
     );
   }
 
@@ -258,19 +265,19 @@ export async function applyManagerCorrection(formData: FormData) {
 
   if (!student || !enrollment || !branch || !group || !coursePackage) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Aktif öğrenci/kayıt veya seçilen program bulunamadı.")}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Aktif öğrenci/kayıt veya seçilen program bulunamadı.")}`,
     );
   }
 
   if (group.branch_id !== branchId) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Seçilen grup ile şube eşleşmiyor.")}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Seçilen grup ile şube eşleşmiyor.")}`,
     );
   }
 
   if (schedules.length !== selectedScheduleIds.length) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Seçilen ders seanslarından biri geçersiz.")}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Seçilen ders seanslarından biri geçersiz.")}`,
     );
   }
 
@@ -283,7 +290,7 @@ export async function applyManagerCorrection(formData: FormData) {
   ).sort((a, b) => a - b);
   if (!isoWeekdays.length) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Ders programında geçerli gün bulunamadı.")}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Ders programında geçerli gün bulunamadı.")}`,
     );
   }
 
@@ -296,7 +303,7 @@ export async function applyManagerCorrection(formData: FormData) {
   const usedLessons = Math.max(0, Number(enrollment.used_lessons || 0));
   if (!totalLessons) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Toplam ders sayısı en az 1 olmalıdır.")}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Toplam ders sayısı en az 1 olmalıdır.")}`,
     );
   }
   const plannedEndDate = calculatePlannedEndDate(
@@ -306,16 +313,16 @@ export async function applyManagerCorrection(formData: FormData) {
   );
   if (!plannedEndDate) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Planlanan bitiş tarihi hesaplanamadı.")}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Planlanan bitiş tarihi hesaplanamadı.")}`,
     );
   }
 
   const submittedEnrollmentId = text(formData, "enrollment_id");
-  if (submittedEnrollmentId !== enrollment.id) redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Dönem bilgisi değişti. Sayfayı yenileyip doğru dönemi seçiniz.")}`);
+  if (submittedEnrollmentId !== enrollment.id) redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Dönem bilgisi değişti. Sayfayı yenileyip doğru dönemi seçiniz.")}`);
   const {data: nextPeriod, error: nextPeriodError} = await supabase.from("student_enrollments").select("id,status,start_date")
     .eq("organization_id", organizationId).eq("student_id", studentId).eq("status", "scheduled").maybeSingle();
-  if (nextPeriodError) redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Yeni dönem kontrol edilemedi.")}`);
-  if (correctionOverlapsRenewal(startDate, plannedEndDate, nextPeriod)) redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Mevcut dönem hazırlanmış yeni dönemle çakışamaz. Yeni dönem tarihlerini bu ekrandan düzenleyiniz.")}`);
+  if (nextPeriodError) redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Yeni dönem kontrol edilemedi.")}`);
+  if (correctionOverlapsRenewal(startDate, plannedEndDate, nextPeriod)) redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Mevcut dönem hazırlanmış yeni dönemle çakışamaz. Yeni dönem tarihlerini bu ekrandan düzenleyiniz.")}`);
 
   // Explicitly postponing a period resets the old start confirmation as well.
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -324,7 +331,7 @@ export async function applyManagerCorrection(formData: FormData) {
     const attended = await supabase.from("attendance_records").select("id")
       .eq("organization_id",organizationId).eq("student_id",studentId).eq("enrollment_id",enrollment.id)
       .gte("lesson_date",enrollment.start_date).eq("status","present").limit(1);
-    if (attended.error || attended.data?.length) redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent(attended.error ? "Katılım kayıtları doğrulanamadı. Tarih değiştirilmedi." : "Bu dönemde katılım kaydı var. Başlangıcı ertelemeden önce ilgili yoklamayı kontrol edin.")}`);
+    if (attended.error || attended.data?.length) redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent(attended.error ? "Katılım kayıtları doğrulanamadı. Tarih değiştirilmedi." : "Bu dönemde katılım kaydı var. Başlangıcı ertelemeden önce ilgili yoklamayı kontrol edin.")}`);
   }
 
   const oldSnapshot = {
@@ -391,7 +398,7 @@ export async function applyManagerCorrection(formData: FormData) {
 
     if (!transferResult.ok || !transferResult.transferredCount) {
       redirect(
-        `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent(transferResult.message || "Program düzeltmesi uygulanamadı.")}`,
+        `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent(transferResult.message || "Program düzeltmesi uygulanamadı.")}`,
       );
     }
 
@@ -407,7 +414,7 @@ export async function applyManagerCorrection(formData: FormData) {
 
     if (refreshedEnrollment.error || !refreshedEnrollment.data) {
       redirect(
-        `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Program düzeltildi ancak aktif kayıt yeniden okunamadı.")}`,
+        `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Program düzeltildi ancak aktif kayıt yeniden okunamadı.")}`,
       );
     }
     enrollment = refreshedEnrollment.data;
@@ -432,7 +439,7 @@ export async function applyManagerCorrection(formData: FormData) {
 
   if (enrollmentUpdate.error) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent(`Kayıt/paket düzeltilemedi: ${enrollmentUpdate.error.message}`)}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent(`Kayıt/paket düzeltilemedi: ${enrollmentUpdate.error.message}`)}`,
     );
   }
 
@@ -455,7 +462,7 @@ export async function applyManagerCorrection(formData: FormData) {
 
     if (optionalResult.error && !missingSchemaColumn) {
       redirect(
-        `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent(`Kayıt ek bilgileri düzeltilemedi: ${message}`)}`,
+        `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent(`Kayıt ek bilgileri düzeltilemedi: ${message}`)}`,
       );
     }
   }
@@ -465,7 +472,7 @@ export async function applyManagerCorrection(formData: FormData) {
     totalLessons,startDate,normalEnd:plannedEndDate,actorId:profile.id,now,
   });
   if(!planSync.ok){
-    redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent(`Kayıt güncellendi; ders planı doğrulanamadı: ${planSync.error}`)}`);
+    redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent(`Kayıt güncellendi; ders planı doğrulanamadı: ${planSync.error}`)}`);
   }
 
 
@@ -490,7 +497,7 @@ export async function applyManagerCorrection(formData: FormData) {
 
     if (usageUpdate.error) {
       redirect(
-        `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent(`Kullanılan ders sayısı yeniden hesaplanamadı: ${usageUpdate.error.message}`)}`,
+        `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent(`Kullanılan ders sayısı yeniden hesaplanamadı: ${usageUpdate.error.message}`)}`,
       );
     }
   } else {
@@ -506,7 +513,7 @@ export async function applyManagerCorrection(formData: FormData) {
 
   if (updatedEnrollmentResult.error || !updatedEnrollmentResult.data) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Güncellenen kayıt tekrar okunamadı.")}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Güncellenen kayıt tekrar okunamadı.")}`,
     );
   }
 
@@ -534,7 +541,7 @@ export async function applyManagerCorrection(formData: FormData) {
 
   if (studentUpdate.error) {
     redirect(
-      `/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent(`Öğrenci bilgileri düzeltilemedi: ${studentUpdate.error.message}`)}`,
+      `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent(`Öğrenci bilgileri düzeltilemedi: ${studentUpdate.error.message}`)}`,
     );
   }
 
@@ -543,12 +550,12 @@ export async function applyManagerCorrection(formData: FormData) {
   if (paymentId) {
     const paymentResult = await supabase.from("student_payments").select("*").eq("organization_id", organizationId).eq("student_id", studentId).eq("id", paymentId).maybeSingle();
     if (paymentResult.error || !paymentResult.data) {
-      redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Düzeltilecek ödeme kaydı bulunamadı.")}`);
+      redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Düzeltilecek ödeme kaydı bulunamadı.")}`);
     }
     oldPaymentSnapshot = paymentResult.data;
     const allowedPaymentStatuses = new Set(["received", "pending", "cancelled"]);
     if (!Number.isFinite(paymentAmount) || paymentAmount < 0 || !paymentMethod || !allowedPaymentStatuses.has(paymentStatus)) {
-      redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent("Ödeme bilgileri geçersiz.")}`);
+      redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent("Ödeme bilgileri geçersiz.")}`);
     }
     const paymentUpdate = await supabase.from("student_payments").update({
       amount: paymentAmount,
@@ -558,7 +565,7 @@ export async function applyManagerCorrection(formData: FormData) {
       received_at: paymentReceivedAt ? new Date(paymentReceivedAt).toISOString() : oldPaymentSnapshot.received_at,
     }).eq("organization_id", organizationId).eq("student_id", studentId).eq("id", paymentId).select("*").single();
     if (paymentUpdate.error) {
-      redirect(`/ogrenciler/${studentId}/duzeltme?error=${encodeURIComponent(`Ödeme bilgileri düzeltilemedi: ${paymentUpdate.error.message}`)}`);
+      redirect(`/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}&error=${encodeURIComponent(`Ödeme bilgileri düzeltilemedi: ${paymentUpdate.error.message}`)}`);
     }
     newPaymentSnapshot = paymentUpdate.data;
   }
@@ -633,7 +640,7 @@ export async function applyManagerCorrection(formData: FormData) {
   revalidatePath("/yoklama/aylik");
   revalidatePath("/");
 
-  const correctionPage = `/ogrenciler/${studentId}/duzeltme?period=active`;
+  const correctionPage = `/ogrenciler/${studentId}/duzeltme?period=active${returnContext(formData)}`;
   if (!logResult.data) {
     redirect(`${correctionPage}&error=${encodeURIComponent("Kayıt güncellendi ancak denetim kaydı doğrulanamadı.")}#duzeltme-sonucu`);
   }
@@ -645,31 +652,31 @@ export async function updateScheduledRenewalDate(formData: FormData) {
   const studentId = text(formData, "student_id"), enrollmentId = text(formData, "enrollment_id");
   const start = text(formData, "start_date"), reason = text(formData, "correction_reason");
   const back = `/ogrenciler/${studentId}/duzeltme`;
-  if (!profile.organization_id || !studentId || !enrollmentId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || reason.length < 5 || formData.get("confirmed") !== "on") redirect(`${back}?error=${encodeURIComponent("Geçerli tarih, gerekçe ve onay zorunludur.")}`);
+  if (!profile.organization_id || !studentId || !enrollmentId || !/^\d{4}-\d{2}-\d{2}$/.test(start) || reason.length < 5 || formData.get("confirmed") !== "on") redirect(`${back}?scheduled=1${returnContext(formData)}&error=${encodeURIComponent("Geçerli tarih, gerekçe ve onay zorunludur.")}`);
   const db = await createClient();
   const [next, current] = await Promise.all([
     db.from("student_enrollments").select("*").eq("organization_id", profile.organization_id).eq("student_id", studentId).eq("id", enrollmentId).eq("status", "scheduled").maybeSingle(),
     db.from("student_enrollments").select("planned_end_date").eq("organization_id", profile.organization_id).eq("student_id", studentId).eq("status", "active").maybeSingle(),
   ]);
   const today = new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  if (next.error || current.error || !next.data || start < today || (current.data?.planned_end_date && start <= current.data.planned_end_date)) redirect(`${back}?error=${encodeURIComponent("Yeni başlangıç bugün veya ileri bir tarih olmalı ve mevcut dönemin normal bitişinden sonra gelmelidir. Dönem bilgilerini yenileyin.")}`);
+  if (next.error || current.error || !next.data || start < today || (current.data?.planned_end_date && start <= current.data.planned_end_date)) redirect(`${back}?scheduled=1${returnContext(formData)}&error=${encodeURIComponent("Yeni başlangıç bugün veya ileri bir tarih olmalı ve mevcut dönemin normal bitişinden sonra gelmelidir. Dönem bilgilerini yenileyin.")}`);
   const end = calculatePlannedEndDate(start, Number(next.data.total_lessons), (next.data.lesson_weekdays || []).map(normalizeIsoWeekday));
-  if (!end) redirect(`${back}?error=${encodeURIComponent("Ders günlerinden bitiş hesaplanamadı.")}`);
+  if (!end) redirect(`${back}?scheduled=1${returnContext(formData)}&error=${encodeURIComponent("Ders günlerinden bitiş hesaplanamadı.")}`);
   const {data: saved, error} = await db.from("student_enrollments").update({start_date:start,planned_end_date:end,normal_end_date:end,compensation_end_date:end,updated_at:new Date().toISOString()})
     .eq("organization_id",profile.organization_id).eq("student_id",studentId).eq("id",enrollmentId).eq("status","scheduled").select("id").maybeSingle();
-  if (error || !saved) redirect(`${back}?error=${encodeURIComponent("Planlanmış dönem değişti veya kaydedilemedi.")}`);
+  if (error || !saved) redirect(`${back}?scheduled=1${returnContext(formData)}&error=${encodeURIComponent("Planlanmış dönem değişti veya kaydedilemedi.")}`);
   await db.from("student_notes").update({body:renewalNote(start,end,Number(next.data.total_lessons))})
     .eq("organization_id",profile.organization_id).eq("student_id",studentId).eq("target",renewalNoteTarget(enrollmentId));
   const planResult = await db.from("student_attendance_plans").update({start_date:start,normal_planned_end_date:end,compensation_planned_end_date:end,updated_at:new Date().toISOString()})
     .eq("organization_id",profile.organization_id).eq("student_id",studentId).eq("enrollment_id",enrollmentId).eq("is_active",false);
-  if (planResult.error) redirect(`${back}?error=${encodeURIComponent("Dönem tarihi kaydedildi; plan eşitlemesi doğrulanamadı.")}`);
+  if (planResult.error) redirect(`${back}?scheduled=1${returnContext(formData)}&error=${encodeURIComponent("Dönem tarihi kaydedildi; plan eşitlemesi doğrulanamadı.")}`);
   await db.from("student_activity_logs").insert({organization_id:profile.organization_id,student_id:studentId,activity_type:"scheduled_renewal_corrected",title:"Planlanmış yenileme tarihleri düzeltildi",description:reason,old_value:next.data,new_value:{start_date:start,planned_end_date:end},source_type:"student_enrollments",source_id:enrollmentId,performed_by:profile.id,performed_at:new Date().toISOString()});
   if (start === today) {
     const { error: activationError } = await db.rpc("sync_due_renewals");
-    if (activationError) redirect(`${back}?error=${encodeURIComponent("Tarih kaydedildi; yeni dönem başlatılamadı. Sayfayı yenileyin: " + activationError.message)}`);
+    if (activationError) redirect(`${back}?scheduled=1${returnContext(formData)}&error=${encodeURIComponent("Tarih kaydedildi; yeni dönem başlatılamadı. Sayfayı yenileyin: " + activationError.message)}`);
   }
   revalidatePath("/yoklama"); revalidatePath("/yoklama/aylik"); revalidatePath("/kayit-yenilemeleri"); revalidatePath("/baslayacak-kursiyerler"); revalidatePath("/");
   revalidatePath(`/ogrenciler/${studentId}`); revalidatePath(back); revalidatePath("/ogrenciler");
-  redirect(`${back}?scheduledSaved=1`);
+  redirect(`${back}?scheduledSaved=1${returnContext(formData)}`);
 }
 

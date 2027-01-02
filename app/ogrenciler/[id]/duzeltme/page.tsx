@@ -51,7 +51,7 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
     {query.error ? <p role="alert" className="correctionNotice error">{query.error}</p> : null}
     {query.scheduledSaved ? <p role="status" className="correctionNotice success">Yeni dönem tarihleri kaydedildi.</p> : null}
     <form action={updateScheduledRenewalDate} className="correctionSection dfScheduled" style={{marginTop:20,display:"grid",gap:14}}>
-      <h2>Yeni dönem başlangıcını düzelt</h2><input type="hidden" name="student_id" value={id}/><input type="hidden" name="enrollment_id" value={nextEnrollment.id}/>
+      <input type="hidden" name="file_section" value={section.slice(1)}/><input type="hidden" name="file_origin" value={query.from==="registration"?"registration":""}/><h2>Yeni dönem başlangıcını düzelt</h2><input type="hidden" name="student_id" value={id}/><input type="hidden" name="enrollment_id" value={nextEnrollment.id}/>
       <PeriodPreview key={nextEnrollment.id+nextEnrollment.start_date} start={nextEnrollment.start_date}
         end={nextEnrollment.planned_end_date} lessons={Number(nextEnrollment.total_lessons)}
         days={(nextEnrollment.lesson_weekdays||[]).map(normalizeIsoWeekday)}
@@ -109,8 +109,8 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
         </div>
 
         <section className="correctionHero">
-          <div><span>SPRİNTOS · YÖNETİCİ KONTROLLÜ ALAN</span><h1>Kesin Kayıt Düzeltme Merkezi</h1><p>Kesinleşmiş öğrenci, paket ve program verilerini düzeltin. Eski değerler kaybolmaz; her değişiklik yönetici denetim kaydı olarak işlem geçmişine kilitlenir.</p></div>
-          <aside><strong>{student.first_name} {student.last_name}</strong><span>{studentAge != null ? `${studentAge} yaş` : "Yaş bilgisi yok"}{student.birth_date ? ` · Doğum: ${student.birth_date}` : ""}</span><span>Aktif kayıt: {enrollmentResult.data ? "Bulundu" : "Bulunamadı"}</span><small>Yalnız Owner / Admin erişebilir</small></aside>
+          <div className="dfInitials" aria-hidden="true">{(student.first_name?.[0]||"")+(student.last_name?.[0]||"")}</div>
+          <aside><strong>{student.first_name} {student.last_name}</strong><span>{studentAge != null ? `${studentAge} yaş` : "Yaş bilgisi yok"}{student.birth_date ? ` · Doğum: ${student.birth_date}` : ""}</span><span>Aktif kayıt: {enrollmentResult.data ? "Bulundu" : "Bulunamadı"}</span></aside>
         </section>
 
         {query.identitySaved === "1" ? (
@@ -148,7 +148,7 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
           </div>
         ) : null}
         {!enrollmentResult.data ? <div className="correctionNotice error"><strong>Aktif kayıt bulunamadı.</strong><span>Paket/program düzeltmesi için öğrencinin aktif kaydı olmalıdır.</span></div> : (
-          <CorrectionForm lastMakeupDate={lastMakeupDate} makeupDateUnavailable={Boolean(makeups?.error)} student={student} enrollment={enrollmentResult.data} attendancePlan={planResult.data || null} payment={activeEnrollmentPayment} branches={branchesResult.data || []} groups={groupsResult.data || []} packages={packagesResult.data || []} schedules={schedulesResult.data || []} />
+          <CorrectionForm fileSection={section.slice(1)} fromRegistration={query.from==="registration"} lastMakeupDate={lastMakeupDate} makeupDateUnavailable={Boolean(makeups?.error)} student={student} enrollment={enrollmentResult.data} attendancePlan={planResult.data || null} payment={activeEnrollmentPayment} branches={branchesResult.data || []} groups={groupsResult.data || []} packages={packagesResult.data || []} schedules={schedulesResult.data || []} />
         )}
       </div>
     </main>

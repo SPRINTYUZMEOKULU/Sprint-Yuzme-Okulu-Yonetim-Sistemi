@@ -22,6 +22,8 @@ type Schedule = {
 };
 
 type Props = {
+  fileSection?:string;
+  fromRegistration?:boolean;
   student: any;
   enrollment: any;
   attendancePlan: any;
@@ -109,6 +111,7 @@ function SubmitButton() {
 }
 
 export default function CorrectionForm({
+  fileSection="", fromRegistration=false,
   student,
   enrollment,
   attendancePlan,
@@ -244,7 +247,7 @@ export default function CorrectionForm({
       const n=Number(field.closest<HTMLElement>("[data-step]")?.dataset.step);
       if(n&&n!==step){e.preventDefault();changeStep(n);requestAnimationFrame(()=>field.focus())}
     }}>
-      <div className="dfSteps"><strong>Kesin kayıt düzeltme</strong><span>Adım {step} / 3</span></div>
+      <div className="dfSteps"><input type="hidden" name="file_section" value={fileSection}/><input type="hidden" name="file_origin" value={fromRegistration?"registration":""}/><strong>{step===3?"Son kontrol":"Kesin kayıt düzeltme"}</strong><span>Adım {step} / 3</span></div>
       <input type="hidden" name="student_id" value={student.id} />
       <input type="hidden" name="enrollment_id" value={enrollment.id} />
 
@@ -252,7 +255,7 @@ export default function CorrectionForm({
         <div className="sectionHead">
           <div>
             <span>1 · KURSİYER</span>
-            <h2>Kimlik ve iletişim bilgileri</h2>
+            <h2>Öğrenci ve veli</h2>
           </div>
           <em>Mevcut kayıt korunur</em>
         </div>
@@ -332,7 +335,7 @@ export default function CorrectionForm({
         <div className="sectionHead">
           <div>
             <span>2 · KAYIT / PAKET</span>
-            <h2>Kesinleşmiş kayıt verilerini düzelt</h2>
+            <h2>Paket ve seanslar</h2>
           </div>
           <em>Ödeme geçmişi silinmez</em>
         </div>
@@ -548,12 +551,12 @@ export default function CorrectionForm({
         <div className="sectionHead">
           <div>
             <span>3 · DENETİM KAYDI</span>
-            <h2>Düzeltmeyi kilitle ve kaydet</h2>
+            <h2>Düzeltme gerekçesi</h2>
           </div>
-          <em>Owner / Admin</em>
+
         </div>
         <label className="reasonField">
-          <span>Düzeltme gerekçesi</span>
+          <span>En az 5 karakter</span>
           <textarea
             name="correction_reason"
             minLength={5}
