@@ -234,6 +234,7 @@ type Note = {
 };
 
 type Props = {
+  completed?: boolean;
   confirmedMessageAt?: string | null;
   confirmedMessageBody?: string | null;
   student: Student;
@@ -782,6 +783,7 @@ function RegistrationFinalActions({requiresManagerApproval,customApprovalApprove
 }
 
 export default function RegistrationWizard({
+  completed=false,
   confirmedMessageAt,
   confirmedMessageBody,
   student,
@@ -1464,19 +1466,26 @@ export default function RegistrationWizard({
    * ==========================================================
    */
 
-  const [step,setStep]=useState(0);
+  const showConfirmedMessage=completed && !pendingRegistration;
+  const [step,setStep]=useState(showConfirmedMessage ? 3 : 0);
+  const snapshot=consent?.form_snapshot as {health?:{note?:string};consents?:{media?:{values?:Record<string,string>;confirmed?:boolean}}} | null;
+  const media=snapshot?.consents?.media;
+  const healthNote=snapshot?.health?.note || consent?.health_note;
   const bar=useRef<HTMLDivElement>(null);
   const original=useRef<HTMLDialogElement>(null);
   const [allDays,setAllDays]=useState(false);
   const days=[1,2,3,4,5,6,0];
   const scheduled=(day:number)=>Boolean(hoursForDay(day)) || weekdays.includes(day);
   const unused=days.filter(day=>!scheduled(day)).length;
-  function openOriginal(){ original.current?.showModal(); }
+  function openOriginal(){
+    original.current?.showModal();
+    original.current?.querySelector(".regScroll")?.scrollTo(0,0);
+  }
   useEffect(()=>{
-    const link=document.querySelector('.flowShortcuts a[href="#original-registration"]');
+    const links=document.querySelectorAll('.completionPage a[href="#original-registration"]');
     function show(event:Event){event.preventDefault();openOriginal();}
-    link?.addEventListener("click",show);
-    return ()=>link?.removeEventListener("click",show);
+    links.forEach(link=>link.addEventListener("click",show));
+    return ()=>links.forEach(link=>link.removeEventListener("click",show));
   },[]);
   function go(index:number){
     setStep(index);
@@ -1492,9 +1501,13 @@ export default function RegistrationWizard({
       else if(hash==="#odeme")go(1);
       else if(hash==="#kayit-plani")go(0);
     }
-    sync();window.addEventListener("hashchange",sync);
+    if(showConfirmedMessage){
+      window.history.replaceState(window.history.state,"","#whatsapp");
+      go(3);
+    } else sync();
+    window.addEventListener("hashchange",sync);
     return ()=>window.removeEventListener("hashchange",sync);
-  },[]);
+  },[showConfirmedMessage]);
 
   /*
    * ==========================================================
@@ -1839,13 +1852,20 @@ export default function RegistrationWizard({
 
       {step===3 && pendingRegistration && !consent?.rules_accepted && <p role="alert">Ön kayıt kurallarının kabulü eksik. Kontrol bölümüne dönün.</p>}
 <dialog ref={original} className="regOriginal" aria-label="Orijinal başvuru">
-          <button type="button" onClick={()=>original.current?.close()}>← Kesin kayda dön</button>
+          <div className="regDialogBar"><button type="button" onClick={()=>original.current?.close()}>← Kesin kayda dön</button></div>
+          <div className="regScroll" tabIndex={0}>
           <h2>Orijinal başvuru</h2>
           <p>{student.first_name} {student.last_name} · {student.student_number}</p>
           <SnapshotView snapshot={consent?.form_snapshot && typeof consent.form_snapshot==="object" ? consent.form_snapshot as Record<string,unknown> : null}/>
           <p>Okul kuralları · {consent?.rules_accepted?"Kabul edildi":"Onay bulunamadı"}</p>
           <p>Sağlık beyanı · {consent?.health_declaration?"Kayıtlı":"Beyan bulunamadı"}</p>
           <p>WhatsApp izni · {consent?.whatsapp_permission?"Var":"Onay bulunamadı"}</p>
+          {healthNote && <p>Sağlık notu · {healthNote}</p>}
+          {consent?.accepted_at && <p>Başvuru · {formatDateTime(consent.accepted_at)}</p>}
+          <p>Form · {consent?.form_version || "—"} · Kurallar · {consent?.rules_version || "—"}</p>
+          <h3>Başvuru anındaki görsel izinleri</h3>
+          {media?.values ? Object.entries({capture:"Fotoğraf ve video çekimi",web:"Web sitesi",instagram:"Instagram",facebook:"Facebook",google:"Google",ads:"Ücretli reklamlar"}).map(([k,title])=><div className="preInfo" key={k}><span>{title}</span><strong>{media.values?.[k]==="no"?"Hayır":media.values?.[k]==="yes" && media.confirmed && media.values.capture==="yes"?"Evet":"İzin alınmadı"}</strong></div>) : <p>İzin kaydı yok.</p>}
+          </div>
         </dialog>
               <div className="flowTabs" ref={bar}>
         {(["calendar","wallet","health","whatsapp"] as const).map((icon,i)=>
