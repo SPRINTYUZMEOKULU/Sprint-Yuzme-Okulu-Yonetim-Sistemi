@@ -5,7 +5,7 @@ import { openConfirmation, shareCard } from "@/lib/registrations/open-confirmati
 import { confirmPortalSetupSent } from "@/app/veliler/portal-credential-actions";
 import { packageMatchesCourse } from "@/lib/registrations/course-type";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/dates/display";
-import Link from "next/link";
+
 import { SnapshotView } from "@/app/on-kayitlar/pre-registration-center";
 import {
   useEffect,
@@ -1908,7 +1908,7 @@ export default function RegistrationWizard({
           <label>
 
             <span>
-              Doğum Tarihi
+              Doğum tarihi
             </span>
 
             <input
@@ -2247,7 +2247,7 @@ export default function RegistrationWizard({
          * ---------------------------------------------------
          */}
 
-        <div className="dayPicker">
+        <div className="dayPicker" data-preserve-date={Boolean(draftData.start_date || restoredStart || activeEnrollment)}>
 
           <span>
             Katılım günleri
@@ -2623,7 +2623,7 @@ export default function RegistrationWizard({
           </div>
         ) : null}
 {pendingRegistration ? <p className="regPlanInfo">Tahsilat kesin kayıttan sonra açılır. <button type="button" className="regMore" onClick={()=>paymentRef.current?.querySelector<HTMLInputElement>('[name="payment_due_date"]')?.focus()}>Vade belirle</button></p> :
-        <Link className="regPay" href={`/ogrenciler/${student.id}?payment=plan&from=registration`}>Ödeme al / Plan hazırla</Link>}
+        <button type="button" className="regPay" data-student-finance-action="payment">Ödeme al / Plan hazırla</button>}
       </section>
 
       {/*

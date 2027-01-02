@@ -1,3 +1,5 @@
+import StudentFinanceCenter from "@/app/ogrenciler/[id]/student-finance-center";
+import "@/app/ogrenciler/[id]/student-finance-center.css";
 import { loadConfirmations } from "@/lib/registrations/confirmation";
 import PanelBackButton from "@/app/components/panel-back-button";
 
@@ -90,6 +92,7 @@ export default async function RegistrationCompletionPage({ params, searchParams 
     {query.follow_up_saved === "1" ? <div className="successBanner" role="status">Takip işlemi kaydedildi.</div> : null}
     {followUpError ? <div className="successBanner" role="status">İletişim takip bilgileri yüklenemedi. Kayıt işlemine devam edebilirsiniz.</div> : null}
     {student.status === "pre_registration" || contactNeedsFollowUp(consent?.contact_request) ? <details className="flowFollow"><summary>Ön kayıt takibi ve deneme dersi</summary><CandidateFollowUp canManageTrial={student.status === "pre_registration" && !followUpError} studentId={id} consent={consent || null} contacts={(followUps || []).filter(row=>row.activity_type === "contact_request_resolved")} trial={trial} groups={groups}/></details> : null}
+    {student.status==="active" && activeEnrollment && <StudentFinanceCenter key={id} studentId={id}/>}
     <RegistrationWizard confirmedMessageBody={confirmedRegistrationMessage?.message_body} confirmedMessageAt={confirmedMessageAt} student={locked ? {...student,preferred_package_id:fixed?.id} : student} branches={branches || []} groups={groups} packages={offered} coaches={coaches || []} key={activeEnrollment?.id || id} template={confirmations[id] || ""} consent={consent || null} draft={locked && draft ? {...draft,draft_data:{...(draft.draft_data || {}),package_id:fixed?.id}} : draft || null} activeEnrollment={activeEnrollment || null} payments={payments || []} notes={notes || []} />
     <LegacyTransferControls studentId={student.id} visible={missingElectronicConsent} canManagerConfirm={canManagerConfirm} />
   </main>;

@@ -1881,3 +1881,15 @@
 .completionPage .sprintFlow .regCount input{min-width:0}
 .completionPage .sprintFlow .regCount button{font-size:20px}
 .completionPage .sprintFlow .flowFooter{border-radius:12px;box-sizing:border-box}
+
+.completionPage .candidateFollowUp{display:grid;gap:12px;margin-top:12px;color:#122e50}
+.completionPage .candidateFollowUp details{padding:14px;background:white;border-radius:14px;border:1px solid #d9e4f1;min-width:0}
+.completionPage .candidateFollowUp summary{font-size:16px;color:#0c345b}
+.completionPage .candidateFollowUp form{display:grid;gap:12px}
+.completionPage .candidateFollowUp label:not(.trialApprovalCheck){display:grid;gap:6px;font-size:14px;font-weight:650;min-width:0}
+.completionPage .candidateFollowUp :is(input:not([type=checkbox]),select,textarea){width:100%;font-size:16px;background:#fafcff;border:1px solid #ccdcef;border-radius:10px;padding:9px;color:#142f55}
+.completionPage .candidateFollowUp .trialSaved{border-radius:12px;padding:12px;background:#ecfbf3;color:#106942}
+.completionPage .trialApprovalCheck{display:flex;gap:10px;align-items:center;font-size:13px}
+.completionPage .trialApprovalCheck input{flex:none;width:20px;height:20px}
+.completionPage .flowFollow[open]{background:#f3f7fd;border-color:#dae5f4}
+@media(max-width:650px){.completionPage .candidateFollowUp form{grid-template-columns:minmax(0,1fr)}}

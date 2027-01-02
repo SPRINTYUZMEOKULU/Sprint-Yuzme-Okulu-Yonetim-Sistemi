@@ -902,10 +902,16 @@ async function StudentFile({
         <Link href={`/ogrenciler/${student.id}/duzeltme`}>Yeni Dönemi Gör →</Link>
       </section> : null}
 
+      {query.from==="registration" && <style>{`
+        .studentFilePage[data-registration-origin=yes] .identityAvatar{background:#b7f6ff!important;color:#0c395f!important;border-radius:50%!important}
+        .studentFilePage[data-registration-origin=yes] .identitySchedule{display:grid;gap:6px;font-size:14px}
+        .studentFilePage[data-registration-origin=yes] .identitySchedule svg{color:#a8e9ff}
+        .studentFilePage[data-registration-origin=yes] .scJump button[aria-pressed=true]{background:white!important;color:#0759df!important;border-bottom:3px solid #0759df!important;border-radius:0!important}
+        .studentFilePage[data-registration-origin=yes] .regReturn{display:block;background:white;border-radius:12px;margin:8px 0;text-align:center;border:1px solid #d4e2f5}
+        .studentFilePage[data-registration-origin=yes] .fileSectionNav button{min-height:44px;text-align:left}
+      `}</style>}
       {query.from==="registration" && ["owner","admin","branch_manager","registration_staff"].includes(profile.role) && <a className="regReturn" style={{display:"block",padding:14,color:"#095cd7",fontWeight:700}} href={`/kayit-tamamlama/${student.id}${query.payment==="plan"?"#odeme":""}`}>← Kesin kayda dön</a>}
-      <StudentFileOperations key={student.id + initialTab + (query.portal||"") + (query.payment||"")}
-        openPayment={query.payment==="plan" && canReadFinance && !!enrollment?.id && enrollment.id===financeEnrollment?.id}
-        openPortal={query.portal==="1" && student.status==="active" && ["owner","admin","branch_manager","registration_staff"].includes(profile.role)} initialTab={initialTab}
+      <StudentFileOperations key={student.id + initialTab} initialTab={initialTab}
         guardianCenterHref={profile.is_super_user || ["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
           ? `/veliler/ogrenci/${student.id}`
           : undefined}

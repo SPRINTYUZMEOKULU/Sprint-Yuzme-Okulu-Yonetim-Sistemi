@@ -43,8 +43,6 @@ type ScheduleOption = {
 
 type Props = {
   initialTab?: FileTab;
-  openPortal?: boolean;
-  openPayment?: boolean;
   noteCount?: number;
   student: {
     id: string;
@@ -183,7 +181,7 @@ function FileIcon({ name }: { name: FileIconName }) {
 }
 
 export default function StudentFileOperations({
-  initialTab = "general", openPortal=false, openPayment=false,
+  initialTab = "general",
   student,
   guardianCenterHref,
   noteCount,
@@ -201,9 +199,9 @@ export default function StudentFileOperations({
 
   const [panel, setPanel] = useState<
     "payment" | "transfer" | "compensation" | "message" | "freeze" | "delete" | null
-  >(openPayment && enrollmentId ? "payment" : null);
+  >(null);
 
-  const [portalOpen, setPortalOpen] = useState(openPortal && !openPayment && student.status==="active");
+  const [portalOpen, setPortalOpen] = useState(false);
   const [linkedRecipient, setLinkedRecipient] = useState<{ fullName: string; phone: string } | null>(null);
   const [portalBusy, setPortalBusy] = useState(false);
   const [portalStatus, setPortalStatus] = useState("");

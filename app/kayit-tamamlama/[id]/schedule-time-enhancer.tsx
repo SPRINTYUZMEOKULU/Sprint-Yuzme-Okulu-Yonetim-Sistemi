@@ -85,9 +85,7 @@ export default function ScheduleTimeEnhancer() {
     const foundStartDateInput = foundForm.querySelector<HTMLInputElement>(
       'input[name="start_date"]'
     );
-    const foundActiveEnrollmentInput = foundForm.querySelector<HTMLInputElement>(
-      'input[name="active_enrollment_id"]'
-    );
+
     const foundDayPicker = foundForm.querySelector<HTMLElement>(".dayPicker");
 
     if (!foundGroupSelect || !foundStartDateInput || !foundDayPicker) return;
@@ -96,7 +94,7 @@ export default function ScheduleTimeEnhancer() {
     const groupSelect = foundGroupSelect;
     const startDateInput = foundStartDateInput;
     const dayPicker = foundDayPicker;
-    const activeEnrollmentInput = foundActiveEnrollmentInput;
+    
 
     let schedules: ScheduleItem[] = [];
     let requestToken = 0;
@@ -138,12 +136,12 @@ export default function ScheduleTimeEnhancer() {
     const render = () => {
       const heading = dayPicker.firstElementChild;
       if (heading instanceof HTMLElement) {
-        heading.textContent = "Öğrencinin gerçekten katılacağı gün ve saatler";
+        heading.textContent = "Katılım günleri";
       }
 
       checkboxes().forEach((input) => {
         const label = input.closest("label");
-        if (!(label instanceof HTMLLabelElement)) return;
+        if (!(label instanceof HTMLLabelElement) || label.querySelector("small")) return;
 
         label.querySelector(".scheduleTimeBadge")?.remove();
 
@@ -199,7 +197,8 @@ export default function ScheduleTimeEnhancer() {
       setReactInputValue(startDateInput, next);
     };
 
-    const refresh = async (forceAlign: boolean) => {
+    const refresh = async () => {
+      const before = startDateInput.value;
       const groupId = groupSelect.value;
       const token = ++requestToken;
 
@@ -228,7 +227,7 @@ export default function ScheduleTimeEnhancer() {
           new Set(schedules.map((item) => Number(item.weekday)))
         ).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6);
 
-        alignStartDate(selected.length ? selected : scheduleDays, forceAlign);
+        if (before === startDateInput.value && dayPicker.dataset.preserveDate !== "true" && !manuallySet) alignStartDate(selected.length ? selected : scheduleDays, false);
       } catch {
         if (token !== requestToken) return;
         schedules = [];
@@ -236,29 +235,33 @@ export default function ScheduleTimeEnhancer() {
       }
     };
 
+    let manuallySet = false;
+    const rememberDate = (event:Event) => { if(event.isTrusted) manuallySet=true; };
+    startDateInput.addEventListener("input",rememberDate);
     const onGroupChange = () => {
       window.setTimeout(() => {
-        void refresh(true);
+        void refresh();
       }, 0);
     };
 
     const onDayChange = () => {
       window.setTimeout(() => {
         render();
-        alignStartDate(checkedWeekdays(), false);
+        if (!manuallySet && dayPicker.dataset.preserveDate !== "true") alignStartDate(checkedWeekdays(), false);
       }, 0);
     };
 
     groupSelect.addEventListener("change", onGroupChange);
     checkboxes().forEach((input) => input.addEventListener("change", onDayChange));
 
-    const hasActiveEnrollment = Boolean(activeEnrollmentInput?.value);
-    void refresh(!hasActiveEnrollment);
+    
+    void refresh();
 
     return () => {
       requestToken += 1;
       groupSelect.removeEventListener("change", onGroupChange);
       checkboxes().forEach((input) => input.removeEventListener("change", onDayChange));
+      startDateInput.removeEventListener("input",rememberDate);
       style.remove();
     };
   }, []);
