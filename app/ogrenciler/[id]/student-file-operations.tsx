@@ -1,4 +1,5 @@
 "use client";
+import FormattedText from "./formatted-text";
 
 import {FileContacts,QuickStudent} from "../../components/student-card";
 import {display,type Contact} from "@/lib/students/card-contacts";
@@ -1167,8 +1168,7 @@ export default function StudentFileOperations({
                   <div className="proInfo whatsappInfo">
                     <strong>WhatsApp'a hazır mesaj</strong>
                     <p>
-                      Metni düzenleyin. Gönder butonu WhatsApp'ı alıcı ve mesaj
-                      hazır şekilde açar.
+                      Metni düzenleyin ve WhatsApp’ta alıcıyı kontrol ederek gönderin.
                     </p>
                   </div>
 
@@ -1178,13 +1178,14 @@ export default function StudentFileOperations({
                   </label>
 
                   <label>
-                    <span>Mesaj Metni</span>
+                    <span>Mesaj metni</span>
                     <textarea
-                      rows={14}
+                      rows={6}
                       value={message}
                       onChange={(event) => setMessage(event.target.value)}
                     />
                   </label>
+                  <div className="dfPreview"><b>Mesaj önizlemesi</b><FormattedText text={message}/></div>
                 </>
               )}
 
@@ -1278,7 +1279,7 @@ export default function StudentFileOperations({
                   disabled={!messagePhone || !message.trim()}
                   onClick={openWhatsApp}
                 >
-                  WhatsApp'ta Gönder ↗
+                  WhatsApp’ta aç ↗
                 </button>
               )}
 

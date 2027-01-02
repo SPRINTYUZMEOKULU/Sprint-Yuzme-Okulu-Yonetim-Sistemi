@@ -1,3 +1,4 @@
+import FormattedText from "./formatted-text";
 import FileHeader from "./file-header";
 import {LessonMonth,HistoryFilter,NoteFilters} from "./file-tools";
 import MakeupCompletion from "@/app/components/makeup-completion";
@@ -55,7 +56,7 @@ export const dynamic = "force-dynamic";
 
 function MessageBody({ body }: { body?: string | null }) {
   const text = body || "Mesaj metni kaydedilmemiş.";
-  if (text.length <= 180) return <p className="contactMessageText">{text}</p>;
+  if (text.length <= 180) return <p className="contactMessageText"><FormattedText text={text}/></p>;
   return (
     <details className="contactMessageDetails">
       <summary>
@@ -63,7 +64,7 @@ function MessageBody({ body }: { body?: string | null }) {
         <b className="contactMessageExpand">Tamamını gör</b>
         <b className="contactMessageCollapse">Daralt</b>
       </summary>
-      <p className="contactMessageText">{text}</p>
+      <p className="contactMessageText"><FormattedText text={text}/></p>
     </details>
   );
 }
@@ -1015,8 +1016,10 @@ async function StudentFile({
 
       <section className="dfSummary">
         <a href="#ders-hareketleri"><strong>Ders hakları</strong><span>{normalTotal} ders ›</span></a>
-        <progress value={Math.max(0,normalRemaining)} max={Math.max(1,normalTotal)} aria-label="Kalan normal ders"/>
-        <div><span>Normal<b>{normalRemaining}</b></span><span>Telafi<b>{rightsAvailable?compensationBalance:"—"}</b></span><span>Kalan<b>{rightsAvailable?totalRights:"—"}</b></span></div>
+        {rightsAvailable && normalTotal>0 && normalTotal<=20 ? <div className="dfSegments" aria-label={normalRemaining+" normal ders kaldı"} role="img">
+          {Array.from({length:normalTotal},(_,i)=><i key={i} data-remaining={i<normalRemaining}/>)}
+        </div> : rightsAvailable ? <progress value={Math.max(0,normalRemaining)} max={Math.max(1,normalTotal)} aria-label="Kalan normal ders"/> : <p role="status">Ders bakiyesi doğrulanamadı.</p>}
+        <div><span>Normal<b>{rightsAvailable?normalRemaining:"—"}</b></span><span>Telafi<b>{rightsAvailable?compensationBalance:"—"}</b></span><span>Kalan<b>{rightsAvailable?totalRights:"—"}</b></span></div>
         <a href="#kurs-kaydi"><Icons.calendar/> Bitiş · {fmtDate(compensationEndDate||normalEndDate)} <b>›</b></a>
         <NextLesson key={student.id} id={student.id}/>
         <a href="#yoklama"><Icons.approval/> Yoklama <AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups}/></a>
@@ -1507,7 +1510,12 @@ async function StudentFile({
       <section className="panel" id="ders-hareketleri" data-file-panel="lessons">
         <div className="dfNavy">Ders ve telafi<strong>{normalRemaining} normal · {rightsAvailable?compensationBalance:"—"} telafi</strong>
         <span>Normal bitiş · {fmtDate(normalEndDate)}</span><span>Telafili bitiş · {fmtDate(compensationEndDate)}</span>
-        {rightsAvailable&&<span>Planlanmamış · {unscheduledMakeups}</span>}</div>
+        {rightsAvailable&&<span>Planlanmamış · {Math.max(0,unscheduledMakeups)}</span>}</div>
+        {rightsAvailable&&<div className="dfRecords">
+          <div>Bu dönem planlanan telafiler <b>{periodCompensations.filter(item=>item.status==="planned").length}</b></div>
+          <div>Tamamlanan telafiler <b>{periodCompensations.filter(item=>item.status==="completed").length}</b></div>
+          {unscheduledMakeups<0&&<p role="alert">Planlanan telafi sayısı bakiyeyi aşıyor. Ders hareketlerini kontrol edin.</p>}
+        </div>}
         <div className="panelHead">
           <div>
             <p>DERS HAREKETLERİ</p>
@@ -1915,7 +1923,7 @@ async function StudentFile({
 
       <div className="twoColumn">
         <section className="panel" id="mesajlar" data-file-panel="messages">
-          {!registrationPending && enrollment && ["owner","admin","branch_manager","registration_staff"].includes(profile.role) && <a className="dfMessage" href={`/kayit-tamamlama/${student.id}?completed=1#whatsapp`}>Kayıt mesajı ›</a>}
+          {!registrationPending && enrollment && ["owner","admin","branch_manager","registration_staff"].includes(profile.role) && <a className="dfMessage" href={`/kayit-tamamlama/${student.id}?completed=1#whatsapp`}>Logolu kayıt mesajını aç ›</a>}
           <div className="panelHead">
             <div>
               <p>MESAJ GEÇMİŞİ</p>

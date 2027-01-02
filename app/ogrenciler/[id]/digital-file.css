@@ -155,3 +155,10 @@ main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .identityName d
 .df30 .dfRecords div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}
 .df30 .dfRecords b{font-weight:600;color:#10478c}
 .df30 #islemler .dfSheet .dfAdmin{width:100%;text-align:left;min-height:46px;padding:10px 12px;margin-top:8px;color:#11457f;background:#ebf4ff;border-radius:11px;border:none;font-size:15px;font-weight:600}
+.df30 .dfSummary .dfSegments{gap:5px;margin:7px 0 14px}
+.dfSegments i{display:block;flex:1;min-width:0;height:15px;border-radius:4px;background:#e1ebf8}
+.dfSegments i[data-remaining=true]{background:#085ef1}
+.dfText{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.dfText a{color:#0856c5;text-decoration:underline}
+.dfPreview{padding:14px;border:1px solid #cedff5;border-radius:14px;background:#f0f6ff;color:#142c4b}
+.dfPreview>b{display:block;margin-bottom:10px;font-size:14px}
