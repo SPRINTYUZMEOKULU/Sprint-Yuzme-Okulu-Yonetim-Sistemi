@@ -174,11 +174,7 @@ function paymentStatusCount(root: HTMLElement) {
 
 function readTabMeta(root: HTMLElement): TabMeta {
   const health = root.querySelector<HTMLElement>("#saglik");
-  const healthReady = Boolean(
-    health?.querySelector<HTMLInputElement>('input[name="health_declaration"]:checked') ||
-      health?.querySelector<HTMLInputElement>('input[name="rules_accepted"]:checked') ||
-      health?.querySelector<HTMLTextAreaElement>('textarea[name="health_note"]')?.value.trim(),
-  );
+  const healthReady = health?.dataset.verified==="true";
 
   const registrationCount =
     root.querySelectorAll('[data-file-panel="registration"] .list article').length ||

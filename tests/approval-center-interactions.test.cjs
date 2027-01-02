@@ -183,3 +183,23 @@ test('approved requests allow deferred WhatsApp sending and show only confirmed 
     assert.match(detail().textContent, /Mesaj gönderildi olarak kaydedildi/);
   } finally { await reopen(); }
 });
+
+test('student file keeps the selected student when switching approval status and filtering',async()=>{
+  const rows=[request('first'),request('second'),{...request('third'),status:'approved',student_id:'child-first'}];
+  global.fetch=async()=>response({ok:true,requests:rows});
+  const close=await mount({initialStudentId:'child-first'});
+  const subjects=()=>Array.from(document.querySelectorAll('.subject'),el=>el.textContent);
+  try{
+    assert.deepEqual(subjects(),['first','third']);
+    await React.act(async()=>document.querySelectorAll('.statusTabs button')[1].click());
+    assert.deepEqual(subjects(),['first']);
+    const input=document.querySelector('.searchField input');
+    await React.act(async()=>{
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set.call(input,'second');
+      input.dispatchEvent(new window.Event('input',{bubbles:true}));
+    });
+    assert.deepEqual(subjects(),[]);
+    await React.act(async()=>document.querySelector('.alert .approveButton').click());
+    assert.deepEqual(subjects(),['first','second']);
+  } finally {await close()}
+});

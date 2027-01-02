@@ -936,7 +936,7 @@ async function StudentFile({
         canRequestFreeze={["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)}
         enrollmentId={enrollment?.id ?? null}
         noteCount={notesError ? undefined : notes.length + paymentNotes.length + registrationNotes.length}
-        activeWeekdays={planDays}
+        activeWeekdays={planDays} remainingLessons={rightsAvailable?normalRemaining:undefined}
         totalReceived={activeEnrollmentTotalReceived}
         remainingPayment={activeEnrollmentRemainingPayment}
         paymentDueDate={fmtDate(financeEnrollment?.paymentDueDate)}
@@ -1250,7 +1250,14 @@ async function StudentFile({
           SAĞLIK
           ===================================================== */}
 
-      <section className="panel" id="saglik" data-file-panel="health">
+      <section className="panel" id="saglik" data-file-panel="health" data-verified={!!(consent?.health_declaration && consent?.rules_accepted)}>
+        <div className="dfRecords">
+          <h2>Sağlık ve beyanlar</h2>
+          <div>Sağlık beyanı <b>{consent?.health_declaration?"Kayıtlı":"Teyit edilmedi"}</b></div>
+          <div>Okul kuralları <b>{consent?.rules_accepted?"Kabul edildi":"Teyit edilmedi"}</b></div>
+          <div>WhatsApp izni <b>{consent?.whatsapp_permission?"Var":"Kayıtlı izin yok"}</b></div>
+          <div>Son beyan <b>{consent?.accepted_at?fmt(consent.accepted_at):"—"}</b></div>
+        </div>
         <div className="panelHead">
           <div>
             <p>SAĞLIK BİLGİLERİ</p>

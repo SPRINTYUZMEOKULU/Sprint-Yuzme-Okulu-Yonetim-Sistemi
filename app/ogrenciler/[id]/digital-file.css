@@ -127,3 +127,31 @@ main.df30.studentFilePage[data-active-tab]:not([data-active-tab=genel-bilgiler])
 main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .studentHero[data-identity] .identityName h1{color:var(--ink)!important;font-size:18px!important}
 main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .identityName div{color:#506687}
 .df30 .studentHero[data-identity] .identityStatus[data-active=true]>.studentStatusButton{color:#00643c!important;background:#dcf9e9!important;border-color:#b8ead6!important}
+.sfcHistory article.dfReceipt,.fileOpsPanel .dfTransfer{display:grid;grid-template-columns:minmax(0,1fr);width:100%;box-sizing:border-box;gap:12px;min-width:0;color:#112b4d}
+.sfcHistory .dfReceipt summary,.fileOpsPanel .dfTransfer button{color:#075adc;cursor:pointer;padding:12px 0;font-weight:600;font-size:15px}
+.dfReceipt dl,.dfTransfer dl{margin:0}
+.dfReceipt dl div,.dfTransfer dl div{display:grid;grid-template-columns:minmax(85px,1fr) minmax(0,1.6fr);padding:13px 0;gap:6px;border-top:1px solid #dae4ef;font-size:14px}
+.dfReceipt dd,.dfTransfer dd{text-align:right;font-weight:600;overflow-wrap:anywhere;margin:0}
+.dfTransfer p:last-of-type{background:#e6f2ff;color:#09438c;padding:12px;border-radius:12px}
+.dfTransfer h3{margin:0;font-size:19px}
+@media(max-width:620px){
+.sfcOverlay .sfcPanel .sfcHeader{padding:16px 16px 14px;background:#092d58}
+.sfcOverlay .sfcPanel .sfcHeader h2{font-size:20px}
+.sfcOverlay .sfcPanel .sfcBody{padding:12px}
+.sfcOverlay .sfcBody .sfcCard{padding:14px;border-radius:16px}
+.sfcOverlay .sfcBody .sfcCard h3{font-size:18px}
+.sfcOverlay .sfcBody .sfcTabs button{min-height:44px;border-radius:11px;font-size:14px}
+.sfcOverlay .sfcPanel :is(input,textarea,select){min-width:0;max-width:100%;font-size:16px}
+.fileOpsOverlay .fileOpsPanel[data-operation] :is(input[type=date],select,textarea){min-width:0;width:100%;max-width:100%;box-sizing:border-box;font-size:16px}
+.fileOpsOverlay .fileOpsPanel[data-operation] footer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.fileOpsOverlay .fileOpsPanel[data-operation] footer button{font-size:14px;min-height:46px;white-space:normal;line-height:1.25}
+}
+.df30 .dfStatus{text-align:left;white-space:normal;color:#10284b}
+.df30 .dfStatus textarea{display:block;width:100%;border-radius:12px;padding:12px;border:1px solid #cedbee;margin:10px 0;font-size:16px}
+.df30 .dfStatus .dfMessage{width:100%;margin:12px 0}
+.df30 .dfStatus .dfMessage:disabled{opacity:.5}
+.df30 .dfStatus[open]+span[role=status]{display:none}
+.df30 .dfRecords{margin-bottom:20px}
+.df30 .dfRecords div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}
+.df30 .dfRecords b{font-weight:600;color:#10478c}
+.df30 #islemler .dfSheet .dfAdmin{width:100%;text-align:left;min-height:46px;padding:10px 12px;margin-top:8px;color:#11457f;background:#ebf4ff;border-radius:11px;border:none;font-size:15px;font-weight:600}

@@ -248,18 +248,26 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
     return () => window.removeEventListener("focus", refreshOnFocus);
   }, []);
 
+  const scopedRequests = useMemo(() => {
+    if (!focused) return allRequests;
+    return allRequests.filter(request =>
+      (!initialRequestId || request.id === initialRequestId) &&
+      (!initialStudentId || request.student_id === initialStudentId)
+    );
+  }, [allRequests,focused,initialRequestId,initialStudentId]);
+
   const globalCounts = useMemo(() => ({
-    total: allRequests.length,
-    pending: allRequests.filter((item) => item.status === "pending").length,
-    approved: allRequests.filter((item) => item.status === "approved").length,
-    rejected: allRequests.filter((item) => item.status === "rejected").length,
-    cancelled: allRequests.filter((item) => item.status === "cancelled").length,
-  }), [allRequests]);
+    total: scopedRequests.length,
+    pending: scopedRequests.filter((item) => item.status === "pending").length,
+    approved: scopedRequests.filter((item) => item.status === "approved").length,
+    rejected: scopedRequests.filter((item) => item.status === "rejected").length,
+    cancelled: scopedRequests.filter((item) => item.status === "cancelled").length,
+  }), [scopedRequests]);
 
   const statusRequests = useMemo(() => {
-    if (statusFilter === "all") return allRequests;
-    return allRequests.filter((item) => item.status === statusFilter);
-  }, [allRequests, statusFilter]);
+    if (statusFilter === "all") return scopedRequests;
+    return scopedRequests.filter((item) => item.status === statusFilter);
+  }, [scopedRequests, statusFilter]);
 
   const categoryCounts = useMemo(() => ({
     all: statusRequests.length,
@@ -276,10 +284,6 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
   const visibleRequests = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("tr-TR");
     return statusRequests.filter((request) => {
-      if(focused){
-        if(initialRequestId)return request.id===initialRequestId;
-        if(initialStudentId)return request.student_id===initialStudentId;
-      }
       if (categoryFilter !== "all" && request.category !== categoryFilter) return false;
       if (criticalOnly && (request.priority || "").toLowerCase() !== "critical") return false;
       const date = request.requested_at || request.created_at;
@@ -444,7 +448,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
   }
 
   return (
-    <main className="approvalPage">
+    <main className="approvalPage" data-dossier={!!initialStudentId}>
       <div className="approvalContainer">
         <header className="approvalHeader">
           <div>
@@ -452,6 +456,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
             <span>Öğrenci, kayıt, ödeme ve diğer modüllerden gelen talepleri inceleyin.</span>
           </div>
           <div className="headerActions">
+            {initialStudentId && <Link href={`/ogrenciler/${encodeURIComponent(initialStudentId)}#islem-gecmisi`}>‹ Öğrenci dosyası</Link>}
             <Link href="/">Ana Sayfa</Link>
             <Link href="/ayarlar/onay-merkezi">Onay Ayarları</Link>
           </div>
@@ -459,7 +464,7 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
 
         <section className="summaryGrid" aria-label="Talep özeti">
           {[STATUS_OPTIONS[4], ...STATUS_OPTIONS.slice(0, 4)].map(item => (
-            <button key={item.key} type="button" className={`summaryCard ${item.key}`} aria-pressed={statusFilter === item.key} onClick={() => { setFocused(false); setStatusFilter(item.key); setCategoryFilter("all"); }}>
+            <button key={item.key} type="button" className={`summaryCard ${item.key}`} aria-pressed={statusFilter === item.key} onClick={() => { setStatusFilter(item.key); setCategoryFilter("all"); }}>
               <span className="summaryIcon" aria-hidden="true">{{ all: "▦", pending: "◷", approved: "✓", rejected: "×", cancelled: "−" }[item.key]}</span>
               <div><span>{item.key === "all" ? "Toplam Talep" : item.label}</span><strong>{globalCounts[item.key === "all" ? "total" : item.key]}</strong></div>
             </button>
@@ -473,11 +478,11 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
               : item.key === "rejected" ? globalCounts.rejected
               : item.key === "cancelled" ? globalCounts.cancelled
               : globalCounts.total;
-            return <button key={item.key} type="button" aria-pressed={statusFilter===item.key} className={statusFilter === item.key ? "active" : ""} onClick={() => { setFocused(false); setStatusFilter(item.key); setCategoryFilter("all"); }}>{item.label}<span>{count}</span></button>;
+            return <button key={item.key} type="button" aria-pressed={statusFilter===item.key} className={statusFilter === item.key ? "active" : ""} onClick={() => { setStatusFilter(item.key); setCategoryFilter("all"); }}>{item.label}<span>{count}</span></button>;
           })}
         </section>
 
-        {focused?<div className="alert" role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><span>Bildirimdeki işlem gösteriliyor.</span><button type="button" className="approveButton" onClick={()=>{setFocused(false);setStatusFilter(defaultStatus);clearFilters();setSelectedId(null)}}>▦ Tüm Talepleri Göster</button></div>:null}
+        {focused?<div className="alert" role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><span>{initialStudentId ? "Bu öğrencinin talepleri" : "Bildirimdeki işlem gösteriliyor."}</span><button type="button" className="approveButton" onClick={()=>{setFocused(false);setStatusFilter(defaultStatus);clearFilters();setSelectedId(null)}}>▦ Tüm Talepleri Göster</button></div>:null}
         {error ? <div className="alert error" role="alert">{error}</div> : null}
         {successMessage ? <div className="alert success" role="status">{successMessage}</div> : null}
         {whatsappDraft && renderWhatsApp(whatsappDraft, true)}
@@ -611,3 +616,4 @@ export default function ApprovalCenterClientV2({initialStatus,initialRequestId,i
     </main>
   );
 }
+
