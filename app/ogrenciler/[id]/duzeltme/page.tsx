@@ -21,6 +21,9 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
   const profile = await requireProfile(["owner", "admin"]);
   const { id } = await params;
   const query = await searchParams;
+  const sections = ["genel-bilgiler","kurs-kaydi","odeme","yoklama","ders-hareketleri","saglik","notlar","mesajlar","islem-gecmisi","gelisim"];
+  const section = query.section && sections.includes(query.section) ? "#"+query.section : "";
+  const fileHref = `/ogrenciler/${id}${query.from==="registration"?"?from=registration":""}${section}`;
   const organizationId = profile.organization_id;
   const supabase = await createClient();
   if (!organizationId) notFound();
@@ -43,7 +46,7 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
     .eq("organization_id", organizationId).eq("student_id", id).eq("status", "scheduled").maybeSingle();
   if (nextError) throw new Error("Planlanmış kayıt dönemi kontrol edilemedi.");
   if (nextEnrollment && query.period !== "active") return <main className="correctionPage"><div className="correctionShell">
-    <nav className="correctionTopNav"><Link href={`/ogrenciler/${id}`}>← Kursiyer Dosyasına Dön</Link><Link href={`/ogrenciler/${id}/duzeltme?period=active`}>Mevcut / Eski Dönemi Düzenle</Link></nav>
+    <nav className="correctionTopNav"><Link href={fileHref}>← Kursiyer Dosyasına Dön</Link><Link href={`/ogrenciler/${id}/duzeltme?period=active${section?"&section="+section.slice(1):""}${query.from==="registration"?"&from=registration":""}`}>Mevcut / Eski Dönemi Düzenle</Link></nav>
     <section className="correctionHero"><div><span>YÖNETİCİ DÜZELTME · PLANLANMIŞ YENİ DÖNEM</span><h1>{student.first_name} {student.last_name}</h1><p>Kayıt yenilendi. Yeni dönem başlangıç tarihinde otomatik aktifleşir. Bu ekran yeni dönemi gösterir; eski dönemin dersleri ve ödemeleri korunur.</p></div><aside><strong>{nextEnrollment.start_date.split("-").reverse().join("/")} – {nextEnrollment.planned_end_date.split("-").reverse().join("/")}</strong><span>{nextEnrollment.total_lessons} ders · Planlandı</span></aside></section>
     {query.error ? <p role="alert" className="correctionNotice error">{query.error}</p> : null}
     {query.scheduledSaved ? <p role="status" className="correctionNotice success">Yeni dönem tarihleri kaydedildi.</p> : null}
@@ -101,7 +104,7 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
     <main className="correctionPage">
       <div className="correctionShell">
         <div className="correctionTopNav">
-          <Link href={`/ogrenciler/${id}`} scroll={true}>← Öğrenci Dosyasına Dön</Link>
+          <Link href={fileHref} scroll={true}>← Öğrenci Dosyasına Dön</Link>
           <Link href="/ogrenciler">Öğrenci Merkezi</Link>
         </div>
 

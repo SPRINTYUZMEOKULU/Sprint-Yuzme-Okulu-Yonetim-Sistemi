@@ -408,6 +408,15 @@ export default function StudentFileOperations({
   const [expanded,expand]=useState(false);
   const menu=useRef<HTMLDialogElement>(null);
   const [search,setSearch]=useState("");
+  const [returnContext,setReturnContext]=useState("");
+  useEffect(()=>{
+    if(!expanded)return;
+    const params=new URLSearchParams();
+    const section=document.querySelector<HTMLElement>("main.studentFilePage")?.dataset.activeTab;
+    if(section)params.set("section",section);
+    if(new URLSearchParams(location.search).get("from")==="registration")params.set("from","registration");
+    setReturnContext(params.toString());
+  },[expanded]);
   const [adminOnly,showAdmin]=useState(false);
   const [noHits,setNoHits]=useState(false);
   useEffect(()=>{
@@ -828,9 +837,9 @@ export default function StudentFileOperations({
 
           {canCorrect&&<>
             <h3 data-manager="1">{adminOnly?"Yalnızca yetkili yöneticiler":"Yönetici işlemleri"}</h3>
-            <a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme?period=active`}><FileIcon name="edit"/> Kesin kayıt düzeltme</a>
-            {hasRenewal&&<a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme`}><FileIcon name="edit"/> Yeni dönem düzeltme</a>}
-            <a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme?period=active#payment`}><FileIcon name="wallet"/> Ödeme düzeltme</a>
+            <a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme?period=active${returnContext?"&"+returnContext:""}`}><FileIcon name="edit"/> Kesin kayıt düzeltme</a>
+            {hasRenewal&&<a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme${returnContext?"?"+returnContext:""}`}><FileIcon name="edit"/> Yeni dönem düzeltme</a>}
+            <a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme?period=active${returnContext?"&"+returnContext:""}#payment`}><FileIcon name="wallet"/> Ödeme düzeltme</a>
             <a data-manager="1" href={`/onay-merkezi?studentId=${encodeURIComponent(student.id)}`}><FileIcon name="users"/> Onay Merkezi</a>
             <a data-manager="1" href="#islem-gecmisi"><FileIcon name="edit"/> Denetim geçmişi</a>
           </>}
