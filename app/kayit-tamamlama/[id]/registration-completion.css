@@ -1893,3 +1893,12 @@
 .completionPage .trialApprovalCheck input{flex:none;width:20px;height:20px}
 .completionPage .flowFollow[open]{background:#f3f7fd;border-color:#dae5f4}
 @media(max-width:650px){.completionPage .candidateFollowUp form{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep every action reachable when the panel toolbar and notice are visible. */
+.completionPage .sprintFlow .flowFooter{position:relative;bottom:auto;z-index:auto;box-shadow:none}
+.completionPage .sprintFlow :is(button,input,select,textarea,summary){scroll-margin-block: min(24vh,190px) 24px}
+body:has(.completionPage) .liveNotificationToast.compactNotice{
+  position:static!important;
+  width:min(500px,calc(100% - 24px));
+  margin:12px auto calc(24px + env(safe-area-inset-bottom,0px));
+}
