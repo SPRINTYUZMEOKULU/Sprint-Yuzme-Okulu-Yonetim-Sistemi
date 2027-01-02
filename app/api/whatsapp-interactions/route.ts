@@ -127,6 +127,10 @@ export async function POST(request: Request) {
   const message = String(body?.message || "").trim();
   const sourcePath = String(body?.sourcePath || "").trim();
 
+  const registrationQueue = /^\/kayit-tamamlama\/[^/]+$/.test(sourcePath);
+  if(registrationQueue && (!suppliedStudentId || sourcePath!=="/kayit-tamamlama/"+suppliedStudentId || !/^905\d{9}$/.test(recipient))){
+    return NextResponse.json({ok:false,message:"Kayıt ve alıcı eşleşmedi."},{status:400});
+  }
   if (!message) {
     return NextResponse.json({ ok: true, skipped: true, reason: "empty_message" });
   }
@@ -144,7 +148,7 @@ export async function POST(request: Request) {
       .eq("id", studentId)
       .maybeSingle();
     if (!data) return NextResponse.json({ok:false,message:"Kursiyer doğrulanamadı."},{status:400});
-    if ((paymentQueue || assistantQueue) && (data.is_deleted || ![cleanPhone(data.guardian_phone), cleanPhone(data.phone)].filter(Boolean).includes(recipient))) {
+    if ((paymentQueue || assistantQueue || registrationQueue) && (data.is_deleted || ![cleanPhone(data.guardian_phone), cleanPhone(data.phone)].filter(Boolean).includes(recipient))) {
       return NextResponse.json({ ok: false, message: "Kursiyerin güncel WhatsApp numarası doğrulanamadı." }, { status: 409 });
     }
   }
