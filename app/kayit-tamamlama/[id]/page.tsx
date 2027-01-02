@@ -7,7 +7,7 @@ import Link from "next/link";
 import { REGISTRATION_MESSAGE_KEYS, confirmedRegistrationMessage as findConfirmedRegistrationMessage } from "@/lib/registrations/registration-messages";
 import { CONTACT_LABELS, TRIAL_STATUS, contactNeedsFollowUp } from "@/lib/registrations/follow-up";
 import CandidateFollowUp from "@/app/deneme-dersleri/candidate-follow-up";
-import { notFound } from "next/navigation";
+
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 import RegistrationWizard from "./registration-wizard";
@@ -32,8 +32,8 @@ export default async function RegistrationCompletionPage({ params, searchParams 
   const { id } = await params;
   const query = await searchParams;
   const supabase = await createClient();
-  const [{ data: student }, { data: branches }, { data: rawGroups }, { data: schedules }, { data: packages }, { data: coaches }, { data: templateRow }, { data: consent }, { data: draft }, { data: activeEnrollment }, { data: payments }, { data: notes }] = await Promise.all([
-    supabase.from("students").select("id,student_number,first_name,last_name,phone,email,guardian_name,guardian_phone,guardian_email,branch_id,preferred_group_id,preferred_package_id,preferred_days,preferred_time,swimming_level,status,registration_note,birth_date,created_at").eq("id", id).eq("organization_id", profile.organization_id).single(),
+  const [{ data: student, error: studentError }, { data: branches }, { data: rawGroups }, { data: schedules }, { data: packages }, { data: coaches }, { data: templateRow }, { data: consent }, { data: draft }, { data: activeEnrollment }, { data: payments }, { data: notes }] = await Promise.all([
+    supabase.from("students").select("id,student_number,first_name,last_name,phone,email,guardian_name,guardian_phone,guardian_email,branch_id,preferred_group_id,preferred_package_id,preferred_days,preferred_time,swimming_level,status,registration_note,birth_date,created_at").eq("id", id).eq("organization_id", profile.organization_id).maybeSingle(),
     supabase.from("branches").select("id,name,location_url,contact_phone,material_list").eq("organization_id", profile.organization_id).eq("is_active", true).order("name"),
     supabase.from("training_groups").select("id,name,branch_id,course_type,primary_coach_id").eq("organization_id", profile.organization_id).eq("is_active", true).order("name"),
     supabase.from("lesson_schedules").select("group_id,weekday,start_time,end_time").eq("organization_id", profile.organization_id).eq("is_active", true).order("weekday"),
@@ -46,7 +46,13 @@ export default async function RegistrationCompletionPage({ params, searchParams 
     supabase.from("student_payments").select("id,student_id,enrollment_id,amount,currency,payment_method,payment_status,description,received_at,cash_handover_status,cancelled_at").eq("organization_id", profile.organization_id).eq("student_id", id).order("received_at", { ascending: false }),
     supabase.from("student_activity_logs").select("id,student_id,activity_type,title,description,performed_at,reminder_at,reminder_completed,reminder_completed_at,performed_by").eq("organization_id", profile.organization_id).eq("student_id", id).eq("activity_type", "registration_note").order("performed_at", { ascending: false }).limit(50),
   ]);
-  if (!student) notFound();
+  if (!student) {
+    return <main style={{maxWidth:560,margin:"32px auto",padding:24,background:"white",borderRadius:18}}>
+      <h1 style={{fontSize:22}}>{studentError ? "Öğrenci bilgileri yüklenemedi" : "Bu kayıt artık erişilebilir değil"}</h1>
+      <p>{studentError ? "Bağlantıyı kontrol edip sayfayı yenileyin." : "Kayıt kaldırılmış olabilir veya erişim yetkiniz değişmiş olabilir. Güncel dosyayı öğrenci merkezinden arayın."}</p>
+      <Link href="/ogrenciler">Öğrenci merkezine dön</Link>
+    </main>;
+  }
   const {data: accepted, error: priceReadError} = await supabase.from("registration_consents")
     .select("form_snapshot").eq("organization_id",profile.organization_id).eq("student_id",id)
     .eq("rules_accepted",true).not("form_snapshot->course->>package_id","is",null)
