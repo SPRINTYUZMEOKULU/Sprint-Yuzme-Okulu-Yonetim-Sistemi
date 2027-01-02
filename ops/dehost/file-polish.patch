@@ -1,0 +1,175 @@
+--- a/app/ogrenciler/[id]/student-file-tabs.tsx
++++ b/app/ogrenciler/[id]/student-file-tabs.tsx
+@@ -226,5 +226,5 @@
+       </div>
+       <dialog ref={sections} className="dfSheet" aria-label="Tüm bölümler" onClose={()=>setFilter("")}>
+-        <div className="dfHead"><strong>Tüm bölümler</strong><button type="button" aria-label="Kapat" onClick={()=>sections.current?.close()}>×</button></div>
++        <div className="dfHead"><strong>Dosya bölümleri</strong><button type="button" aria-label="Kapat" onClick={()=>sections.current?.close()}>×</button></div>
+         <input type="search" aria-label="Bölüm ara" placeholder="Bölüm ara" value={filter} onChange={e=>setFilter(e.target.value)}/>
+       <nav className="studentFileTabs" aria-label="Öğrenci dosyası bölümleri">
+--- a/app/ogrenciler/[id]/file-header.tsx
++++ b/app/ogrenciler/[id]/file-header.tsx
+@@ -62,8 +62,9 @@
+    <dialog className="dfSheet" ref={dialog} aria-label="Kısayollar" onClose={()=>set("")}>
+      <div className="dfHead"><strong>Kısayollar</strong><button type="button" aria-label="Kapat" onClick={()=>dialog.current?.close()}>×</button></div>
+-     <input type="search" aria-label="Kısayol ara" placeholder="Modül ara" value={query} onChange={e=>set(e.target.value)}/>
++     <input type="search" aria-label="Kısayol ara" placeholder="Kısayol ara" value={query} onChange={e=>set(e.target.value)}/>
+      <nav aria-label="SprintOS hızlı modül bağlantıları">
++
++       {links.map(([href,label,Icon])=><Link href={href} key={href} prefetch={false}><Icon/>{label}</Link>)}
+        {mobile&&!query&&<button type="button" className="dfMenu" onClick={mainMenu}><Icons.dashboard/>Ana menü</button>}
+-       {links.map(([href,label,Icon])=><Link href={href} key={href} prefetch={false}><Icon/>{label}</Link>)}
+        {!links.length&&<p role="status">Kısayol bulunamadı.</p>}
+      </nav>
+--- a/app/ogrenciler/[id]/digital-file.css
++++ b/app/ogrenciler/[id]/digital-file.css
+@@ -227,2 +227,20 @@
+ main.df30 #mesajlar .dfHistoryMessage>span{color:#455d77;font-size:12px;text-align:left}
+ main.df30 #mesajlar .dfHistoryMessage .contactMessagePreview{white-space:pre-line;font-weight:400;color:#152d4b}
++
++
++@media screen and (max-width:760px){
++ main.df30 .dfSheet[open]{background:#f6f8fc;color:#0b2346;padding:10px 16px calc(14px + env(safe-area-inset-bottom));max-height:88dvh}
++ main.df30 .dfSheet .dfHead{font-size:19px;letter-spacing:-.45px;padding:0 0 6px}
++ main.df30 .dfSheet input[type=search]{background:#eaf0f8;min-height:44px;border-radius:12px;margin-bottom:10px}
++ main.df30 .dfTop .dfSheet nav{display:grid!important;grid-template-columns:minmax(0,1fr)!important;background:white;border:1px solid #e0e7f1;border-radius:16px;padding:0 12px;gap:0}
++ main.df30 .dfTop .dfSheet nav :is(a,button){display:flex!important;min-height:46px;align-items:center;gap:12px;margin:0;padding:0 4px;color:#102746;font-size:15px;font-weight:560;text-decoration:none;width:100%;border-radius:0;background:transparent}
++ main.df30 .dfTop .dfSheet nav :is(a,button):after{content:"›";margin-left:auto;font-size:21px;color:#546784}
++ main.df30 .dfTop .dfSheet nav :last-child{border-bottom:0}
++ main.df30 .dfSheet .dfHead button{border-radius:50%;background:#e9eff7;color:#0d2545}
++ main.df30 .dfSheet nav svg{flex:0 0 20px}
++ main.df30 .dfSheet nav.studentFileTabs{border-radius:16px;background:white}
++ main.df30 .dfSheet nav.studentFileTabs button{min-height:46px;font-size:15px}
++ main.df30 .dfSheet nav.studentFileTabs button.active{box-shadow:inset 3px 0 #095cf4;background:#eaf3ff}
++ .df30 .dfHistory article,.df30 .dfNotes article.managedNote{box-shadow:none;border:1px solid #e1e8f1;border-radius:14px}
++}
++
+--- a/app/ogrenciler/[id]/duzeltme/duzeltme.css
++++ b/app/ogrenciler/[id]/duzeltme/duzeltme.css
+@@ -37,2 +37,21 @@
+ .correctionPage .correctionSection[data-payment-first=true]:not([hidden]){display:flex;flex-direction:column;min-width:0}
+ .correctionPage [data-payment-first=true] #payment{order:-1;margin:0 0 16px;scroll-margin-top:clamp(80px,20vh,175px)}
++
++
++@media screen and (max-width:760px){
++ main.correctionPage .correctionForm{gap:10px;margin-top:12px}
++ main.correctionPage .correctionSection{border:1px solid #dfe7f2;border-radius:17px;padding:14px;box-shadow:none}
++ main.correctionPage .correctionForm>.dfSteps{font-size:18px;letter-spacing:-.45px;margin:0;padding:5px 0}
++ main.correctionPage .correctionForm>.dfSteps span{letter-spacing:0;white-space:nowrap;font-weight:600}
++ main.correctionPage .correctionSection .sectionHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px}
++ main.correctionPage .sectionHead h2{font-size:16px;margin:0}
++ main.correctionPage .sectionHead em{font:500 12px system-ui;color:#526987}
++ main.correctionPage .correctionGrid label:has(>span+input:not([type=checkbox])),main.correctionPage .correctionGrid label:has(>span+select){grid-template-columns:minmax(0,34fr) minmax(0,66fr);align-items:center;gap:6px}
++ main.correctionPage .correctionGrid :is(input:not([type=checkbox]),select){box-sizing:border-box;width:100%;min-width:0;max-width:100%;font:500 16px system-ui;color:#112844;border:1px solid #dce5ef;padding:0 8px;background:#f2f5f9}
++ main.correctionPage .correctionSection .dfSteps{margin:12px 0 0}
++ main.correctionPage .dfCompare{border-radius:12px;overflow-wrap:anywhere}
++ main.correctionPage .dfCompare>b{background:#edf3fa;padding:9px 6px}
++ main.correctionPage .dfSteps button{min-height:48px;background:#065bf3;border-radius:13px}
++ main.correctionPage .dfSteps button:first-child:not(:only-child){background:#e9f1fc}
++}
++
+--- a/app/onay-merkezi/approval-center-client-v2.tsx
++++ b/app/onay-merkezi/approval-center-client-v2.tsx
+@@ -463,4 +463,5 @@
+         </header>
+ 
++        <details className="dfApprovalSummary" open={!initialStudentId}><summary>Talep özeti ve sayılar</summary>
+         <section className="summaryGrid" aria-label="Talep özeti">
+           {[STATUS_OPTIONS[4], ...STATUS_OPTIONS.slice(0, 4)].map(item => (
+@@ -472,4 +473,5 @@
+         </section>
+ 
++        </details>
+         <section className="statusTabs" aria-label="Talep durumları">
+           {[STATUS_OPTIONS[4], ...STATUS_OPTIONS.slice(0, 4)].map((item) => {
+@@ -492,4 +494,5 @@
+         <section className="filterCard">
+           <div className="searchField"><span>⌕</span><input aria-label="Onay taleplerinde ara" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Öğrenci, talep no, işlem, personel veya açıklama ara..." /></div>
++          <details className="dfApprovalFilters" open={!initialStudentId}><summary>Tarih ve kategori filtreleri{dateFrom||dateTo||criticalOnly||categoryFilter!=="all"?" · Etkin":""}</summary><div>
+           <label><span>Başlangıç</span><input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /></label>
+           <label><span>Bitiş</span><input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></label>
+@@ -499,4 +502,5 @@
+           </select></label>
+           <button type="button" className="secondaryButton" onClick={clearFilters}>Filtreleri Temizle</button>
++          </div></details>
+           <button type="button" className="refreshButton" disabled={loading} onClick={() => void loadRequests()}>{loading ? "Yükleniyor..." : "Yenile"}</button>
+         </section>
+--- a/app/onay-merkezi/approval-center-premium.css
++++ b/app/onay-merkezi/approval-center-premium.css
+@@ -192,2 +192,25 @@
+ .approvalPage[data-dossier=true] .filterCard :is(input,select){max-width:100%;min-width:0;font-size:16px}
+ }
++
++
++.approvalPage[data-dossier=false] :is(.dfApprovalSummary,.dfApprovalFilters,.dfApprovalFilters>div){display:contents}
++.approvalPage[data-dossier=false] :is(.dfApprovalSummary,.dfApprovalFilters)>summary{display:none}
++.approvalPage[data-dossier=true] :is(.dfApprovalSummary,.dfApprovalFilters)>summary{cursor:pointer;padding:13px 6px;font:600 14px system-ui;color:#164676}
++.approvalPage[data-dossier=true] .dfApprovalFilters>div{display:grid;grid-template-columns:1fr;gap:12px}
++.approvalPage[data-dossier=true] .dfApprovalFilters{grid-column:1/-1}
++@media(max-width:760px){
++ main.approvalPage[data-dossier=true] .approvalContainer{gap:10px}
++ main.approvalPage[data-dossier=true] .approvalHeader{background:#0c2a51!important;color:#0c2343;box-shadow:none;border-radius:16px;padding:12px}
++ main.approvalPage[data-dossier=true] .approvalHeader h1{color:white!important;font-size:20px}
++ main.approvalPage[data-dossier=true] .approvalHeader span{color:#dceaff!important;font-size:13px}
++ main.approvalPage[data-dossier=true] .headerActions a{color:#0959d5;background:#edf4ff;padding:8px;font-size:13px}
++ main.approvalPage[data-dossier=true] .statusTabs{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;min-width:0;padding:4px;border-radius:14px;background:#eaf0f8}
++ main.approvalPage[data-dossier=true] .statusTabs button{flex:0 0 auto;white-space:nowrap;border-radius:11px;padding:8px 12px}
++ main.approvalPage[data-dossier=true] .statusTabs button[aria-pressed=true]{background:#075bef;color:white}
++ main.approvalPage[data-dossier=true] .filterCard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:10px}
++ main.approvalPage[data-dossier=true] .filterCard .searchField{grid-column:1/-1}
++ main.approvalPage[data-dossier=true] .dfApprovalFilters{grid-column:1}
++ main.approvalPage[data-dossier=true] .dfApprovalFilters[open]{grid-column:1/-1}
++ main.approvalPage[data-dossier=true] .approvalRow{background:white;box-shadow:none;border:1px solid #dce5f2;margin-bottom:8px}
++}
++
+--- a/app/ogrenciler/[id]/student-finance-center.tsx
++++ b/app/ogrenciler/[id]/student-finance-center.tsx
+@@ -395,5 +395,5 @@
+           <div>
+             <span>SPRİNTOS · ÖĞRENCİ FİNANS DOSYASI</span>
+-            <h2>Ödeme & Vade</h2>
++            <h2>{tab==="history"?"Ödeme geçmişi":"Ödeme ve kasa"}</h2>
+             <p>{fullName} · Paket borcu, vade, tahsilat ve geçmiş tek merkezde</p>
+           </div>
+@@ -405,4 +405,5 @@
+ 
+           {Number(data?.enrollment?.totalReceived || 0) > Number(data?.enrollment?.totalAmount || 0) ? <p className="sfcNotice">Paket tutarını aşan tahsilat: <b>{money(Number(data?.enrollment?.totalReceived || 0) - Number(data?.enrollment?.totalAmount || 0))}</b>. Çok dönemli ödeme açıklamasını ödeme geçmişinden kontrol edin.</p> : null}
++          <details className="dfFinanceSummary" key={tab} open={tab!=="history"}><summary>Ödeme özeti · Açık bakiye {money(totalDebt)}</summary>
+           <section className="sfcHeroGrid">
+             <article><span>Toplam Borç</span><strong>{money(totalDebt)}</strong><small>Paket + açık ek borçlar</small></article>
+@@ -428,4 +429,5 @@
+           </section>
+ 
++          </details>
+           {extraRemaining > 0 ? (
+             <div className="sfcExtraDebtAlert">
+@@ -585,4 +587,5 @@
+                           <dl>
+                             <div><dt>Tutar</dt><dd>{money(row.amount)}</dd></div>
++                            <div><dt>Tarih</dt><dd>{row.receivedAt ? formatDisplayDateTime(new Date(row.receivedAt)) : "—"}</dd></div>
+                             <div><dt>Yöntem</dt><dd>{methodLabels[row.method]||row.method}</dd></div>
+                             <div><dt>Ödeme notu</dt><dd>{row.description||"Not girilmedi"}</dd></div>
+--- a/app/ogrenciler/[id]/student-finance-center.css
++++ b/app/ogrenciler/[id]/student-finance-center.css
+@@ -26,2 +26,21 @@
+ }
+ 
++
++
++.sfcPanel .dfFinanceSummary>summary{cursor:pointer;color:#104b9c;min-height:44px;padding:12px 0;font:600 15px system-ui}
++@media(max-width:760px){
++ .sfcOverlay .sfcPanel .sfcHeader{padding:14px 16px;background:#0c2a51}
++ .sfcOverlay .sfcPanel .sfcHeader h2{font-size:20px}
++ .sfcOverlay .sfcPanel .sfcHeader p{font-size:13px;line-height:1.4}
++ .sfcOverlay .sfcPanel .sfcBody{padding:12px;gap:10px}
++ .sfcOverlay .sfcPanel .sfcHeroGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
++ .sfcOverlay .sfcPanel .sfcHeroGrid article:first-child{grid-column:1/-1;background:linear-gradient(115deg,#071e3d,#0c407b);border-radius:15px;padding:16px;color:white}
++ .sfcOverlay .sfcPanel .sfcHeroGrid article:first-child :is(span,strong,small){color:white}
++ .sfcOverlay .sfcPanel .sfcHeroGrid article:first-child strong{font-size:26px}
++ .sfcOverlay .sfcPanel .sfcHistory article.dfReceipt{border:1px solid #dce6f3;padding:12px;border-radius:15px;box-shadow:none;background:white;overflow-wrap:anywhere}
++ .sfcOverlay .sfcPanel article.dfReceipt details[open]{background:#edf5ff;border-radius:12px;padding:0 10px}
++ .sfcOverlay .sfcPanel article.dfReceipt summary{min-height:44px;font-size:16px;color:#102b50}
++ .sfcOverlay .sfcPanel article.dfReceipt .sfcPaymentActions{width:100%;flex-wrap:wrap}
++ .sfcOverlay .sfcPanel article.dfReceipt .sfcPaymentActions button{min-height:44px;white-space:normal;flex:1 1 100%}
++}
++
