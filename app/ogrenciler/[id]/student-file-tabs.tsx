@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useMemo, useState } from "react";
 import { Icons } from "../../components/dashboard-icons";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
@@ -108,7 +108,7 @@ function classifySections(root: HTMLElement) {
   for (const element of Array.from(root.children) as HTMLElement[]) {
     if (
       element.matches(
-        ".studentHero,.smartAlertPanel,.notice,.studentFileOperations,.studentFileTabsHost",
+        ".dfSummary,.dfNavigation,.fileCommandBar,.dfTop,.studentHero,.smartAlertPanel,.notice,.studentFileOperations,.studentFileTabsHost",
       )
     ) {
       continue;
@@ -209,8 +209,28 @@ export default function StudentFileTabs() {
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [meta, setMeta] = useState<TabMeta>({});
 
+  const sections = useRef<HTMLDialogElement>(null);
+  const [filter,setFilter] = useState("");
+  function activate(id:TabId) {
+    sections.current?.close();
+    setFilter("");
+    const root=document.querySelector<HTMLElement>(".studentFilePage");
+    if(!root)return;
+    applyVisibility(root,id);
+    setActiveTab(id);
+    if(location.hash!=="#"+id) window.history.pushState({studentTab:true},"","#"+id);
+    root.querySelector<HTMLElement>(".studentFileTabsHost")?.scrollIntoView({block:"start"});
+  }
   const nav = useMemo(
     () => (
+      <>
+      <div className="dfStrip" role="navigation" aria-label="Öğrenci dosyası">
+        {tabs.slice(0,3).map((t,i)=><button key={t.id} type="button" aria-current={activeTab===t.id?"page":undefined} onClick={()=>activate(t.id)}>{["Özet","Program","Ödeme"][i]}</button>)}
+        <button type="button" aria-haspopup="dialog" aria-current={tabs.slice(3).some(t=>t.id===activeTab)?"page":undefined} onClick={()=>sections.current?.showModal()}>Tümü ﹀</button>
+      </div>
+      <dialog ref={sections} className="dfSheet" aria-label="Tüm bölümler" onClose={()=>setFilter("")}>
+        <div className="dfHead"><strong>Tüm bölümler</strong><button type="button" aria-label="Kapat" onClick={()=>sections.current?.close()}>×</button></div>
+        <input type="search" aria-label="Bölüm ara" placeholder="Bölüm ara" value={filter} onChange={e=>setFilter(e.target.value)}/>
       <nav className="studentFileTabs" aria-label="Öğrenci dosyası bölümleri">
         {tabs.map((tab,index) => {
           const Icon=[Icons.child,Icons.calendar,Icons.wallet,Icons.approval,Icons.clock,Icons.shield,Icons.note,Icons.message,Icons.clock,Icons.chart][index];
@@ -224,21 +244,11 @@ export default function StudentFileTabs() {
 
           return (
             <button
-              key={tab.id}
+              key={tab.id} hidden={!tab.label.toLocaleLowerCase("tr").includes(filter.trim().toLocaleLowerCase("tr"))}
               type="button"
               className={activeTab === tab.id ? "active" : ""}
               aria-current={activeTab === tab.id ? "page" : undefined}
-              onClick={() => {
-                const root = document.querySelector<HTMLElement>(".studentFilePage");
-                setActiveTab(tab.id);
-                if (root) applyVisibility(root, tab.id);
-                window.history.replaceState(null, "", `#${tab.id}`);
-                const target = document.getElementById(tab.id);
-                if (!target) return;
-                target.setAttribute("tabindex","-1");
-                target.focus({preventScroll:true});
-                target.scrollIntoView({ behavior:"instant",block:"start" });
-              }}
+              onClick={() => activate(tab.id)}
             >
               <Icon width={18} height={18}/><span>{tab.label}</span>
               {badge !== null ? (
@@ -254,8 +264,10 @@ export default function StudentFileTabs() {
           );
         })}
       </nav>
+      {!tabs.some(t=>t.label.toLocaleLowerCase("tr").includes(filter.trim().toLocaleLowerCase("tr")))&&<p>Bölüm bulunamadı.</p>}
+      </dialog></>
     ),
-    [activeTab, meta],
+    [activeTab, meta,filter],
   );
 
   useEffect(() => {
@@ -294,7 +306,7 @@ export default function StudentFileTabs() {
 
     const syncFromHash = () => {
       if(window.location.hash==="#islemler"){applyTab(tabForHash(root.dataset.activeTab || entryTab));return;}
-      const target = window.location.hash.replace(/^#/, "") || entryTab;
+      const target = window.location.hash.replace(/^#/, "") || entryTab || (query.get("tab") && targetToTab[query.get("tab")!] ? query.get("tab")! : "");
       if(target==="gelisim-notu"){
         applyTab("notlar","notlar");
         const form=root.querySelector<HTMLFormElement>("#notlar form.noteForm");
@@ -326,7 +338,8 @@ export default function StudentFileTabs() {
       portalHost.remove();
       setHost(null);
     };
-  }, [pathname, entryTab]);
+  }, [pathname, entryTab,query]);
 
   return host ? createPortal(nav, host) : null;
 }
+

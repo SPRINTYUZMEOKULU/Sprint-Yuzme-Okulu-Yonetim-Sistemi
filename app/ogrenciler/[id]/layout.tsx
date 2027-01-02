@@ -11,7 +11,7 @@ import StudentHeroEnhancer from "./student-hero-enhancer";
 import StudentFileStabilityBridge from "./student-file-stability-bridge";
 import RenewalApprovalOpenBridge from "./renewal-approval-open-bridge";
 import RenewalMobilePolish from "./renewal-mobile-polish";
-import AdminCorrectionLauncher from "./admin-correction-launcher";
+import "./digital-file.css";
 import GuardianActivationWhatsAppBridge from "./guardian-activation-whatsapp-bridge";
 import RegistrationGuardianAutoBridge from "./registration-guardian-auto-bridge";
 import PortalQueryOpener from "./portal-query-opener";
@@ -26,7 +26,7 @@ export default async function StudentFileLayout({
   children: ReactNode;
   params: Promise<{ id: string }>;
 }) {
-  const profile = await requireProfile([
+  await requireProfile([
     "owner",
     "admin",
     "branch_manager",
@@ -35,7 +35,7 @@ export default async function StudentFileLayout({
     "coach",
   ]);
   const { id } = await params;
-  const canCorrect = ["owner", "admin"].includes(String(profile.role || ""));
+
 
   return (
     <>
@@ -54,7 +54,8 @@ export default async function StudentFileLayout({
       <StudentHeroEnhancer />
       <RenewalApprovalOpenBridge key={id} />
       <RenewalMobilePolish />
-      {canCorrect ? <AdminCorrectionLauncher studentId={id} /> : null}
+
     </>
   );
 }
+

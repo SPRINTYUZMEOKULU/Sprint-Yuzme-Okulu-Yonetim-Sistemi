@@ -42,6 +42,7 @@ type ScheduleOption = {
 };
 
 type Props = {
+  canCorrect?: boolean; canFinance?: boolean; hasRenewal?: boolean;
   initialTab?: FileTab;
   noteCount?: number;
   student: {
@@ -181,7 +182,7 @@ function FileIcon({ name }: { name: FileIconName }) {
 }
 
 export default function StudentFileOperations({
-  initialTab = "general",
+  initialTab = "general", canCorrect,canFinance,hasRenewal,
   student,
   guardianCenterHref,
   noteCount,
@@ -396,11 +397,40 @@ export default function StudentFileOperations({
   const messagePhone=recipient?.number||phone;
 
   const [expanded,expand]=useState(false);
+  const menu=useRef<HTMLDialogElement>(null);
+  const [search,setSearch]=useState("");
+  const [noHits,setNoHits]=useState(false);
+  useEffect(()=>{
+    const dialog=menu.current;
+    if(!dialog)return;
+    if(!expanded){dialog.close();setSearch("");return;}
+    if(!dialog.open)dialog.showModal();
+    const close=(e:MouseEvent)=>{
+      if((e.target as Element)?.closest(".fileCommandActions button,.fileCommandActions a")){
+        dialog.close();expand(false);
+      }
+    };
+    // Existing profile and finance handlers capture on document, so close first.
+    window.addEventListener("click",close,true);
+    return ()=>window.removeEventListener("click",close,true);
+  },[expanded]);
+  useEffect(()=>{
+    const nodes=menu.current?.querySelectorAll<HTMLElement>(".fileCommandActions > *");
+    if(!nodes)return;
+    const normalize=(s:string)=>s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i");
+    let count=0;
+    nodes.forEach(el=>{
+      const muted=!!search.trim()&&(el.tagName==="H3"||!normalize(el.textContent||"").includes(normalize(search.trim())));
+      el.toggleAttribute("data-muted-action",muted);
+      if(!muted&&el.matches("button,a"))count++;
+    });
+    setNoHits(!!search.trim()&&!count);
+  },[expanded,search]);
   const [quick,showQuick]=useState(false);
   const switcher=useRef<HTMLDivElement>(null);
   function switchView(next:boolean) {
     flushSync(()=>{showQuick(next);expand(false);});
-    const node=switcher.current;
+    const node=document.querySelector<HTMLElement>(".df30 .scInlineSlot")||switcher.current;
     if(node && node.getBoundingClientRect().top < 140) node.scrollIntoView({block:"start",behavior:"instant"});
   }
   useEffect(()=>{
@@ -673,10 +703,20 @@ export default function StudentFileOperations({
         </section>}
       </div>
       <section className="fileCommandBar" id="islemler" data-expanded={expanded}>
+        <div className="dfDock">
+        {canFinance&&<button type="button" className="dfPay" data-student-finance-action={enrollmentId?"payment":undefined} onClick={()=>{if(!enrollmentId)document.querySelector<HTMLButtonElement>("#scActions .payment")?.click()}}><FileIcon name="wallet"/> Ödeme al</button>}
+        <button type="button" onClick={()=>{const b=document.querySelector<HTMLButtonElement>(".df30 .scContact .scPair button[data-student-action]");if(b&&!b.disabled)b.click();else navigateFile("#mesajlar")}}><FileIcon name="message"/> Mesaj</button>
         <button className="scToggle" type="button" aria-expanded={expanded} aria-controls="scActions" onClick={()=>expand(!expanded)}>
           {expanded?"İşlemleri kapat":"Tüm işlemler"} <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
         </button>
+        </div>
+        <dialog ref={menu} className="dfSheet" aria-label="Tüm işlemler" onClose={()=>expand(false)}>
+          <div className="dfHead"><strong>Tüm işlemler</strong><button type="button" aria-label="Kapat" onClick={()=>expand(false)}>×</button></div>
+          <input type="search" placeholder="İşlem ara" aria-label="İşlem ara" value={search} onChange={e=>setSearch(e.target.value)}/>
+          {noHits&&<p>İşlem bulunamadı.</p>}
         <div className="fileCommandActions" id="scActions">
+          <button type="button" onClick={()=>switchView(!quick)}><FileIcon name="users"/>{quick?"Dijital dosya":"Hızlı kart"}</button>
+          <a href="#mesajlar"><FileIcon name="message"/> Mesaj geçmişi</a>
           {(guardianCenterHref || student.status==="active")&&<h3>İletişim ve erişim</h3>}
           {guardianCenterHref && (
             <button type="button" className="blue" onClick={() => router.push(guardianCenterHref)}>
@@ -688,11 +728,11 @@ export default function StudentFileOperations({
             <FileIcon name="key" /> Giriş Bilgilerini Gönder
           </button>}
 
-          <h3>Ödeme ve kasa</h3>
+          {canFinance&&<><h3>Ödeme ve kasa</h3>
           <button
             type="button"
             className="payment"
-            data-student-finance-action="payment"
+            data-student-finance-action={enrollmentId?"payment":undefined}
             onClick={() => {
               if (!enrollmentId && ["pre_registration", "waiting_payment", "waiting_approval"].includes(student.status || "")) {
                 router.push(`/kayit-tamamlama/${student.id}`);
@@ -719,6 +759,7 @@ export default function StudentFileOperations({
           </button>
 
           <button type="button" data-student-finance-action="due"><FileIcon name="wallet"/> Vade Belirle</button>
+          <button type="button" data-student-finance-action="debt"><FileIcon name="wallet"/> Ek borçlar</button></>}
           <h3>Kayıt ve öğrenci dosyası</h3>
           <StudentRenewalButton />
           <button type="button" onClick={() => selectTab("general", "duzenle")}>
@@ -766,7 +807,16 @@ export default function StudentFileOperations({
           >
             <FileIcon name="trash" /> Sil / Arşivle
           </button>
+          {canCorrect&&<>
+            <h3>Yönetici işlemleri</h3>
+            <a href={`/ogrenciler/${student.id}/duzeltme?period=active`}><FileIcon name="edit"/> Kesin kayıt düzeltme</a>
+            {hasRenewal&&<a href={`/ogrenciler/${student.id}/duzeltme`}><FileIcon name="edit"/> Yeni dönem düzeltme</a>}
+            <a href={`/ogrenciler/${student.id}/duzeltme?period=active#payment`}><FileIcon name="wallet"/> Ödeme düzeltme</a>
+            <a href="/onay-merkezi"><FileIcon name="users"/> Onay Merkezi</a>
+            <a href="#islem-gecmisi"><FileIcon name="edit"/> Denetim geçmişi</a>
+          </>}
         </div>
+        </dialog>
       </section>
 
       {portalOpen && (
@@ -1782,3 +1832,4 @@ export default function StudentFileOperations({
     </>
   );
 }
+

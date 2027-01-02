@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { applyManagerCorrection, saveStudentIdentity } from "./actions";
 import { matchingGroupForSessions } from "@/lib/scheduling/group-day-match";
@@ -102,7 +102,7 @@ function SubmitButton() {
           İşlem yapılıyor, lütfen bekleyin…
         </>
       ) : (
-        "Düzeltmeyi Uygula + Geçmişe Kilitle"
+        "Düzeltmeyi kaydet"
       )}
     </button>
   );
@@ -120,6 +120,32 @@ export default function CorrectionForm({
   packages,
   schedules,
 }: Props) {
+  const [step,changeStep]=useState(1);
+  const [diff,setDiff]=useState<string[][]>([]);
+  const form=useRef<HTMLFormElement>(null);
+  const baseline=useRef<Record<string,string>>({});
+  function values(){
+    const out:Record<string,string>={};
+    form.current?.querySelectorAll<HTMLInputElement|HTMLSelectElement>(".correctionGrid [name]:not([type=hidden])").forEach(field=>{
+      const label=field.closest("label")?.querySelector("span")?.textContent||field.name;
+      out[label]=field instanceof HTMLSelectElement?field.selectedOptions[0]?.text||"—":field.value||"—";
+    });
+    out["Seanslar"]=selectedScheduleIds.map(id=>schedules.find(s=>s.id===id)).map(s=>s?DAYS[normalizeIsoWeekday(s.weekday)]+" "+time(s.start_time):"—").sort().join(", ")||"—";
+    return out;
+  }
+  useEffect(()=>{
+    baseline.current=values();
+    if(location.hash==="#payment")advance(2,"payment");
+  },[]);
+  function advance(n:number,target=""){
+    if(n===3){
+      const now=values();
+      if(matchingProgram)now["Grup"]=groups.find(g=>g.id===matchingProgram.groupId)?.name||now["Grup"];
+      setDiff(Object.entries(now).filter(([k,v])=>baseline.current[k]!==v).map(([k,v])=>[k,baseline.current[k]||"—",v]));
+    }
+    changeStep(n);
+    requestAnimationFrame(()=> (target?document.getElementById(target):form.current)?.scrollIntoView({block:"start"}));
+  }
   const initialGroupId = String(
     enrollment?.group_id || student?.preferred_group_id || "",
   );
@@ -211,11 +237,18 @@ export default function CorrectionForm({
   }
 
   return (
-    <form action={submitCorrection} className="correctionForm">
+    <form ref={form} action={submitCorrection} className="correctionForm" onKeyDown={e=>{
+      if(e.key==="Enter"&&e.target instanceof HTMLInputElement)e.preventDefault();
+    }} onInvalidCapture={e=>{
+      const field=e.target as HTMLElement;
+      const n=Number(field.closest<HTMLElement>("[data-step]")?.dataset.step);
+      if(n&&n!==step){e.preventDefault();changeStep(n);requestAnimationFrame(()=>field.focus())}
+    }}>
+      <div className="dfSteps"><strong>Kesin kayıt düzeltme</strong><span>Adım {step} / 3</span></div>
       <input type="hidden" name="student_id" value={student.id} />
       <input type="hidden" name="enrollment_id" value={enrollment.id} />
 
-      <section className="correctionSection">
+      <section className="correctionSection" data-step="1" hidden={step!==1}>
         <div className="sectionHead">
           <div>
             <span>1 · KURSİYER</span>
@@ -293,9 +326,9 @@ export default function CorrectionForm({
             Kimlik ve İletişim Bilgilerini Kaydet
           </button>
         </div>
+        <div className="dfSteps"><button type="button" onClick={()=>advance(2)}>Pakete geç ›</button></div>
       </section>
-
-      <section className="correctionSection">
+      <section className="correctionSection" data-step="2" hidden={step!==2}>
         <div className="sectionHead">
           <div>
             <span>2 · KAYIT / PAKET</span>
@@ -443,7 +476,7 @@ export default function CorrectionForm({
           </div>
         ) : null}
 
-        <div className="scheduleBlock">
+        <div className="scheduleBlock" id="payment">
           <div className="scheduleTitle"><strong>Ödeme Bilgileri</strong><span>Son ödeme kaydı yönetici denetimiyle düzeltilebilir.</span></div>
           {payment ? <div className="correctionGrid">
             <input type="hidden" name="payment_id" value={payment.id} />
@@ -504,9 +537,14 @@ export default function CorrectionForm({
             <p role="status">Seçilen günler kaydedilirken {groups.find((group) => group.id === matchingProgram.groupId)?.name} grubuyla otomatik eşleştirilecek.</p>
           ) : null}
         </div>
+        <div className="dfSteps"><button type="button" onClick={()=>advance(1)}>‹ Öğrenci ve veli</button>
+          <button type="button" onClick={()=>advance(3)}>Kontrole geç ›</button></div>
       </section>
-
-      <section className="correctionSection auditSection">
+      <section className="correctionSection auditSection" data-step="3" hidden={step!==3}>
+        <div className="dfCompare"><b>Alan</b><b>Eski</b><b>Yeni</b>
+        {diff.flatMap(([k,a,b])=>[<span key={k+"k"}>{k}</span>,<span key={k+"a"}>{a}</span>,<b key={k+"b"}>{b}</b>])}</div>
+        {!diff.length&&<p>Alanlarda değişiklik yok.</p>}
+        <div className="dfSteps"><button type="button" onClick={()=>advance(2)}>‹ Geri dön</button></div>
         <div className="sectionHead">
           <div>
             <span>3 · DENETİM KAYDI</span>
@@ -528,8 +566,9 @@ export default function CorrectionForm({
           değerleri öğrenci işlem geçmişine sabit kayıt olarak işlenir. Geçmiş
           kayıt silinmez; gerekiyorsa yeni bir düzeltme işlemi yapılır.
         </div>
-        <SubmitButton />
+        {step===3&&<><label className="dfConfirm"><input type="checkbox" required/> Değişiklikleri onaylıyorum.</label><SubmitButton /></>}
       </section>
     </form>
   );
 }
+

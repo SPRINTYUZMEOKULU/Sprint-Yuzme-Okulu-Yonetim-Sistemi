@@ -855,7 +855,7 @@ async function StudentFile({
   });
 
   return (
-    <PassiveStudentGuard status={student.status} name={`${student.first_name} ${student.last_name}`}><main className="studentFilePage" data-active-file-tab={initialTab}>
+    <PassiveStudentGuard status={student.status} name={`${student.first_name} ${student.last_name}`}><main className="studentFilePage df30" data-active-file-tab={initialTab}>
       {/* =====================================================
           ÜST KART
           ===================================================== */}
@@ -872,6 +872,7 @@ async function StudentFile({
         <p style={{margin:"6px 0 0"}}>Yeni kayıt ve kayıt yenileme için önceki dönem borcu ödenmelidir.</p>
       </aside>}
 
+      <div className="dfTop"><a href="/ogrenciler" aria-label="Öğrencilere dön">‹</a><strong>Öğrenci dosyası</strong><a href="/ogrenciler" aria-label="Öğrenci ara"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></a></div>
       <StudentIdentity firstName={student.first_name||""} lastName={student.last_name||""}
         number={student.student_number} age={studentAge} branch={branchInfo?.name}
         group={activeGroupName} days={attendanceDays} level={student.swimming_level}
@@ -896,13 +897,17 @@ async function StudentFile({
         /> : <p>{reminderStillPending ? "Mesaj şablonu yüklenemedi." : "Bu işlem için bekleyen hatırlatma bulunmuyor."}</p>}
       </section>}
 
-      {renewal ? <section role="status" className="panel" style={{border:"1px solid #bfdbfe", background:"#eff6ff"}}>
+      {renewal ? <section role="status" className="panel" data-file-panel="registration" style={{border:"1px solid #bfdbfe", background:"#eff6ff"}}>
         <h2>{renewal.title}</h2><p><strong>{fmtDate(renewal.startDate)} – {fmtDate(renewal.endDate)} · {renewal.lessons} yeni ders</strong></p>
         <p>Mevcut dönem tamamlanana kadar mevcut kayıttan devam edilir. Ardından belirlenen başlangıç tarihinde yeni dönem otomatik devreye girer. Aşağıdaki sayaçlar mevcut döneme aittir.</p>
-        <Link href={`/ogrenciler/${student.id}/duzeltme`}>Yeni Dönemi Gör →</Link>
+        <details><summary>Yeni dönemi gör</summary>
+          <p>Başlangıç · {fmtDate(renewal.startDate)}</p><p>Bitiş · {fmtDate(renewal.endDate)}</p>
+          <p>Ders hakkı · {renewal.lessons}</p>
+          {canManageDestructiveActions && <Link href={`/ogrenciler/${student.id}/duzeltme`}>Yeni dönem düzeltme</Link>}
+        </details>
       </section> : null}
 
-      <StudentFileOperations key={student.id + initialTab} initialTab={initialTab}
+      <StudentFileOperations canFinance={canReadFinance} canCorrect={canManageDestructiveActions} hasRenewal={!!renewal} key={student.id + initialTab} initialTab={initialTab}
         guardianCenterHref={profile.is_super_user || ["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
           ? `/veliler/ogrenci/${student.id}`
           : undefined}
@@ -1005,6 +1010,13 @@ async function StudentFile({
           DERS ÖZETİ
           ===================================================== */}
 
+      <section className="dfSummary">
+        <a href="#ders-hareketleri"><strong>Ders hakları</strong><span>{normalTotal} ders ›</span></a>
+        <progress value={Math.max(0,normalRemaining)} max={Math.max(1,normalTotal)} aria-label="Kalan normal ders"/>
+        <div><span>Normal<b>{normalRemaining}</b></span><span>Telafi<b>{rightsAvailable?compensationBalance:"—"}</b></span><span>Kalan<b>{rightsAvailable?totalRights:"—"}</b></span></div>
+        <a href="#kurs-kaydi"><Icons.calendar/> Bitiş · {fmtDate(compensationEndDate||normalEndDate)} <b>›</b></a>
+        <a href="#yoklama"><Icons.approval/> Yoklama <AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups}/></a>
+      </section>
       <section className="metricGrid" data-file-panel="registration">
         <article>
           <span>Normal Ders</span>
@@ -1130,6 +1142,9 @@ async function StudentFile({
         </section>
 
         <aside className="panel courseCard" id="kurs-kaydi" data-file-panel="registration">
+          <div className="dfNavy">Kayıt ve program<strong>{packageInfo?.name||groupInfo?.course_type||"Kurs bilgileri"}</strong>
+          <span>{attendanceDays} · {normalTotal} ders</span><span>Eğitmen · {coachName}</span></div>
+          <div className="dfLinks"><a href="#yoklama">Yoklama</a><a href="#ders-hareketleri">Ders ve telafi</a></div>
           <div className="panelHead">
             <div>
               <p>KURS ÖZETİ</p>
@@ -1331,6 +1346,7 @@ async function StudentFile({
           ===================================================== */}
 
       <section className="panel" id="odeme" data-file-panel="finance">
+        {debt && <div className="dfNavy">Açık bakiye<strong>{money(debt.totalDebt)}</strong>{debt.dueDate && <span>Vade · {fmtDate(debt.dueDate)}</span>}</div>}
         <div className="panelHead">
           <div>
             <p>FİNANS</p>
@@ -1388,6 +1404,7 @@ async function StudentFile({
           ===================================================== */}
 
       <section className="panel" id="yoklama" data-file-panel="attendance">
+        <div className="dfNavy">Bu dönem<AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups}/></div>
         <div className="panelHead">
           <div>
             <p>YOKLAMA GEÇMİŞİ</p>
@@ -1466,6 +1483,9 @@ async function StudentFile({
           ===================================================== */}
 
       <section className="panel" id="ders-hareketleri" data-file-panel="lessons">
+        <div className="dfNavy">Ders ve telafi<strong>{normalRemaining} normal · {rightsAvailable?compensationBalance:"—"} telafi</strong>
+        <span>Normal bitiş · {fmtDate(normalEndDate)}</span><span>Telafili bitiş · {fmtDate(compensationEndDate)}</span>
+        {rightsAvailable&&<span>Planlanmamış · {unscheduledMakeups}</span>}</div>
         <div className="panelHead">
           <div>
             <p>DERS HAREKETLERİ</p>
@@ -1872,6 +1892,7 @@ async function StudentFile({
 
       <div className="twoColumn">
         <section className="panel" id="mesajlar" data-file-panel="messages">
+          {!registrationPending && enrollment && ["owner","admin","branch_manager","registration_staff"].includes(profile.role) && <a className="dfMessage" href={`/kayit-tamamlama/${student.id}?completed=1#whatsapp`}>Kayıt mesajı ›</a>}
           <div className="panelHead">
             <div>
               <p>MESAJ GEÇMİŞİ</p>
@@ -1968,3 +1989,4 @@ async function StudentFile({
 export default async function MeasuredPage(props:Parameters<typeof StudentFile>[0]) {
   return timed("student-file",()=>StudentFile(props));
 }
+
