@@ -43,6 +43,8 @@ type ScheduleOption = {
 
 type Props = {
   initialTab?: FileTab;
+  openPortal?: boolean;
+  openPayment?: boolean;
   noteCount?: number;
   student: {
     id: string;
@@ -181,7 +183,7 @@ function FileIcon({ name }: { name: FileIconName }) {
 }
 
 export default function StudentFileOperations({
-  initialTab = "general",
+  initialTab = "general", openPortal=false, openPayment=false,
   student,
   guardianCenterHref,
   noteCount,
@@ -199,9 +201,9 @@ export default function StudentFileOperations({
 
   const [panel, setPanel] = useState<
     "payment" | "transfer" | "compensation" | "message" | "freeze" | "delete" | null
-  >(null);
+  >(openPayment && enrollmentId ? "payment" : null);
 
-  const [portalOpen, setPortalOpen] = useState(false);
+  const [portalOpen, setPortalOpen] = useState(openPortal && !openPayment && student.status==="active");
   const [linkedRecipient, setLinkedRecipient] = useState<{ fullName: string; phone: string } | null>(null);
   const [portalBusy, setPortalBusy] = useState(false);
   const [portalStatus, setPortalStatus] = useState("");
@@ -695,7 +697,7 @@ export default function StudentFileOperations({
             data-student-finance-action="payment"
             onClick={() => {
               if (!enrollmentId && ["pre_registration", "waiting_payment", "waiting_approval"].includes(student.status || "")) {
-                router.push(`/kayit-tamamlama/${student.id}`);
+                router.push(`/kayit-tamamlama/${student.id}#odeme`);
                 return;
               }
               setResult("");

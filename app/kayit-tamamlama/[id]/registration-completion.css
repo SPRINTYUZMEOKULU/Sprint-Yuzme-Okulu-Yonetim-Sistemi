@@ -1809,3 +1809,75 @@
 .sprintFlow :is(input,select,textarea){box-sizing:border-box;min-width:0;max-width:100%}
 .sprintFlow .messageTextarea{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:600px){.sprintFlow .flowTabs{gap:2px}.sprintFlow .flowTabs button{font-size:12px;padding:6px 1px}.sprintFlow .wizardCard{padding:14px}.sprintFlow .sectionHeading h2{font-size:19px}.completionPage .completionHeader{padding:14px}}
+
+/* Registration only. Keep the approved message and share card styles intact. */
+.completionPage .completionHeader{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;padding:14px 16px;gap:8px;background:repeating-radial-gradient(ellipse at 118% 200%,transparent 0 24px,#5ecbff16 25px 26px),linear-gradient(110deg,#071f44,#104c84)}
+.completionPage .completionHeader h1{font-size:clamp(18px,4.7vw,23px);line-height:1.25;margin-bottom:12px;letter-spacing:-.5px}
+.regPerson{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+.regPerson>b{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:#b6f5ff;color:#073659}
+.completionPage .regPerson p{font-size:12px;color:#d9edff}
+.completionPage .regPerson strong{font-size:16px}
+.completionPage .flowShortcuts summary{border:1px solid #ffffff70;border-radius:12px;padding:10px;font-size:13px;list-style:none}
+.flowShortcuts summary:after,.flowFollow>summary:after{content:" ⌄"}
+.completionPage .flowShortcuts .headerLinks{position:absolute;inset:100% 0 auto;z-index:12;display:grid;background:white;box-shadow:0 12px 30px #10295030;border-radius:14px;padding:10px;color:#19385b;gap:5px}
+.completionPage .flowShortcuts .headerLinks>*{display:flex;align-items:center;min-height:44px;padding:8px 12px;background:#f6faff;color:#123969;border:1px solid #dce6f4;border-radius:10px;font-size:14px}
+.completionPage .flowFollow>summary{list-style:none;font-size:14px}
+.completionPage .flowFollow :is(input,textarea,select,button){box-sizing:border-box;max-width:100%;min-width:0;min-height:44px}
+.completionPage .sprintFlow .flowTabs{padding:3px 4px 0;gap:0;grid-template-columns:1fr 1fr 1fr 1.27fr}
+.completionPage .sprintFlow .flowTabs button{font-size:clamp(11px,3.2vw,14px);padding:8px 0;border-radius:0;border-bottom:3px solid transparent}
+.completionPage .sprintFlow .flowTabs [aria-pressed=true]{color:#0759df!important;background:white!important;border-color:#0759df}
+.completionPage .sprintFlow .wizardCard:not(.messageCard),.regSummary,.regOriginal{padding:16px;border:1px solid #d4e1f1;border-radius:17px;background:white;color:#102544;box-shadow:0 4px 15px #0b305007}
+.sprintFlow .wizardCard:not(.messageCard) .sectionHeading{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px}
+.sprintFlow .wizardCard:not(.messageCard) .sectionHeading>div:nth-child(2){flex:1;min-width:145px}
+.sprintFlow .wizardCard:not(.messageCard) .sectionHeading h2,.regSummary h2{font-size:18px;line-height:1.25;margin:0}
+.sprintFlow .wizardCard:not(.messageCard) .sectionHeading p,.sprintFlow .planCard .sectionHeading>div>span{display:none}
+.sprintFlow .wizardCard:not(.messageCard) .sectionIcon{width:34px;height:34px;flex:0 0 34px;border-radius:10px}
+.sprintFlow .formGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sprintFlow .formGrid>*{min-width:0}
+.sprintFlow .formGrid :is(input:not([type=checkbox]),select),.sprintFlow .dueDateField input:not([type=checkbox]){width:100%;min-height:44px;padding:8px;border-radius:10px;font-size:16px;font-weight:550}
+.sprintFlow .formGrid label:has([type=checkbox]){grid-column:1/-1;display:flex;align-items:center;font-size:13px;line-height:1.45}
+.sprintFlow .formGrid input[type=checkbox]{width:20px;height:20px;flex:none}
+.regCount>div{display:flex;align-items:center;gap:6px}
+.regCount>span{font-weight:700;font-size:13px}
+.regCount button,.regSummary button,.regMore,.regOriginal button{background:#edf5ff;color:#0755ce;border:0;border-radius:10px;min-height:44px;min-width:44px;font-weight:700}
+.regCount input{text-align:center}
+.sprintFlow .dayPicker>div{display:grid;gap:6px}
+.sprintFlow .dayPicker label{display:flex;min-height:44px;border-radius:10px;padding:7px 12px;font-size:14px;box-sizing:border-box}
+.sprintFlow .dayPicker label.selected{color:#102544;background:#f8fbff;border-color:#ccdcef}
+.sprintFlow .dayPicker input{accent-color:#078461;width:19px;height:19px;flex:none}
+.sprintFlow .dayPicker small{margin-left:auto;font-size:13px;text-align:right}
+.regMore{margin-top:8px;width:100%}
+.sprintFlow .summaryStrip{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.sprintFlow .summaryStrip>div{padding:8px;min-width:0}
+.sprintFlow .summaryStrip strong{font-size:14px}
+.regAmounts,.regSummary{display:grid;gap:0;min-width:0}
+.regAmounts>span,.regSummary>span,.regSummary h2,.regOriginal .preInfo{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e4ebf5;font-size:14px}
+.regAmounts b,.regSummary b,.regOriginal strong{text-align:right;max-width:61%;overflow-wrap:anywhere}
+.regAmounts>span:last-child,.regSummary>span:last-child{border:0;background:#eaf3ff;border-radius:10px;padding:12px;font-size:16px;font-weight:700}
+.sprintFlow .paymentOverview .statusPanel{min-height:0;padding:12px}
+.sprintFlow .regPay{display:flex;justify-content:center;align-items:center;width:100%;box-sizing:border-box;min-height:48px;margin-top:12px;background:#008469;color:white;border:0;border-radius:12px;font-weight:700;text-decoration:none}
+.sprintFlow .statusCardGrid .statusCard{min-height:0;padding:12px;gap:10px}
+.sprintFlow .statusCardGrid .statusIcon{width:32px;height:32px;flex:none}
+.regOriginal{width:min(92vw,560px);max-height:80dvh;overflow:auto;box-sizing:border-box;margin:auto}
+.regOriginal::backdrop{background:#061e3e88}
+.regOriginal button{position:sticky;top:0;padding:10px}
+@media(max-width:650px){
+.completionPage .completionHeader h1{grid-column:1/-1}
+.completionPage .headerIdentity{display:contents}
+.completionPage .regPerson{grid-column:1}
+.sprintFlow .formGrid,.sprintFlow .statusCardGrid{grid-template-columns:minmax(0,1fr)}
+.sprintFlow .formGrid label:not(:has(input[type=checkbox])){grid-template-columns:30% minmax(0,1fr);align-items:center}
+.sprintFlow .formGrid label small{grid-column:1/-1}
+.sprintFlow .summaryStrip{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sprintFlow .flowFooter button{font-size:13px}
+}
+
+.completionPage .sprintFlow .paymentOverview .statusPanel>span{display:none}
+.completionPage .sprintFlow .regPlanInfo{color:#455c74;font-size:14px}
+.completionPage .sprintFlow .regSummary h2{font-size:18px}
+.completionPage .sprintFlow .regSummary button{padding:0 14px}
+.completionPage .flowFollow input[type=checkbox]{min-height:auto}
+.completionPage .flowShortcuts summary,.completionPage .flowFollow>summary{cursor:pointer}
+.completionPage .sprintFlow .regCount input{min-width:0}
+.completionPage .sprintFlow .regCount button{font-size:20px}
+.completionPage .sprintFlow .flowFooter{border-radius:12px;box-sizing:border-box}

@@ -6,6 +6,7 @@ import { confirmPortalSetupSent } from "@/app/veliler/portal-credential-actions"
 import { packageMatchesCourse } from "@/lib/registrations/course-type";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/dates/display";
 import Link from "next/link";
+import { SnapshotView } from "@/app/on-kayitlar/pre-registration-center";
 import {
   useEffect,
   useMemo,
@@ -1465,8 +1466,22 @@ export default function RegistrationWizard({
 
   const [step,setStep]=useState(0);
   const bar=useRef<HTMLDivElement>(null);
+  const original=useRef<HTMLDialogElement>(null);
+  const [allDays,setAllDays]=useState(false);
+  const days=[1,2,3,4,5,6,0];
+  const scheduled=(day:number)=>Boolean(hoursForDay(day)) || weekdays.includes(day);
+  const unused=days.filter(day=>!scheduled(day)).length;
+  function openOriginal(){ original.current?.showModal(); }
+  useEffect(()=>{
+    const link=document.querySelector('.flowShortcuts a[href="#original-registration"]');
+    function show(event:Event){event.preventDefault();openOriginal();}
+    link?.addEventListener("click",show);
+    return ()=>link?.removeEventListener("click",show);
+  },[]);
   function go(index:number){
     setStep(index);
+    if(!((window.location.hash==="#whatsapp" && index===3)||(window.location.hash==="#notlar" && index===2)))
+      window.history.replaceState(window.history.state,"",["#kayit-plani","#odeme","#onaylar","#registration-review"][index]);
     requestAnimationFrame(()=>bar.current?.scrollIntoView({block:"start"}));
   }
   useEffect(()=>{
@@ -1714,7 +1729,19 @@ export default function RegistrationWizard({
     setMessageSaveFeedback("");messageInteractionId.current=null;
   }
 
-  const periodOverview = (
+  const periodOverview = pendingRegistration ? (
+    <section className="regSummary" aria-live="polite">
+      <h2>Kayıt özeti <button type="button" onClick={()=>go(0)}>Düzenle</button></h2>
+      {[
+        ["Şube",selectedBranch?.name],["Grup",selectedGroup?.name],
+        ["Paket",selectedPackage?.name],["Ders hakkı",lessonCount+" ders · Haftada "+weekdays.length+" gün"],
+        ["Ders günleri",slotsByDay.map(s=>dayNames[s.day]).join(", ")],["Ders saati",timeText],
+        ["Başlangıç tarihi",formatNumericDate(startDate)],["İlk ders",formatNumericDate(plannedSessions[0])],
+        ["Bitiş tarihi",formatNumericDate(endDate)],["Vade tarihi",formatNumericDate(paymentDueDate)],
+        ["Kalan tutar",selectedPackage ? money(remainingPayment) : "—"]
+      ].map(([label,value])=><span key={label}>{label}<b>{value || "—"}</b></span>)}
+    </section>
+  ) : (
     <div style={{gridColumn:"1 / -1",minWidth:0,background:"linear-gradient(115deg,#092550,#104b97)",color:"white",borderRadius:18,padding:18,marginBlock:14,overflowWrap:"anywhere"}} aria-live="polite">
       <div style={{fontWeight:700,fontSize:12,letterSpacing:1.1,color:"#bde4ff"}}>DERS DÖNEMİ</div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,112px),1fr))",gap:14,marginTop:12}}>
@@ -1811,7 +1838,16 @@ export default function RegistrationWizard({
        */}
 
       {step===3 && pendingRegistration && !consent?.rules_accepted && <p role="alert">Ön kayıt kurallarının kabulü eksik. Kontrol bölümüne dönün.</p>}
-      <div className="flowTabs" ref={bar}>
+<dialog ref={original} className="regOriginal" aria-label="Orijinal başvuru">
+          <button type="button" onClick={()=>original.current?.close()}>← Kesin kayda dön</button>
+          <h2>Orijinal başvuru</h2>
+          <p>{student.first_name} {student.last_name} · {student.student_number}</p>
+          <SnapshotView snapshot={consent?.form_snapshot && typeof consent.form_snapshot==="object" ? consent.form_snapshot as Record<string,unknown> : null}/>
+          <p>Okul kuralları · {consent?.rules_accepted?"Kabul edildi":"Onay bulunamadı"}</p>
+          <p>Sağlık beyanı · {consent?.health_declaration?"Kayıtlı":"Beyan bulunamadı"}</p>
+          <p>WhatsApp izni · {consent?.whatsapp_permission?"Var":"Onay bulunamadı"}</p>
+        </dialog>
+              <div className="flowTabs" ref={bar}>
         {(["calendar","wallet","health","whatsapp"] as const).map((icon,i)=>
           <button key={icon} type="button" aria-pressed={step===i} onClick={()=>go(i)}>
             <Icon name={icon}/>{["Plan","Ödeme","Kontrol","Mesaj & Onay"][i]}
@@ -1856,7 +1892,7 @@ export default function RegistrationWizard({
             </p>
 
             <h2>
-              Şube, Grup, Paket ve Takvim
+              Ders planı
             </h2>
 
             <span>
@@ -1943,7 +1979,7 @@ export default function RegistrationWizard({
 
             <select
               name="group_id"
-              value={groupId}
+              title={selectedGroup?.name} value={groupId}
               onChange={(
                 event
               ) =>
@@ -1968,7 +2004,7 @@ export default function RegistrationWizard({
                       group.id
                     }
                   >
-                    {group.name}
+                    {selectedBranch?.name && group.name.startsWith(selectedBranch.name+" · ") ? group.name.slice(selectedBranch.name.length+3) : group.name}
                   </option>
                 )
               )}
@@ -2063,14 +2099,10 @@ export default function RegistrationWizard({
 
           </label>
 
-          <label>
-
-            <span>
-              Ders Sayısı
-            </span>
+          <div className="regCount"><span>Ders sayısı</span><div><button type="button" aria-label="Ders azalt" onClick={()=>setLessonCount(Math.max(1,lessonCount-1))}>−</button>
 
             <input
-              type="number"
+              aria-label="Ders sayısı" type="number"
               min={1}
               max={100}
               step={1}
@@ -2096,7 +2128,7 @@ export default function RegistrationWizard({
                 )
               }
               required
-            />
+            /><button type="button" aria-label="Ders artır" onClick={()=>setLessonCount(Math.min(100,Number(lessonCount)+1))}>+</button></div>
 
             {requiresManagerApproval ? (
               <small
@@ -2119,7 +2151,7 @@ export default function RegistrationWizard({
               </small>
             ) : null}
 
-          </label>
+          </div>
 
           <label>
 
@@ -2218,22 +2250,23 @@ export default function RegistrationWizard({
         <div className="dayPicker">
 
           <span>
-            Öğrencinin gerçekten katılacağı günler
+            Katılım günleri
           </span>
 
           <div>
 
-            {Object.entries(
-              dayNames
-            ).map(
-              ([
-                value,
-                label,
-              ]) => {
-                const day =
-                  Number(
-                    value
-                  );
+{days.filter(day=>allDays || scheduled(day) || unused===7).map(day=>{
+                  const value=String(day), label=dayNames[day];
+
+
+
+
+
+
+
+
+
+
 
                 const selected =
                   weekdays.includes(
@@ -2289,7 +2322,7 @@ export default function RegistrationWizard({
                       }
                     />
 
-                    {label}
+<span>{label}</span><small>{hoursForDay(day) || "Program saati yok"}</small>
 
                   </label>
                 );
@@ -2297,7 +2330,7 @@ export default function RegistrationWizard({
             )}
 
           </div>
-
+{unused>0 && unused<7 && <button className="regMore" type="button" aria-expanded={allDays} onClick={()=>setAllDays(v=>!v)}>{allDays?"Diğer günleri kapat":`Diğer ${unused} gün · Seans yok`}</button>}
         </div>
 
         {/*
@@ -2389,7 +2422,7 @@ export default function RegistrationWizard({
             </p>
 
             <h2>
-              Ödemeler Modülü ile Tek Vade Sistemi
+              Ödeme özeti
             </h2>
 
             <span>
@@ -2398,22 +2431,23 @@ export default function RegistrationWizard({
 
           </div>
 
-          <Link
-            className="sectionLink"
-            href={
-              `/ogrenciler/${student.id}?payment=plan`
-            }
-          >
-            Ödeme Al / Plan Hazırla
 
-            <Icon
-              name="arrow"
-              size={16}
-            />
-          </Link>
+
+
+
+
+
+
+
+
+
+
+
+
 
         </div>
 
+        <div className="regAmounts"><span>Paket ücreti <b>{money(packagePrice)}</b></span><span>Ödenen <b>{money(totalPaid)}</b></span><span>Kalan tutar <b>{money(remainingPayment)}</b></span></div>
         <div className="paymentOverview">
 
           {/*
@@ -2588,7 +2622,8 @@ export default function RegistrationWizard({
 
           </div>
         ) : null}
-
+{pendingRegistration ? <p className="regPlanInfo">Tahsilat kesin kayıttan sonra açılır. <button type="button" className="regMore" onClick={()=>paymentRef.current?.querySelector<HTMLInputElement>('[name="payment_due_date"]')?.focus()}>Vade belirle</button></p> :
+        <Link className="regPay" href={`/ogrenciler/${student.id}?payment=plan&from=registration`}>Ödeme al / Plan hazırla</Link>}
       </section>
 
       {/*
@@ -2616,7 +2651,7 @@ export default function RegistrationWizard({
             </p>
 
             <h2>
-              Sağlık Beyanı ve Kurallar
+              Sağlık beyanı ve kurallar
             </h2>
 
             <span>
@@ -2625,19 +2660,19 @@ export default function RegistrationWizard({
 
           </div>
 
-          <Link
-            className="sectionLink"
-            href={
-              `/on-kayitlar?student=${student.id}`
-            }
-          >
-            Orijinal Ön Kayıt
+<button type="button" className="sectionLink buttonLink" onClick={openOriginal}>Orijinal ön kaydı gör ›</button>
 
-            <Icon
-              name="arrow"
-              size={16}
-            />
-          </Link>
+
+
+
+
+
+
+
+
+
+
+
 
         </div>
 
@@ -2652,7 +2687,7 @@ export default function RegistrationWizard({
           <article
             className={
               `statusCard ${
-                consent
+                consent?.health_declaration
                   ? "ok"
                   : "danger"
               }`
@@ -2670,8 +2705,7 @@ export default function RegistrationWizard({
               </small>
 
               <strong>
-                {consent
-                  ? "Beyan Kayıtlı"
+                {consent?.health_declaration ? "Beyan Kayıtlı"
                   : "Kayıt Bulunamadı"}
               </strong>
 
@@ -2823,11 +2857,11 @@ export default function RegistrationWizard({
             </p>
 
             <h2>
-              Malzemeler Modülüne Hazır
+              Malzeme teslimi
             </h2>
 
             <span>
-              Ürün, fiyat, stok, hediye ve teslim bilgisi ileride Malzemeler modülünden otomatik çekilecek.
+              Fiziksel teslimi kayıt sırasında işaretleyin.
             </span>
 
           </div>
@@ -2855,7 +2889,7 @@ export default function RegistrationWizard({
           <span>
 
             <strong>
-              Mevcut malzeme teslimi
+              Teslim edildi
             </strong>
 
             <small>
@@ -2894,7 +2928,7 @@ export default function RegistrationWizard({
             </p>
 
             <h2>
-              Tarihli Öğrenci Notları
+              Tarihli öğrenci notları
             </h2>
 
             <span>
@@ -3313,7 +3347,7 @@ export default function RegistrationWizard({
       </section>}
       {step<3 && <div className="flowFooter"><SaveDraftButton/><button type="button" onClick={()=>go(step+1)}>{["Ödemeye geç","Kontrole geç","Son kontrole geç"][step]}</button></div>}
       {step===3 && !pendingRegistration && <SaveDraftButton/>}
-      {step===3 && !pendingRegistration && <a href={"/ogrenciler/"+student.id}>Öğrenci dosyasını aç</a>}
+      {step===3 && !pendingRegistration && <a href={"/ogrenciler/"+student.id+"?from=registration"}>Öğrenci dosyasını aç</a>}
 
     </form>
   );

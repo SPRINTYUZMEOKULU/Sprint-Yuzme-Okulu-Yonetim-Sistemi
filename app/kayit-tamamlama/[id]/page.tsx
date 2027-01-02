@@ -1,6 +1,6 @@
 import { loadConfirmations } from "@/lib/registrations/confirmation";
 import PanelBackButton from "@/app/components/panel-back-button";
-import { formatDisplayDate } from "@/lib/dates/display";
+
 import Link from "next/link";
 import { REGISTRATION_MESSAGE_KEYS, confirmedRegistrationMessage as findConfirmedRegistrationMessage } from "@/lib/registrations/registration-messages";
 import { contactNeedsFollowUp } from "@/lib/registrations/follow-up";
@@ -76,8 +76,10 @@ export default async function RegistrationCompletionPage({ params, searchParams 
   const attendanceHref = activeEnrollment?.group_id && query.scheduleId && query.date ? `/yoklama?groupId=${encodeURIComponent(activeEnrollment.group_id)}&scheduleId=${encodeURIComponent(query.scheduleId)}&date=${encodeURIComponent(query.date)}` : "/yoklama";
   const studentAge = ageFromBirthDate(student.birth_date);
   return <main className="completionPage" data-note-saved={query.note_saved === "1" ? "true" : "false"}>
-    <header className="completionHeader"><div className="headerIdentity"><h1>Kesin Kayıt Merkezi</h1><p><strong>{student.first_name} {student.last_name}</strong>{" · "}{student.student_number || "Öğrenci numarası kayıt tamamlandığında hazır olacak"}{student.birth_date ? <>{" · Doğum Tarihi: "}{formatDisplayDate(new Date(`${student.birth_date}T12:00:00`))}{studentAge !== null ? ` · Yaş: ${studentAge}` : ""}</> : null}</p></div>
-      <details className="flowShortcuts"><summary>Kısayollar</summary><div className="headerLinks"><PanelBackButton className="completionBack"/>{query.arrival === "1" ? <Link href={attendanceHref}>✓ Öğrenci Geldi · Yoklama</Link> : null}<Link href={`/ogrenciler/${student.id}?portal=1&returnTo=${encodeURIComponent(`/kayit-tamamlama/${student.id}`)}`}>Veli hesabı ve şifre bağlantısı</Link><Link href={`/ogrenciler/${student.id}`}>Öğrenci Dosyasını Aç</Link><Link href="/">Ana Sayfa</Link><Link href={`/on-kayitlar?student=${student.id}`}>Ön Kaydı Gör</Link><Link href="/on-kayitlar">Ön Kayıtlara Dön</Link></div></details></header>
+    <header className="completionHeader"><div className="headerIdentity"><h1>Kesin Kayıt Merkezi</h1>
+      <div className="regPerson"><b aria-hidden="true">{[student.first_name,student.last_name].map(v=>v?.trim()?.[0]).join("").toLocaleUpperCase("tr-TR")}</b>
+      <div><strong>{student.first_name} {student.last_name}</strong><p>{student.student_number || "Ön kayıt"}{studentAge !== null && ` · ${studentAge} yaş`}</p></div></div></div>
+      <details className="flowShortcuts"><summary>Kısayollar</summary><div className="headerLinks"><PanelBackButton className="completionBack"/>{query.arrival === "1" ? <Link href={attendanceHref}>✓ Öğrenci Geldi · Yoklama</Link> : null}{student.status==="active" ? <Link href={`/ogrenciler/${student.id}?portal=1&from=registration`}>Veli hesabı ve şifre bağlantısı</Link> : <span>Veli hesabı kesin kayıttan sonra açılır.</span>}<Link href={`/ogrenciler/${student.id}?from=registration`}>Öğrenci Dosyasını Aç</Link><Link href="/">Ana Sayfa</Link><a href="#original-registration">Ön kaydı gör</a><Link href="/on-kayitlar">Ön Kayıtlara Dön</Link></div></details></header>
     {activeEnrollment && query.completed==="1" && <div className="successBanner" role="status">Kayıt onaylandı. WhatsApp gönderimini aşağıdan tamamlayabilirsiniz.</div>}
     {query.note_saved === "1" ? <style>{`.completionPage[data-note-saved="true"] .notesCard .noteComposer::after{content:"✓ Notunuz kaydedildi.";display:flex;align-items:center;min-height:42px;padding:0 14px;border:1px solid #bfe5cf;border-radius:12px;background:#edf9f2;color:#167442;font-size:13px;font-weight:900;box-sizing:border-box}.completionPage[data-note-saved="true"] .notesCard{scroll-margin-top:112px}@media(max-width:720px){.completionPage[data-note-saved="true"] .notesCard .noteComposer::after{width:100%;justify-content:center}}`}</style> : null}
     {query.arrival === "1" ? <div className="successBanner">İlk ders karşılama akışı açık. Kayıt mesajını WhatsApp’tan gönderebilir, portal şifresini hazırlayabilir ve öğrenciyi yoklamada “Geldi” olarak işleyebilirsiniz.</div> : null}

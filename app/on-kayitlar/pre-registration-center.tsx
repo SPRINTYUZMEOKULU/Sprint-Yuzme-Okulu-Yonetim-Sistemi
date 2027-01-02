@@ -1262,7 +1262,7 @@ function HealthNotice({
   );
 }
 
-function SnapshotView({
+export function SnapshotView({
   snapshot,
 }: {
   snapshot: Record<string, any> | null;
