@@ -11,6 +11,7 @@ export async function deliverPortalMessage(input: {
   studentId: string;
   actorId: string;
   deliveryId: string;
+  recipientProfileId?: string;
   title: string;
   message: string;
 }) {
@@ -39,10 +40,11 @@ export async function deliverPortalMessage(input: {
     .in("id", links.map(link => link.guardian_id));
   if (guardianError) throw guardianError;
   const ids = [...new Set((guardians ?? []).map(guardian => guardian.auth_user_id).filter(Boolean))] as string[];
+  if (input.recipientProfileId !== undefined && !ids.includes(input.recipientProfileId)) return result;
   if (!ids.length) return result;
 
   const { data: profiles, error: profileError } = await db.from("profiles").select("id")
-    .eq("organization_id", organizationId).eq("role", "guardian").eq("is_active", true).in("id", ids);
+    .eq("organization_id", organizationId).eq("role", "guardian").eq("is_active", true).in("id", input.recipientProfileId ? [input.recipientProfileId] : ids);
   if (profileError) throw profileError;
 
   for (const profile of profiles ?? []) {
