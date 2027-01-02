@@ -212,3 +212,9 @@ main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule,ma
  main.df30.studentFilePage header.studentHero[data-identity] .identityLevel{padding-left:12px;padding-right:12px}
  main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule{margin-left:12px;padding-right:12px}
 }
+
+.df30 #islemler .dfSheet[data-admin=true]{min-height:min(74dvh,650px);background:#f5f8fd;display:flex;flex-direction:column}
+.df30 #islemler .dfSheet[data-admin=true]:not([open]),.df30 #islemler .dfSheet input[hidden]{display:none}
+.df30 #islemler .dfSheet[data-admin=true] .dfAdmin{order:2;margin-top:auto;background:transparent}
+.df30 #islemler .dfSheet[data-admin=true] #scActions h3[data-manager]{padding:10px 12px;margin:0 0 8px;border-radius:10px;background:#e1edfe;color:#174679;font-size:14px}
+.df30 #islemler .dfSheet[data-admin=true] #scActions h3[data-manager]:before{content:"";display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%;margin-right:8px}

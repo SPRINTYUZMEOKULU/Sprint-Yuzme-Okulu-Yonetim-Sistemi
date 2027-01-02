@@ -741,10 +741,10 @@ export default function StudentFileOperations({
           {expanded?"İşlemleri kapat":"Tüm işlemler"} <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         </div>
-        <dialog ref={menu} className="dfSheet" aria-label="Tüm işlemler" onClose={()=>expand(false)}>
+        <dialog ref={menu} className="dfSheet" aria-label={adminOnly?"Yönetici işlemleri":"Tüm işlemler"} data-admin={adminOnly} onClose={()=>expand(false)}>
           <div className="dfHead"><strong>{adminOnly?"Yönetici işlemleri":"Tüm işlemler"}</strong><button type="button" aria-label="Kapat" onClick={()=>expand(false)}>×</button></div>
-          <input type="search" placeholder="İşlem ara" aria-label="İşlem ara" value={search} onChange={e=>setSearch(e.target.value)}/>
-          {canCorrect&&!search&&<button className="dfAdmin" type="button" onClick={()=>showAdmin(v=>!v)}>{adminOnly?"‹ Tüm işlemler":"Yönetici işlemleri ›"}</button>}
+          <input hidden={adminOnly} type="search" placeholder="İşlem ara" aria-label="İşlem ara" value={search} onChange={e=>setSearch(e.target.value)}/>
+          {canCorrect&&!search&&<button className="dfAdmin" type="button" onClick={()=>{showAdmin(v=>!v);if(menu.current)menu.current.scrollTop=0}}>{adminOnly?"‹ Tüm işlemler":"Yönetici işlemleri ›"}</button>}
           {noHits&&<p>İşlem bulunamadı.</p>}
         <div className="fileCommandActions" id="scActions">
           <button type="button" onClick={()=>switchView(!quick)}><FileIcon name="users"/>{quick?"Dijital dosya":"Hızlı kart"}</button>
@@ -822,11 +822,19 @@ export default function StudentFileOperations({
           </button>}
 
           {student.allowLevel&&<button type="button" onClick={()=>triggerHero(".planLevelButton")}><FileIcon name="edit"/> Seviye Değiştir</button>}
-          {student.allowStatus&&<button data-manager="1" type="button" onClick={()=>triggerHero(".studentStatusButton")}><FileIcon name="transfer"/> {["active","aktif"].includes(student.status||"")?"Pasife Al / Ayrılma":"Aktife Al"}</button>}
           <button type="button" onClick={() => window.print()}>
             <FileIcon name="print" /> A4 Çıktı Al
           </button>
 
+          {canCorrect&&<>
+            <h3 data-manager="1">{adminOnly?"Yalnızca yetkili yöneticiler":"Yönetici işlemleri"}</h3>
+            <a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme?period=active`}><FileIcon name="edit"/> Kesin kayıt düzeltme</a>
+            {hasRenewal&&<a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme`}><FileIcon name="edit"/> Yeni dönem düzeltme</a>}
+            <a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme?period=active#payment`}><FileIcon name="wallet"/> Ödeme düzeltme</a>
+            <a data-manager="1" href={`/onay-merkezi?studentId=${encodeURIComponent(student.id)}`}><FileIcon name="users"/> Onay Merkezi</a>
+            <a data-manager="1" href="#islem-gecmisi"><FileIcon name="edit"/> Denetim geçmişi</a>
+          </>}
+          {student.allowStatus&&<button data-manager="1" type="button" onClick={()=>triggerHero(".studentStatusButton")}><FileIcon name="transfer"/> {["active","aktif"].includes(student.status||"")?"Pasife Al / Ayrılma":"Aktife Al"}</button>}
           <button
             type="button"
             className="danger" data-manager="1"
@@ -838,14 +846,6 @@ export default function StudentFileOperations({
           >
             <FileIcon name="trash" /> Sil / Arşivle
           </button>
-          {canCorrect&&<>
-            <h3 data-manager="1">{adminOnly?"Yalnızca yetkili yöneticiler":"Yönetici işlemleri"}</h3>
-            <a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme?period=active`}><FileIcon name="edit"/> Kesin kayıt düzeltme</a>
-            {hasRenewal&&<a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme`}><FileIcon name="edit"/> Yeni dönem düzeltme</a>}
-            <a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme?period=active#payment`}><FileIcon name="wallet"/> Ödeme düzeltme</a>
-            <a data-manager="1" href={`/onay-merkezi?studentId=${encodeURIComponent(student.id)}`}><FileIcon name="users"/> Onay Merkezi</a>
-            <a data-manager="1" href="#islem-gecmisi"><FileIcon name="edit"/> Denetim geçmişi</a>
-          </>}
         </div>
         </dialog>
       </section>
