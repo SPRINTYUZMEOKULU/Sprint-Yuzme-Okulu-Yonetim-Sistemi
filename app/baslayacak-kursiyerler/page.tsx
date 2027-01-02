@@ -100,6 +100,17 @@ export default async function StartingStudentsPage({searchParams}:{searchParams?
       </div>
       {future?<div className="futureStartNotice"><span aria-hidden="true">◷</span><div><strong>İlk ders planlandı</strong><small>{formatDate(item.nextLesson!.date)} · {item.nextLesson!.date===tomorrow?"Yarın":"Başlangıç tarihi bekleniyor"}</small></div></div>:!item.nextLesson?<div className="futureStartNotice"><span aria-hidden="true">!</span><div><strong>Ders programı kontrol edilmeli</strong><small>İlk ders için uygun seans bulunamadı.</small></div></div>:null}
       {welcomeIds.has(item.enrollment.id) && <Welcome key={item.enrollment.id} studentId={s.id} enrollmentId={item.enrollment.id}/>}
+      {canWelcome && (
+        <Link prefetch={false} href={`/kayit-tamamlama/${s.id}?completed=1#whatsapp`}
+          style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,
+            minHeight:44,padding:"8px 12px",borderRadius:12,background:"#08765a",
+            color:"#fff",fontSize:15,fontWeight:650,textDecoration:"none",marginTop:12}}>
+          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">
+            <path d="M5 18a9 9 0 1 1 3 2l-5 1 2-3Z"/><path d="M8 10h8M8 14h5"/>
+          </svg>
+          Kayıt mesajını aç
+        </Link>
+      )}
       <div className="startingStudentActions"><Link className="primaryAction" href={`/ogrenciler/${s.id}`}>Öğrenci Dosyası</Link>{item.nextLesson?<Link href={`/yoklama?${new URLSearchParams({date:item.nextLesson.date,branchId:item.group?.branch_id||item.enrollment.branch_id||"",time:item.nextLesson.startTime,scheduleId:item.nextLesson.scheduleId}).toString()}`}>Yoklamaya Git</Link>:<span className="startingDisabledAction" aria-disabled="true">Önce program tanımlayın</span>}</div>
     </article>;
   }
