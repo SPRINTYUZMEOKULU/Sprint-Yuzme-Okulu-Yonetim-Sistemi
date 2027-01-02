@@ -1,3 +1,4 @@
+import { syncRegistrationReceipt } from "@/app/veliler/registration-access";
 import { approvalWhatsAppTables, canNotifyApproval, type ApprovalWhatsAppSource } from "@/lib/messaging/approval-whatsapp";
 import { whatsappInteractionId } from "@/lib/messaging/whatsapp-interaction-id";
 import { NextResponse } from "next/server";
@@ -236,6 +237,11 @@ export async function POST(request: Request) {
         },{onConflict:"id",ignoreDuplicates:true}),
       ]);
       if(results.some(r=>r.error))return NextResponse.json({ok:false,message:"Geçmişin bir bölümü kaydedilemedi. Onayı tekrar deneyin."},{status:500});
+    }
+    if(registrationQueue && body.templateKey==="registration"){
+      if(!confirmed)return NextResponse.json({ok:true,portalSaved:0,messageLogId:id,status:existing?.status||"opened"});
+      const sync=await syncRegistrationReceipt(studentId,id).catch(()=>({ok:false,message:"Veli paneline aktarım bekliyor."}));
+      return NextResponse.json({ok:true,portalFailed:!sync.ok,portalSaved:sync.ok?1:0,portalNote:sync.message,studentId,messageLogId:id,status:"sent"});
     }
     const portalFailed = (!assistantQueue || confirmed) && (!approvalQueue || !confirmed) && await sendPortalCopy(
       messageDeliveryIdPattern.test(body.portalDeliveryId || "") ? body.portalDeliveryId! : id,
