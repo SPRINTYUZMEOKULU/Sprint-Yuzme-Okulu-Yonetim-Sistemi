@@ -5,7 +5,7 @@ import PanelBackButton from "@/app/components/panel-back-button";
 
 import Link from "next/link";
 import { REGISTRATION_MESSAGE_KEYS, confirmedRegistrationMessage as findConfirmedRegistrationMessage } from "@/lib/registrations/registration-messages";
-import { contactNeedsFollowUp } from "@/lib/registrations/follow-up";
+import { CONTACT_LABELS, TRIAL_STATUS, contactNeedsFollowUp } from "@/lib/registrations/follow-up";
 import CandidateFollowUp from "@/app/deneme-dersleri/candidate-follow-up";
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth/profile";
@@ -77,12 +77,26 @@ export default async function RegistrationCompletionPage({ params, searchParams 
   const canManagerConfirm = profile.role === "owner" || profile.role === "admin";
   const attendanceHref = activeEnrollment?.group_id && query.scheduleId && query.date ? `/yoklama?groupId=${encodeURIComponent(activeEnrollment.group_id)}&scheduleId=${encodeURIComponent(query.scheduleId)}&date=${encodeURIComponent(query.date)}` : "/yoklama";
   const studentAge = ageFromBirthDate(student.birth_date);
+  const completed = query.completed==="1" && !query.error && student.status==="active" && Boolean(activeEnrollment);
+  const snapshot = consent?.form_snapshot as {student?:{phone?:string};guardian?:{phone?:string;full_name?:string};contact_request?:string} | null;
+  const request = consent?.contact_request || snapshot?.contact_request;
+  const preference = request==="ready_to_start" ? "Kayıt sonrası başlamak istiyor" : request ? CONTACT_LABELS[request] || request : "Belirtilmedi";
+  const contactRows = [
+    {role:"Veli",name:student.guardian_name || snapshot?.guardian?.full_name,number:student.guardian_phone || snapshot?.guardian?.phone},
+    {role:"Öğrenci",name:"",number:student.phone || snapshot?.student?.phone}
+  ].flatMap(row=>{
+    const digits=String(row.number || "").replace(/\D/g,"");
+    if(!digits)return [];
+    const local=digits.replace(/^(?:0090|90|0)(?=\d{10}$)/,"");
+    return [{...row,local,display:local.length===10 ? "0"+local.replace(/(\d{3})(\d{3})(\d{2})(\d{2})/,"$1 $2 $3 $4") : String(row.number)}];
+  });
+  const shared=contactRows.length===2 && contactRows[0].local===contactRows[1].local;
   return <main className="completionPage" data-note-saved={query.note_saved === "1" ? "true" : "false"}>
     <header className="completionHeader"><div className="headerIdentity"><h1>Kesin Kayıt Merkezi</h1>
       <div className="regPerson"><b aria-hidden="true">{[student.first_name,student.last_name].map(v=>v?.trim()?.[0]).join("").toLocaleUpperCase("tr-TR")}</b>
       <div><strong>{student.first_name} {student.last_name}</strong><p>{student.student_number || "Ön kayıt"}{studentAge !== null && ` · ${studentAge} yaş`}</p></div></div></div>
       <details className="flowShortcuts"><summary>Kısayollar</summary><div className="headerLinks"><PanelBackButton className="completionBack"/>{query.arrival === "1" ? <Link href={attendanceHref}>✓ Öğrenci Geldi · Yoklama</Link> : null}{student.status==="active" ? <Link href={`/ogrenciler/${student.id}?portal=1&from=registration`}>Veli hesabı ve şifre bağlantısı</Link> : <span>Veli hesabı kesin kayıttan sonra açılır.</span>}<Link href={`/ogrenciler/${student.id}?from=registration`}>Öğrenci Dosyasını Aç</Link><Link href="/">Ana Sayfa</Link><a href="#original-registration">Ön kaydı gör</a><Link href="/on-kayitlar">Ön Kayıtlara Dön</Link></div></details></header>
-    {activeEnrollment && query.completed==="1" && <div className="successBanner" role="status">Kayıt onaylandı. WhatsApp gönderimini aşağıdan tamamlayabilirsiniz.</div>}
+    {completed && <div className="successBanner" role="status">Kayıt onaylandı. WhatsApp gönderimini aşağıdan tamamlayabilirsiniz.</div>}
     {query.note_saved === "1" ? <style>{`.completionPage[data-note-saved="true"] .notesCard .noteComposer::after{content:"✓ Notunuz kaydedildi.";display:flex;align-items:center;min-height:42px;padding:0 14px;border:1px solid #bfe5cf;border-radius:12px;background:#edf9f2;color:#167442;font-size:13px;font-weight:900;box-sizing:border-box}.completionPage[data-note-saved="true"] .notesCard{scroll-margin-top:112px}@media(max-width:720px){.completionPage[data-note-saved="true"] .notesCard .noteComposer::after{width:100%;justify-content:center}}`}</style> : null}
     {query.arrival === "1" ? <div className="successBanner">İlk ders karşılama akışı açık. Kayıt mesajını WhatsApp’tan gönderebilir, portal şifresini hazırlayabilir ve öğrenciyi yoklamada “Geldi” olarak işleyebilirsiniz.</div> : null}
     {query.error ? <div className="errorBanner">{query.error}</div> : null}
@@ -91,9 +105,20 @@ export default async function RegistrationCompletionPage({ params, searchParams 
     {query.legacy_compensation_added ? <div className="successBanner">{query.legacy_compensation_added} adet aktarım telafisi öğrenciye eklendi.</div> : null}
     {query.follow_up_saved === "1" ? <div className="successBanner" role="status">Takip işlemi kaydedildi.</div> : null}
     {followUpError ? <div className="successBanner" role="status">İletişim takip bilgileri yüklenemedi. Kayıt işlemine devam edebilirsiniz.</div> : null}
-    {student.status === "pre_registration" || contactNeedsFollowUp(consent?.contact_request) ? <details className="flowFollow"><summary>Ön kayıt takibi ve deneme dersi</summary><CandidateFollowUp canManageTrial={student.status === "pre_registration" && !followUpError} studentId={id} consent={consent || null} contacts={(followUps || []).filter(row=>row.activity_type === "contact_request_resolved")} trial={trial} groups={groups}/></details> : null}
+    <section className="regContact" aria-label="İletişim ve ön kayıt">
+      {(shared ? contactRows.slice(0,1) : contactRows).map(row=><div className="regTel" key={row.role}>
+        <div><small>{shared?"Veli ve öğrenci":row.role}{row.name ? " · "+row.name : ""}</small>
+          <strong>{row.display}</strong></div>
+        {row.local.length===10 && <a href={"tel:+90"+row.local} aria-label={row.display+" numarasını ara"}>Ara</a>}
+      </div>)}
+      {!contactRows.length && <strong>Telefon bilgisi yok</strong>}
+      <div className="regPreference"><div><small>İletişim talebi</small><strong>{preference}</strong></div>
+        <a href="#original-registration">Ön kaydı gör</a></div>
+      {student.status==="pre_registration" || contactNeedsFollowUp(request) ? <CandidateFollowUp canManageTrial={student.status === "pre_registration" && !followUpError} studentId={id} consent={consent ? {...consent,contact_request:request} : null} contacts={(followUps || []).filter(row=>row.activity_type === "contact_request_resolved")} trial={trial} groups={groups}/> : null}
+      {student.status!=="pre_registration" && trial?.status && <p>Deneme dersi · {TRIAL_STATUS[trial.status] || trial.status} · {trial.group_name}</p>}
+    </section>
     {student.status==="active" && activeEnrollment && <StudentFinanceCenter key={id} studentId={id}/>}
-    <RegistrationWizard confirmedMessageBody={confirmedRegistrationMessage?.message_body} confirmedMessageAt={confirmedMessageAt} student={locked ? {...student,preferred_package_id:fixed?.id} : student} branches={branches || []} groups={groups} packages={offered} coaches={coaches || []} key={activeEnrollment?.id || id} template={confirmations[id] || ""} consent={consent || null} draft={locked && draft ? {...draft,draft_data:{...(draft.draft_data || {}),package_id:fixed?.id}} : draft || null} activeEnrollment={activeEnrollment || null} payments={payments || []} notes={notes || []} />
+    <RegistrationWizard completed={completed} confirmedMessageBody={confirmedRegistrationMessage?.message_body} confirmedMessageAt={confirmedMessageAt} student={locked ? {...student,preferred_package_id:fixed?.id} : student} branches={branches || []} groups={groups} packages={offered} coaches={coaches || []} key={(activeEnrollment?.id || id)+(completed?"-completed":"")} template={confirmations[id] || ""} consent={consent || null} draft={locked && draft ? {...draft,draft_data:{...(draft.draft_data || {}),package_id:fixed?.id}} : draft || null} activeEnrollment={activeEnrollment || null} payments={payments || []} notes={notes || []} />
     <LegacyTransferControls studentId={student.id} visible={missingElectronicConsent} canManagerConfirm={canManagerConfirm} />
   </main>;
 }
