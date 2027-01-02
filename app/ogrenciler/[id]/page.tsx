@@ -2,6 +2,7 @@ import MakeupCompletion from "@/app/components/makeup-completion";
 import {timed} from "@/lib/slow-operation";
 import { Icons } from "../../components/dashboard-icons";
 import "./profile-disclosure.css";
+import {NextLesson} from "../../components/student-card";
 import StudentIdentity from "./student-identity";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import { activeCoach } from "@/app/personel-puantaj/ogrenci-takibi/data";
@@ -1015,6 +1016,7 @@ async function StudentFile({
         <progress value={Math.max(0,normalRemaining)} max={Math.max(1,normalTotal)} aria-label="Kalan normal ders"/>
         <div><span>Normal<b>{normalRemaining}</b></span><span>Telafi<b>{rightsAvailable?compensationBalance:"—"}</b></span><span>Kalan<b>{rightsAvailable?totalRights:"—"}</b></span></div>
         <a href="#kurs-kaydi"><Icons.calendar/> Bitiş · {fmtDate(compensationEndDate||normalEndDate)} <b>›</b></a>
+        <NextLesson key={student.id} id={student.id}/>
         <a href="#yoklama"><Icons.approval/> Yoklama <AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups}/></a>
       </section>
       <section className="metricGrid" data-file-panel="registration">

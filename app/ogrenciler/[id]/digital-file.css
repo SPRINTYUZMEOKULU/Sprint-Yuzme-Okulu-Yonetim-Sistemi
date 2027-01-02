@@ -88,3 +88,7 @@ main.df30 .panel .infoRows>div{min-width:0;flex-wrap:wrap;gap:6px}
 }
 @media(max-width:370px){main.df30 #islemler .dfDock svg{display:none}}
 @media print{.df30 :is(.dfTop,.dfDock,.dfSheet,.dfStrip,.dfSummary){display:none!important}}
+.df30 .dfSummary .dfNext{justify-content:flex-start;padding:10px 0;gap:12px;color:#4b6480}
+.df30 .dfNext span:last-child{margin-left:auto}
+.df30 .dfSummary .dfNext strong{display:block;font-size:16px;color:var(--ink)}
+main.df30:has(.scContact button[data-student-action]:enabled) #islemler .dfDock .dfMessageDock{display:none}

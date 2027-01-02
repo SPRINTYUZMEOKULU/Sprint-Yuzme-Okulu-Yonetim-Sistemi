@@ -705,7 +705,7 @@ export default function StudentFileOperations({
       <section className="fileCommandBar" id="islemler" data-expanded={expanded}>
         <div className="dfDock">
         {canFinance&&<button type="button" className="dfPay" data-student-finance-action={enrollmentId?"payment":undefined} onClick={()=>{if(!enrollmentId)document.querySelector<HTMLButtonElement>("#scActions .payment")?.click()}}><FileIcon name="wallet"/> Ödeme al</button>}
-        <button type="button" onClick={()=>{const b=document.querySelector<HTMLButtonElement>(".df30 .scContact .scPair button[data-student-action]");if(b&&!b.disabled)b.click();else navigateFile("#mesajlar")}}><FileIcon name="message"/> Mesaj</button>
+        <button className="dfMessageDock" type="button" onClick={()=>{const b=document.querySelector<HTMLButtonElement>(".df30 .scContact .scPair button[data-student-action]");if(b&&!b.disabled)b.click();else navigateFile("#mesajlar")}}><FileIcon name="message"/> Mesaj</button>
         <button className="scToggle" type="button" aria-expanded={expanded} aria-controls="scActions" onClick={()=>expand(!expanded)}>
           {expanded?"İşlemleri kapat":"Tüm işlemler"} <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
         </button>
