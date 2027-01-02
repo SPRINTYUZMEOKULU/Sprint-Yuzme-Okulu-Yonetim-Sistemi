@@ -55,7 +55,9 @@ export default function StudentPaymentStatusEnhancer() {
         const total = Number(enrollment?.totalAmount || 0);
         const received = Number(enrollment?.totalReceived || 0);
         const remaining = Number(enrollment?.remainingPayment || 0);
-        const paid = enrollment && remaining <= 0;
+        const draft = enrollment?.source === "registration_draft";
+        const pendingStart = enrollment?.awaitingStart === true;
+        const paid = !draft && total > 0 && received >= total && remaining === 0;
         const due = enrollment?.paymentDueDate ? dateText(enrollment.paymentDueDate) : "—";
         const dueTime = enrollment?.paymentDueDate
           ? new Date(`${String(enrollment.paymentDueDate).slice(0, 10)}T23:59:59+03:00`).getTime()
@@ -90,7 +92,8 @@ export default function StudentPaymentStatusEnhancer() {
         }
 
         const latest = payments[0] || null;
-        const statusText = paid ? "ÖDENDİ" : overdue ? "VADESİ GEÇTİ" : "ÖDEME BEKLİYOR";
+        const statusText = draft ? "TASLAK" : paid ? "ÖDENDİ" : pendingStart ? "BAŞLANGIÇ BEKLENİYOR" :
+          overdue ? "VADESİ GEÇTİ" : remaining > 0 ? "ÖDEME BEKLİYOR" : "AÇIK BORÇ YOK";
         const statusClass = paid ? "paid" : overdue ? "overdue" : "waiting";
 
         live.innerHTML = `
@@ -103,7 +106,8 @@ export default function StudentPaymentStatusEnhancer() {
           <div class="spsStatus ${statusClass}">
             <div>
               <b>${statusText}</b>
-              <span>${remaining > 0 ? `${escapeHtml(money(remaining))} tahsilat bekliyor.` : "Aktif paket borcu kapandı."}</span>
+              <span>${remaining > 0 ? `${escapeHtml(money(remaining))} tahsilat bekliyor.` : paid ? "Aktif paket borcu kapandı." :
+                draft ? "Kayıt henüz onaylanmadı." : pendingStart ? "Kurs başlamadığı için henüz borç oluşmadı." : "Açık paket borcu bulunmuyor."}</span>
               ${latest ? `<small>Son ödeme: ${escapeHtml(money(latest.amount))} · ${escapeHtml(dateText(latest.receivedAt || latest.received_at))}</small>` : `<small>Henüz tahsilat kaydı bulunmuyor.</small>`}
             </div>
             <button type="button" data-payment-history-open>Ödeme Geçmişini Aç</button>
