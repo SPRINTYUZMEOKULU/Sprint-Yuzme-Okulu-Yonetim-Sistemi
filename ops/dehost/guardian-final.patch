@@ -1,0 +1,213 @@
+--- a/app/veliler/portal-credential-manager.tsx
++++ b/app/veliler/portal-credential-manager.tsx
+@@ -1,9 +1,7 @@
+ "use client";
+-import { generatePortalPassword } from "@/lib/guardian/password";
+-import { useEffect, useRef, useState } from 'react';
+-import { confirmPortalSetupSent, createPortalSetupLink, portalCredentialContact, savePortalCredential } from './portal-credential-actions';
+-import { portalCredentialDraft, rememberPortalCredential } from '@/lib/guardian/credential-draft';
++import { useRef, useState } from 'react';
++import { confirmPortalSetupSent, createPortalSetupLink, portalCredentialContact } from './portal-credential-actions';
+ import { portalGuideMessage, portalSetupWhatsAppUrl, type PortalCredential } from '@/lib/guardian/portal-message';
+ import './portal-credential-manager.css';
+-export default function PortalCredentialManager({ accountId, studentId, initialCredential, phoneFix }: {
++export default function PortalCredentialManager({ accountId, studentId, phoneFix }: {
+     phoneFix?: string;
+@@ -13,8 +11,4 @@
+ }) {
+-    const [credential, setCredential] = useState<PortalCredential | null>(null);
+-    const [password, setPassword] = useState('');
+-    const [show, setShow] = useState(false);
+     const [busy, setBusy] = useState(false);
+     const [status, setStatus] = useState('');
+-    const [fallbackText, setFallbackText] = useState('');
+     const [pendingDispatch, setPendingDispatch] = useState('');
+@@ -22,88 +16,2 @@
+     const lock = useRef(false);
+-    useEffect(() => {
+-        let live = true;
+-        if (initialCredential)
+-            rememberPortalCredential(initialCredential);
+-        const refresh = async () => { const contact = await portalCredentialContact({ accountId, studentId }); if (!live)
+-            return; if (contact.ok) {
+-            setCredential(portalCredentialDraft(contact.accountId, contact.revision));
+-        }
+-        else {
+-            setCredential(null);
+-            setStatus(contact.message);
+-        } };
+-        const changed = () => { void refresh().catch(() => { if (live)
+-            setStatus('Giriş bilgileri kontrol edilemedi.'); }); };
+-        changed();
+-        window.addEventListener('portal-credential-changed', changed);
+-        return () => { live = false; window.removeEventListener('portal-credential-changed', changed); };
+-    }, [accountId, studentId, initialCredential]);
+-    function generatePassword() {
+-        const generated = generatePortalPassword();
+-        setPassword(generated);
+-        setShow(true);
+-        setStatus('Güçlü şifre oluşturuldu. Hesaba uygulamak için Yeni Şifreyi Kaydet seçeneğini kullanın.');
+-    }
+-    async function save() {
+-        if (lock.current) return;
+-        if (password.length < 8) {
+-            setStatus('Şifre en az 8 karakter olmalıdır. Daha uzun bir şifre girin.');
+-            return;
+-        }
+-        lock.current = true;
+-        setBusy(true);
+-        setStatus('Şifre kaydediliyor…');
+-        setFallbackText('');
+-        try {
+-            const result = await savePortalCredential({ accountId, studentId }, password);
+-            if (!result.ok) {
+-                setStatus(result.message);
+-                return;
+-            }
+-            rememberPortalCredential(result);
+-            setCredential(result);
+-            setPassword('');
+-            setStatus(result.message);
+-        }
+-        catch {
+-            setStatus('İşlem sonucu doğrulanamadı. Mesaj göndermeden önce şifreyi yeniden kaydedin.');
+-        }
+-        finally {
+-            lock.current = false;
+-            setBusy(false);
+-        }
+-    }
+-    async function current() { if (!credential)
+-        return null; const contact = await portalCredentialContact({ accountId: credential.accountId }); if (!contact.ok || contact.revision !== credential.revision || !portalCredentialDraft(credential.accountId, credential.revision)) {
+-        setCredential(null);
+-        setStatus('Giriş bilgileri değişmiş veya paylaşım süresi dolmuş. Yeni şifre belirleyip kaydedin.');
+-        return null;
+-    } return { ...credential, fullName: contact.fullName, phone: contact.phone, email: contact.email }; }
+-    async function copy(kind: 'password' | 'phone') {
+-        let verifiedText: string | undefined;
+-        setFallbackText('');
+-        try {
+-            // Safari requires the clipboard request to start inside the tap gesture.
+-            const verified = current().then(value => {
+-                if (!value) throw new Error('Giriş bilgileri geçerli değil.');
+-                const text = kind === 'password' ? value.password : value.phone;
+-                verifiedText = text;
+-                return new Blob([text], {type: 'text/plain'});
+-            });
+-            if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+-                await navigator.clipboard.write([new ClipboardItem({'text/plain': verified})]);
+-            } else {
+-                await verified;
+-                await navigator.clipboard.writeText(verifiedText!);
+-            }
+-            setStatus(kind === 'password' ? 'Şifre kopyalandı.' : 'Telefon kopyalandı.');
+-        } catch {
+-            if (verifiedText !== undefined) {
+-                setFallbackText(verifiedText);
+-                setStatus('Metni aşağıdaki alandan seçip kopyalayabilirsiniz.');
+-            } else {
+-                setStatus('Giriş bilgileri doğrulanamadı veya değişmiş. Paylaşmadan önce tekrar kontrol edin.');
+-            }
+-        }
+-    }
+     async function share() {
+@@ -113,3 +21,3 @@
+         // Open a tab synchronously on the tap: iOS Safari blocks popups opened after awaits.
+-        setStatus('Şifre oluşturma bağlantısı hazırlanıyor…');
++        setStatus('Güvenli giriş bağlantısı hazırlanıyor…');
+         let target: Window | null = null;
+@@ -117,3 +25,3 @@
+             try {
+-                target = window.open('about:blank', '_blank');
++                if(!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent))target = window.open('about:blank', '_blank');
+                 if (target) target.opener = null;
+@@ -166,7 +74,7 @@
+     return <section className="portalCredentialManager" aria-label="Portal giriş bilgileri">
+-    <h3>Portal şifresi ve giriş bilgileri</h3>
+-    <p>Veli, tek kullanımlık bağlantıyla 1 saat içinde şifresini oluşturur. Aynı hesaba bağlı tüm kursiyerler bu şifreyi kullanır.</p>
++    <h3>Veli paneline erişim</h3>
++    <p>Veli, tek kullanımlık bağlantıyla kendi şifresini belirler. Bağlantı 1 saat geçerlidir.</p>
+     {status ? <p role="status" aria-live="polite">{status}</p> : null}
+     {phoneFix && <p><a href={phoneFix}>WhatsApp için geçerli bir cep telefonu girip veli bilgilerini kaydedin.</a></p>}
+-    <div className="credentialButtons"><button type="button" className="credentialWhatsapp" onClick={share} disabled={busy || !!pendingDispatch || !!phoneFix}>Şifre Oluşturma Mesajını WhatsApp’ta Aç</button><a href="/portal-rehberi" target="_blank" rel="noreferrer">Görsel Rehberi Aç</a><button type="button" onClick={()=>void shareGuide()} disabled={busy || !!phoneFix}>Rehberi WhatsApp’ta Aç</button></div>
++    <div className="credentialButtons"><button type="button" className="credentialWhatsapp" onClick={share} disabled={busy || !!pendingDispatch || !!phoneFix}>Giriş bilgilerini gönder</button><a href="/portal-rehberi" target="_blank" rel="noreferrer">Görsel Rehberi Aç</a><button type="button" onClick={()=>void shareGuide()} disabled={busy || !!phoneFix}>Rehberi WhatsApp’ta Aç</button></div>
+     {pendingDispatch && manualLink && <p><a href={manualLink} target="_blank" rel="noopener noreferrer" onClick={()=>setManualLink("")}>WhatsApp’ı yeni sekmede aç</a> <button type="button" onClick={()=>{setManualLink("");setPendingDispatch("");setStatus("Mesaj gönderilmedi.")}}>Vazgeç</button></p>}
+@@ -176,8 +84,2 @@
+     </div>}
+-    {!credential ? <p className="credentialHint">Mevcut şifre güvenlik nedeniyle okunamaz. Bu oturumda hazırlanan şifre varsa burada kullanılır; yoksa yeni şifre belirleyip kaydedin.</p> : null}
+-    <label>Yeni şifre<input type={show ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={e => { setPassword(e.target.value); if (status.startsWith('Şifre en az')) setStatus(''); }} minLength={8} maxLength={100} disabled={busy} aria-describedby="portalPasswordRules"/></label>
+-    <p id="portalPasswordRules" className="credentialHint">En az 8 karakter kullanın. Mevcut veli şifresini değiştirmek istemiyorsanız yeniden kaydetmeyin.</p>
+-    <div className="credentialButtons"><button type="button" onClick={generatePassword} disabled={busy}>Güçlü Şifre Oluştur</button><button type="button" onClick={() => setShow(v => !v)} aria-pressed={show}>{show ? 'Şifreyi gizle' : 'Şifreyi göster'}</button><button type="button" className="credentialPrimary" disabled={busy || password.length < 8} onClick={save}>{busy ? 'Kaydediliyor…' : 'Yeni Şifreyi Kaydet'}</button></div>
+-    {credential ? <div className="credentialReady"><strong>{credential.fullName} · Giriş bilgileri hazır</strong><label>Giriş telefonu<input readOnly value={credential.phone} onFocus={e => e.target.select()}/></label><label>Kaydedilen şifre<input type={show ? 'text' : 'password'} readOnly value={credential.password} onFocus={e => e.target.select()}/></label><div className="credentialButtons"><button type="button" onClick={() => copy('phone')}>Telefonu Kopyala</button><button type="button" onClick={() => copy('password')}>Şifreyi Kopyala</button></div></div> : null}
+-    {fallbackText ? <label>Kopyalanacak metin<textarea readOnly rows={4} value={fallbackText} onFocus={event => event.target.select()}/></label> : null}
+ 
+--- a/app/veli-mesajlar/page.tsx
++++ b/app/veli-mesajlar/page.tsx
+@@ -41,2 +41,3 @@
+                   </span></summary>
++                  {!isNote && message.title==="Kayıt bilgilendirmesi" && <img src="/sprint-onay.png" alt="Sprint Yüzme Okulu · Kaydınız onaylandı" style={{display:"block",width:"100%",maxWidth:520,height:"auto",borderRadius:14,margin:"12px auto"}}/>}
+                   <p><MessageText text={display.body}/></p>
+--- a/app/veliler/ogrenciden-olustur/bulk-account-actions.ts
++++ b/app/veliler/ogrenciden-olustur/bulk-account-actions.ts
+@@ -59,3 +59,8 @@
+ 
+-async function prepareGuardianAccounts(studentIdsValue: string[], resetExisting: boolean, secondary?: { fullName: string; phone: string }): Promise<GuardianBulkResult[]> {
++export async function prepareRegistrationAccount(studentId:string) {
++  const rows=await prepareGuardianAccounts([studentId],false,undefined,true);
++  return rows.length===1 && rows[0].ok;
++}
++
++async function prepareGuardianAccounts(studentIdsValue: string[], resetExisting: boolean, secondary?: { fullName: string; phone: string }, automatic=false): Promise<GuardianBulkResult[]> {
+   const profile = await requireProfile([...roles]);
+@@ -63,3 +68,3 @@
+   const studentIds = [...new Set((studentIdsValue || []).map(String).map((id) => id.trim()).filter(Boolean))].slice(0, 100);
+-  if (!organizationId || !studentIds.length) return [];
++  if (!profile.is_active || !organizationId || !studentIds.length) return [];
+ 
+@@ -90,2 +95,13 @@
+ 
++  if(automatic){
++    if(students?.length!==1)return [];
++    const entry=students[0];
++    const target=resolvePortalRecipient(entry,groupMap.get(entry.preferred_group_id));
++    const {data:forms,error}=await admin.from("registration_consents").select("accepted_at,registration_for,form_snapshot")
++      .eq("organization_id",organizationId).eq("student_id",entry.id).order("accepted_at",{ascending:false,nullsFirst:false}).limit(2);
++    const form=forms?.[0];
++    const signed=form?.registration_for==="child"?form.form_snapshot?.guardian:form?.registration_for==="adult"?form.form_snapshot?.student:null;
++    if(error||target.error||!form?.accepted_at||forms?.[1]?.accepted_at===form.accepted_at||
++       normalizePortalPhone(signed?.phone)!==target.phone)return [];
++  }
+   const linkedResults = new Map<string, GuardianBulkResult>();
+@@ -175,2 +191,5 @@
+       if (guardianPhoneError) throw guardianPhoneError;
++      if(automatic && (existingProfile || (byPhone && byPhone.id!==pendingRecord?.id))) {
++        throw Error("Veli Merkezi’nde mevcut hesap eşleşmesini doğrulayın.");
++      }
+       if (secondary && byPhone) {
+@@ -247,3 +266,3 @@
+       if(saved && !saved.ok)throw new Error(saved.message);
+-      const sharedPassword=created?password:saved?.ok?saved.password:undefined;
++      const sharedPassword=automatic?undefined:created?password:saved?.ok?saved.password:undefined;
+       const selfAccount = group.relationship === "Kendisi";
+--- a/app/kayit-tamamlama/[id]/actions.ts
++++ b/app/kayit-tamamlama/[id]/actions.ts
+@@ -1685,4 +1685,7 @@
+ 
++  // A portal issue must never replay a completed enrollment.
++  const ready=await import("@/app/veliler/ogrenciden-olustur/bulk-account-actions")
++    .then(service=>service.prepareRegistrationAccount(studentId)).catch(()=>false);
+   redirect(
+-    `/kayit-tamamlama/${studentId}?completed=1#whatsapp`
++    `/kayit-tamamlama/${studentId}?completed=1${ready?"":"&portalReview=1"}#whatsapp`
+   );
+--- a/app/kayit-tamamlama/[id]/registration-wizard.tsx
++++ b/app/kayit-tamamlama/[id]/registration-wizard.tsx
+@@ -1073,2 +1073,4 @@
+ 
++  const [portalReview,setPortalReview]=useState(false);
++  useEffect(()=>{setPortalReview(new URLSearchParams(window.location.search).get("portalReview")==="1")},[completed,student.id]);
+   const [channel,setChannel]=useState("both");
+@@ -3147,2 +3149,3 @@
+           <strong>Alıcı · {whatsappPhone || "Telefon eksik"}</strong>
++          {portalReview&&<small role="status">Kayıt tamamlandı. Uygulamaya göndermeden önce Veli Merkezi’nde telefon ve hesap bağlantısını kontrol edin.</small>}
+           <label>Gönderim kanalı
