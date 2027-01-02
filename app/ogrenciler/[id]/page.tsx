@@ -1,3 +1,5 @@
+import FileHeader from "./file-header";
+import {LessonMonth,HistoryFilter,NoteFilters} from "./file-tools";
 import MakeupCompletion from "@/app/components/makeup-completion";
 import {timed} from "@/lib/slow-operation";
 import { Icons } from "../../components/dashboard-icons";
@@ -873,7 +875,7 @@ async function StudentFile({
         <p style={{margin:"6px 0 0"}}>Yeni kayıt ve kayıt yenileme için önceki dönem borcu ödenmelidir.</p>
       </aside>}
 
-      <div className="dfTop"><a href="/ogrenciler" aria-label="Öğrencilere dön">‹</a><strong>Öğrenci dosyası</strong><a href="/ogrenciler" aria-label="Öğrenci ara"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></a></div>
+      <FileHeader/>
       <StudentIdentity firstName={student.first_name||""} lastName={student.last_name||""}
         number={student.student_number} age={studentAge} branch={branchInfo?.name}
         group={activeGroupName} days={attendanceDays} level={student.swimming_level}
@@ -908,7 +910,7 @@ async function StudentFile({
         </details>
       </section> : null}
 
-      <StudentFileOperations canFinance={canReadFinance} canCorrect={canManageDestructiveActions} hasRenewal={!!renewal} key={student.id + initialTab} initialTab={initialTab}
+      <StudentFileOperations canFinance={canReadFinance} canCorrect={canManageDestructiveActions} hasRenewal={!!nextEnrollment} key={student.id + initialTab} initialTab={initialTab}
         guardianCenterHref={profile.is_super_user || ["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
           ? `/veliler/ogrenci/${student.id}`
           : undefined}
@@ -1146,6 +1148,17 @@ async function StudentFile({
         <aside className="panel courseCard" id="kurs-kaydi" data-file-panel="registration">
           <div className="dfNavy">Kayıt ve program<strong>{packageInfo?.name||groupInfo?.course_type||"Kurs bilgileri"}</strong>
           <span>{attendanceDays} · {normalTotal} ders</span><span>Eğitmen · {coachName}</span></div>
+          {startDate && normalEndDate && startDate <= normalEndDate && !operationSchedulesResult.error && rightsAvailable && !programMismatch && (
+            <LessonMonth key={student.id+startDate+normalEndDate}
+              today={part("year")+"-"+part("month")+"-"+part("day")} start={startDate} end={normalEndDate}
+              slots={operationSchedules.filter(s=>s.group_id===groupId && !s.makeup_date && s.weekday!=null && planDays.some((d:number)=>normalizeWeekday(d)===normalizeWeekday(s.weekday))).map(s=>({
+                day:normalizeWeekday(s.weekday),time:String(s.start_time).slice(0,5),
+                excluded:(cancellationsResult.data||[]).filter(c=>c.source_id===s.id).map(c=>(c.old_value as {cancelled_lesson_date?:string}|null)?.cancelled_lesson_date||"")
+              }))}
+              extras={periodCompensations.filter(c=>c.status==="planned"&&c.lesson_date).map(c=>({
+                date:c.lesson_date,time:cancellationSchedulesResult.data?.find(s=>s.id===c.target_schedule_id)?.start_time?.slice(0,5)||"Saat bekleniyor"
+              }))}/>
+          )}
           <div className="dfLinks"><a href="#yoklama">Yoklama</a><a href="#ders-hareketleri">Ders ve telafi</a></div>
           <div className="panelHead">
             <div>
@@ -1726,9 +1739,10 @@ async function StudentFile({
             </PendingSubmitButton>
           </form>
 
+          <NoteFilters/>
           <StudentNoteFollowUps studentId={student.id}><div className="list">
             {notes.map((note: any) => (
-              <article key={note.id} className="managedNote">
+              <article key={note.id} className="managedNote" data-kind={note.note_type}>
                 <div>
                   <strong>{noteLabels[note.note_type] || "Öğrenci Notu"}</strong><small style={{display:"block",marginTop:6,color:note.is_guardian_visible?"#087443":"#66758a"}}>{note.is_guardian_visible?"Alıcı: bağlı portal velileri · Mesajlar ekranında görünür":"Kurum içi · Yalnızca yetkili personel görür"}</small>
 
@@ -1789,7 +1803,7 @@ async function StudentFile({
               <div className="panelHead compact"><h3>Ödeme açıklamaları</h3></div>
               <div className="list">
                 {paymentNotes.map((payment) => (
-                  <article key={payment.id} className="managedNote">
+                  <article key={payment.id} className="managedNote" data-kind="finance">
                     <div>
                       <strong>Ödeme Notu</strong>
                       <p>{payment.description}</p>
@@ -1811,7 +1825,7 @@ async function StudentFile({
 
             <div className="list">
               {registrationNotes.map((note: any) => (
-                <article key={note.id} className="managedNote">
+                <article key={note.id} className="managedNote" data-kind="crm">
                   <div>
                     <strong>{note.title || "Kayıt Notu"}</strong>
                     <p>{note.description || "—"}</p>
@@ -1851,7 +1865,7 @@ async function StudentFile({
             </div>
           </div>
 
-          <div className="timeline">
+          <HistoryFilter><div className="timeline">
             {operationalActivityLogs.map((event: any) => (
               <article key={event.id}>
                 <i />
@@ -1885,7 +1899,7 @@ async function StudentFile({
               <p className="empty">Henüz işlem geçmişi yok.</p>
             )}
           </div>
-        </section>
+        </HistoryFilter></section>
       </div>
 
       {/* =====================================================

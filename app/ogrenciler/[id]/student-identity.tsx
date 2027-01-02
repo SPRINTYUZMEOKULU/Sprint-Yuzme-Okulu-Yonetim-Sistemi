@@ -1,17 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icons } from "../../components/dashboard-icons";
 import "./student-identity.css";
-
-const shortcuts = [
-  ["/","Ana Panel",Icons.dashboard],
-  ["/on-kayitlar","Ön Kayıtlar",Icons.note],
-  ["/gruplar","Gruplar",Icons.group],
-  ["/yoklama","Yoklama",Icons.approval],
-  ["/odemeler","Ödemeler",Icons.wallet],
-  ["/kayit-yenilemeleri","Yenilemeler",Icons.calendar],
-  ["/onay-merkezi","Onay Merkezi",Icons.check],
-] as const;
 
 type Props = {
   firstName:string; lastName:string; number?:string|null; age?:number|null;
@@ -44,15 +33,6 @@ export default function StudentIdentity({ firstName,lastName,number,age,status,a
     <div className="identityLevel" id="scLevel">
       <div><small>YÜZME SEVİYESİ</small><strong>{level?.trim()||"Atanmadı"}</strong></div>
       {changeLevel}
-    </div>
-    <div className="identityFooter">
-      <Link href="/ogrenciler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Öğrenciler</Link>
-      <details>
-        <summary>Kısayollar <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-        <nav aria-label="SprintOS hızlı modül bağlantıları">
-          {shortcuts.map(([href,label,Icon])=><Link href={href} key={href} prefetch={false}><Icon/>{label}</Link>)}
-        </nav>
-      </details>
     </div>
   </header>
 }

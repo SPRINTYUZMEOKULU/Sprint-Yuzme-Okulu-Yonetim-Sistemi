@@ -443,7 +443,7 @@ export default function StudentFileOperations({
       }
     };
     const action=(event:MouseEvent)=>{
-      if((event.target as Element)?.closest?.(".smartAlertGrid a,.smartAlertGrid button,.studentFileTabs button"))restore();
+      if((event.target as Element)?.closest?.(".smartAlertGrid a,.smartAlertGrid button,.dfStrip button,.studentFileTabs button"))restore();
     };
     window.addEventListener("hashchange",restore);
     document.addEventListener("keydown",escape);
@@ -762,7 +762,10 @@ export default function StudentFileOperations({
           <button type="button" data-student-finance-action="debt"><FileIcon name="wallet"/> Ek borçlar</button></>}
           <h3>Kayıt ve öğrenci dosyası</h3>
           <StudentRenewalButton />
-          <button type="button" onClick={() => selectTab("general", "duzenle")}>
+          <button type="button" onClick={() => {
+            navigateFile("#duzenle");
+            document.querySelector<HTMLButtonElement>('#duzenle .profileDisclosure button[aria-expanded="false"]')?.click();
+          }}>
             <FileIcon name="edit" /> Bilgileri Düzenle
           </button>
 

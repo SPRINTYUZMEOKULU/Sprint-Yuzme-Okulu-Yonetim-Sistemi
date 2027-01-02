@@ -92,3 +92,38 @@ main.df30 .panel .infoRows>div{min-width:0;flex-wrap:wrap;gap:6px}
 .df30 .dfNext span:last-child{margin-left:auto}
 .df30 .dfSummary .dfNext strong{display:block;font-size:16px;color:var(--ink)}
 main.df30:has(.scContact button[data-student-action]:enabled) #islemler .dfDock .dfMessageDock{display:none}
+.df30 .dfCalendar{margin:14px 0;font-size:14px}
+.df30 .dfCalendar h3{margin:0;font-size:17px}
+.df30 .dfCalendar div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.df30 .dfCalendar button{min-width:44px;min-height:44px;background:transparent;border:none;font-size:24px;color:var(--blue)}
+.df30 .dfCalendar button:disabled{opacity:.26}
+.df30 .dfCalendar section{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:4px}
+.df30 .dfCalendar small{color:#54667d;padding:5px 0}
+.df30 .dfCalendar span[data-course]{border-radius:9px;line-height:30px}
+.df30 .dfCalendar span[data-course=true],.df30 .dfNotes button[aria-pressed=true]{background:var(--blue);color:white}
+.df30 .dfCalendar [aria-current]{outline:2px solid #ef9111}
+.df30 .dfCalendar details{margin-top:9px}
+.df30 .dfCalendar summary,.df30 .dfCalendar details div{border-top:1px solid var(--line);padding:12px 0}
+.df30 .dfCalendar details strong{text-align:right}
+.df30 .dfHistory input{width:100%;border:1px solid #cedbee;border-radius:12px;background:#f6f9fd;font-size:16px;padding:12px;margin-bottom:12px}
+.df30 .dfNotes{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0;align-items:center}
+.df30 .dfNotes button{padding:9px 12px;border:none;border-radius:20px;background:#eef4fa;color:var(--ink);min-height:44px}
+.df30 .dfNotes output{font-size:13px;color:#445978}
+.df30 article[data-filtered]{display:none!important}
+.dfScheduled .dfPeriod{display:grid;gap:12px}
+.dfScheduled .dfPeriod span{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid #dde6f4;padding:10px 0}
+.dfScheduled output{padding:13px;color:#074898;background:#edf5ff;border-radius:10px;font-weight:600}
+.dfScheduled button[type=submit]{min-height:48px;background:#075af0;color:white;font-weight:600;border:0;border-radius:12px}
+.dfScheduled input[type=date],.dfScheduled textarea{width:100%;min-width:0;box-sizing:border-box;padding:12px;font-size:16px;border-radius:10px;border:1px solid #cedbee}
+.df30 .dfTop{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px;gap:0;padding:2px 0}
+.dfTop>button{background:none;border:none;color:#0a2348;min-height:44px;font-size:18px}
+.dfTop>strong{text-align:center;padding-left:min(5vw,24px);font-size:clamp(15px,4.5vw,18px)}
+.dfTop .dfSheet nav a{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:49px;font-size:16px;border-bottom:1px solid #e2ebf4}
+.dfTop nav svg{width:20px;height:20px;color:var(--blue)}
+main.df30.studentFilePage header.studentHero[data-identity]{padding:0!important}
+main.df30.studentFilePage header.studentHero[data-identity] .identityTop{padding:12px 14px;gap:10px}
+main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule{font-size:13px;line-height:1.35}
+main.df30.studentFilePage[data-active-tab]:not([data-active-tab=genel-bilgiler]) header.studentHero[data-identity]{background:#fff!important;color:var(--ink)!important;box-shadow:none}
+main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .studentHero[data-identity] .identityName h1{color:var(--ink)!important;font-size:18px!important}
+main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .identityName div{color:#506687}
+.df30 .studentHero[data-identity] .identityStatus[data-active=true]>.studentStatusButton{color:#00643c!important;background:#dcf9e9!important;border-color:#b8ead6!important}
