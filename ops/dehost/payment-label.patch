@@ -1,0 +1,58 @@
+--- a/app/ogrenciler/[id]/student-finance-center.tsx
++++ b/app/ogrenciler/[id]/student-finance-center.tsx
+@@ -381,4 +381,7 @@
+     ? new Date(`${data.enrollment.paymentDueDate.slice(0, 10)}T23:59:59+03:00`).getTime()
+     : Number.NaN;
++  const packageOutstanding=Math.max(0,Math.round(((data?.enrollment?.totalAmount??0)-(data?.enrollment?.totalReceived??0))*100)/100);
++  const notCharged=packageRemaining===0 && packageOutstanding>0;
++  const noCharge=!data?.enrollment || !(data.enrollment.totalAmount>0);
+   const packagePaymentOverdue =
+     packageRemaining > 0 && Number.isFinite(paymentDueTime) && paymentDueTime < Date.now();
+@@ -410,5 +413,5 @@
+             <article><span>Paket Ücreti</span><strong>{money(Number(data?.enrollment?.totalAmount || 0))}</strong><small>{data?.enrollment?.packageName || "Aktif kayıt"}</small></article>
+             <article><span>Paket Tahsilatı</span><strong>{money(Number(data?.enrollment?.totalReceived || 0))}</strong><small>Aktif kayıt dönemi</small></article>
+-            <article className={packageRemaining > 0 || extraRemaining > 0 ? "danger" : "success"}>
++            <article className={packageRemaining > 0 || extraRemaining > 0 ? "danger" : notCharged || noCharge ? "" : "success"}>
+               <span>Durum</span>
+               <strong>
+@@ -417,5 +420,5 @@
+                   : extraRemaining > 0
+                     ? "Ek Borç Var"
+-                    : "Ödendi"}
++                    : notCharged ? "Henüz borçlandırılmadı" : noCharge ? "Açık borç yok" : "Ödendi"}
+               </strong>
+               <small>
+@@ -424,5 +427,5 @@
+                   : extraRemaining > 0
+                     ? `Paket kalan: ${money(packageRemaining)} · Ek borç: ${money(extraRemaining)}`
+-                    : "Paket borcu tamamen kapandı"}
++                    : notCharged ? "Kalan paket tutarı: "+money(packageOutstanding) : noCharge ? "Tahsil edilecek tutar yok" : "Paket borcu tamamen kapandı"}
+               </small>
+             </article>
+@@ -469,5 +472,6 @@
+                     <div><span>Paket Ücreti</span><b>{money(data.enrollment.totalAmount)}</b></div>
+                     <div><span>Ödenen</span><b>{money(data.enrollment.totalReceived)}</b></div>
+-                    <div><span>Kalan</span><b>{money(data.enrollment.remainingPayment)}</b></div>
++                    <div><span>Açık paket borcu</span><b>{money(data.enrollment.remainingPayment)}</b></div>
++                    {notCharged&&<div><span>Kalan paket tutarı</span><b>{money(packageOutstanding)}</b></div>}
+                     <div><span>Vade</span><b>{dateText(data.enrollment.paymentDueDate)}</b></div>
+                   </div>
+--- a/app/ogrenciler/[id]/page.tsx
++++ b/app/ogrenciler/[id]/page.tsx
+@@ -1353,5 +1353,6 @@
+             <div className="infoRows">
+               <div><span>Paket Ücreti</span><strong>{money(packagePrice)}</strong></div>
+-              <div><span>Kalan Paket Borcu</span><strong>{money(debt.packageDebt)}</strong></div>
++              {debt.packageDebt===0 && packagePrice>activeEnrollmentTotalReceived && <div><span>Kalan paket tutarı · Henüz borçlandırılmadı</span><strong>{money(packagePrice-activeEnrollmentTotalReceived)}</strong></div>}
++              <div><span>Açık paket borcu</span><strong>{money(debt.packageDebt)}</strong></div>
+               <div><span>Ek Borç</span><strong>{money(debt.extraDebt)}</strong></div>
+               <div data-open-balance={debt.totalDebt}><span>Toplam Açık Borç</span><strong>{money(debt.totalDebt)}</strong></div>
+--- a/app/components/student-card.tsx
++++ b/app/components/student-card.tsx
+@@ -89,5 +89,5 @@
+  <div className="scData">Grup eğitmeni<b>{data?.coach||"—"}</b></div>
+  <div className="scData">Sıradaki normal ders<b>{data?.next?date(data.next)+" · "+data.next.slice(11):"—"}</b></div>
+- {data?.balance!=null&&<div className="scData">Kalan ödeme<b>{Number(data.balance).toLocaleString("tr-TR")} ₺</b></div>}</div></div>
++ {data?.balance!=null&&<div className="scData">Kalan ödeme (plan dahil)<b>{Number(data.balance).toLocaleString("tr-TR")} ₺</b></div>}</div></div>
+ }
+ 
