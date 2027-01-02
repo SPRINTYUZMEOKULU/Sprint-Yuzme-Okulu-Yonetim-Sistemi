@@ -3160,9 +3160,6 @@ export default function RegistrationWizard({
           <img src="/sprint-onay.png" width="100%" alt="Sprint Yüzme Okulu · Kaydınız onaylandı" />
           <div style={{padding:14,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.45}}>{(message||generatedMessage).split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div>
           <small style={{display:"block",padding:14}}>Alıcı · {whatsappPhone || "Telefon eksik"}<br/>Doğrudan paylaşımda şifre bağlantısı eklenmez.</small>
-          <button style={{width:"100%",padding:12,minHeight:44,whiteSpace:"normal",borderRadius:12,border:"1px solid #bdd2ed",background:"#eef6ff",color:"#074384",fontWeight:700}} type="button" disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(true)}>
-            {nativeCard?"Logolu kart ve metni paylaş":"Kartı indir, metni kopyala ve WhatsApp’ı aç"}
-          </button>
           <small style={{display:"block",padding:10}}>{nativeCard?"WhatsApp’ı seçin. Fotoğrafı ve açıklamayı göndermeden önce kontrol edin.":"Kartı WhatsApp’ta fotoğraf olarak ekleyip metni açıklamaya yapıştırın."}</small>
           <button style={{width:"100%",padding:12,minHeight:44,whiteSpace:"normal",borderRadius:12,border:"1px solid #bdd2ed",background:"#eef6ff",color:"#074384",fontWeight:700}} type="button" disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(false)}>Numarayla aç · Yalnızca metin</button>
           {consent?.whatsapp_permission===true && <details><summary>Şifre bağlantılı paylaşım</summary>
@@ -3254,7 +3251,11 @@ export default function RegistrationWizard({
           {(confirmedMessageAt || messageSent) && <button type="button" disabled={messageSaving||whatsappOpening} onClick={async()=>{
             setMessageSaving(true);
             try {
-              const result=await syncRegistrationReceipt(student.id);
+              let result=await syncRegistrationReceipt(student.id);
+              if("review" in result && typeof result.review==="string" && "receipt" in result && typeof result.receipt==="string"){
+                if(!window.confirm(result.message)){setMessageSaveFeedback("Veli bağlantısı değiştirilmedi.");return;}
+                result=await syncRegistrationReceipt(student.id,result.receipt,result.review);
+              }
               setMessageSaveFeedback(result.message);
             }catch{setMessageSaveFeedback("Veli paneline aktarım doğrulanamadı.");}
             finally{setMessageSaving(false);}
