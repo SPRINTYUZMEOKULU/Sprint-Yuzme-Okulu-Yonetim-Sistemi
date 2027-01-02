@@ -109,7 +109,7 @@ export default async function GuardianFile({ params, searchParams }: { params: P
 
   return <>
     <UstGezinme />
-    <main className="guardianAdminPage">
+    <main className="guardianAdminPage" data-dossier={!!selectedId}>
       <div className="guardianAdminWrap">
         <header className="guardianFileHeading">
           <div>
@@ -121,6 +121,16 @@ export default async function GuardianFile({ params, searchParams }: { params: P
             {(!selectedId || overviewAvailable) && <Link className="guardianButton primary" href={`/veli-paneli?previewGuardian=${id}${selectedId ? `&child=${selectedId}` : ""}`}>Veli Görünümü</Link>}
           </div>
         </header>
+        {selectedId && <section className="guardianFileSummary">
+          <div><span>Bağlı öğrenci</span><strong>{childName(selectedId)}</strong></div>
+          <span>{portalEnabled && portalStudentIds.has(selectedId) ? "Portal açık" : "Erişimi kontrol edin"}</span>
+          <nav aria-label="Öğrenci ve veli işlemleri">
+            <Link href={`/ogrenciler/${selectedId}#genel-bilgiler`}>‹ Öğrenci dosyası</Link>
+            <Link href="#veli-hesabi">Hesabı yönet</Link>
+            <Link href="#portal-mesaji">Portal mesajı</Link>
+            <Link href={`/ogrenciler/${selectedId}#mesajlar`}>Mesaj geçmişi</Link>
+          </nav>
+        </section>}
         {linkedStudents.length > 1 && <form className="guardianFileStudentSelect">
           <label htmlFor="guardian-file-student">Kursiyer</label>
           <select id="guardian-file-student" name="student" defaultValue={selectedId}>
@@ -322,3 +332,4 @@ export default async function GuardianFile({ params, searchParams }: { params: P
     </main>
   </>;
 }
+

@@ -1,0 +1,228 @@
+/* Only the student dossier and its correction route. */
+main.studentFilePage.df30,.correctionPage:has(.dfSteps){
+ --ink:#081b39;--line:#e0e9f3;--blue:#065af3;
+ background:#f4f8fd!important;color:var(--ink);font:15px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ padding:12px 14px calc(96px + env(safe-area-inset-bottom))!important;max-width:1000px;margin:auto;min-width:0
+}
+.df30 *,.correctionPage *{box-sizing:border-box}
+.df30 :is(button,a,summary){cursor:pointer}
+.df30 :is(.panel,.dfSummary,.smartAlertPanel),.correctionPage .correctionSection{background:white!important;border:1px solid #dfe9f4!important;border-radius:18px!important;box-shadow:0 4px 16px #17345508!important;padding:15px!important;min-width:0;overflow-wrap:anywhere;margin:12px 0!important}
+.df30 :is(.panel h2,.smartAlertPanel h2),.correctionPage .sectionHead h2{font-size:19px!important;line-height:1.24;letter-spacing:-.45px}
+.df30 .dfTop,.df30 .dfHead,.dfSteps,.df30 .dfSummary a,.df30 .dfSummary>div,.df30 .dfLinks{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dfTop{background:white;padding:6px 12px;font-size:18px;letter-spacing:-.4px;border-radius:16px;margin-bottom:10px}
+.dfTop a,.dfHead button{display:grid;place-items:center;min-height:44px;min-width:44px;text-decoration:none;color:#0a2348;font-size:28px;background:transparent;border:0}
+main.df30.studentFilePage .studentHero[data-identity]{display:block!important;padding:0 15px!important;border-radius:18px!important;overflow:visible;box-shadow:none!important;margin:0!important}
+.df30 .studentHero .identityName h1{font-size:21px!important}
+.df30 .studentHero .identityAvatar{width:46px!important;height:46px!important;border-radius:50%!important;color:white!important;background:linear-gradient(140deg,#2198fd,#0045ec)!important;font-size:18px!important}
+.df30 .studentHero .identityFooter{margin:0 -15px!important;padding:0 15px!important;min-height:42px;border-radius:0 0 16px 16px}
+.df30 .studentHero .identityFooter :is(a,summary){font-size:13px!important}
+.df30 .identityLevel{font-size:14px}
+.df30 .identityLevel strong{font-size:15px!important}
+main.df30 #fileViews,main.df30 .fileSectionNav{display:none!important}
+main.df30 .studentFileTabsHost{scroll-margin-top:164px}
+.df30 .dfStrip{display:flex;gap:0;background:#fff;border-bottom:1px solid var(--line);margin:10px 0 12px;padding:0 4px;border-radius:14px 14px 0 0}
+.df30 .dfStrip button{flex:1;border:0;border-bottom:3px solid transparent;background:none;font-weight:500;font-family:inherit;font-size:14px;color:var(--ink);min-height:48px;padding:2px;white-space:nowrap}
+.df30 .dfStrip button[aria-current]{color:var(--blue);border-color:var(--blue);font-weight:700}
+main.df30 .dfSheet{margin:auto auto 0;position:fixed;inset:0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));max-height:84dvh;width:min(100%,540px);max-width:100%;overflow:auto;overscroll-behavior:contain;border:0;border-radius:24px 24px 0 0;background:#fff;color:var(--ink);box-shadow:0 0 35px #082a5a1c}
+.dfSheet::backdrop{background:#08193266}
+body:has(.dfSheet[open]){overflow:hidden}
+.dfSheet:before{content:"";display:block;width:46px;height:5px;background:#b0bfd0;border-radius:5px;margin:0 auto 8px}
+.dfHead{font-size:19px}
+.dfSheet input[type=search]{width:100%;min-height:44px;border:0;background:#edf2f8;border-radius:12px;padding:10px 13px;font-size:16px;color:#10284b}
+main.df30.studentFilePage .studentFileTabsHost dialog nav.studentFileTabs,main.df30.studentFilePage #islemler[data-expanded=true] #scActions{grid-template-columns:minmax(0,1fr)!important;gap:0!important;border:none!important;box-shadow:none!important;padding:0!important}
+main.df30.studentFilePage .studentFileTabsHost dialog nav.studentFileTabs:before{display:none!important}
+main.df30 #islemler #scActions>h3{margin:20px 0 8px;font-size:16px}
+main.df30 #islemler #scActions>:is(a,button){display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;min-height:48px!important;text-align:left!important;padding:9px 3px!important;border:0!important;border-bottom:1px solid #dfebf6!important;border-radius:0!important;box-shadow:none!important;background:white!important;color:#10243d!important;font:500 15px/1.3 system-ui!important;text-decoration:none}
+main.df30 #islemler #scActions>:is(a,button):after{content:"›";margin-left:auto;font-size:21px}
+main.df30 #islemler #scActions button.danger{color:#ab2732!important}
+main.df30 #islemler #scActions> :is(button,a) small{color:#506687!important}
+main.df30.studentFilePage #islemler #scActions>[data-muted-action],main.df30.studentFilePage .studentFileTabsHost nav.studentFileTabs button[hidden]{display:none!important}
+main.df30.studentFilePage section#islemler.fileCommandBar{display:block!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;margin:0!important;position:static!important}
+.df30 .dfDock{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,660px);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:7px;background:white;box-shadow:0 -3px 20px #16356812;border-radius:18px 18px 0 0;z-index:35}
+main.df30 #islemler .dfDock button{display:flex;align-items:center;justify-content:center;border:0;gap:5px;flex:1;min-height:46px;min-width:0;border-radius:12px!important;padding:6px 4px;color:white;font:bold 14px/1.2 system-ui;background:var(--blue)}
+main.df30 #islemler .dfDock .dfPay{background:#008760}
+main.df30 #islemler .dfDock .scToggle{background:#eaf3ff;color:#10478c;flex:1.28}
+main.df30 #islemler .dfDock svg{width:17px;flex-shrink:0}
+.df30 .dfSummary a,.df30 .dfLinks a,.df30 .dfMessage{color:var(--ink);text-decoration:none;min-height:44px;font-size:14px}
+.df30 .dfSummary a strong{font-size:18px}
+.df30 .dfSummary a+a{border-top:1px solid var(--line);flex-wrap:wrap}
+.df30 .dfSummary progress{appearance:none;border:none;height:9px;width:100%;margin:8px auto 15px;background:#dcecff;border-radius:4px;overflow:hidden}
+.df30 progress::-webkit-progress-bar{background:#dcecff}
+.df30 progress::-webkit-progress-value{background:linear-gradient(90deg,#0555eb,#12aae9)}
+.df30 .dfSummary>div>span{flex:1;font-size:13px;color:#4b6480;text-align:center}
+.df30 .dfSummary>div>span+span{border-left:1px solid var(--line)}
+.df30 .dfSummary b{display:block;color:#092651;font-size:21px}
+.df30 .dfSummary svg{width:18px;color:var(--blue)}
+.df30 .dfNavy{display:grid;gap:6px;background:radial-gradient(ellipse at bottom right,#124a82,transparent 65%),#09234a;color:white;padding:18px;border-radius:14px;margin:0 0 14px}
+.df30 .dfNavy strong{font-size:21px;color:#fff}
+.df30 .dfLinks a,.df30 .dfMessage,.dfSteps button{background:#075af0;color:white!important;display:flex;align-items:center;justify-content:center;border:0;border-radius:12px;font:600 15px system-ui;padding:10px;min-height:46px;flex:1}
+.df30 .dfMessage,.df30 .dfLinks{margin-bottom:12px}
+main.df30.studentFilePage[data-active-file-tab=growth] #gelisim[data-file-panel=growth]:not([hidden]){display:block!important}
+@media screen{
+main.df30[data-active-tab]:not([data-active-tab="genel-bilgiler"]) :is(.dfSummary,.smartAlertPanel,.identitySchedule,.identityLevel),main.df30[data-active-tab]:not([data-active-tab="genel-bilgiler"],[data-active-tab="mesajlar"])>.scContact,main.df30 #fileViews[data-view=quick]~.dfSummary{display:none!important}
+main.df30[data-active-tab]:not([data-active-tab="kurs-kaydi"],[data-active-tab="ders-hareketleri"])>.metricGrid{display:none!important}
+main.df30 .smartAlertGrid{grid-template-columns:1fr!important;gap:6px}
+main.df30 .smartAlertHead p{display:none}
+main.df30 .smartAlertGrid a{padding:11px!important;min-height:54px!important}
+main.df30 .smartAlertGrid a em{font-size:12px!important}
+main.df30 .smartAlertPanel:has(.smartAlertEmpty){padding:9px 12px!important}
+main.df30 .smartAlertPanel:has(.smartAlertEmpty) .smartAlertHead{display:none}
+}
+.df30 :is([id],[data-file-panel]),.correctionForm,.correctionForm #payment{scroll-margin-top:165px}
+.correctionPage .correctionForm [hidden]{display:none!important}
+.correctionPage .correctionForm{max-width:740px;margin:16px auto}
+.correctionPage .dfSteps{margin:12px 0;flex-wrap:wrap;font-size:17px}
+.dfSteps span{background:#e8f3ff;color:#0c52ca;font-size:13px;padding:6px 10px;border-radius:10px}
+.dfSteps button:first-child:not(:only-child){background:#e8f3ff;color:#0c52ca!important}
+.dfCompare{display:grid;grid-template-columns:1.15fr 1fr 1fr;margin-bottom:16px;overflow-wrap:anywhere}
+.dfCompare>*{font-size:14px;padding:9px 4px;border-bottom:1px solid #dee7f1}
+.dfCompare>*:nth-child(-n+3){background:#ebf2fb}
+.dfConfirm{display:flex;gap:8px;align-items:center;margin:18px 0}
+.dfConfirm input{width:19px!important;height:19px}
+@media(max-width:520px){
+main.df30.studentFilePage{padding-inline:10px!important}
+main.df30 :is(input,select,textarea),.correctionPage :is(input,select,textarea){max-width:100%;min-width:0;font-size:16px}
+main.df30 .studentHero .identityName h1{font-size:18px!important}
+main.df30 #islemler .dfDock button{font-size:13px}
+main.df30 .panel .infoRows>div{min-width:0;flex-wrap:wrap;gap:6px}
+}
+@media(max-width:370px){main.df30 #islemler .dfDock svg{display:none}}
+@media print{.df30 :is(.dfTop,.dfDock,.dfSheet,.dfStrip,.dfSummary){display:none!important}}
+.df30 .dfSummary .dfNext{justify-content:flex-start;padding:10px 0;gap:12px;color:#4b6480}
+.df30 .dfNext span:last-child{margin-left:auto}
+.df30 .dfSummary .dfNext strong{display:block;font-size:16px;color:var(--ink)}
+main.df30:has(.scContact button[data-student-action]:enabled) #islemler .dfDock .dfMessageDock{display:none}
+.df30 .dfCalendar{margin:14px 0;font-size:14px}
+.df30 .dfCalendar h3{margin:0;font-size:17px}
+.df30 .dfCalendar div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.df30 .dfCalendar button{min-width:44px;min-height:44px;background:transparent;border:none;font-size:24px;color:var(--blue)}
+.df30 .dfCalendar button:disabled{opacity:.26}
+.df30 .dfCalendar section{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:4px}
+.df30 .dfCalendar small{color:#54667d;padding:5px 0}
+.df30 .dfCalendar span[data-course]{border-radius:9px;line-height:30px}
+.df30 .dfCalendar span[data-course=true],.df30 .dfNotes button[aria-pressed=true]{background:var(--blue);color:white}
+.df30 .dfCalendar [aria-current]{outline:2px solid #ef9111}
+.df30 .dfCalendar details{margin-top:9px}
+.df30 .dfCalendar summary,.df30 .dfCalendar details div{border-top:1px solid var(--line);padding:12px 0}
+.df30 .dfCalendar details strong{text-align:right}
+.df30 .dfHistory input{width:100%;border:1px solid #cedbee;border-radius:12px;background:#f6f9fd;font-size:16px;padding:12px;margin-bottom:12px}
+.df30 .dfNotes{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0;align-items:center}
+.df30 .dfNotes button{padding:9px 12px;border:none;border-radius:20px;background:#eef4fa;color:var(--ink);min-height:44px}
+.df30 .dfNotes output{font-size:13px;color:#445978}
+.df30 article[data-filtered]{display:none!important}
+.dfScheduled .dfPeriod{display:grid;gap:12px}
+.dfScheduled .dfPeriod span{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid #dde6f4;padding:10px 0}
+.dfScheduled output{padding:13px;color:#074898;background:#edf5ff;border-radius:10px;font-weight:600}
+.dfScheduled button[type=submit]{min-height:48px;background:#075af0;color:white;font-weight:600;border:0;border-radius:12px}
+.dfScheduled input[type=date],.dfScheduled textarea{width:100%;min-width:0;box-sizing:border-box;padding:12px;font-size:16px;border-radius:10px;border:1px solid #cedbee}
+.df30 .dfTop{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px;gap:0;padding:2px 0}
+.dfTop>button{background:none;border:none;color:#0a2348;min-height:44px;font-size:18px}
+.dfTop>strong{text-align:center;padding-left:min(5vw,24px);font-size:clamp(15px,4.5vw,18px)}
+.dfTop .dfSheet nav a{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:49px;font-size:16px;border-bottom:1px solid #e2ebf4}
+.dfTop nav svg{width:20px;height:20px;color:var(--blue)}
+main.df30.studentFilePage header.studentHero[data-identity]{padding:0!important}
+main.df30.studentFilePage header.studentHero[data-identity] .identityTop{padding:12px 14px;gap:10px}
+main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule{font-size:13px;line-height:1.35}
+main.df30.studentFilePage[data-active-tab]:not([data-active-tab=genel-bilgiler]) header.studentHero[data-identity]{background:#fff!important;color:var(--ink)!important;box-shadow:none}
+main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .studentHero[data-identity] .identityName h1{color:var(--ink)!important;font-size:18px!important}
+main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .identityName div{color:#506687}
+.df30 .studentHero[data-identity] .identityStatus[data-active=true]>.studentStatusButton{color:#00643c!important;background:#dcf9e9!important;border-color:#b8ead6!important}
+.sfcHistory article.dfReceipt,.fileOpsPanel .dfTransfer{display:grid;grid-template-columns:minmax(0,1fr);width:100%;box-sizing:border-box;gap:12px;min-width:0;color:#112b4d}
+.sfcHistory .dfReceipt summary,.fileOpsPanel .dfTransfer button{color:#075adc;cursor:pointer;padding:12px 0;font-weight:600;font-size:15px}
+.dfReceipt dl,.dfTransfer dl{margin:0}
+.dfReceipt dl div,.dfTransfer dl div{display:grid;grid-template-columns:minmax(85px,1fr) minmax(0,1.6fr);padding:13px 0;gap:6px;border-top:1px solid #dae4ef;font-size:14px}
+.dfReceipt dd,.dfTransfer dd{text-align:right;font-weight:600;overflow-wrap:anywhere;margin:0}
+.dfTransfer p:last-of-type{background:#e6f2ff;color:#09438c;padding:12px;border-radius:12px}
+.dfTransfer h3{margin:0;font-size:19px}
+@media(max-width:620px){
+.sfcOverlay .sfcPanel .sfcHeader{padding:16px 16px 14px;background:#092d58}
+.sfcOverlay .sfcPanel .sfcHeader h2{font-size:20px}
+.sfcOverlay .sfcPanel .sfcBody{padding:12px}
+.sfcOverlay .sfcBody .sfcCard{padding:14px;border-radius:16px}
+.sfcOverlay .sfcBody .sfcCard h3{font-size:18px}
+.sfcOverlay .sfcBody .sfcTabs button{min-height:44px;border-radius:11px;font-size:14px}
+.sfcOverlay .sfcPanel :is(input,textarea,select){min-width:0;max-width:100%;font-size:16px}
+.fileOpsOverlay .fileOpsPanel[data-operation] :is(input[type=date],select,textarea){min-width:0;width:100%;max-width:100%;box-sizing:border-box;font-size:16px}
+.fileOpsOverlay .fileOpsPanel[data-operation] footer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.fileOpsOverlay .fileOpsPanel[data-operation] footer button{font-size:14px;min-height:46px;white-space:normal;line-height:1.25}
+}
+.df30 .dfStatus{text-align:left;white-space:normal;color:#10284b}
+.df30 .dfStatus textarea{display:block;width:100%;border-radius:12px;padding:12px;border:1px solid #cedbee;margin:10px 0;font-size:16px}
+.df30 .dfStatus .dfMessage{width:100%;margin:12px 0}
+.df30 .dfStatus .dfMessage:disabled{opacity:.5}
+.df30 .dfStatus[open]+span[role=status]{display:none}
+.df30 .dfRecords{margin-bottom:20px}
+.df30 .dfRecords div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}
+.df30 .dfRecords b{font-weight:600;color:#10478c}
+.df30 #islemler .dfSheet .dfAdmin{width:100%;text-align:left;min-height:46px;padding:10px 12px;margin-top:8px;color:#11457f;background:#ebf4ff;border-radius:11px;border:none;font-size:15px;font-weight:600}
+.df30 .dfSummary .dfSegments{gap:5px;margin:7px 0 14px}
+.dfSegments i{display:block;flex:1;min-width:0;height:15px;border-radius:4px;background:#e1ebf8}
+.dfSegments i[data-remaining=true]{background:#085ef1}
+.dfText{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.dfText a{color:#0856c5;text-decoration:underline}
+.dfPreview{padding:14px;border:1px solid #cedff5;border-radius:14px;background:#f0f6ff;color:#142c4b}
+.dfPreview>b{display:block;margin-bottom:10px;font-size:14px}
+main.df30 #islemler .dfDock .scToggle{background:#095adc;color:white;flex:1}
+main.df30 .dfLocal{display:grid;grid-template-columns:minmax(0,1fr);margin:12px 0;border:1px solid #dae5f2;border-radius:16px;overflow:hidden}
+main.df30 .dfLocal>:is(a,button):not(.securePaymentFinance),main.df30 .dfStats summary{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;padding:11px 14px;border:0;border-radius:0;background:white;color:#103259;box-shadow:none;text-align:left;line-height:1.4;font-family:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+main.df30 .dfLocal>:is(a,button)+:is(a,button){border-top:1px solid #e4edf6!important}
+main.df30 .dfLocal>:is(a,button):not(.securePaymentFinance)::after,main.df30 .dfStats summary::after{content:"›";font-size:20px;color:#547597}
+main.df30 .dfLocal button>span[aria-hidden]{display:none}
+main.df30 .dfStats[open] summary::after{transform:rotate(90deg)}
+main.df30 .dfLocal :focus-visible{outline:2px solid #165de5;outline-offset:-3px}
+@media screen and (max-width:820px){
+ body:has(main.df30 .dfTop[data-compact=true]) :is(.globalMobileNavSpacer.sprintNavSpace,.globalMobileNavBar.sprintNav){display:none!important}
+ body:has(main.df30 .dfTop[data-compact=true]) main.studentFilePage.df30{padding-top:calc(4px + env(safe-area-inset-top,0px))!important}
+ main.df30:has(.dfTop[data-compact=true]) :is([id],[data-file-panel]){scroll-margin-top:12px}
+}
+.dfTop .dfMenu{display:flex;gap:12px;align-items:center;width:100%;min-height:49px;border:0;border-bottom:1px solid #e2ebf4;background:white;color:#0a2348;font:inherit;text-align:left}
+.df30 .identityName .dfBranch{display:none}
+main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .identityName .dfBranch{display:block;font-size:13px}
+main.df30[data-active-tab]:not([data-active-tab=genel-bilgiler]) .identityName .dfMeta{display:none}
+main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule{border:0;gap:4px;padding:0 0 9px;margin:0 14px 0 70px}
+main.df30 [data-identity] .identitySchedule svg{color:#c5e8ff;width:15px;height:15px}
+main.df30.studentFilePage header.studentHero[data-identity] .identityLevel{padding:0 14px 9px 70px}
+main.df30 [data-identity] .identityLevel small{display:none}
+main.df30 [data-identity] .identityLevel strong{font-size:13px!important}
+main.df30 .scContact[data-contact-card]{margin-top:8px}
+@media(min-width:375px) and (max-width:820px){
+ main.studentFilePage.df30 .scContact[data-contact-card]:not(:has(.scLine button)){grid-template-columns:minmax(0,1fr) 146px;gap:6px;padding:8px}
+ main.studentFilePage.df30 .scContact[data-contact-card] .scLine{gap:6px}
+ main.studentFilePage.df30 .scContact[data-contact-card] .scLine>svg{width:26px;height:26px;padding:4px;display:block}
+ main.studentFilePage.df30 .scContact[data-contact-card] .scPair{grid-template-columns:1fr 1.24fr;gap:4px}
+ main.studentFilePage.df30 .scContact[data-contact-card] .scPair :is(a,button){padding:4px;min-height:44px}
+}
+main.df30 .smartAlertPanel:has(.smartAlertGrid a:only-child) .smartAlertHead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+main.df30 .smartAlertPanel:has(.smartAlertGrid a:only-child){padding:0!important}
+main.df30 .smartAlertGrid a em{white-space:nowrap}
+main.df30 .dfSummary:has(.dfSegments){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px}
+main.df30 .dfSummary:has(.dfSegments)>a,main.df30 .dfSummary:has(.dfSegments)>p{grid-column:1/-1}
+main.df30 .dfSummary .dfSegments+div{flex-direction:column;align-items:stretch;gap:2px;margin-bottom:6px}
+main.df30 .dfSummary .dfSegments+div>span{display:flex;gap:6px;justify-content:space-between;border:0;font-size:12px}
+main.df30 .dfSummary .dfSegments+div b{font-size:13px}
+main.df30 .dfSummary .dfSegments{flex-wrap:wrap;justify-content:flex-start}
+main.df30 .dfSegments i{min-width:9px;max-width:30px}
+main.df30.studentFilePage header.studentHero[data-identity] .identityLevel small{display:inline;font-size:11px;letter-spacing:0}
+main.df30.studentFilePage header.studentHero[data-identity] .identityLevel small+strong{display:inline;margin-left:6px}
+main.df30 .dfNavy,main.df30.studentFilePage[data-active-tab=genel-bilgiler] header.studentHero[data-identity]{
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 56' fill='none' stroke='%2328bfff' stroke-width='1.6' opacity='.35'%3E%3Cpath d='M0 20 Q20 5 48 20 T96 20 L120 10 M0 28 Q20 13 48 28 T96 28 L120 18 M0 36 Q20 21 48 36 T96 36 L120 26'/%3E%3C/svg%3E") right bottom/27% auto no-repeat,linear-gradient(118deg,#071c3a,#053b79)!important
+}
+main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule,main.df30.studentFilePage header.studentHero[data-identity] .identityLevel{margin-right:0;padding-right:14px}
+@media(max-width:374px){
+ main.df30.studentFilePage header.studentHero[data-identity] .identityLevel{padding-left:12px;padding-right:12px}
+ main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule{margin-left:12px;padding-right:12px}
+}
+
+.df30 #islemler .dfSheet[data-admin=true]{min-height:min(74dvh,650px);background:#f5f8fd;display:flex;flex-direction:column}
+.df30 #islemler .dfSheet[data-admin=true]:not([open]),.df30 #islemler .dfSheet input[hidden]{display:none}
+.df30 #islemler .dfSheet[data-admin=true] .dfAdmin{order:2;margin-top:auto;background:transparent}
+.df30 #islemler .dfSheet[data-admin=true] #scActions h3[data-manager]{padding:10px 12px;margin:0 0 8px;border-radius:10px;background:#e1edfe;color:#174679;font-size:14px}
+.df30 #islemler .dfSheet[data-admin=true] #scActions h3[data-manager]:before{content:"";display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%;margin-right:8px}
+
+main.df30 .dfCounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 0}
+main.df30 .dfCounts span{display:grid;gap:5px;text-align:center;font-size:13px;color:#e4f2ff}
+main.df30 .dfCounts span+span{border-left:1px solid #ffffff42}
+main.df30 .dfCounts b{color:white;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+main.df30 #mesajlar .list .dfHistoryMessage{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow-wrap:anywhere;padding:14px;background:#f3f7fd;border:1px solid #dfebf8;border-radius:14px}
+main.df30 #mesajlar .dfHistoryMessage>span{color:#455d77;font-size:12px;text-align:left}
+main.df30 #mesajlar .dfHistoryMessage .contactMessagePreview{white-space:pre-line;font-weight:400;color:#152d4b}

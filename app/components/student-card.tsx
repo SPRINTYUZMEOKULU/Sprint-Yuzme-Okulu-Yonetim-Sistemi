@@ -90,3 +90,14 @@ export function QuickStudent({s,back,go,status,inFile}:{s:Identity&{branchName?:
  <div className="scData">Sıradaki normal ders<b>{data?.next?date(data.next)+" · "+data.next.slice(11):"—"}</b></div>
  {data?.balance!=null&&<div className="scData">Kalan ödeme<b>{Number(data.balance).toLocaleString("tr-TR")} ₺</b></div>}</div></div>
 }
+
+
+export function NextLesson({id}:{id:string}){
+ const detail=useDetail(id);
+ const next=detail?.next;
+ return <a href="#kurs-kaydi" className="dfNext">
+  <Icons.calendar/>
+  <span>Sıradaki normal ders<strong>{!detail?"Yükleniyor…":detail.error?"Programı kontrol edin":next?date(next)+" · "+next.slice(11):"Planlanmış ders yok"}</strong></span>
+  <span aria-hidden="true">›</span>
+ </a>
+}

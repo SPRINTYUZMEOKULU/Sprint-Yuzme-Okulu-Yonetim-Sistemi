@@ -573,13 +573,22 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
                     </article>
                   ) : null}
                   {data.payments.map((row) => (
-                    <article key={row.id}>
+                    <article key={row.id} className="dfReceipt">
                       <div>
                         <b>{money(row.amount)} · {methodLabels[row.method] || row.method}</b>
                         <span>{row.isObligationPayment?"Ek borç tahsilatı":row.packageName || "Kurs paketi"}</span>
                         {!row.isObligationPayment && row.periodStartDate && (
                           <span>Dönem {dateText(row.periodStartDate)} – {dateText(row.periodEndDate)}</span>
                         )}
+                        <details>
+                          <summary>Tahsilat ayrıntısı</summary>
+                          <dl>
+                            <div><dt>Tutar</dt><dd>{money(row.amount)}</dd></div>
+                            <div><dt>Yöntem</dt><dd>{methodLabels[row.method]||row.method}</dd></div>
+                            <div><dt>Ödeme notu</dt><dd>{row.description||"Not girilmedi"}</dd></div>
+                            <div><dt>İşlem numarası</dt><dd>{row.id}</dd></div>
+                          </dl>
+                        </details>
                         {row.status === "cancelled" && <strong className="sfcCancelled">İptal edildi</strong>}
                         {row.status === "cancelled" && row.cancellationReason && <small>{row.cancellationReason}</small>}
                         {row.status !== "cancelled" && row.cancellationPending && <strong>İptal için yönetici onayı bekleniyor</strong>}
@@ -592,13 +601,14 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
                               event.preventDefault();
                               void cancelPayment();
                             }}>
+                              <p>Yönetici onayı gerekiyorsa talep oluşturulur. Aksi hâlde ödeme hemen iptal edilir.</p>
                               <label>
                                 İptal gerekçesi
                                 <textarea value={cancellation.reason} required maxLength={1000} rows={2} disabled={busy}
                                   onChange={(event) => setCancellation({ id: row.id, reason: event.target.value })} />
                               </label>
                               <button className="sfcCancelDebt" type="submit" disabled={busy || !cancellation.reason.trim()}>
-                                {busy ? "İşleniyor…" : "İptali Onayla"}
+                                {busy ? "İşleniyor…" : "İptali onayla"}
                               </button>
                               <button className="sfcMini" type="button" disabled={busy} onClick={() => setCancellation(null)}>Vazgeç</button>
                             </form>
@@ -609,7 +619,7 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
                               )}
                               {row.canCancel && !row.cancellationPending && (
                                 <button className="sfcCancelDebt" type="button" disabled={busy || loading}
-                                  onClick={() => setCancellation({ id: row.id, reason: "" })}>Ödemeyi İptal Et</button>
+                                  onClick={() => setCancellation({ id: row.id, reason: "" })}>Ödeme iptali</button>
                               )}
                             </>
                           )}
@@ -630,3 +640,4 @@ export default function StudentFinanceCenter({ studentId }: { studentId: string 
     </div>
   );
 }
+

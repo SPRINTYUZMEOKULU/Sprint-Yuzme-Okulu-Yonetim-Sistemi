@@ -28,3 +28,17 @@
   .guardianFileHeading .guardianFileLinks { width: 100%; }
   .guardianFileLinks a { flex: 1 1 42%; text-align: center; }
 }
+
+.guardianFileSummary{border:1px solid #d8e5f5;border-radius:16px;padding:16px;background:#fff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;color:#0d294e}
+.guardianFileSummary div{display:grid;gap:4px;overflow-wrap:anywhere}
+.guardianFileSummary div span{color:#526987;font-size:13px}
+.guardianFileSummary>span{color:#154a95;background:#ebf4ff;border-radius:9px;font-weight:600;padding:7px 10px;font-size:13px}
+.guardianFileSummary nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%}
+.guardianFileSummary nav a{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:11px;color:#0752bb;background:#f3f7fc;text-decoration:none;font-size:14px;font-weight:600;padding:6px}
+.guardianFileSummary nav a:first-child{color:white;background:#095ee4}
+@media(max-width:620px){
+.guardianAdminPage[data-dossier=true] .guardianFileHeading h1{font-size:22px}
+.guardianAdminPage[data-dossier=true] .guardianPanel{scroll-margin-top:160px;border-radius:16px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.guardianAdminPage[data-dossier=true] .guardianFileLinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.guardianAdminPage[data-dossier=true] .guardianFileLinks a{white-space:normal;min-height:44px;text-align:center;font-size:14px;padding:6px}
+}

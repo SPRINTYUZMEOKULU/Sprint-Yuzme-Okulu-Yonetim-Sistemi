@@ -180,3 +180,14 @@
 }
 
 @media (min-width:741px), print { .approvalPage .requestPreview { display:none; } }
+
+.approvalPage[data-dossier=true] #approval-detail-title{scroll-margin-top:165px}
+@media(max-width:620px){
+.approvalPage[data-dossier=true] .approvalHeader h1{font-size:22px}
+.approvalPage[data-dossier=true] .headerActions{display:flex;gap:6px;flex-wrap:wrap}
+.approvalPage[data-dossier=true] .headerActions a{min-height:44px;white-space:normal}
+.approvalPage[data-dossier=true] .statusTabs{display:flex;flex-wrap:wrap;gap:5px}
+.approvalPage[data-dossier=true] .statusTabs button{min-height:44px;flex:auto}
+.approvalPage[data-dossier=true] :is(.filterCard,.approvalDetail,.approvalRow){border-radius:16px;min-width:0;padding:14px;overflow-wrap:anywhere}
+.approvalPage[data-dossier=true] .filterCard :is(input,select){max-width:100%;min-width:0;font-size:16px}
+}

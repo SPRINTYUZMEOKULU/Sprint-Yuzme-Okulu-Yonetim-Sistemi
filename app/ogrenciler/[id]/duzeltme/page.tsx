@@ -1,3 +1,4 @@
+import PeriodPreview from "./period-preview";
 import { sprintAge } from "@/lib/sprint-age";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,6 +21,9 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
   const profile = await requireProfile(["owner", "admin"]);
   const { id } = await params;
   const query = await searchParams;
+  const sections = ["genel-bilgiler","kurs-kaydi","odeme","yoklama","ders-hareketleri","saglik","notlar","mesajlar","islem-gecmisi","gelisim"];
+  const section = query.section && sections.includes(query.section) ? "#"+query.section : "";
+  const fileHref = `/ogrenciler/${id}${query.from==="registration"?"?from=registration":""}${section}`;
   const organizationId = profile.organization_id;
   const supabase = await createClient();
   if (!organizationId) notFound();
@@ -42,14 +46,17 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
     .eq("organization_id", organizationId).eq("student_id", id).eq("status", "scheduled").maybeSingle();
   if (nextError) throw new Error("Planlanmış kayıt dönemi kontrol edilemedi.");
   if (nextEnrollment && query.period !== "active") return <main className="correctionPage"><div className="correctionShell">
-    <nav className="correctionTopNav"><Link href={`/ogrenciler/${id}`}>← Kursiyer Dosyasına Dön</Link><Link href={`/ogrenciler/${id}/duzeltme?period=active`}>Mevcut / Eski Dönemi Düzenle</Link></nav>
+    <nav className="correctionTopNav"><Link href={fileHref}>← Kursiyer Dosyasına Dön</Link><Link href={`/ogrenciler/${id}/duzeltme?period=active${section?"&section="+section.slice(1):""}${query.from==="registration"?"&from=registration":""}`}>Mevcut / Eski Dönemi Düzenle</Link></nav>
     <section className="correctionHero"><div><span>YÖNETİCİ DÜZELTME · PLANLANMIŞ YENİ DÖNEM</span><h1>{student.first_name} {student.last_name}</h1><p>Kayıt yenilendi. Yeni dönem başlangıç tarihinde otomatik aktifleşir. Bu ekran yeni dönemi gösterir; eski dönemin dersleri ve ödemeleri korunur.</p></div><aside><strong>{nextEnrollment.start_date.split("-").reverse().join("/")} – {nextEnrollment.planned_end_date.split("-").reverse().join("/")}</strong><span>{nextEnrollment.total_lessons} ders · Planlandı</span></aside></section>
     {query.error ? <p role="alert" className="correctionNotice error">{query.error}</p> : null}
     {query.scheduledSaved ? <p role="status" className="correctionNotice success">Yeni dönem tarihleri kaydedildi.</p> : null}
-    <form action={updateScheduledRenewalDate} className="correctionSection" style={{marginTop:20,display:"grid",gap:14}}>
-      <h2>Yeni dönem başlangıcını düzelt</h2><input type="hidden" name="student_id" value={id}/><input type="hidden" name="enrollment_id" value={nextEnrollment.id}/>
-      <label>Başlangıç tarihi <input type="date" name="start_date" required defaultValue={nextEnrollment.start_date}/></label>
-      <p>Bitiş tarihi kayıtlı {nextEnrollment.total_lessons} ders ve seçili ders günlerinden yeniden hesaplanır.</p>
+    <form action={updateScheduledRenewalDate} className="correctionSection dfScheduled" style={{marginTop:20,display:"grid",gap:14}}>
+      <input type="hidden" name="file_section" value={section.slice(1)}/><input type="hidden" name="file_origin" value={query.from==="registration"?"registration":""}/><h2>Yeni dönem başlangıcını düzelt</h2><input type="hidden" name="student_id" value={id}/><input type="hidden" name="enrollment_id" value={nextEnrollment.id}/>
+      <PeriodPreview key={nextEnrollment.id+nextEnrollment.start_date} start={nextEnrollment.start_date}
+        end={nextEnrollment.planned_end_date} lessons={Number(nextEnrollment.total_lessons)}
+        days={(nextEnrollment.lesson_weekdays||[]).map(normalizeIsoWeekday)}
+        currentEnd={enrollmentResult.data?.planned_end_date}
+        today={new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}/>
       <label>Düzeltme gerekçesi <textarea name="correction_reason" required minLength={5} maxLength={500}/></label>
       <label><input type="checkbox" name="confirmed" required/>Yalnız planlanmış yeni dönemin tarihlerini düzelttiğimi onaylıyorum.</label>
       <button type="submit">Yeni Dönem Tarihini Kaydet</button>
@@ -97,13 +104,13 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
     <main className="correctionPage">
       <div className="correctionShell">
         <div className="correctionTopNav">
-          <Link href={`/ogrenciler/${id}`} scroll={true}>← Öğrenci Dosyasına Dön</Link>
+          <Link href={fileHref} scroll={true}>← Öğrenci Dosyasına Dön</Link>
           <Link href="/ogrenciler">Öğrenci Merkezi</Link>
         </div>
 
         <section className="correctionHero">
-          <div><span>SPRİNTOS · YÖNETİCİ KONTROLLÜ ALAN</span><h1>Kesin Kayıt Düzeltme Merkezi</h1><p>Kesinleşmiş öğrenci, paket ve program verilerini düzeltin. Eski değerler kaybolmaz; her değişiklik yönetici denetim kaydı olarak işlem geçmişine kilitlenir.</p></div>
-          <aside><strong>{student.first_name} {student.last_name}</strong><span>{studentAge != null ? `${studentAge} yaş` : "Yaş bilgisi yok"}{student.birth_date ? ` · Doğum: ${student.birth_date}` : ""}</span><span>Aktif kayıt: {enrollmentResult.data ? "Bulundu" : "Bulunamadı"}</span><small>Yalnız Owner / Admin erişebilir</small></aside>
+          <div className="dfInitials" aria-hidden="true">{(student.first_name?.[0]||"")+(student.last_name?.[0]||"")}</div>
+          <aside><strong>{student.first_name} {student.last_name}</strong><span>{studentAge != null ? `${studentAge} yaş` : "Yaş bilgisi yok"}{student.birth_date ? ` · Doğum: ${student.birth_date}` : ""}</span><span>Aktif kayıt: {enrollmentResult.data ? "Bulundu" : "Bulunamadı"}</span></aside>
         </section>
 
         {query.identitySaved === "1" ? (
@@ -141,9 +148,10 @@ export default async function ManagerCorrectionPage({ params, searchParams }: { 
           </div>
         ) : null}
         {!enrollmentResult.data ? <div className="correctionNotice error"><strong>Aktif kayıt bulunamadı.</strong><span>Paket/program düzeltmesi için öğrencinin aktif kaydı olmalıdır.</span></div> : (
-          <CorrectionForm lastMakeupDate={lastMakeupDate} makeupDateUnavailable={Boolean(makeups?.error)} student={student} enrollment={enrollmentResult.data} attendancePlan={planResult.data || null} payment={activeEnrollmentPayment} branches={branchesResult.data || []} groups={groupsResult.data || []} packages={packagesResult.data || []} schedules={schedulesResult.data || []} />
+          <CorrectionForm fileSection={section.slice(1)} fromRegistration={query.from==="registration"} lastMakeupDate={lastMakeupDate} makeupDateUnavailable={Boolean(makeups?.error)} student={student} enrollment={enrollmentResult.data} attendancePlan={planResult.data || null} payment={activeEnrollmentPayment} branches={branchesResult.data || []} groups={groupsResult.data || []} packages={packagesResult.data || []} schedules={schedulesResult.data || []} />
         )}
       </div>
     </main>
   );
 }
+

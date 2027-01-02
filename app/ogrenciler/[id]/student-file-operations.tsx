@@ -1,4 +1,5 @@
 "use client";
+import FormattedText from "./formatted-text";
 
 import {FileContacts,QuickStudent} from "../../components/student-card";
 import {display,type Contact} from "@/lib/students/card-contacts";
@@ -42,6 +43,7 @@ type ScheduleOption = {
 };
 
 type Props = {
+  canCorrect?: boolean; canFinance?: boolean; hasRenewal?: boolean;
   initialTab?: FileTab;
   noteCount?: number;
   student: {
@@ -70,6 +72,7 @@ type Props = {
   enrollmentId?: string | null;
   canRequestFreeze?: boolean;
   activeWeekdays?: number[];
+  remainingLessons?:number;
   remainingPayment?: number;
   totalReceived?: number;
   paymentDueDate?: string | null;
@@ -181,13 +184,13 @@ function FileIcon({ name }: { name: FileIconName }) {
 }
 
 export default function StudentFileOperations({
-  initialTab = "general",
+  initialTab = "general", canCorrect,canFinance,hasRenewal,
   student,
   guardianCenterHref,
   noteCount,
   enrollmentId,
   canRequestFreeze,
-  activeWeekdays = [],
+  activeWeekdays = [],remainingLessons,
   remainingPayment = 0,
   totalReceived = 0,
   paymentDueDate,
@@ -353,7 +356,14 @@ export default function StudentFileOperations({
     targetBranchId, targetGroupId, targetScheduleIds, groups, schedules,
   );
 
+  const [reviewTransfer,review]=useState(false);
+  const [doneTransfer,finish]=useState(false);
+  const transferGroup=groups.find(g=>g.id===(matchingProgram?.groupId||targetGroupId)&&g.branch_id===targetBranchId);
+  const chosenSlots=schedules.filter(slot=>slot.group_id===transferGroup?.id&&(matchingProgram?.scheduleIds||targetScheduleIds).includes(slot.id));
+  const readyTransfer=!!effectiveDate && !!transferGroup && !!chosenSlots.length && chosenSlots.length===(matchingProgram?.scheduleIds||targetScheduleIds).length;
   function openTransfer() {
+    review(false);
+    finish(false);
     setResult("");
     const branchId = student.branch_id || "";
     const currentGroupId = student.group_id || "";
@@ -396,11 +406,59 @@ export default function StudentFileOperations({
   const messagePhone=recipient?.number||phone;
 
   const [expanded,expand]=useState(false);
+  const menu=useRef<HTMLDialogElement>(null);
+  const [search,setSearch]=useState("");
+  const [returnContext,setReturnContext]=useState("");
+  useEffect(()=>{
+    if(!expanded)return;
+    const params=new URLSearchParams();
+    const section=document.querySelector<HTMLElement>("main.studentFilePage")?.dataset.activeTab;
+    if(section)params.set("section",section);
+    if(new URLSearchParams(location.search).get("from")==="registration")params.set("from","registration");
+    setReturnContext(params.toString());
+  },[expanded]);
+  const [adminOnly,showAdmin]=useState(false);
+  const [noHits,setNoHits]=useState(false);
+  useEffect(()=>{
+    const dialog=menu.current;
+    if(!dialog)return;
+    if(!expanded){dialog.close();setSearch("");showAdmin(false);return;}
+    if(!dialog.open)dialog.showModal();
+    const close=(e:MouseEvent)=>{
+      if((e.target as Element)?.closest(".fileCommandActions button,.fileCommandActions a")){
+        dialog.close();expand(false);
+      }
+    };
+    // Existing profile and finance handlers capture on document, so close first.
+    window.addEventListener("click",close,true);
+    return ()=>window.removeEventListener("click",close,true);
+  },[expanded]);
+  useEffect(()=>{
+    const nodes=menu.current?.querySelectorAll<HTMLElement>(".fileCommandActions > *");
+    if(!nodes)return;
+    const normalize=(s:string)=>s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i");
+    let count=0;
+    nodes.forEach(el=>{
+      const muted=adminOnly&&!el.hasAttribute("data-manager")||!!search.trim()&&(el.tagName==="H3"||!normalize(el.textContent||"").includes(normalize(search.trim())));
+      el.toggleAttribute("data-muted-action",muted);
+      if(!muted&&el.matches("button,a"))count++;
+    });
+    setNoHits(!!search.trim()&&!count);
+  },[expanded,search,adminOnly]);
+  const [targets,setTargets]=useState<{program:HTMLElement|null,lessons:HTMLElement|null}>();
+  useEffect(()=>{
+    setTargets({program:document.getElementById("dfProgramActions"),lessons:document.getElementById("dfLessonActions")});
+  },[student.id]);
+  function requestMakeup(){
+    setResult("");
+    setCompensationRequestId("");
+    setPanel("compensation");
+  }
   const [quick,showQuick]=useState(false);
   const switcher=useRef<HTMLDivElement>(null);
   function switchView(next:boolean) {
     flushSync(()=>{showQuick(next);expand(false);});
-    const node=switcher.current;
+    const node=document.querySelector<HTMLElement>(".df30 .scInlineSlot")||switcher.current;
     if(node && node.getBoundingClientRect().top < 140) node.scrollIntoView({block:"start",behavior:"instant"});
   }
   useEffect(()=>{
@@ -413,7 +471,7 @@ export default function StudentFileOperations({
       }
     };
     const action=(event:MouseEvent)=>{
-      if((event.target as Element)?.closest?.(".smartAlertGrid a,.smartAlertGrid button,.studentFileTabs button"))restore();
+      if((event.target as Element)?.closest?.(".smartAlertGrid a,.smartAlertGrid button,.dfStrip button,.studentFileTabs button"))restore();
     };
     window.addEventListener("hashchange",restore);
     document.addEventListener("keydown",escape);
@@ -512,7 +570,8 @@ export default function StudentFileOperations({
   }
 
   async function submitTransfer() {
-    if (!targetBranchId || !targetGroupId || !targetScheduleIds.length) {
+    if (doneTransfer || submitting || !reviewTransfer) return;
+    if (!readyTransfer || !targetBranchId || !targetGroupId || !targetScheduleIds.length) {
       setResult("Yeni şube, grup ve ders seansı seçilmelidir.");
       return;
     }
@@ -535,6 +594,7 @@ export default function StudentFileOperations({
       setResult(response.message);
 
       if (response.transferredCount) {
+        finish(true);
         router.refresh();
       }
     } catch (error) {
@@ -672,11 +732,32 @@ export default function StudentFileOperations({
           <QuickStudent s={identity} inFile status={student.status||""} go={navigateFile} back={()=>switchView(false)}/>
         </section>}
       </div>
+      {targets?.program && createPortal(<div className="dfLocal">
+        <button type="button" onClick={openTransfer}>Grup veya şube değiştir</button>
+        <StudentRenewalButton />
+        {canRequestFreeze && <button type="button" onClick={()=>{setResult("");setPanel("freeze")}}>Kayıt dondur / başlat</button>}
+        {["pre_registration","waiting_payment","waiting_approval"].includes(student.status||"") &&
+          <a href={`/kayit-tamamlama/${student.id}`}>Ön kayıt ve kesin kayıt</a>}
+      </div>,targets.program)}
+      {targets?.lessons && createPortal(<div className="dfLocal">
+        <button type="button" onClick={requestMakeup}>Bireysel telafi</button>
+      </div>,targets.lessons)}
       <section className="fileCommandBar" id="islemler" data-expanded={expanded}>
+        <div className="dfDock">
+        {canFinance&&<button type="button" className="dfPay" data-student-finance-action={enrollmentId?"payment":undefined} onClick={()=>{if(!enrollmentId)document.querySelector<HTMLButtonElement>("#scActions .payment")?.click()}}><FileIcon name="wallet"/> Ödeme al</button>}
+        <button className="dfMessageDock" type="button" onClick={()=>{const b=document.querySelector<HTMLButtonElement>(".df30 .scContact .scPair button[data-student-action]");if(b&&!b.disabled)b.click();else navigateFile("#mesajlar")}}><FileIcon name="message"/> Mesaj</button>
         <button className="scToggle" type="button" aria-expanded={expanded} aria-controls="scActions" onClick={()=>expand(!expanded)}>
           {expanded?"İşlemleri kapat":"Tüm işlemler"} <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg>
         </button>
+        </div>
+        <dialog ref={menu} className="dfSheet" aria-label={adminOnly?"Yönetici işlemleri":"Tüm işlemler"} data-admin={adminOnly} onClose={()=>expand(false)}>
+          <div className="dfHead"><strong>{adminOnly?"Yönetici işlemleri":"Tüm işlemler"}</strong><button type="button" aria-label="Kapat" onClick={()=>expand(false)}>×</button></div>
+          <input hidden={adminOnly} type="search" placeholder="İşlem ara" aria-label="İşlem ara" value={search} onChange={e=>setSearch(e.target.value)}/>
+          {canCorrect&&!search&&<button className="dfAdmin" type="button" onClick={()=>{showAdmin(v=>!v);if(menu.current)menu.current.scrollTop=0}}>{adminOnly?"‹ Tüm işlemler":"Yönetici işlemleri ›"}</button>}
+          {noHits&&<p>İşlem bulunamadı.</p>}
         <div className="fileCommandActions" id="scActions">
+          <button type="button" onClick={()=>switchView(!quick)}><FileIcon name="users"/>{quick?"Dijital dosya":"Hızlı kart"}</button>
+          <a href="#mesajlar"><FileIcon name="message"/> Mesaj geçmişi</a>
           {(guardianCenterHref || student.status==="active")&&<h3>İletişim ve erişim</h3>}
           {guardianCenterHref && (
             <button type="button" className="blue" onClick={() => router.push(guardianCenterHref)}>
@@ -688,11 +769,11 @@ export default function StudentFileOperations({
             <FileIcon name="key" /> Giriş Bilgilerini Gönder
           </button>}
 
-          <h3>Ödeme ve kasa</h3>
+          {canFinance&&<><h3>Ödeme ve kasa</h3>
           <button
             type="button"
             className="payment"
-            data-student-finance-action="payment"
+            data-student-finance-action={enrollmentId?"payment":undefined}
             onClick={() => {
               if (!enrollmentId && ["pre_registration", "waiting_payment", "waiting_approval"].includes(student.status || "")) {
                 router.push(`/kayit-tamamlama/${student.id}`);
@@ -719,9 +800,13 @@ export default function StudentFileOperations({
           </button>
 
           <button type="button" data-student-finance-action="due"><FileIcon name="wallet"/> Vade Belirle</button>
+          <button type="button" data-student-finance-action="debt"><FileIcon name="wallet"/> Ek borçlar</button></>}
           <h3>Kayıt ve öğrenci dosyası</h3>
           <StudentRenewalButton />
-          <button type="button" onClick={() => selectTab("general", "duzenle")}>
+          <button type="button" onClick={() => {
+            navigateFile("#duzenle");
+            document.querySelector<HTMLButtonElement>('#duzenle .profileDisclosure button[aria-expanded="false"]')?.click();
+          }}>
             <FileIcon name="edit" /> Bilgileri Düzenle
           </button>
 
@@ -736,11 +821,7 @@ export default function StudentFileOperations({
           <button
             type="button"
             className="green"
-            onClick={() => {
-              setResult("");
-              setCompensationRequestId("");
-              setPanel("compensation");
-            }}
+            onClick={requestMakeup}
           >
             <FileIcon name="plus" /> Bireysel Telafi
           </button>
@@ -750,14 +831,22 @@ export default function StudentFileOperations({
           </button>}
 
           {student.allowLevel&&<button type="button" onClick={()=>triggerHero(".planLevelButton")}><FileIcon name="edit"/> Seviye Değiştir</button>}
-          {student.allowStatus&&<button type="button" onClick={()=>triggerHero(".studentStatusButton")}><FileIcon name="transfer"/> {["active","aktif"].includes(student.status||"")?"Pasife Al / Ayrılma":"Aktife Al"}</button>}
           <button type="button" onClick={() => window.print()}>
             <FileIcon name="print" /> A4 Çıktı Al
           </button>
 
+          {canCorrect&&<>
+            <h3 data-manager="1">{adminOnly?"Yalnızca yetkili yöneticiler":"Yönetici işlemleri"}</h3>
+            <a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme?period=active${returnContext?"&"+returnContext:""}`}><FileIcon name="edit"/> Kesin kayıt düzeltme</a>
+            {hasRenewal&&<a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme${returnContext?"?"+returnContext:""}`}><FileIcon name="edit"/> Yeni dönem düzeltme</a>}
+            <a data-manager="1" href={`/ogrenciler/${student.id}/duzeltme?period=active${returnContext?"&"+returnContext:""}#payment`}><FileIcon name="wallet"/> Ödeme düzeltme</a>
+            <a data-manager="1" href={`/onay-merkezi?studentId=${encodeURIComponent(student.id)}`}><FileIcon name="users"/> Onay Merkezi</a>
+            <a data-manager="1" href="#islem-gecmisi"><FileIcon name="edit"/> Denetim geçmişi</a>
+          </>}
+          {student.allowStatus&&<button data-manager="1" type="button" onClick={()=>triggerHero(".studentStatusButton")}><FileIcon name="transfer"/> {["active","aktif"].includes(student.status||"")?"Pasife Al / Ayrılma":"Aktife Al"}</button>}
           <button
             type="button"
-            className="danger"
+            className="danger" data-manager="1"
             onClick={() => {
               setResult("");
               setDeleteConfirmed(false);
@@ -767,6 +856,7 @@ export default function StudentFileOperations({
             <FileIcon name="trash" /> Sil / Arşivle
           </button>
         </div>
+        </dialog>
       </section>
 
       {portalOpen && (
@@ -852,7 +942,7 @@ export default function StudentFileOperations({
       {panel && createPortal(
         <div className="fileOpsOverlay" onClick={() => setPanel(null)}>
           <aside
-            className="fileOpsPanel" role="dialog" aria-modal="true" aria-labelledby="file-action-title"
+            className="fileOpsPanel" data-operation={panel} role="dialog" aria-modal="true" aria-labelledby="file-action-title"
             onClick={(event) => event.stopPropagation()}
           >
             <header>
@@ -949,7 +1039,20 @@ export default function StudentFileOperations({
                 </>
               )}
 
-              {panel === "transfer" && (
+              {panel === "transfer" && reviewTransfer && <section className="dfTransfer">
+                <h3>{doneTransfer?"Aktarım tamamlandı":"Aktarımı incele"}</h3>
+                <p>{fullName}</p>
+                <dl>
+                  <div><dt>Mevcut şube</dt><dd>{student.branch_name||"—"}</dd></div>
+                  <div><dt>Hedef şube</dt><dd>{branches.find(b=>b.id===targetBranchId)?.name}</dd></div>
+                  <div><dt>Yeni grup</dt><dd>{transferGroup?.name}</dd></div>
+                  {chosenSlots.map(s=><div key={s.id}><dt>{DAYS[Number(s.weekday)||7]}</dt><dd>{shortTime(s.start_time)}–{shortTime(s.end_time)}</dd></div>)}
+                  <div><dt>Geçiş tarihi</dt><dd>{effectiveDate.split("-").reverse().join(".")}</dd></div>
+                </dl>
+                <p>{remainingLessons==null?"Kalan dersler korunur.":remainingLessons+" normal ders korunur."}</p>
+                {!doneTransfer&&<button type="button" disabled={submitting} onClick={()=>{review(false);setResult("")}}>Seçimleri düzenle</button>}
+              </section>}
+              {panel === "transfer" && !reviewTransfer && (
                 <>
                   <div className="proInfo">
                     <strong>Program değişikliği güvenli aktarım</strong>
@@ -1015,7 +1118,7 @@ export default function StudentFileOperations({
                             }
                           />
                           <strong>
-                            {DAYS[Number(schedule.weekday)] || "Ders"}
+                            {DAYS[Number(schedule.weekday)||7] || "Ders"}
                           </strong>
                           <span>
                             {shortTime(schedule.start_time)}–
@@ -1089,8 +1192,7 @@ export default function StudentFileOperations({
                   <div className="proInfo whatsappInfo">
                     <strong>WhatsApp'a hazır mesaj</strong>
                     <p>
-                      Metni düzenleyin. Gönder butonu WhatsApp'ı alıcı ve mesaj
-                      hazır şekilde açar.
+                      Metni düzenleyin ve WhatsApp’ta alıcıyı kontrol ederek gönderin.
                     </p>
                   </div>
 
@@ -1100,13 +1202,14 @@ export default function StudentFileOperations({
                   </label>
 
                   <label>
-                    <span>Mesaj Metni</span>
+                    <span>Mesaj metni</span>
                     <textarea
-                      rows={14}
+                      rows={6}
                       value={message}
                       onChange={(event) => setMessage(event.target.value)}
                     />
                   </label>
+                  <div className="dfPreview"><b>Mesaj önizlemesi</b><FormattedText text={message}/></div>
                 </>
               )}
 
@@ -1164,10 +1267,10 @@ export default function StudentFileOperations({
                 <button
                   type="button"
                   className="primary"
-                  disabled={submitting}
-                  onClick={submitTransfer}
+                  disabled={submitting||(!readyTransfer&&!doneTransfer)}
+                  onClick={()=>{if(doneTransfer)setPanel(null);else if(reviewTransfer)void submitTransfer();else{review(true);setResult("")}}}
                 >
-                  {submitting ? "Kaydediliyor..." : "✓ Değişikliği Uygula"}
+                  {submitting ? "Kaydediliyor…" : doneTransfer ? "Kapat" : reviewTransfer ? "Aktarımı onayla" : "Aktarımı incele"}
                 </button>
               )}
 
@@ -1200,7 +1303,7 @@ export default function StudentFileOperations({
                   disabled={!messagePhone || !message.trim()}
                   onClick={openWhatsApp}
                 >
-                  WhatsApp'ta Gönder ↗
+                  WhatsApp’ta aç ↗
                 </button>
               )}
 
@@ -1782,3 +1885,4 @@ export default function StudentFileOperations({
     </>
   );
 }
+

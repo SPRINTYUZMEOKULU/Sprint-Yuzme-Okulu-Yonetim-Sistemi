@@ -13,3 +13,26 @@
 #duzeltme-sonucu{scroll-margin-top:90px}
 .correctionWhatsapp summary{cursor:pointer;font-size:13px;font-weight:700}
 .correctionWhatsappPreview{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+
+
+.correctionPage .correctionHero:has(.dfInitials){display:flex;align-items:center;gap:12px;background:white;color:#102c4e;padding:12px 14px;border-radius:16px;border:1px solid #deebf7;box-shadow:none}
+.correctionPage .dfInitials{display:grid;place-items:center;background:#0859ea;color:white;font-weight:700;width:44px;height:44px;flex:none;border-radius:50%}
+.correctionPage .correctionHero:has(.dfInitials) aside{background:none;border:0;padding:0;min-width:0;overflow-wrap:anywhere;gap:2px}
+.correctionPage .correctionHero:has(.dfInitials) aside strong{font-size:17px;color:#102c4e}
+.correctionPage .correctionHero:has(.dfInitials) aside span{font-size:13px;font-weight:500;color:#425775;letter-spacing:normal}
+@media(max-width:760px){
+.correctionPage .correctionForm{gap:6px;margin:8px 0}
+.correctionPage .dfSteps{margin:6px 0}
+.correctionPage .correctionGrid{grid-template-columns:minmax(0,1fr);gap:8px}
+.correctionPage .correctionGrid label:has(>span+input:not([type=checkbox])),.correctionPage .correctionGrid label:has(>span+select){display:grid;grid-template-columns:minmax(70px,30%) minmax(0,1fr);align-items:center}
+.correctionPage .correctionGrid label>span{font-weight:600;color:#1c3457;font-size:13px;overflow-wrap:anywhere}
+.correctionPage .correctionGrid :is(input:not([type=checkbox]),select){min-height:44px;background:#f3f6fa;border-radius:10px;padding:0 7px}
+.correctionPage .sectionHead{margin-bottom:12px}
+.correctionPage .sectionHead>div>span{display:none}
+.correctionPage .dfSteps>button:only-child{width:100%}
+.correctionPage .correctionTopNav a{min-height:44px;display:flex;align-items:center;padding:6px;font-size:13px}
+.correctionPage .correctionTopNav{margin:0 0 6px;justify-content:space-between;gap:4px}
+}
+
+.correctionPage .correctionSection[data-payment-first=true]:not([hidden]){display:flex;flex-direction:column;min-width:0}
+.correctionPage [data-payment-first=true] #payment{order:-1;margin:0 0 16px;scroll-margin-top:clamp(80px,20vh,175px)}

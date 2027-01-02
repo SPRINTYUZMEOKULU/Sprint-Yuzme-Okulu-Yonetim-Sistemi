@@ -1,7 +1,12 @@
+import {fileHistory,filePreview} from "./file-history";
+import FormattedText from "./formatted-text";
+import FileHeader from "./file-header";
+import {LessonMonth,HistoryFilter,NoteFilters} from "./file-tools";
 import MakeupCompletion from "@/app/components/makeup-completion";
 import {timed} from "@/lib/slow-operation";
 import { Icons } from "../../components/dashboard-icons";
 import "./profile-disclosure.css";
+import {NextLesson} from "../../components/student-card";
 import StudentIdentity from "./student-identity";
 import { attendanceOperationsDb } from "@/lib/attendance/operations-db";
 import { activeCoach } from "@/app/personel-puantaj/ogrenci-takibi/data";
@@ -41,6 +46,7 @@ import {
   updateStudentHealthAndConsents,
   updateStudentProfile,
 } from "./actions";
+import PaymentInfoShortcut from "../../components/payment-info-shortcut";
 import StudentFileOperations from "./student-file-operations";
 import ReactivationApproval from "./reactivation-approval";
 import StudentStatusButton from "./student-status-button";
@@ -52,15 +58,15 @@ export const dynamic = "force-dynamic";
 
 function MessageBody({ body }: { body?: string | null }) {
   const text = body || "Mesaj metni kaydedilmemiş.";
-  if (text.length <= 180) return <p className="contactMessageText">{text}</p>;
+  if (text.length <= 180) return <p className="contactMessageText"><FormattedText text={text}/></p>;
   return (
     <details className="contactMessageDetails">
       <summary>
-        <p className="contactMessagePreview">{text.slice(0, 180)}…</p>
+        <p className="contactMessagePreview"><FormattedText text={filePreview(text)}/></p>
         <b className="contactMessageExpand">Tamamını gör</b>
         <b className="contactMessageCollapse">Daralt</b>
       </summary>
-      <p className="contactMessageText">{text}</p>
+      <p className="contactMessageText"><FormattedText text={text}/></p>
     </details>
   );
 }
@@ -855,7 +861,7 @@ async function StudentFile({
   });
 
   return (
-    <PassiveStudentGuard status={student.status} name={`${student.first_name} ${student.last_name}`}><main className="studentFilePage" data-active-file-tab={initialTab}>
+    <PassiveStudentGuard status={student.status} name={`${student.first_name} ${student.last_name}`}><main className="studentFilePage df30" data-active-file-tab={initialTab}>
       {/* =====================================================
           ÜST KART
           ===================================================== */}
@@ -872,6 +878,7 @@ async function StudentFile({
         <p style={{margin:"6px 0 0"}}>Yeni kayıt ve kayıt yenileme için önceki dönem borcu ödenmelidir.</p>
       </aside>}
 
+      <FileHeader/>
       <StudentIdentity firstName={student.first_name||""} lastName={student.last_name||""}
         number={student.student_number} age={studentAge} branch={branchInfo?.name}
         group={activeGroupName} days={attendanceDays} level={student.swimming_level}
@@ -896,13 +903,17 @@ async function StudentFile({
         /> : <p>{reminderStillPending ? "Mesaj şablonu yüklenemedi." : "Bu işlem için bekleyen hatırlatma bulunmuyor."}</p>}
       </section>}
 
-      {renewal ? <section role="status" className="panel" style={{border:"1px solid #bfdbfe", background:"#eff6ff"}}>
+      {renewal ? <section role="status" className="panel" data-file-panel="registration" style={{border:"1px solid #bfdbfe", background:"#eff6ff"}}>
         <h2>{renewal.title}</h2><p><strong>{fmtDate(renewal.startDate)} – {fmtDate(renewal.endDate)} · {renewal.lessons} yeni ders</strong></p>
         <p>Mevcut dönem tamamlanana kadar mevcut kayıttan devam edilir. Ardından belirlenen başlangıç tarihinde yeni dönem otomatik devreye girer. Aşağıdaki sayaçlar mevcut döneme aittir.</p>
-        <Link href={`/ogrenciler/${student.id}/duzeltme`}>Yeni Dönemi Gör →</Link>
+        <details><summary>Yeni dönemi gör</summary>
+          <p>Başlangıç · {fmtDate(renewal.startDate)}</p><p>Bitiş · {fmtDate(renewal.endDate)}</p>
+          <p>Ders hakkı · {renewal.lessons}</p>
+          {canManageDestructiveActions && <Link href={`/ogrenciler/${student.id}/duzeltme`}>Yeni dönem düzeltme</Link>}
+        </details>
       </section> : null}
 
-      <StudentFileOperations key={student.id + initialTab} initialTab={initialTab}
+      <StudentFileOperations canFinance={canReadFinance} canCorrect={canManageDestructiveActions} hasRenewal={!!nextEnrollment} key={student.id + initialTab} initialTab={initialTab}
         guardianCenterHref={profile.is_super_user || ["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
           ? `/veliler/ogrenci/${student.id}`
           : undefined}
@@ -928,7 +939,7 @@ async function StudentFile({
         canRequestFreeze={["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)}
         enrollmentId={enrollment?.id ?? null}
         noteCount={notesError ? undefined : notes.length + paymentNotes.length + registrationNotes.length}
-        activeWeekdays={planDays}
+        activeWeekdays={planDays} remainingLessons={rightsAvailable?normalRemaining:undefined}
         totalReceived={activeEnrollmentTotalReceived}
         remainingPayment={activeEnrollmentRemainingPayment}
         paymentDueDate={fmtDate(financeEnrollment?.paymentDueDate)}
@@ -1005,45 +1016,17 @@ async function StudentFile({
           DERS ÖZETİ
           ===================================================== */}
 
-      <section className="metricGrid" data-file-panel="registration">
-        <article>
-          <span>Normal Ders</span>
-          <strong>{normalTotal}</strong>
-        </article>
-
-        <article>
-          <span>Yoklama</span>
-          <AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups} />
-        </article>
-
-        <article>
-          <span>Kalan Ders</span>
-          <strong>{normalRemaining}</strong>
-        </article>
-
-        <article>
-          <span>Bu Dönemin Telafisi</span>
-          <strong>{rightsAvailable ? `+${compensationBalance}` : "—"}</strong>
-          {rightsAvailable && compensationBalance > 0 && <small>Son planlanan telafi: {makeupDateLabel}</small>}
-          {rightsAvailable && unscheduledMakeups > 0 && <small>{unscheduledMakeups} ders planlanacak</small>}
-          {canManageCompensation&&rightsAvailable&&unscheduledMakeups>0&&<MakeupCompletion key={openRights.map(r=>r.id).join(",")} options={openRights} remaining={compensationBalance} normal={normalRemaining}/>}
-        </article>
-
-        <article>
-          <span>Toplam Kalan</span>
-          <strong>{totalRights}</strong>
-        </article>
-
-        <article>
-          <span>Normal Bitiş</span>
-          <strong>{fmtDate(normalEndDate)}</strong>
-        </article>
-
-        <article>
-          <span>Telafili Bitiş</span>
-          <strong>{fmtDate(compensationEndDate)}</strong>
-        </article>
+      <section className="dfSummary">
+        <a href="#ders-hareketleri"><strong>Ders hakları</strong><span>{normalTotal} ders ›</span></a>
+        {rightsAvailable && normalTotal>0 && normalTotal<=20 ? <div className="dfSegments" aria-label={normalRemaining+" normal ders kaldı"} role="img">
+          {Array.from({length:normalTotal},(_,i)=><i key={i} data-remaining={i<normalRemaining}/>)}
+        </div> : rightsAvailable ? <progress value={Math.max(0,normalRemaining)} max={Math.max(1,normalTotal)} aria-label="Kalan normal ders"/> : <p role="status">Ders bakiyesi doğrulanamadı.</p>}
+        <div><span>Normal<b>{rightsAvailable?normalRemaining:"—"}</b></span><span>Telafi<b>{rightsAvailable?compensationBalance:"—"}</b></span><span>Kalan<b>{rightsAvailable?totalRights:"—"}</b></span></div>
+        <a href="#kurs-kaydi"><Icons.calendar/> Bitiş · {fmtDate(compensationEndDate||normalEndDate)} <b>›</b></a>
+        <NextLesson key={student.id} id={student.id}/>
+        <a href="#yoklama"><Icons.approval/> Yoklama <AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups}/></a>
       </section>
+
 
       {/* =====================================================
           GENEL BİLGİLER + KURS ÖZETİ
@@ -1130,6 +1113,21 @@ async function StudentFile({
         </section>
 
         <aside className="panel courseCard" id="kurs-kaydi" data-file-panel="registration">
+          <div className="dfNavy">Kayıt ve program<strong>{packageInfo?.name||groupInfo?.course_type||"Kurs bilgileri"}</strong>
+          <span>{attendanceDays} · {normalTotal} ders</span><span>Eğitmen · {coachName}</span></div>
+          {startDate && normalEndDate && startDate <= normalEndDate && !operationSchedulesResult.error && rightsAvailable && !programMismatch && (
+            <LessonMonth key={student.id+startDate+normalEndDate}
+              today={part("year")+"-"+part("month")+"-"+part("day")} start={startDate} end={normalEndDate}
+              slots={operationSchedules.filter(s=>s.group_id===groupId && !s.makeup_date && s.weekday!=null && planDays.some((d:number)=>normalizeWeekday(d)===normalizeWeekday(s.weekday))).map(s=>({
+                day:normalizeWeekday(s.weekday),time:String(s.start_time).slice(0,5),
+                excluded:(cancellationsResult.data||[]).filter(c=>c.source_id===s.id).map(c=>(c.old_value as {cancelled_lesson_date?:string}|null)?.cancelled_lesson_date||"")
+              }))}
+              extras={periodCompensations.filter(c=>c.status==="planned"&&c.lesson_date).map(c=>({
+                date:c.lesson_date,time:cancellationSchedulesResult.data?.find(s=>s.id===c.target_schedule_id)?.start_time?.slice(0,5)||"Saat bekleniyor"
+              }))}/>
+          )}
+          <div id="dfProgramActions" />
+          <div className="dfLinks"><a href="#yoklama">Yoklama</a><a href="#ders-hareketleri">Ders ve telafi</a></div>
           <div className="panelHead">
             <div>
               <p>KURS ÖZETİ</p>
@@ -1220,7 +1218,14 @@ async function StudentFile({
           SAĞLIK
           ===================================================== */}
 
-      <section className="panel" id="saglik" data-file-panel="health">
+      <section className="panel" id="saglik" data-file-panel="health" data-verified={!!(consent?.health_declaration && consent?.rules_accepted)}>
+        <div className="dfRecords">
+          <h2>Sağlık ve beyanlar</h2>
+          <div>Sağlık beyanı <b>{consent?.health_declaration?"Kayıtlı":"Teyit edilmedi"}</b></div>
+          <div>Okul kuralları <b>{consent?.rules_accepted?"Kabul edildi":"Teyit edilmedi"}</b></div>
+          <div>WhatsApp izni <b>{consent?.whatsapp_permission?"Var":"Kayıtlı izin yok"}</b></div>
+          <div>Son beyan <b>{consent?.accepted_at?fmt(consent.accepted_at):"—"}</b></div>
+        </div>
         <div className="panelHead">
           <div>
             <p>SAĞLIK BİLGİLERİ</p>
@@ -1331,6 +1336,7 @@ async function StudentFile({
           ===================================================== */}
 
       <section className="panel" id="odeme" data-file-panel="finance">
+        {debt && <div className="dfNavy">Açık bakiye<strong>{money(debt.totalDebt)}</strong>{debt.dueDate && <span>Vade · {fmtDate(debt.dueDate)}</span>}</div>}
         <div className="panelHead">
           <div>
             <p>FİNANS</p>
@@ -1351,6 +1357,10 @@ async function StudentFile({
               <div data-open-balance={debt.totalDebt}><span>Toplam Açık Borç</span><strong>{money(debt.totalDebt)}</strong></div>
               {debt.dueDate && <div><span>İlk Açık Vade</span><strong>{fmtDate(debt.dueDate)}</strong></div>}
             </div>
+            {canReadFinance && <div className="dfLocal">
+              <PaymentInfoShortcut studentId={student.id} inFinancePanel />
+              {financeEnrollment?.id && activeEnrollmentRemainingPayment>0 && <a href={`/ogrenciler/${student.id}?bildirim=odeme`}>Hatırlatma gönder</a>}
+            </div>}
             <div className="studentFileFinanceActions">
               {financeEnrollment?.id && <button type="button" className="primaryButton" data-student-finance-action="payment">Ödeme Al</button>}
               <button type="button" data-student-finance-action="debt">Ek Borçlar</button>
@@ -1388,6 +1398,11 @@ async function StudentFile({
           ===================================================== */}
 
       <section className="panel" id="yoklama" data-file-panel="attendance">
+        <h2>Yoklama</h2>
+        <div className="dfNavy">Bu dönem
+          {currentAttendanceSummary?<div className="dfCounts"><span><b>{currentAttendanceSummary.present}</b>Geldi</span><span><b>{currentAttendanceSummary.absent}</b>Gelmedi</span><span><b>{currentAttendanceSummary.excused}</b>İzinli</span></div>:<span>Yoklama bilgisi alınamadı</span>}
+          {otherPackageMakeups>0&&<span>Başka paketten telafiye geldi · {otherPackageMakeups}</span>}
+        </div>
         <div className="panelHead">
           <div>
             <p>YOKLAMA GEÇMİŞİ</p>
@@ -1466,6 +1481,65 @@ async function StudentFile({
           ===================================================== */}
 
       <section className="panel" id="ders-hareketleri" data-file-panel="lessons">
+        <h2>Ders ve telafi</h2>
+        <div className="dfNavy"><div className="dfCounts">
+          <span><b>{rightsAvailable?normalRemaining:"—"}</b>Normal</span>
+          <span><b>{rightsAvailable?compensationBalance:"—"}</b>Telafi</span>
+          <span><b>{rightsAvailable?totalRights:"—"}</b>Toplam</span>
+        </div></div>
+        <div className="dfRecords">
+          <div>Normal bitiş <b>{fmtDate(normalEndDate)}</b></div>
+          <div>Telafili bitiş <b>{fmtDate(compensationEndDate)}</b></div>
+          {rightsAvailable&&<div>Planlanmamış <b>{Math.max(0,unscheduledMakeups)}</b></div>}
+        </div>
+        <div id="dfLessonActions" />
+        <details className="dfStats" open={!!(canManageCompensation && rightsAvailable && unscheduledMakeups>0)}>
+          <summary>Ders hakları ve yoklama ayrıntıları</summary>
+      <section className="metricGrid">
+        <article>
+          <span>Normal Ders</span>
+          <strong>{normalTotal}</strong>
+        </article>
+
+        <article>
+          <span>Yoklama</span>
+          <AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups} />
+        </article>
+
+        <article>
+          <span>Kalan Ders</span>
+          <strong>{normalRemaining}</strong>
+        </article>
+
+        <article>
+          <span>Bu Dönemin Telafisi</span>
+          <strong>{rightsAvailable ? `+${compensationBalance}` : "—"}</strong>
+          {rightsAvailable && compensationBalance > 0 && <small>Son planlanan telafi: {makeupDateLabel}</small>}
+          {rightsAvailable && unscheduledMakeups > 0 && <small>{unscheduledMakeups} ders planlanacak</small>}
+          {canManageCompensation&&rightsAvailable&&unscheduledMakeups>0&&<MakeupCompletion key={openRights.map(r=>r.id).join(",")} options={openRights} remaining={compensationBalance} normal={normalRemaining}/>}
+        </article>
+
+        <article>
+          <span>Toplam Kalan</span>
+          <strong>{totalRights}</strong>
+        </article>
+
+        <article>
+          <span>Normal Bitiş</span>
+          <strong>{fmtDate(normalEndDate)}</strong>
+        </article>
+
+        <article>
+          <span>Telafili Bitiş</span>
+          <strong>{fmtDate(compensationEndDate)}</strong>
+        </article>
+      </section>
+        </details>
+        {rightsAvailable&&<div className="dfRecords">
+          <div>Bu dönem planlanan telafiler <b>{periodCompensations.filter(item=>item.status==="planned").length}</b></div>
+          <div>Tamamlanan telafiler <b>{periodCompensations.filter(item=>item.status==="completed").length}</b></div>
+          {unscheduledMakeups<0&&<p role="alert">Planlanan telafi sayısı bakiyeyi aşıyor. Ders hareketlerini kontrol edin.</p>}
+        </div>}
         <div className="panelHead">
           <div>
             <p>DERS HAREKETLERİ</p>
@@ -1704,9 +1778,10 @@ async function StudentFile({
             </PendingSubmitButton>
           </form>
 
+          <NoteFilters/>
           <StudentNoteFollowUps studentId={student.id}><div className="list">
             {notes.map((note: any) => (
-              <article key={note.id} className="managedNote">
+              <article key={note.id} className="managedNote" data-kind={note.note_type}>
                 <div>
                   <strong>{noteLabels[note.note_type] || "Öğrenci Notu"}</strong><small style={{display:"block",marginTop:6,color:note.is_guardian_visible?"#087443":"#66758a"}}>{note.is_guardian_visible?"Alıcı: bağlı portal velileri · Mesajlar ekranında görünür":"Kurum içi · Yalnızca yetkili personel görür"}</small>
 
@@ -1767,7 +1842,7 @@ async function StudentFile({
               <div className="panelHead compact"><h3>Ödeme açıklamaları</h3></div>
               <div className="list">
                 {paymentNotes.map((payment) => (
-                  <article key={payment.id} className="managedNote">
+                  <article key={payment.id} className="managedNote" data-kind="finance">
                     <div>
                       <strong>Ödeme Notu</strong>
                       <p>{payment.description}</p>
@@ -1789,7 +1864,7 @@ async function StudentFile({
 
             <div className="list">
               {registrationNotes.map((note: any) => (
-                <article key={note.id} className="managedNote">
+                <article key={note.id} className="managedNote" data-kind="crm">
                   <div>
                     <strong>{note.title || "Kayıt Notu"}</strong>
                     <p>{note.description || "—"}</p>
@@ -1829,7 +1904,7 @@ async function StudentFile({
             </div>
           </div>
 
-          <div className="timeline">
+          <HistoryFilter><div className="timeline">
             {operationalActivityLogs.map((event: any) => (
               <article key={event.id}>
                 <i />
@@ -1863,7 +1938,7 @@ async function StudentFile({
               <p className="empty">Henüz işlem geçmişi yok.</p>
             )}
           </div>
-        </section>
+        </HistoryFilter></section>
       </div>
 
       {/* =====================================================
@@ -1872,6 +1947,7 @@ async function StudentFile({
 
       <div className="twoColumn">
         <section className="panel" id="mesajlar" data-file-panel="messages">
+          {!registrationPending && enrollment && ["owner","admin","branch_manager","registration_staff"].includes(profile.role) && <a className="dfMessage" href={`/kayit-tamamlama/${student.id}?completed=1#whatsapp`}>Logolu kayıt mesajını aç ›</a>}
           <div className="panelHead">
             <div>
               <p>MESAJ GEÇMİŞİ</p>
@@ -1880,41 +1956,17 @@ async function StudentFile({
           </div>
 
           <div className="list">
-            {contactLogs.map((message: any) => (
-              <article key={message.id}>
-                <div>
-                  <strong>{message.contact_type || "Bilgilendirme"}</strong>
-
-                  <MessageBody body={message.message_text} />
-                </div>
-
-                <span>
-                  {({prepared:"Hazır · Gönderilmedi",sent:"Gönderildi",cancelled:"Geçersiz / Önceki plan"} as Record<string,string>)[message.status] || message.status} •{" "}
-                  {fmt(
-                    message.sent_at ??
-                      message.prepared_at ??
-                      message.created_at,
-                  )}
-                </span>
-              </article>
-            ))}
-
-            {messages.map((message: any) => (
-                <article key={message.id}>
-                  <div>
-                    <strong>{message.template_key==="guardian_portal_setup"?"Portal Giriş Bilgileri":message.template_key==="compensation_plan_change"?"Telafi Planı Değişikliği":message.template_key || "Mesaj"}</strong>
-
-                    <MessageBody body={message.message_body} />
-                  </div>
-
-                  <span>
-                    {({prepared:"Hazır · Gönderilmedi",sent:"Gönderildi",cancelled:"Geçersiz / Önceki plan"} as Record<string,string>)[message.status] || message.status} •{" "}
-                    {fmt(message.sent_at ?? message.prepared_at)}
-                  </span>
-                </article>
-              ))}
-
-            {!contactLogs.length && !messages.length && (
+            {fileHistory(messages,contactLogs).map(({row,source})=>{
+              const title=source==="contact"?row.contact_type:row.template_key;
+              const label=({registration:"Kayıt onayı",guardian_portal_setup:"Portal giriş bilgileri",compensation_plan_change:"Telafi planı değişikliği",renewal:"Kayıt yenileme",payment:"Ödeme"} as Record<string,string>)[title||""]||title||"Bilgilendirme";
+              const state=({prepared:"Hazır · Gönderilmedi",opened:"Açıldı · Gönderim doğrulanmadı",sent:"Gönderildi",cancelled:"Geçersiz / Önceki plan",failed:"Gönderilemedi"} as Record<string,string>)[row.status||""]||row.status||"Durum bilinmiyor";
+              return <article key={source+row.id} className="dfHistoryMessage">
+                <div><strong>{label}</strong><MessageBody body={source==="contact"?row.message_text:row.message_body}/></div>
+                <span>{row.channel==="whatsapp"?"WhatsApp · ":""}{state} · {fmt(row.sent_at||row.prepared_at||row.created_at)}</span>
+              </article>;
+            })}
+            {(contactLogsResult.error||messagesResult.error)&&<p role="alert">Mesaj geçmişinin tamamı yüklenemedi.</p>}
+            {!contactLogsResult.error && !messagesResult.error && !contactLogs.length && !messages.length && (
               <p className="empty">Henüz mesaj kaydı yok.</p>
             )}
           </div>
@@ -1968,3 +2020,4 @@ async function StudentFile({
 export default async function MeasuredPage(props:Parameters<typeof StudentFile>[0]) {
   return timed("student-file",()=>StudentFile(props));
 }
+
