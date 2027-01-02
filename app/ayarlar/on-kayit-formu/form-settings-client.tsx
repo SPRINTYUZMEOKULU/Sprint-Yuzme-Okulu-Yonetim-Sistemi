@@ -763,7 +763,7 @@ export default function FormSettingsClient({
                             <button
                               type="submit"
                               disabled={
-                                isPending
+                                isPending || ["phone","contact_request"].includes(field.field_key)
                               }
                               style={
                                 field.is_visible
@@ -808,7 +808,7 @@ export default function FormSettingsClient({
                             <button
                               type="submit"
                               disabled={
-                                isPending
+                                isPending || ["phone","contact_request"].includes(field.field_key)
                               }
                               style={
                                 field.is_required
