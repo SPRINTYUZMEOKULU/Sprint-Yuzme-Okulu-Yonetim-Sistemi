@@ -1960,3 +1960,37 @@ body:has(.completionPage) .liveNotificationToast.compactNotice{
 .completionPage .regBalanceBadge.late{background:#ffebe9;color:#992117}
 .completionPage .sprintFlow .flowFooter button:last-child{color:white!important}
 .completionPage .sprintFlow .notesCard .secondaryAction{background:#085ad7;color:white}
+
+/* İletişim talebi, deneme ve ilk başvuru */
+.completionPage .regContact{max-width:960px;margin:0 auto 12px;padding:12px 15px;background:#fff;border:1px solid #d6e3f2;border-radius:16px;box-sizing:border-box;color:#102848;overflow-wrap:anywhere}
+.regContact :is(.regTel,.regPreference){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:5px 0}
+.regContact .regTel{border-bottom:1px solid #e5ecf5}
+.regContact :is(.regTel,.regPreference) small{display:block;color:#526784;font-size:13px;line-height:1.5}
+.regContact .regTel strong{font-size:18px;font-variant-numeric:tabular-nums}
+.regContact .regPreference strong{font-size:15px}
+.regContact :is(.regTel,.regPreference)>a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#ebf3ff;color:#0655c8;font-size:14px;font-weight:700;text-decoration:none;border-radius:11px;padding:0 14px}
+.regContact .regTel>a{background:#075acf;color:white;min-width:68px}
+.completionPage .regContact .candidateFollowUp{gap:8px;margin-top:4px}
+.regContact .candidateFollowUp>h2{display:none}
+.regContact .candidateFollowUp .followUpAlert{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:10px;gap:6px;background:#fff6e6;border-radius:12px;color:#734009}
+.regContact .followUpAlert p{margin:0;font-size:13px}
+.regContact .candidateFollowUp :is(button,select,input,textarea){box-sizing:border-box;min-width:0;max-width:100%}
+.regContact .candidateFollowUp button{min-height:44px;white-space:normal}
+.regContact .candidateFollowUp input[type=datetime-local]{appearance:none}
+.completionPage .regContact .candidateFollowUp details{padding:0 12px}
+.regContact .candidateFollowUp details[open]{padding-bottom:14px}
+.regContact .candidateFollowUp summary{padding:13px 0;line-height:1.4;font-weight:650;cursor:pointer}
+body:has(.regOriginal[open]){overflow:hidden}
+.completionPage dialog.regOriginal{padding:0;border:1px solid #d8e4f1;border-radius:18px;overflow:hidden;width:min(94vw,560px);max-width:94vw;max-height:84vh;max-height:84dvh}
+.completionPage dialog.regOriginal[open]{display:flex;flex-direction:column}
+.regOriginal .regDialogBar{flex:none;padding:9px 14px;border-bottom:1px solid #e2eaf4;background:#fff}
+.completionPage .regDialogBar button{position:static;display:block;margin:0;line-height:1.25;font-size:15px;white-space:normal}
+.regOriginal .regScroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 15px max(18px,env(safe-area-inset-bottom));overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.regOriginal .regScroll h2{margin:0;font-size:19px}
+.regOriginal .regScroll h3{font-size:16px;margin:15px 0 9px}
+.regOriginal .regScroll .preInfoGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.regOriginal .regScroll .preInfo{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);padding:10px 4px;gap:10px;align-items:start;border:0;border-bottom:1px solid #e2eaf4;border-radius:0;height:auto}
+.regOriginal .regScroll .preInfo>*{max-width:none;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.regOriginal .regScroll .preInfo span{color:#536589;font-size:13px}
+.regOriginal .regScroll .preInfo strong{font-size:14px;text-align:right}
+.regOriginal .regScroll :is(.preNoteBox,p){white-space:pre-wrap}
