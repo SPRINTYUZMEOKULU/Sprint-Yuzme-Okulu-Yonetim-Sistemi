@@ -1096,6 +1096,60 @@ export default function RegistrationWizard({
 
 
   const setupDispatch=useRef("");
+  const [picture,setPicture]=useState<File|null>(null);
+  const [nativeCard,setNativeCard]=useState(false);
+  useEffect(()=>{
+    if(pendingRegistration || !navigator.share || !navigator.canShare) return;
+    const controller=new AbortController();
+    fetch("/sprint-onay.png",{signal:controller.signal}).then(async response=>{
+      if(!response.ok || !response.headers.get("content-type")?.startsWith("image/png"))return;
+      const file=new File([await response.blob()],"Sprint-Onay.png",{type:"image/png"});
+      if(!controller.signal.aborted && navigator.canShare({files:[file],text:"Sprint"})){
+        setPicture(file);setNativeCard(true);
+      }
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[pendingRegistration]);
+  async function manualCard(withPhoto:boolean){
+    const body=(message||generatedMessage).trim();
+    if(whatsappOpening || messageSaving)return;
+    if(!/^905\d{9}$/.test(whatsappPhone)||!body||body.length>4000||/[{}�]/.test(body)){
+      setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin.");return;
+    }
+    if((messageSent||confirmedMessageAt)&&!window.confirm("Önceki gönderim kaydı var. Yeniden paylaşmak istiyor musunuz?"))return;
+    setWhatsappOpening(true);
+    setMessageSaveFeedback("");
+    try{
+      let feedback="WhatsApp’ta alıcıyı ve açıklamayı kontrol edin. Gönderdikten sonra onaylayabilirsiniz.";
+      if(withPhoto && nativeCard && picture){
+        await navigator.share({files:[picture],text:body});
+      }else if(withPhoto){
+        const popup=window.open("about:blank","_blank");
+        if(!popup)throw Error("WhatsApp için açılır pencereye izin verin.");
+        popup.opener=null;
+        try{
+          await navigator.clipboard.writeText(body);
+          const link=document.createElement("a");
+          link.href="/sprint-onay.png";link.download="Sprint-Onay.png";
+          document.body.appendChild(link);link.click();link.remove();
+          popup.location.href="https://wa.me/"+whatsappPhone;
+          feedback="WhatsApp’ta Fotoğraflar ve Videolar ile Sprint-Onay.png dosyasını seçin. Kopyalanan metni açıklamaya yapıştırın.";
+        }catch{popup.close();throw Error("Kartı indir ve Metni kopyala seçeneklerini kullanın.");}
+      }else{
+        const popup=window.open("https://wa.me/"+whatsappPhone+"?text="+encodeURIComponent(body),"_blank");
+        if(!popup)throw Error("WhatsApp için açılır pencereye izin verin.");
+        popup.opener=null;
+      }
+      setupDispatch.current="";
+      messageInteractionId.current=crypto.randomUUID();
+      setMessageSent(false);setWhatsappOpened(true);
+      setMessageSaveFeedback(feedback);
+      await recordRegistrationMessage(false).catch(()=>setMessageSaveFeedback(feedback+" Açılış kaydı alınamadı."));
+    }catch(e){
+      if(e instanceof Error && e.name==="AbortError")setMessageSaveFeedback("Paylaşım iptal edildi.");
+      else {if(withPhoto)setNativeCard(false);setMessageSaveFeedback(e instanceof Error?e.message:"Paylaşım açılamadı.");}
+    }finally{setWhatsappOpening(false);}
+  }
   const messageInteractionId = useRef<string | null>(null);
   const [confirmedInSession, setConfirmedInSession] = useState<string | null>(null);
   const [messageSaving, setMessageSaving] = useState(false);
@@ -1111,11 +1165,12 @@ export default function RegistrationWizard({
     });
     const result=await response.json();
     if (!response.ok || !result.ok || result.skipped) throw new Error(result.message || "Mesaj durumu kaydedilemedi. Tekrar deneyin.");
+    return result;
   }
   async function confirmRegistrationMessage() {
     if (messageSaving || !whatsappOpened) return;
     setMessageSaving(true);setMessageSaveFeedback("");
-    try { if(setupDispatch.current){const log=await confirmPortalSetupSent(setupDispatch.current);if(!log.ok)throw Error(log.message);setupDispatch.current="";} await recordRegistrationMessage(true);setConfirmedInSession(message || generatedMessage);setMessageSent(true);setMessageSaveFeedback("Gönderim onayınız kaydedildi."); }
+    try { if(setupDispatch.current){const log=await confirmPortalSetupSent(setupDispatch.current);if(!log.ok)throw Error(log.message);setupDispatch.current="";} const result=await recordRegistrationMessage(true);setConfirmedInSession(message || generatedMessage);setMessageSent(true);setMessageSaveFeedback(result.portalFailed || !result.portalSaved ? "Gönderim kaydedildi. Veli paneli teslimi doğrulanamadı. Öğrenci bağlantısını kontrol edin." : "Gönderim kaydedildi. Mesaj veli paneline eklendi."); }
     catch(error) {setMessageSaveFeedback(error instanceof Error ? error.message : "Gönderim onayı kaydedilemedi.");}
     finally {setMessageSaving(false);}
   }
@@ -1458,7 +1513,7 @@ export default function RegistrationWizard({
 
   const whatsappPhone =
     normalizeWhatsAppPhone(
-      (consent?.registration_for==="adult"?student.phone:student.guardian_phone) || "");
+      (consent?.registration_for==="adult"?student.phone:consent?.registration_for==="child"?student.guardian_phone:student.guardian_phone||student.phone) || "");
 
   /*
    * ==========================================================
@@ -3110,9 +3165,15 @@ export default function RegistrationWizard({
         <div style={{maxWidth:520,margin:"12px auto",borderRadius:16,overflow:"hidden",border:"1px solid #dce6ef"}}>
           <img src="/sprint-onay.png" width="100%" alt="Sprint Yüzme Okulu · Kaydınız onaylandı" />
           <div style={{padding:14,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.45}}>{(message||generatedMessage).split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div>
-          <small style={{display:"block",padding:14}}>Şifre bağlantısı paylaşım sırasında eklenir. WhatsApp’ta {whatsappPhone} numarasını ve açıklamayı kontrol edin.</small>
+          <small style={{display:"block",padding:14}}>Alıcı · {whatsappPhone || "Telefon eksik"}<br/>Doğrudan paylaşımda şifre bağlantısı eklenmez.</small>
+          <button style={{width:"100%",padding:12,minHeight:44,whiteSpace:"normal",borderRadius:12,border:"1px solid #bdd2ed",background:"#eef6ff",color:"#074384",fontWeight:700}} type="button" disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(true)}>
+            {nativeCard?"Logolu kart ve metni paylaş":"Kartı indir, metni kopyala ve WhatsApp’ı aç"}
+          </button>
+          <small style={{display:"block",padding:10}}>{nativeCard?"WhatsApp’ı seçin. Fotoğrafı ve açıklamayı göndermeden önce kontrol edin.":"Kartı WhatsApp’ta fotoğraf olarak ekleyip metni açıklamaya yapıştırın."}</small>
+          <button style={{width:"100%",padding:12,minHeight:44,whiteSpace:"normal",borderRadius:12,border:"1px solid #bdd2ed",background:"#eef6ff",color:"#074384",fontWeight:700}} type="button" disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(false)}>Numarayla aç · Yalnızca metin</button>
+          {consent?.whatsapp_permission===true && <details><summary>Şifre bağlantılı paylaşım</summary>
           <button type="button" disabled={whatsappOpening||messageSaving} onClick={async e=>{
-            if(!/^\d{10,15}$/.test(whatsappPhone)||consent?.whatsapp_permission===false||!((message||generatedMessage).trim())||/[{}�]/.test(message||generatedMessage))return setMessageSaveFeedback("Telefon, izin ve mesajı kontrol edin.");
+            if(!/^\d{10,15}$/.test(whatsappPhone)||!((message||generatedMessage).trim())||/[{}�]/.test(message||generatedMessage))return setMessageSaveFeedback("Telefon, izin ve mesajı kontrol edin.");
             if((messageSent||confirmedMessageAt)&&!window.confirm("Önceki gönderim kaydı var. Yeniden paylaşmak istiyor musunuz?"))return;
             setWhatsappOpening(true);
             try{
@@ -3124,13 +3185,13 @@ export default function RegistrationWizard({
               setMessageSaveFeedback("Yalnızca WhatsApp’ta gönderdiyseniz gönderimi onaylayın.");
             }catch(err){setMessageSaveFeedback(err instanceof Error?err.message:"Paylaşım açılamadı.")}
             finally{setWhatsappOpening(false)}
-          }}>Logolu kartı paylaş</button>
-          <a href="/sprint-onay.png" download="Sprint-Onay.png">Kartı indir</a>
-          <small style={{display:"block",padding:12}}>Bilgisayarda kartı indirin. WhatsApp’ta açılan metni kesip fotoğrafın açıklamasına yapıştırın.</small>
+          }}>Kartı şifre bağlantısıyla paylaş</button></details>}
+          <a style={{display:"block",padding:10}} href="/sprint-onay.png" download="Sprint-Onay.png">Kartı indir</a>
+
         </div>
 
         <textarea
-          className="messageTextarea"
+          className="messageTextarea" disabled={whatsappOpening||messageSaving}
           value={
             message ||
             generatedMessage
@@ -3139,7 +3200,7 @@ export default function RegistrationWizard({
           rows={18}
         />
 
-        {consent?.whatsapp_permission===false && <p role="alert">WhatsApp izni kapalı.</p>}
+        {consent?.whatsapp_permission!==true && <p>WhatsApp onayı kayıtlı değil. Doğrudan paylaşım hesap iznini değiştirmez.</p>}
         <div className="messageActions">
 
           <button
@@ -3155,9 +3216,9 @@ export default function RegistrationWizard({
 
           </button>
 
-          <a
+          {consent?.whatsapp_permission===true && <a title="Şifre bağlantılı metin, fotoğraf içermez"
             href="#whatsapp" onClick={async (event) => { event.preventDefault();
-              if (whatsappOpening || messageSaving || !/^\d{10,15}$/.test(whatsappPhone) || consent?.whatsapp_permission===false || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000) { event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin."); return; }
+              if (whatsappOpening || messageSaving || !/^\d{10,15}$/.test(whatsappPhone) || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000) { event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin."); return; }
               if((messageSent||confirmedMessageAt) && !window.confirm("Önceki gönderim kaydı var. Tekrar açmak istiyor musunuz?")){event.preventDefault();return;}
               if (!message) {
                 setMessage(generatedMessage);
@@ -3197,7 +3258,7 @@ export default function RegistrationWizard({
                 ? "WhatsApp Açıldı ✓"
                 : "WhatsApp'ta Aç"}
 
-          </a>
+          </a>}
 
           {messageSaveFeedback && <p role="status">{messageSaveFeedback}</p>}
           <label className="sentCheck">
