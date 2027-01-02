@@ -1,14 +1,9 @@
+import {recipientNumber as phone} from "@/lib/messaging/recipient-number";
 import { NextResponse } from "next/server";
 import { requireProfile } from "@/lib/auth/profile";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
-function phone(value: unknown) {
-  let digits = String(value || "").replace(/\D/g, "");
-  if (digits.startsWith("0")) digits = `90${digits.slice(1)}`;
-  else if (digits.length === 10) digits = `90${digits}`;
-  return /^\d{10,15}$/.test(digits) ? digits : "";
-}
 export async function POST(request: Request) {
   const profile = await requireProfile(["owner", "admin", "branch_manager", "registration_staff", "accounting", "coach"]);
   const body = await request.json().catch(() => null);

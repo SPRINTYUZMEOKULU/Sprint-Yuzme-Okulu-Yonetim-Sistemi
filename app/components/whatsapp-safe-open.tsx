@@ -1,4 +1,5 @@
 "use client";
+import {recipientNumber} from "@/lib/messaging/recipient-number";
 
 import { currentRecipient, navigateWhatsapp } from "@/lib/messaging/current-recipient";
 import { useEffect } from "react";
@@ -21,6 +22,12 @@ function sanitizeWhatsAppUrl(input: string | URL) {
       return String(input);
     }
 
+    const value = host==="wa.me" ? decodeURIComponent(url.pathname.slice(1)) : url.searchParams.get("phone");
+    const destination = recipientNumber(value);
+    if(destination){
+      if(host==="wa.me") url.pathname="/"+destination;
+      else url.searchParams.set("phone",destination);
+    }
     const text = url.searchParams.get("text");
     if (text !== null) {
       url.searchParams.set("text", sanitizeWhatsAppText(text));
@@ -117,10 +124,11 @@ export default function WhatsAppSafeOpen() {
 
       const studentId=extractStudentId();
       if(safeUrl&&isWhatsAppUrl(safeUrl)&&studentId&&!/şifre|sifre|doğrulama|otp|giriş bilg|giris bilg/i.test(extractWhatsAppPayload(safeUrl).message)){
-        const popup=originalOpen.call(window,"about:blank","_blank");
+        const popup=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)?null:originalOpen.call(window,"about:blank","_blank");
         if(popup)popup.opener=null;
         const payload=extractWhatsAppPayload(safeUrl);
         void currentRecipient(studentId,payload.recipient).then(recipient=>{
+          if(payload.recipient && recipientNumber(payload.recipient)!==recipient)throw Error("Telefon değişti. Öğrenci dosyasını yenileyip alıcıyı kontrol edin.");
           const resolved=`https://wa.me/${recipient}?text=${encodeURIComponent(payload.message)}`;
           logWhatsAppInteraction(resolved);
           navigateWhatsapp(popup,resolved);

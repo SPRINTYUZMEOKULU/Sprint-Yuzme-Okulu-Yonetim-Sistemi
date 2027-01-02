@@ -1,4 +1,5 @@
 "use client";
+import {recipientNumber} from "./recipient-number";
 
 export async function currentRecipient(studentId: string, previousRecipient?: string | null) {
   const response = await fetch("/api/student-message-recipient", {
@@ -8,19 +9,20 @@ export async function currentRecipient(studentId: string, previousRecipient?: st
   if (response.redirected) throw new Error("Oturumunuz sona ermiş olabilir. SprintOS’a yeniden giriş yapın.");
   const result = await response.json().catch(() => { throw new Error("Telefon bilgisi alınamadı. Sayfayı yenileyip tekrar deneyin."); });
   if (!response.ok || !result.ok || !result.recipient) throw new Error(result.message || "Güncel telefon doğrulanamadı.");
-  return String(result.recipient);
+  const phone=recipientNumber(result.recipient);
+  if(!phone)throw Error("Geçerli WhatsApp numarası bulunamadı.");
+  return phone;
 }
 
 // Reserve the window within the click gesture (including on iPhone), then resolve the current phone.
 export async function openCurrentWhatsapp(studentId: string, previousRecipient: string | null, message: string, options?: { rejectChangedRecipient?: boolean; verify?: () => Promise<void> }) {
-  const popup = window.open("about:blank", "_blank");
+  const popup = typeof navigator!=="undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? null : window.open("about:blank", "_blank");
   if (popup) popup.opener = null;
   try {
     if (options?.verify) await options.verify();
     const recipient = await currentRecipient(studentId, previousRecipient);
-    const recordedNumber = (previousRecipient || "").replace(/\D/g, "").replace(/^0/, "90");
-    const normalizedNumber = recordedNumber.length === 10 ? `90${recordedNumber}` : recordedNumber;
-    if (options?.rejectChangedRecipient && recipient !== normalizedNumber) {
+    const normalizedNumber = recipientNumber(previousRecipient);
+    if ((options?.rejectChangedRecipient || !!previousRecipient) && recipient !== normalizedNumber) {
       throw new Error("Kayıtlı telefon değişti. Mesajı açmadan önce kursiyerin iletişim bilgisini ve mesajı kontrol edin.");
     }
     if(typeof window.location?.pathname==="string" && message.trim() && !/şifre|sifre|password|giriş bilg|doğrulama kodu|\/odeme-belge\/|[?&](?:token|code)=/iu.test(message)){

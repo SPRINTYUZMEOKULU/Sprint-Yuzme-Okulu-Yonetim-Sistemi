@@ -1,0 +1,82 @@
+--- a/app/kayit-tamamlama/[id]/registration-wizard.tsx
++++ b/app/kayit-tamamlama/[id]/registration-wizard.tsx
+@@ -1,4 +1,6 @@
+ "use client";
+ 
++import { currentRecipient } from "@/lib/messaging/current-recipient";
++import { recipientNumber } from "@/lib/messaging/recipient-number";
+ import { syncRegistrationReceipt } from "@/app/veliler/registration-access";
+ import { poolPage } from "@/lib/registrations/directions";
+@@ -475,32 +477,5 @@
+  */
+ 
+-function normalizeWhatsAppPhone(
+-  phone: string
+-) {
+-  let cleaned =
+-    phone.replace(
+-      /\D/g,
+-      ""
+-    );
+-
+-  if (
+-    cleaned.startsWith(
+-      "0"
+-    )
+-  ) {
+-    cleaned =
+-      `90${cleaned.slice(
+-        1
+-      )}`;
+-  } else if (
+-    cleaned.length ===
+-    10
+-  ) {
+-    cleaned =
+-      `90${cleaned}`;
+-  }
+-
+-  return cleaned;
+-}
++function normalizeWhatsAppPhone(phone:string){return recipientNumber(phone)}
+ 
+ /*
+@@ -1123,4 +1098,9 @@
+     try{
+       let feedback="WhatsApp’ta alıcıyı ve açıklamayı kontrol edin. Gönderdikten sonra onaylayabilirsiniz.";
++      if(!withPhoto){
++        const verified=await currentRecipient(student.id,whatsappPhone);
++        if(verified!==whatsappPhone)throw Error("Telefon değişti. Kaydı yenileyip alıcıyı kontrol edin.");
++        feedback="Sohbet açıldıktan sonra mesajı WhatsApp’ta gönderin ve buradan onaylayın.";
++      }
+       if(withPhoto && nativeCard && picture){
+         await navigator.share({files:[picture],text:body});
+@@ -1138,5 +1118,6 @@
+       setMessageSent(false);setWhatsappOpened(true);
+       setMessageSaveFeedback(feedback);
+-      if(!withPhoto || !nativeCard || !picture)window.location.assign("https://wa.me/"+whatsappPhone+(withPhoto?"":"?text="+encodeURIComponent(body)));
++      const chat="https://wa.me/"+whatsappPhone+"?text="+encodeURIComponent(body);
++      if(!withPhoto || !nativeCard || !picture)window.location.assign(chat);
+       await recordRegistrationMessage(false).catch(()=>setMessageSaveFeedback(feedback+" Açılış kaydı alınamadı."));
+     }catch(e){
+@@ -3161,6 +3142,6 @@
+           <div style={{padding:14,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.45}}>{(message||generatedMessage).split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div>
+           <small style={{display:"block",padding:14}}>Alıcı · {whatsappPhone || "Telefon eksik"}<br/>Doğrudan paylaşımda şifre bağlantısı eklenmez.</small>
+-          <small style={{display:"block",padding:10}}>{nativeCard?"WhatsApp’ı seçin. Fotoğrafı ve açıklamayı göndermeden önce kontrol edin.":"Kartı WhatsApp’ta fotoğraf olarak ekleyip metni açıklamaya yapıştırın."}</small>
+-          <button style={{width:"100%",padding:12,minHeight:44,whiteSpace:"normal",borderRadius:12,border:"1px solid #bdd2ed",background:"#eef6ff",color:"#074384",fontWeight:700}} type="button" disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(false)}>Numarayla aç · Yalnızca metin</button>
++          <small style={{display:"block",padding:10}}>{nativeCard?"Yeşil düğme kayıtlı numaraya hazır metni açar. Kart paylaşırken kişiyi ayrıca seçin.":"Kartı WhatsApp’ta fotoğraf olarak ekleyip metni açıklamaya yapıştırın."}</small>
++          <button style={{width:"100%",padding:12,minHeight:44,whiteSpace:"normal",borderRadius:12,border:"1px solid #bdd2ed",background:"#eef6ff",color:"#074384",fontWeight:700}} type="button" disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(true)}>{nativeCard?"Logolu kartı paylaş · Kişi seç":"Kartı indir ve sohbeti aç"}</button>
+           {consent?.whatsapp_permission===true && <details><summary>Şifre bağlantılı paylaşım</summary>
+           <button type="button" disabled={whatsappOpening||messageSaving} onClick={async e=>{
+@@ -3245,8 +3226,8 @@
+ 
+           <button type="button" style={{background:"#087b51",color:"white",minHeight:46,padding:12,border:0,borderRadius:12,fontWeight:700}}
+-            disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(true)}>
+-            <Icon name="whatsapp" size={18}/>{nativeCard?"WhatsApp · Logolu kartı paylaş":"Kartı indir ve WhatsApp’ı aç"}
++            disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(false)}>
++            <Icon name="whatsapp" size={18}/> WhatsApp’ta sohbeti aç
+           </button>
+-          {!nativeCard && <small>Bu cihazda fotoğrafı sohbete ekleyip kopyalanan metni açıklamaya yapıştırın.</small>}
++          {!nativeCard && <small>Yeşil düğme kayıtlı numaraya hazır metni açar. Görseli ayrıca ekleyebilirsiniz.</small>}
+           {(confirmedMessageAt || messageSent) && <button type="button" disabled={messageSaving||whatsappOpening} onClick={async()=>{
+             setMessageSaving(true);
