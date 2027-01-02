@@ -1855,15 +1855,22 @@ export default function RegistrationWizard({
       </div>
       <div hidden={step!==0} className="flowDates">
       {plannedSessions.length > 0 && (
-        <details style={{gridColumn:"1 / -1",minWidth:0,marginBlock:12,padding:14,border:"1px solid #cedff2",borderRadius:14,background:"white",color:"#102951"}}>
-          <summary style={{cursor:"pointer",fontWeight:700}}>Ders takvimi · {plannedSessions.length} seans</summary>
-          <p>Tesis iptalleri ve telafiler bu tahmini takvime dahil değildir.</p>
-          <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,138px),1fr))",gap:8,padding:0,listStyle:"none"}}>
-            {plannedSessions.map((date,i) => <li key={date} style={{borderRadius:10,padding:10,background:i===0 || i===plannedSessions.length-1?"#def7f2":"#eff5fc"}}>
-              {i+1}. ders · {new Date(date+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"})}
-              <div style={{fontWeight:700}}>{formatNumericDate(date)}</div><small>{hoursForDay(new Date(date+"T12:00:00").getDay())}</small>
-            </li>)}
+        <details open className="regCalendar">
+          <summary><Icon name="calendar"/>Ders takvimi · {plannedSessions.length} seans</summary>
+          <ol>
+            {plannedSessions.map((date,i) => {
+              const day = new Date(date+"T12:00:00");
+              const time = hoursForDay(day.getDay());
+              return <li key={date}>
+                <details>
+                  <summary><Icon name="calendar" size={16}/>{day.toLocaleDateString("tr-TR",{day:"2-digit",month:"short"})}</summary>
+                  <small>{i+1}. ders · {formatNumericDate(date)} · {day.toLocaleDateString("tr-TR",{weekday:"long"})} {time}</small>
+                </details>
+              </li>
+            })}
           </ol>
+          <strong>Haftada {weekdays.length} gün · {lessonCount} ders</strong>
+          <small>Tesis iptalleri ve telafiler tahmini takvime dahil değildir.</small>
         </details>
       )}
       </div>
@@ -1918,7 +1925,7 @@ export default function RegistrationWizard({
             />
 
             <small className="fieldHint">
-              Ön kayıt formundan otomatik aktarılmıştır.
+              Ön kayıttan
             </small>
 
           </label>
@@ -2016,7 +2023,7 @@ export default function RegistrationWizard({
           <label>
 
             <span>
-              Kurs Türü
+              Kurs türü
             </span>
 
             <input
@@ -2050,10 +2057,48 @@ export default function RegistrationWizard({
             </div>
           ) : null}
 
-          <div style={{gridColumn:"1 / -1"}}>
-            {!compatiblePackages.length ? <p role="status">Bu kurs türüne uygun aktif paket tanımlı değil. Paketler sayfasından paket ekleyebilir veya aşağıdaki seçeneği açarak mevcut bir paketi bilinçli olarak seçebilirsiniz.</p> : null}
-            <label><input type="checkbox" name="allow_cross_course_package" checked={showOtherPackages} onChange={event=>{setShowOtherPackages(event.target.checked);if(!event.target.checked && !compatiblePackages.some(p=>p.id === packageId))setPackageId("");}}/> Diğer kurs türü paketlerini de göster · seçtiğim paketin ders ve ücretini kontrol ettim</label>
-          </div>
+          <label>
+
+            <span>
+              Eğitmen
+            </span>
+
+            <select
+              name="coach_id"
+              value={coachId}
+              onChange={(
+                event
+              ) =>
+                setCoachId(
+                  event.target.value
+                )
+              }
+            >
+
+              <option value="">
+                Grup eğitmeni
+              </option>
+
+              {coaches.map(
+                (coach) => (
+                  <option
+                    key={
+                      coach.id
+                    }
+                    value={
+                      coach.id
+                    }
+                  >
+                    {coach.full_name ||
+                      "İsimsiz Eğitmen"}
+                  </option>
+                )
+              )}
+
+            </select>
+
+          </label>
+
           <label>
 
             <span>
@@ -2099,6 +2144,10 @@ export default function RegistrationWizard({
 
           </label>
 
+          <div style={{gridColumn:"1 / -1"}}>
+            {!compatiblePackages.length ? <p role="status">Bu kurs türüne uygun aktif paket tanımlı değil. Paketler sayfasından paket ekleyebilir veya aşağıdaki seçeneği açarak mevcut bir paketi bilinçli olarak seçebilirsiniz.</p> : null}
+            <label><input type="checkbox" name="allow_cross_course_package" checked={showOtherPackages} onChange={event=>{setShowOtherPackages(event.target.checked);if(!event.target.checked && !compatiblePackages.some(p=>p.id === packageId))setPackageId("");}}/> Diğer kurs paketlerini göster · Ders sayısını ve ücreti kontrol ettim</label>
+          </div>
           <div className="regCount"><span>Ders sayısı</span><div><button type="button" aria-label="Ders azalt" onClick={()=>setLessonCount(Math.max(1,lessonCount-1))}>−</button>
 
             <input
@@ -2153,52 +2202,12 @@ export default function RegistrationWizard({
 
           </div>
 
+          <div className="regDatePair">
+            <h3><Icon name="calendar"/>Ders tarihleri</h3>
           <label>
 
             <span>
-              Eğitmen
-            </span>
-
-            <select
-              name="coach_id"
-              value={coachId}
-              onChange={(
-                event
-              ) =>
-                setCoachId(
-                  event.target.value
-                )
-              }
-            >
-
-              <option value="">
-                Grup eğitmeni
-              </option>
-
-              {coaches.map(
-                (coach) => (
-                  <option
-                    key={
-                      coach.id
-                    }
-                    value={
-                      coach.id
-                    }
-                  >
-                    {coach.full_name ||
-                      "İsimsiz Eğitmen"}
-                  </option>
-                )
-              )}
-
-            </select>
-
-          </label>
-
-          <label>
-
-            <span>
-              Başlangıç Tarihi
+              Başlangıç
             </span>
 
             <input
@@ -2222,7 +2231,7 @@ export default function RegistrationWizard({
           <label>
 
             <span>
-              Planlanan Bitiş
+              Bitiş
             </span>
 
             <input
@@ -2233,7 +2242,7 @@ export default function RegistrationWizard({
             />
 
           </label>
-
+          </div>
         </div>
         {plannedSessions[0] && plannedSessions[0]!==startDate && <div role="status" style={{padding:14,borderRadius:12,background:"#fff6e8",color:"#773600",gridColumn:"1/-1"}}>
           Seçilen tarihte ders yok. İlk ders {formatNumericDate(plannedSessions[0])} günü yapılacak.
@@ -2250,7 +2259,7 @@ export default function RegistrationWizard({
         <div className="dayPicker" data-preserve-date={Boolean(draftData.start_date || restoredStart || activeEnrollment)}>
 
           <span>
-            Katılım günleri
+            <Icon name="clock"/> Katılım günleri
           </span>
 
           <div>
@@ -2339,62 +2348,7 @@ export default function RegistrationWizard({
          * ---------------------------------------------------
          */}
 
-        <div className="summaryStrip">
-
-          <div>
-
-            <small>
-              Başlangıç
-            </small>
-
-            <strong>
-              {formatDate(
-                startDate
-              )}
-            </strong>
-
-          </div>
-
-          <div>
-
-            <small>
-              Bitiş
-            </small>
-
-            <strong>
-              {formatDate(
-                endDate
-              )}
-            </strong>
-
-          </div>
-
-          <div>
-
-            <small>
-              Haftalık
-            </small>
-
-            <strong>
-              {weekdays.length} Gün
-            </strong>
-
-          </div>
-
-          <div>
-
-            <small>
-              Ders Hakkı
-            </small>
-
-            <strong>
-              {lessonCount}
-            </strong>
-
-          </div>
-
-        </div>
-
+        {!plannedSessions.length && <p role="status">Takvim için başlangıç tarihi ve katılım günlerini seçin.</p>}
       </section>
 
       {/*
@@ -2426,10 +2380,11 @@ export default function RegistrationWizard({
             </h2>
 
             <span>
-              Normal ödeme vadesi kurs başlangıç tarihidir. Farklı tarih girerseniz seçtiğiniz tarih korunur.
+              Vade, başlangıç tarihidir. Elle seçilen tarih korunur.
             </span>
 
-          </div>
+          </div>          <strong className={`regBalanceBadge ${paymentStatus==="Ödendi"?"paid":dueReminder?"late":"pending"}`} aria-label={`Ödeme durumu ${paymentStatus}`}>{paymentStatus}</strong>
+
 
 
 
@@ -2456,43 +2411,7 @@ export default function RegistrationWizard({
            * -------------------------------------------------
            */}
 
-          <div
-            className={
-              `statusPanel ${
-                paymentStatus ===
-                "Ödendi"
-                  ? "paid"
 
-                  : dueReminder
-                    ? "late"
-
-                    : "pending"
-              }`
-            }
-          >
-
-            <small>
-              Ödeme Durumu
-            </small>
-
-            <strong>
-              {paymentStatus}
-            </strong>
-
-            <span>
-
-              {packagePrice > 0
-                ? `${money(
-                    totalPaid
-                  )} ödendi · ${money(
-                    remainingPayment
-                  )} kalan`
-
-                : "Paket fiyatı seçildiğinde bakiye hesaplanır."}
-
-            </span>
-
-          </div>
 
           {/*
            * -------------------------------------------------
@@ -3345,7 +3264,7 @@ export default function RegistrationWizard({
         <div id="registration-review" style={{scrollMarginTop:140}}/>
         <RegistrationFinalActions requiresManagerApproval={requiresManagerApproval} customApprovalApproved={customApprovalApproved} customApprovalPending={customApprovalPending} customApprovalRejected={customApprovalRejected} messageSent={messageSent} rulesAccepted={Boolean(consent?.rules_accepted)} hasActiveEnrollment={Boolean(activeEnrollment)}/>
       </section>}
-      {step<3 && <div className="flowFooter"><SaveDraftButton/><button type="button" onClick={()=>go(step+1)}>{["Ödemeye geç","Kontrole geç","Son kontrole geç"][step]}</button></div>}
+      {step<3 && <div className="flowFooter"><SaveDraftButton/><button type="button" onClick={()=>go(step+1)}>{["Ödemeye geç","Kontrole geç","Son kontrole geç"][step]} <Icon name="arrow" size={16}/></button></div>}
       {step===3 && !pendingRegistration && <SaveDraftButton/>}
       {step===3 && !pendingRegistration && <a href={"/ogrenciler/"+student.id+"?from=registration"}>Öğrenci dosyasını aç</a>}
 
