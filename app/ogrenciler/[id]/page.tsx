@@ -219,7 +219,7 @@ async function StudentFile({
     consentResult,
   ] = await Promise.all([
     levelsRequest,
-    supabase.from("students").select("*").eq("id", id).single(),
+    supabase.from("students").select("*").eq("organization_id",profile.organization_id).eq("id", id).maybeSingle(),
 
     supabase
       .from("student_enrollments")
@@ -334,7 +334,11 @@ async function StudentFile({
 
 
   if (!student) {
-    notFound();
+    return <main style={{maxWidth:560,margin:"32px auto",padding:24,background:"white",borderRadius:18}}>
+      <h1 style={{fontSize:22}}>{studentResult.error ? "Öğrenci bilgileri yüklenemedi" : "Bu kayıt artık erişilebilir değil"}</h1>
+      <p>{studentResult.error ? "Bağlantıyı kontrol edip sayfayı yenileyin." : "Kayıt kaldırılmış olabilir veya erişim yetkiniz değişmiş olabilir. Güncel dosyayı öğrenci merkezinden arayın."}</p>
+      <Link href="/ogrenciler">Öğrenci merkezine dön</Link>
+    </main>;
   }
 
   const canReadFinance = ["owner", "admin", "branch_manager", "registration_staff", "accounting"].includes(profile.role);
