@@ -218,3 +218,11 @@ main.df30.studentFilePage header.studentHero[data-identity] .identitySchedule,ma
 .df30 #islemler .dfSheet[data-admin=true] .dfAdmin{order:2;margin-top:auto;background:transparent}
 .df30 #islemler .dfSheet[data-admin=true] #scActions h3[data-manager]{padding:10px 12px;margin:0 0 8px;border-radius:10px;background:#e1edfe;color:#174679;font-size:14px}
 .df30 #islemler .dfSheet[data-admin=true] #scActions h3[data-manager]:before{content:"";display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%;margin-right:8px}
+
+main.df30 .dfCounts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 0}
+main.df30 .dfCounts span{display:grid;gap:5px;text-align:center;font-size:13px;color:#e4f2ff}
+main.df30 .dfCounts span+span{border-left:1px solid #ffffff42}
+main.df30 .dfCounts b{color:white;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+main.df30 #mesajlar .list .dfHistoryMessage{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;overflow-wrap:anywhere;padding:14px;background:#f3f7fd;border:1px solid #dfebf8;border-radius:14px}
+main.df30 #mesajlar .dfHistoryMessage>span{color:#455d77;font-size:12px;text-align:left}
+main.df30 #mesajlar .dfHistoryMessage .contactMessagePreview{white-space:pre-line;font-weight:400;color:#152d4b}

@@ -1,3 +1,4 @@
+import {fileHistory,filePreview} from "./file-history";
 import FormattedText from "./formatted-text";
 import FileHeader from "./file-header";
 import {LessonMonth,HistoryFilter,NoteFilters} from "./file-tools";
@@ -61,7 +62,7 @@ function MessageBody({ body }: { body?: string | null }) {
   return (
     <details className="contactMessageDetails">
       <summary>
-        <p className="contactMessagePreview">{text.slice(0, 180)}…</p>
+        <p className="contactMessagePreview"><FormattedText text={filePreview(text)}/></p>
         <b className="contactMessageExpand">Tamamını gör</b>
         <b className="contactMessageCollapse">Daralt</b>
       </summary>
@@ -1397,7 +1398,11 @@ async function StudentFile({
           ===================================================== */}
 
       <section className="panel" id="yoklama" data-file-panel="attendance">
-        <div className="dfNavy">Bu dönem<AttendanceSummary summary={currentAttendanceSummary} otherPackageMakeups={otherPackageMakeups}/></div>
+        <h2>Yoklama</h2>
+        <div className="dfNavy">Bu dönem
+          {currentAttendanceSummary?<div className="dfCounts"><span><b>{currentAttendanceSummary.present}</b>Geldi</span><span><b>{currentAttendanceSummary.absent}</b>Gelmedi</span><span><b>{currentAttendanceSummary.excused}</b>İzinli</span></div>:<span>Yoklama bilgisi alınamadı</span>}
+          {otherPackageMakeups>0&&<span>Başka paketten telafiye geldi · {otherPackageMakeups}</span>}
+        </div>
         <div className="panelHead">
           <div>
             <p>YOKLAMA GEÇMİŞİ</p>
@@ -1476,9 +1481,17 @@ async function StudentFile({
           ===================================================== */}
 
       <section className="panel" id="ders-hareketleri" data-file-panel="lessons">
-        <div className="dfNavy">Ders ve telafi<strong>{normalRemaining} normal · {rightsAvailable?compensationBalance:"—"} telafi</strong>
-        <span>Normal bitiş · {fmtDate(normalEndDate)}</span><span>Telafili bitiş · {fmtDate(compensationEndDate)}</span>
-        {rightsAvailable&&<span>Planlanmamış · {Math.max(0,unscheduledMakeups)}</span>}</div>
+        <h2>Ders ve telafi</h2>
+        <div className="dfNavy"><div className="dfCounts">
+          <span><b>{rightsAvailable?normalRemaining:"—"}</b>Normal</span>
+          <span><b>{rightsAvailable?compensationBalance:"—"}</b>Telafi</span>
+          <span><b>{rightsAvailable?totalRights:"—"}</b>Toplam</span>
+        </div></div>
+        <div className="dfRecords">
+          <div>Normal bitiş <b>{fmtDate(normalEndDate)}</b></div>
+          <div>Telafili bitiş <b>{fmtDate(compensationEndDate)}</b></div>
+          {rightsAvailable&&<div>Planlanmamış <b>{Math.max(0,unscheduledMakeups)}</b></div>}
+        </div>
         <div id="dfLessonActions" />
         <details className="dfStats" open={!!(canManageCompensation && rightsAvailable && unscheduledMakeups>0)}>
           <summary>Ders hakları ve yoklama ayrıntıları</summary>
@@ -1943,41 +1956,17 @@ async function StudentFile({
           </div>
 
           <div className="list">
-            {contactLogs.map((message: any) => (
-              <article key={message.id}>
-                <div>
-                  <strong>{message.contact_type || "Bilgilendirme"}</strong>
-
-                  <MessageBody body={message.message_text} />
-                </div>
-
-                <span>
-                  {({prepared:"Hazır · Gönderilmedi",sent:"Gönderildi",cancelled:"Geçersiz / Önceki plan"} as Record<string,string>)[message.status] || message.status} •{" "}
-                  {fmt(
-                    message.sent_at ??
-                      message.prepared_at ??
-                      message.created_at,
-                  )}
-                </span>
-              </article>
-            ))}
-
-            {messages.map((message: any) => (
-                <article key={message.id}>
-                  <div>
-                    <strong>{message.template_key==="guardian_portal_setup"?"Portal Giriş Bilgileri":message.template_key==="compensation_plan_change"?"Telafi Planı Değişikliği":message.template_key || "Mesaj"}</strong>
-
-                    <MessageBody body={message.message_body} />
-                  </div>
-
-                  <span>
-                    {({prepared:"Hazır · Gönderilmedi",sent:"Gönderildi",cancelled:"Geçersiz / Önceki plan"} as Record<string,string>)[message.status] || message.status} •{" "}
-                    {fmt(message.sent_at ?? message.prepared_at)}
-                  </span>
-                </article>
-              ))}
-
-            {!contactLogs.length && !messages.length && (
+            {fileHistory(messages,contactLogs).map(({row,source})=>{
+              const title=source==="contact"?row.contact_type:row.template_key;
+              const label=({registration:"Kayıt onayı",guardian_portal_setup:"Portal giriş bilgileri",compensation_plan_change:"Telafi planı değişikliği",renewal:"Kayıt yenileme",payment:"Ödeme"} as Record<string,string>)[title||""]||title||"Bilgilendirme";
+              const state=({prepared:"Hazır · Gönderilmedi",opened:"Açıldı · Gönderim doğrulanmadı",sent:"Gönderildi",cancelled:"Geçersiz / Önceki plan",failed:"Gönderilemedi"} as Record<string,string>)[row.status||""]||row.status||"Durum bilinmiyor";
+              return <article key={source+row.id} className="dfHistoryMessage">
+                <div><strong>{label}</strong><MessageBody body={source==="contact"?row.message_text:row.message_body}/></div>
+                <span>{row.channel==="whatsapp"?"WhatsApp · ":""}{state} · {fmt(row.sent_at||row.prepared_at||row.created_at)}</span>
+              </article>;
+            })}
+            {(contactLogsResult.error||messagesResult.error)&&<p role="alert">Mesaj geçmişinin tamamı yüklenemedi.</p>}
+            {!contactLogsResult.error && !messagesResult.error && !contactLogs.length && !messages.length && (
               <p className="empty">Henüz mesaj kaydı yok.</p>
             )}
           </div>
