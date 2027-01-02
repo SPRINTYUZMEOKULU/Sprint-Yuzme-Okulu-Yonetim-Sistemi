@@ -1,0 +1,183 @@
+--- a/app/kayit-tamamlama/[id]/whatsapp-group-policy.tsx
++++ b/app/kayit-tamamlama/[id]/whatsapp-group-policy.tsx
+@@ -3,2 +3,3 @@
+ import { useEffect, useState } from "react";
++import { currentRecipient } from "@/lib/messaging/current-recipient";
+ import { createPortal } from "react-dom";
+@@ -8,14 +9,2 @@
+ const GROUP_MESSAGE = `*SPRİNT YÜZME OKULU | WHATSAPP BİLGİLENDİRME GRUBU*\n\nKurs programı, havuz kapanışı, resmî tatil, telafi ve saat değişikliği duyurularını takip edebilmeniz için resmi WhatsApp bilgilendirme grubumuza katılmanızı rica ederiz.\n\n*Gruba katıl:* ${GROUP_URL}\n\nPaylaşılan duyuruların düzenli takip edilmesi kursiyer/veli sorumluluğundadır.`;
+-
+-function getRecipientFromPrimaryLink(host: Element) {
+-  const anchor = host.querySelector("a[href*='wa.me']") as HTMLAnchorElement | null;
+-  if (!anchor) return "";
+-
+-  try {
+-    const url = new URL(anchor.href);
+-    return url.pathname.replace(/\D/g, "");
+-  } catch {
+-    return "";
+-  }
+-}
+ 
+@@ -33,19 +22,14 @@
+ 
+-  function openGroupInvite() {
++  async function openGroupInvite() {
+     if (!host) return;
+-
+-    const recipient = getRecipientFromPrimaryLink(host);
+-
+-    if (!recipient) {
+-      window.alert("Grup daveti için veli/öğrenci WhatsApp numarası bulunamadı.");
+-      return;
+-    }
+-
+-    window.open(
+-      `https://wa.me/${recipient}?text=${encodeURIComponent(GROUP_MESSAGE)}`,
+-      "_blank",
+-      "noopener,noreferrer"
+-    );
+-
+-    setOpened(true);
++    const phone=host.getAttribute("data-recipient");
++    const id=host.getAttribute("data-student");
++    if (!id || !phone) return window.alert("Kayıtlı alıcı numarasını kontrol edin.");
++    try {
++      const recipient=await currentRecipient(id,phone);
++      if (phone!==recipient || !host.isConnected || host.getAttribute("data-student")!==id)
++        throw Error("Alıcı değişti. Kaydı yenileyin.");
++      setOpened(true);
++      window.location.assign("https://wa.me/"+recipient+"?text="+encodeURIComponent(GROUP_MESSAGE));
++    } catch(err){window.alert(err instanceof Error?err.message:"Alıcı doğrulanamadı.");}
+   }
+--- a/app/api/whatsapp-interactions/route.ts
++++ b/app/api/whatsapp-interactions/route.ts
+@@ -1 +1,2 @@
++import { portalCredentialContact } from "@/app/veliler/portal-credential-actions";
+ import { syncRegistrationReceipt } from "@/app/veliler/registration-access";
+@@ -113,2 +114,3 @@
+     sourcePath?: string | null;
++    registrationChannel?: "both" | "app" | "whatsapp";
+     queueEvent?: "opened" | "confirmed";
+@@ -198,2 +200,14 @@
+       return NextResponse.json({ok:false,message:"Mesaj ve öğrenci bilgileri doğrulanamadı."},{status:400});
++    }
++    if(registrationQueue && body.registrationChannel==="app"){
++      if(!profile.is_active || body.templateKey!=="registration" || body.queueEvent!=="confirmed" ||
++        !messageDeliveryIdPattern.test(interactionId) || !message.trim() || message.length>4000)
++        return NextResponse.json({ok:false,message:"Kayıt mesajını kontrol edin."},{status:400});
++      const contact=await portalCredentialContact({studentId});
++      if(!contact.ok || cleanPhone(contact.phone)!==recipient)
++        return NextResponse.json({ok:false,message:"Veli Merkezi’nde hesap ve telefon eşleşmesini kontrol edin."},{status:409});
++      const result=await deliverPortalMessage({organizationId,studentId,actorId:profile.id,
++        recipientProfileId:contact.accountId,deliveryId:whatsappInteractionId(organizationId,studentId,"portal:"+interactionId),
++        title:"Kayıt bilgilendirmesi",message});
++      return NextResponse.json({ok:!!result.saved,portalSaved:result.saved,message:result.saved?"Veli paneline eklendi.":"Uygulamaya kaydedilemedi. Hesabı ve mesajı kontrol edin."});
+     }
+@@ -242,2 +256,3 @@
+       if(!confirmed)return NextResponse.json({ok:true,portalSaved:0,messageLogId:id,status:existing?.status||"opened"});
++      if(body.registrationChannel==="whatsapp")return NextResponse.json({ok:true,portalNote:"Yalnızca WhatsApp.",messageLogId:id,status:"sent"});
+       const sync=await syncRegistrationReceipt(studentId,id).catch(()=>({ok:false,message:"Veli paneline aktarım bekliyor."}));
+--- a/app/kayit-tamamlama/[id]/registration-wizard.tsx
++++ b/app/kayit-tamamlama/[id]/registration-wizard.tsx
+@@ -1073,2 +1073,5 @@
+ 
++  const [channel,setChannel]=useState("both");
++  const appAttempt=useRef({key:"",id:""});
++  const actionStyle={width:"100%",padding:12,minHeight:46,borderRadius:12,border:"1px solid #cbdcf0",background:"#f2f7ff",color:"#09458a",fontWeight:600};
+   const setupDispatch=useRef("");
+@@ -1099,3 +1102,3 @@
+       let feedback="WhatsApp’ta alıcıyı ve açıklamayı kontrol edin. Gönderdikten sonra onaylayabilirsiniz.";
+-      if(!withPhoto){
++      {
+         const verified=await currentRecipient(student.id,whatsappPhone);
+@@ -1137,3 +1140,3 @@
+         message:message || generatedMessage,sourcePath:`/kayit-tamamlama/${student.id}`,
+-        queueEvent:confirmed ? "confirmed" : "opened",interactionId:messageInteractionId.current,
++        registrationChannel:channel,queueEvent:confirmed ? "confirmed" : "opened",interactionId:messageInteractionId.current,
+         templateKey:"registration",templateTitle:"Kayıt bilgilendirmesi"}),
+@@ -3057,3 +3060,3 @@
+         ref={messageRef}
+-        id="whatsapp"
++        id="whatsapp" data-student={student.id} data-recipient={whatsappPhone}
+         className="wizardCard messageCard"
+@@ -3142,7 +3145,26 @@
+           <div style={{padding:14,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.45}}>{(message||generatedMessage).split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div>
+-          <small style={{display:"block",padding:14}}>Alıcı · {whatsappPhone || "Telefon eksik"}<br/>Doğrudan paylaşımda şifre bağlantısı eklenmez.</small>
+-          <small style={{display:"block",padding:10}}>{nativeCard?"Yeşil düğme kayıtlı numaraya hazır metni açar. Kart paylaşırken kişiyi ayrıca seçin.":"Kartı WhatsApp’ta fotoğraf olarak ekleyip metni açıklamaya yapıştırın."}</small>
+-          <button style={{width:"100%",padding:12,minHeight:44,whiteSpace:"normal",borderRadius:12,border:"1px solid #bdd2ed",background:"#eef6ff",color:"#074384",fontWeight:700}} type="button" disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(true)}>{nativeCard?"Logolu kartı paylaş · Kişi seç":"Kartı indir ve sohbeti aç"}</button>
+-          {consent?.whatsapp_permission===true && <details><summary>Şifre bağlantılı paylaşım</summary>
+-          <button type="button" disabled={whatsappOpening||messageSaving} onClick={async e=>{
++          <div style={{display:"grid",gap:10,padding:14,borderTop:"1px solid #dfebfa"}}>
++          <strong>Alıcı · {whatsappPhone || "Telefon eksik"}</strong>
++          <label>Gönderim kanalı
++            <select style={actionStyle} value={channel} disabled={messageSaving||whatsappOpening||(whatsappOpened&&!messageSent)}
++              onChange={e=>{setChannel(e.target.value);setMessageSaveFeedback("");messageInteractionId.current=null;}}>
++              <option value="both">WhatsApp ve uygulama</option>
++              <option value="app">Yalnızca uygulama</option>
++              <option value="whatsapp">Yalnızca WhatsApp</option>
++            </select>
++          </label>
++          {whatsappOpened&&!messageSent&&<button type="button" style={actionStyle} disabled={messageSaving||whatsappOpening} onClick={()=>{setWhatsappOpened(false);setupDispatch.current="";messageInteractionId.current=null;setMessageSaveFeedback("Gönderim onaylanmadı.");}}>Onayı iptal et</button>}
++          {channel==="app"?<button type="button" style={{...actionStyle,background:"#075fde",color:"white"}} disabled={messageSaving} onClick={async()=>{
++            const key=JSON.stringify([student.id,whatsappPhone,message||generatedMessage]);
++            if(appAttempt.current.key!==key)appAttempt.current={key,id:crypto.randomUUID()};
++            messageInteractionId.current=appAttempt.current.id;
++            setMessageSaving(true);
++            try{const result=await recordRegistrationMessage(true);setMessageSaveFeedback(result.message);}
++            catch(err){setMessageSaveFeedback(err instanceof Error?err.message:"Uygulamaya gönderilemedi.");}
++            finally{setMessageSaving(false);}
++          }}>Uygulamadan gönder</button>:<>
++          <small>{channel==="both"?"WhatsApp gönderimini onayladığınızda mesaj veli paneline de eklenir. ":""}{nativeCard?"Logolu kart için paylaşımda alıcıyı seçin.":"İndirilen kartı sohbete fotoğraf olarak ekleyin."}</small>
++          <button style={{...actionStyle,background:"#087b51",color:"white"}} type="button" disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(true)}>{nativeCard?"Logolu kartı paylaş":"Kartı indir ve sohbeti aç"}</button>
++          {consent?.whatsapp_permission===true && <details><summary style={actionStyle}>Giriş bilgilerini gönder</summary>
++          <button style={actionStyle} type="button" disabled={whatsappOpening||messageSaving} onClick={async e=>{
+             if(!/^\d{10,15}$/.test(whatsappPhone)||!((message||generatedMessage).trim())||/[{}�]/.test(message||generatedMessage))return setMessageSaveFeedback("Telefon, izin ve mesajı kontrol edin.");
+@@ -3159,4 +3181,4 @@
+             finally{setWhatsappOpening(false)}
+-          }}>Kartı şifre bağlantısıyla paylaş</button>
+-          <button             type="button" onClick={async (event) => { event.preventDefault();
++          }}>Kart ve giriş bağlantısını paylaş</button>
++          <button style={actionStyle} type="button" onClick={async (event) => { event.preventDefault();
+               if (whatsappOpening || messageSaving || !/^\d{10,15}$/.test(whatsappPhone) || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000) { event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin."); return; }
+@@ -3188,3 +3210,3 @@
+ 
+-Şifre bağlantılı metni aç</button></details>}
++Sohbeti giriş bağlantısıyla aç</button></details>}
+           <a style={{display:"block",padding:10}} href="/sprint-onay.png" download="Sprint-Onay.png" onClick={()=>{
+@@ -3196,3 +3218,3 @@
+             }
+-          }}>Kartı indir</a>
++          }}>Kartı indir</a></>}</div>
+ 
+@@ -3200,2 +3222,3 @@
+ 
++        <details><summary style={actionStyle}>Metni düzenle</summary>
+         <textarea
+@@ -3207,7 +3230,7 @@
+           onChange={event=>editText(event.target.value)}
+-          rows={18}
+-        />
++          rows={12} aria-label="Kayıt mesajı"
++        /></details>
+ 
+         {consent?.whatsapp_permission!==true && <p>WhatsApp onayı kayıtlı değil. Doğrudan paylaşım hesap iznini değiştirmez.</p>}
+-        <div className="messageActions">
++        {channel!=="app" && <div style={{display:"grid",gap:10}}>
+ 
+@@ -3228,3 +3251,3 @@
+             disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(false)}>
+-            <Icon name="whatsapp" size={18}/> WhatsApp’ta sohbeti aç
++            <Icon name="whatsapp" size={18}/> Sadece metinle sohbeti aç
+           </button>
+@@ -3245,3 +3268,3 @@
+             <summary style={{padding:"14px 0",cursor:"pointer",fontWeight:600}}>WhatsApp Web’den gönderimi kaydet</summary>
+-            <p>Bu işlem mesaj göndermez. Yalnızca WhatsApp Web’de gönderdiğiniz metin ve alıcı yukarıdakiyle aynıysa onaylayın. Veli paneline bir kopya aktarılır.</p>
++            <p>Bu işlem mesaj göndermez. Yalnızca WhatsApp Web’de gönderdiğiniz metin ve alıcı yukarıdakiyle aynıysa onaylayın. {channel==="both"?"Veli paneline bir kopya aktarılır.":""}</p>
+             <button type="button" style={{width:"100%",minHeight:46,borderRadius:12,border:"1px solid #c2d4ee",background:"#eff5ff",color:"#084aab",fontWeight:600}}
+@@ -3294,3 +3317,4 @@
+ 
+-        </div>
++        </div>}
++        {channel==="app"&&messageSaveFeedback&&<p role="status">{messageSaveFeedback}</p>}
+ 
