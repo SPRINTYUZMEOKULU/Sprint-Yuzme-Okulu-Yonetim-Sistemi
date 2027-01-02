@@ -33,3 +33,6 @@
 .correctionPage .correctionTopNav a{min-height:44px;display:flex;align-items:center;padding:6px;font-size:13px}
 .correctionPage .correctionTopNav{margin:0 0 6px;justify-content:space-between;gap:4px}
 }
+
+.correctionPage .correctionSection[data-payment-first=true]:not([hidden]){display:flex;flex-direction:column;min-width:0}
+.correctionPage [data-payment-first=true] #payment{order:-1;margin:0 0 16px;scroll-margin-top:clamp(80px,20vh,175px)}

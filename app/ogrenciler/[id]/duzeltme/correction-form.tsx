@@ -123,6 +123,7 @@ export default function CorrectionForm({
   packages,
   schedules,
 }: Props) {
+  const [paymentFirst,setPaymentFirst]=useState(false);
   const [step,changeStep]=useState(1);
   const [diff,setDiff]=useState<string[][]>([]);
   const form=useRef<HTMLFormElement>(null);
@@ -138,16 +139,21 @@ export default function CorrectionForm({
   }
   useEffect(()=>{
     baseline.current=values();
-    if(location.hash==="#payment")advance(2,"payment");
+    if(location.hash==="#payment"){setPaymentFirst(true);changeStep(2)}
   },[]);
-  function advance(n:number,target=""){
+  useEffect(()=>{
+    if(!paymentFirst||step!==2)return;
+    const id=requestAnimationFrame(()=>document.getElementById("payment")?.scrollIntoView({block:"start",behavior:"instant"}));
+    return ()=>cancelAnimationFrame(id);
+  },[step,paymentFirst]);
+  function advance(n:number){
     if(n===3){
       const now=values();
       if(matchingProgram)now["Grup"]=groups.find(g=>g.id===matchingProgram.groupId)?.name||now["Grup"];
       setDiff(Object.entries(now).filter(([k,v])=>baseline.current[k]!==v).map(([k,v])=>[k,baseline.current[k]||"—",v]));
     }
     changeStep(n);
-    requestAnimationFrame(()=> (target?document.getElementById(target):form.current)?.scrollIntoView({block:"start"}));
+    if(n!==2||!paymentFirst)requestAnimationFrame(()=>form.current?.scrollIntoView({block:"start"}));
   }
   const initialGroupId = String(
     enrollment?.group_id || student?.preferred_group_id || "",
@@ -247,7 +253,7 @@ export default function CorrectionForm({
       const n=Number(field.closest<HTMLElement>("[data-step]")?.dataset.step);
       if(n&&n!==step){e.preventDefault();changeStep(n);requestAnimationFrame(()=>field.focus())}
     }}>
-      <div className="dfSteps"><input type="hidden" name="file_section" value={fileSection}/><input type="hidden" name="file_origin" value={fromRegistration?"registration":""}/><strong>{step===3?"Son kontrol":"Kesin kayıt düzeltme"}</strong><span>Adım {step} / 3</span></div>
+      <div className="dfSteps"><input type="hidden" name="file_section" value={fileSection}/><input type="hidden" name="file_origin" value={fromRegistration?"registration":""}/><strong>{step===3?"Son kontrol":step===2&&paymentFirst?"Ödeme düzeltme":"Kesin kayıt düzeltme"}</strong><span>Adım {step} / 3</span></div>
       <input type="hidden" name="student_id" value={student.id} />
       <input type="hidden" name="enrollment_id" value={enrollment.id} />
 
@@ -331,7 +337,7 @@ export default function CorrectionForm({
         </div>
         <div className="dfSteps"><button type="button" onClick={()=>advance(2)}>Pakete geç ›</button></div>
       </section>
-      <section className="correctionSection" data-step="2" hidden={step!==2}>
+      <section className="correctionSection" data-step="2" data-payment-first={paymentFirst} hidden={step!==2}>
         <div className="sectionHead">
           <div>
             <span>2 · KAYIT / PAKET</span>
@@ -488,7 +494,7 @@ export default function CorrectionForm({
             <label><span>Ödeme Durumu</span><select name="payment_status" defaultValue={payment.payment_status || "received"}><option value="received">Ödendi / Alındı</option><option value="pending">Bekliyor</option><option value="cancelled">İptal</option></select></label>
             <label><span>Ödeme Tarihi</span><input name="payment_received_at" type="datetime-local" defaultValue={payment.received_at ? String(payment.received_at).slice(0,16) : ""} /></label>
             <label style={{gridColumn:"1 / -1"}}><span>Ödeme Açıklaması</span><input name="payment_description" defaultValue={payment.description || ""} /></label>
-          </div> : <div className="emptySchedules">Bu kayıt dönemine ait ödeme hareketi bulunmuyor. Ödeme vadesi yukarıdan yine düzeltilebilir.</div>}
+          </div> : <div className="emptySchedules">Bu kayıt dönemine ait ödeme hareketi bulunmuyor. Ödeme vadesi paket alanından yine düzeltilebilir.</div>}
         </div>
 
         <div className="scheduleBlock">
