@@ -1,5 +1,6 @@
 "use client";
 
+import { syncRegistrationReceipt } from "@/app/veliler/registration-access";
 import { poolPage } from "@/lib/registrations/directions";
 import { openConfirmation, shareCard } from "@/lib/registrations/open-confirmation";
 import { confirmPortalSetupSent } from "@/app/veliler/portal-credential-actions";
@@ -1130,14 +1131,13 @@ export default function RegistrationWizard({
         try{await navigator.clipboard.writeText(body);}
         catch{throw Error("Kartı indirdikten sonra Metni kopyala seçeneğini kullanın.");}
         feedback="WhatsApp’ta fotoğrafı seçip metni açıklamaya yapıştırın.";
-        window.location.assign("https://wa.me/"+whatsappPhone);
-      }else{
-        window.location.assign("https://wa.me/"+whatsappPhone+"?text="+encodeURIComponent(body));
+        
       }
       setupDispatch.current="";
       messageInteractionId.current=crypto.randomUUID();
       setMessageSent(false);setWhatsappOpened(true);
       setMessageSaveFeedback(feedback);
+      if(!withPhoto || !nativeCard || !picture)window.location.assign("https://wa.me/"+whatsappPhone+(withPhoto?"":"?text="+encodeURIComponent(body)));
       await recordRegistrationMessage(false).catch(()=>setMessageSaveFeedback(feedback+" Açılış kaydı alınamadı."));
     }catch(e){
       if(e instanceof Error && e.name==="AbortError")setMessageSaveFeedback("Paylaşım iptal edildi.");
@@ -1164,7 +1164,7 @@ export default function RegistrationWizard({
   async function confirmRegistrationMessage() {
     if (messageSaving || !whatsappOpened) return;
     setMessageSaving(true);setMessageSaveFeedback("");
-    try { if(setupDispatch.current){const log=await confirmPortalSetupSent(setupDispatch.current);if(!log.ok)throw Error(log.message);setupDispatch.current="";} const result=await recordRegistrationMessage(true);setConfirmedInSession(message || generatedMessage);setMessageSent(true);setMessageSaveFeedback(result.portalFailed || !result.portalSaved ? "Gönderim kaydedildi. Veli paneli teslimi doğrulanamadı. Öğrenci bağlantısını kontrol edin." : "Gönderim kaydedildi. Mesaj veli paneline eklendi."); }
+    try { if(setupDispatch.current){const log=await confirmPortalSetupSent(setupDispatch.current);if(!log.ok)throw Error(log.message);setupDispatch.current="";} const result=await recordRegistrationMessage(true);setConfirmedInSession(message || generatedMessage);setMessageSent(true);setMessageSaveFeedback(result.portalNote ? "Gönderim kaydedildi. "+result.portalNote : result.portalFailed || !result.portalSaved ? "Gönderim kaydedildi. Veli paneli teslimi doğrulanamadı. Öğrenci bağlantısını kontrol edin." : "Gönderim kaydedildi. Mesaj veli paneline eklendi."); }
     catch(error) {setMessageSaveFeedback(error instanceof Error ? error.message : "Gönderim onayı kaydedilemedi.");}
     finally {setMessageSaving(false);}
   }
@@ -3197,7 +3197,7 @@ export default function RegistrationWizard({
               setWhatsappOpening(true);
               try {
                 setupDispatch.current=await openConfirmation([student.id],whatsappPhone,message||generatedMessage,null);
-              } catch(e){setWhatsappOpening(false);setMessageSaveFeedback((e instanceof Error?e.message:"Portal bağlantısı hazırlanamadı.")+" Şifresiz göndermek için yeşil WhatsApp düğmesini kullanın.");return;}
+              } catch(e){setWhatsappOpening(false);setMessageSaveFeedback((e instanceof Error?e.message:"Portal bağlantısı hazırlanamadı.")+" Şifresiz göndermek için logolu kartı paylaşın.");return;}
               setWhatsappOpened(true);
               messageInteractionId.current = crypto.randomUUID();
               void recordRegistrationMessage(false).catch(() => setMessageSaveFeedback("WhatsApp açıldı; açılış kaydı kaydedilemedi. Gönderimden sonra onaylayın."));
@@ -3209,7 +3209,14 @@ export default function RegistrationWizard({
           >
 
 Şifre bağlantılı metni aç</button></details>}
-          <a style={{display:"block",padding:10}} href="/sprint-onay.png" download="Sprint-Onay.png">Kartı indir</a>
+          <a style={{display:"block",padding:10}} href="/sprint-onay.png" download="Sprint-Onay.png" onClick={()=>{
+            if (!messageSent && !whatsappOpened) {
+              setupDispatch.current="";
+              messageInteractionId.current=crypto.randomUUID();
+              setWhatsappOpened(true);
+              setMessageSaveFeedback("Kartı indirdikten sonra WhatsApp’ta gönderin. Yalnızca gönderimden sonra onaylayın.");
+            }
+          }}>Kartı indir</a>
 
         </div>
 
@@ -3239,22 +3246,19 @@ export default function RegistrationWizard({
 
           </button>
 
-          <a href={/^905\d{9}$/.test(whatsappPhone) ? "https://wa.me/"+whatsappPhone+"?text="+encodeURIComponent((message||generatedMessage).trim()) : undefined}
-            target="_self" onClick={event=>{
-              event.stopPropagation();
-              if(whatsappOpening || messageSaving || !/^905\d{9}$/.test(whatsappPhone) || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000){
-                event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin.");return;
-              }
-              if((messageSent||confirmedMessageAt)&&!window.confirm("Önceki gönderim kaydı var. Tekrar açmak istiyor musunuz?")){event.preventDefault();return;}
-              setupDispatch.current="";
-              messageInteractionId.current=crypto.randomUUID();
-              setWhatsappOpened(true);setMessageSent(false);
-              setMessageSaveFeedback("WhatsApp’ta gönderdiyseniz aşağıdan onaylayın.");
-              void recordRegistrationMessage(false).catch(()=>setMessageSaveFeedback("Açılış kaydı alınamadı. Gönderimden sonra onaylayabilirsiniz."));
-            }}>
-            <Icon name="whatsapp" size={18}/>WhatsApp'ta Aç
-          </a>
-
+          <button type="button" style={{background:"#087b51",color:"white",minHeight:46,padding:12,border:0,borderRadius:12,fontWeight:700}}
+            disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(true)}>
+            <Icon name="whatsapp" size={18}/>{nativeCard?"WhatsApp · Logolu kartı paylaş":"Kartı indir ve WhatsApp’ı aç"}
+          </button>
+          {!nativeCard && <small>Bu cihazda fotoğrafı sohbete ekleyip kopyalanan metni açıklamaya yapıştırın.</small>}
+          {(confirmedMessageAt || messageSent) && <button type="button" disabled={messageSaving||whatsappOpening} onClick={async()=>{
+            setMessageSaving(true);
+            try {
+              const result=await syncRegistrationReceipt(student.id);
+              setMessageSaveFeedback(result.message);
+            }catch{setMessageSaveFeedback("Veli paneline aktarım doğrulanamadı.");}
+            finally{setMessageSaving(false);}
+          }}>Son onaylı mesajı veli paneline aktar</button>}
           {messageSaveFeedback && <p role="status">{messageSaveFeedback}</p>}
           <label className="sentCheck">
 
