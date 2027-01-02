@@ -1124,21 +1124,15 @@ export default function RegistrationWizard({
       if(withPhoto && nativeCard && picture){
         await navigator.share({files:[picture],text:body});
       }else if(withPhoto){
-        const popup=window.open("about:blank","_blank");
-        if(!popup)throw Error("WhatsApp için açılır pencereye izin verin.");
-        popup.opener=null;
-        try{
-          await navigator.clipboard.writeText(body);
-          const link=document.createElement("a");
-          link.href="/sprint-onay.png";link.download="Sprint-Onay.png";
-          document.body.appendChild(link);link.click();link.remove();
-          popup.location.href="https://wa.me/"+whatsappPhone;
-          feedback="WhatsApp’ta Fotoğraflar ve Videolar ile Sprint-Onay.png dosyasını seçin. Kopyalanan metni açıklamaya yapıştırın.";
-        }catch{popup.close();throw Error("Kartı indir ve Metni kopyala seçeneklerini kullanın.");}
+        const link=document.createElement("a");
+        link.href="/sprint-onay.png";link.download="Sprint-Onay.png";
+        document.body.appendChild(link);link.click();link.remove();
+        try{await navigator.clipboard.writeText(body);}
+        catch{throw Error("Kartı indirdikten sonra Metni kopyala seçeneğini kullanın.");}
+        feedback="WhatsApp’ta fotoğrafı seçip metni açıklamaya yapıştırın.";
+        window.location.assign("https://wa.me/"+whatsappPhone);
       }else{
-        const popup=window.open("https://wa.me/"+whatsappPhone+"?text="+encodeURIComponent(body),"_blank");
-        if(!popup)throw Error("WhatsApp için açılır pencereye izin verin.");
-        popup.opener=null;
+        window.location.assign("https://wa.me/"+whatsappPhone+"?text="+encodeURIComponent(body));
       }
       setupDispatch.current="";
       messageInteractionId.current=crypto.randomUUID();
@@ -1157,7 +1151,7 @@ export default function RegistrationWizard({
   async function recordRegistrationMessage(confirmed: boolean) {
     if (!messageInteractionId.current) messageInteractionId.current = crypto.randomUUID();
     const response = await fetch("/api/whatsapp-interactions", {
-      method:"POST",headers:{"Content-Type":"application/json"},
+      method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},
       body:JSON.stringify({studentId:student.id,recipient:whatsappPhone,
         message:message || generatedMessage,sourcePath:`/kayit-tamamlama/${student.id}`,
         queueEvent:confirmed ? "confirmed" : "opened",interactionId:messageInteractionId.current,
@@ -3185,7 +3179,36 @@ export default function RegistrationWizard({
               setMessageSaveFeedback("Yalnızca WhatsApp’ta gönderdiyseniz gönderimi onaylayın.");
             }catch(err){setMessageSaveFeedback(err instanceof Error?err.message:"Paylaşım açılamadı.")}
             finally{setWhatsappOpening(false)}
-          }}>Kartı şifre bağlantısıyla paylaş</button></details>}
+          }}>Kartı şifre bağlantısıyla paylaş</button>
+          <button             type="button" onClick={async (event) => { event.preventDefault();
+              if (whatsappOpening || messageSaving || !/^\d{10,15}$/.test(whatsappPhone) || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000) { event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin."); return; }
+              if((messageSent||confirmedMessageAt) && !window.confirm("Önceki gönderim kaydı var. Tekrar açmak istiyor musunuz?")){event.preventDefault();return;}
+              if (!message) {
+                setMessage(generatedMessage);
+              }
+
+              /*
+               * WhatsApp bağlantısına gerçekten basılmadan
+               * "Gönderildi" onayı açılamaz.
+               * Tarayıcı WhatsApp içindeki Send tuşunu teknik olarak
+               * göremez; bu yüzden açılış + personel teyidi birlikte kullanılır.
+               */
+              setMessageSent(false);
+              setWhatsappOpening(true);
+              try {
+                setupDispatch.current=await openConfirmation([student.id],whatsappPhone,message||generatedMessage,null);
+              } catch(e){setWhatsappOpening(false);setMessageSaveFeedback((e instanceof Error?e.message:"Portal bağlantısı hazırlanamadı.")+" Şifresiz göndermek için yeşil WhatsApp düğmesini kullanın.");return;}
+              setWhatsappOpened(true);
+              messageInteractionId.current = crypto.randomUUID();
+              void recordRegistrationMessage(false).catch(() => setMessageSaveFeedback("WhatsApp açıldı; açılış kaydı kaydedilemedi. Gönderimden sonra onaylayın."));
+
+              window.setTimeout(() => {
+                setWhatsappOpening(false);
+              }, 700);
+            }}
+          >
+
+Şifre bağlantılı metni aç</button></details>}
           <a style={{display:"block",padding:10}} href="/sprint-onay.png" download="Sprint-Onay.png">Kartı indir</a>
 
         </div>
@@ -3216,49 +3239,21 @@ export default function RegistrationWizard({
 
           </button>
 
-          {consent?.whatsapp_permission===true && <a title="Şifre bağlantılı metin, fotoğraf içermez"
-            href="#whatsapp" onClick={async (event) => { event.preventDefault();
-              if (whatsappOpening || messageSaving || !/^\d{10,15}$/.test(whatsappPhone) || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000) { event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin."); return; }
-              if((messageSent||confirmedMessageAt) && !window.confirm("Önceki gönderim kaydı var. Tekrar açmak istiyor musunuz?")){event.preventDefault();return;}
-              if (!message) {
-                setMessage(generatedMessage);
+          <a href={/^905\d{9}$/.test(whatsappPhone) ? "https://wa.me/"+whatsappPhone+"?text="+encodeURIComponent((message||generatedMessage).trim()) : undefined}
+            target="_self" onClick={event=>{
+              event.stopPropagation();
+              if(whatsappOpening || messageSaving || !/^905\d{9}$/.test(whatsappPhone) || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000){
+                event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin.");return;
               }
-
-              /*
-               * WhatsApp bağlantısına gerçekten basılmadan
-               * "Gönderildi" onayı açılamaz.
-               * Tarayıcı WhatsApp içindeki Send tuşunu teknik olarak
-               * göremez; bu yüzden açılış + personel teyidi birlikte kullanılır.
-               */
-              setMessageSent(false);
-              setWhatsappOpening(true);
-              try {
-                const popup=window.open("about:blank","_blank");
-                if(popup)popup.opener=null;
-                setupDispatch.current=await openConfirmation([student.id],whatsappPhone,message||generatedMessage,popup);
-              } catch(e){setWhatsappOpening(false);setMessageSaveFeedback(e instanceof Error?e.message:"Portal bağlantısı hazırlanamadı.");return;}
-              setWhatsappOpened(true);
-              messageInteractionId.current = crypto.randomUUID();
-              void recordRegistrationMessage(false).catch(() => setMessageSaveFeedback("WhatsApp açıldı; açılış kaydı kaydedilemedi. Gönderimden sonra onaylayın."));
-
-              window.setTimeout(() => {
-                setWhatsappOpening(false);
-              }, 700);
-            }}
-          >
-
-            <Icon
-              name={whatsappOpened ? "check" : "whatsapp"}
-              size={18}
-            />
-
-            {whatsappOpening
-              ? "WhatsApp Açılıyor..."
-              : whatsappOpened
-                ? "WhatsApp Açıldı ✓"
-                : "WhatsApp'ta Aç"}
-
-          </a>}
+              if((messageSent||confirmedMessageAt)&&!window.confirm("Önceki gönderim kaydı var. Tekrar açmak istiyor musunuz?")){event.preventDefault();return;}
+              setupDispatch.current="";
+              messageInteractionId.current=crypto.randomUUID();
+              setWhatsappOpened(true);setMessageSent(false);
+              setMessageSaveFeedback("WhatsApp’ta gönderdiyseniz aşağıdan onaylayın.");
+              void recordRegistrationMessage(false).catch(()=>setMessageSaveFeedback("Açılış kaydı alınamadı. Gönderimden sonra onaylayabilirsiniz."));
+            }}>
+            <Icon name="whatsapp" size={18}/>WhatsApp'ta Aç
+          </a>
 
           {messageSaveFeedback && <p role="status">{messageSaveFeedback}</p>}
           <label className="sentCheck">
