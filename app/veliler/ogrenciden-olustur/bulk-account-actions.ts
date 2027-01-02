@@ -6,7 +6,7 @@ import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { portalCredentialContact, savePortalCredential } from "../portal-credential-actions";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { normalizePortalPhone, resolvePortalRecipient } from "@/lib/guardian/portal-recipient";
+import { initialPortalConsent, normalizePortalPhone, resolvePortalRecipient } from "@/lib/guardian/portal-recipient";
 import { createClient as createScopedClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth/profile";
 
@@ -220,7 +220,7 @@ async function prepareGuardianAccounts(studentIdsValue: string[], resetExisting:
         const { error } = await admin.from("guardians").update({ auth_user_id: authUserId, full_name: group.fullName, phone: group.phone, email: group.email || null, relationship: group.relationship, login_enabled: true, is_active: true, first_login_required: true, updated_at: new Date().toISOString() }).eq("id", guardianRecord.id).eq("organization_id", organizationId);
         if (error) throw error;
       } else if (!guardianRecord) {
-        const { data: inserted, error } = await admin.from("guardians").insert({ organization_id: organizationId, auth_user_id: authUserId, full_name: group.fullName, phone: group.phone, email: group.email || null, relationship: group.relationship, login_enabled: true, is_active: true, first_login_required: true, portal_created_at: new Date().toISOString() }).select("id").single();
+        const { data: inserted, error } = await admin.from("guardians").insert({ whatsapp_permission: !secondary && await initialPortalConsent(admin,organizationId,group.students.map(s=>s.id),group.phone), organization_id: organizationId, auth_user_id: authUserId, full_name: group.fullName, phone: group.phone, email: group.email || null, relationship: group.relationship, login_enabled: true, is_active: true, first_login_required: true, portal_created_at: new Date().toISOString() }).select("id").single();
         if (error || !inserted) throw error || new Error("Portal kişi kaydı oluşturulamadı.");
         guardianRecord = inserted;
       }

@@ -102,7 +102,7 @@ export default async function PreRegistrationSettingsPage() {
       );
 
   const formFields =
-    (fields || []) as FormField[];
+    ((fields || []) as FormField[]).map(f=>["phone","contact_request"].includes(f.field_key)?{...f,is_visible:true,is_required:true}:f);
 
   const totalFields =
     formFields.length;

@@ -695,7 +695,7 @@ export default function StudentFileOperations({
             data-student-finance-action="payment"
             onClick={() => {
               if (!enrollmentId && ["pre_registration", "waiting_payment", "waiting_approval"].includes(student.status || "")) {
-                router.push(`/kayit-tamamlama/${student.id}`);
+                router.push(`/kayit-tamamlama/${student.id}#odeme`);
                 return;
               }
               setResult("");

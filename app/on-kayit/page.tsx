@@ -27,8 +27,8 @@ export default async function PreRegistrationPage({
     publicRegistrationSettings(),
     publicOptionsResponse().then(async response=>{
       if(!response.ok)return null;
-      const {branches,groups,schedules,packages,levels}=await response.json();
-      return {branches,groups,schedules,packages,levels};
+      const {branches,groups,schedules,packages,levels,formFields}=await response.json();
+      return {branches,groups,schedules,packages,levels,formFields};
     }).catch(()=>null)
   ]);
   const schoolLogo = (

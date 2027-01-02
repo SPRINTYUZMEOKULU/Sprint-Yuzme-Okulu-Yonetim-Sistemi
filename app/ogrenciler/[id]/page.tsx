@@ -219,7 +219,7 @@ async function StudentFile({
     consentResult,
   ] = await Promise.all([
     levelsRequest,
-    supabase.from("students").select("*").eq("id", id).single(),
+    supabase.from("students").select("*").eq("organization_id",profile.organization_id).eq("id", id).maybeSingle(),
 
     supabase
       .from("student_enrollments")
@@ -334,7 +334,11 @@ async function StudentFile({
 
 
   if (!student) {
-    notFound();
+    return <main style={{maxWidth:560,margin:"32px auto",padding:24,background:"white",borderRadius:18}}>
+      <h1 style={{fontSize:22}}>{studentResult.error ? "Öğrenci bilgileri yüklenemedi" : "Bu kayıt artık erişilebilir değil"}</h1>
+      <p>{studentResult.error ? "Bağlantıyı kontrol edip sayfayı yenileyin." : "Kayıt kaldırılmış olabilir veya erişim yetkiniz değişmiş olabilir. Güncel dosyayı öğrenci merkezinden arayın."}</p>
+      <Link href="/ogrenciler">Öğrenci merkezine dön</Link>
+    </main>;
   }
 
   const canReadFinance = ["owner", "admin", "branch_manager", "registration_staff", "accounting"].includes(profile.role);
@@ -833,7 +837,7 @@ async function StudentFile({
   const messageType = query.bildirim === "odeme" && canReadFinance ? "payment"
     : query.bildirim === "yenileme" && ["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
       ? "renewal" : null;
-  const initialTab = (messageType === "payment" || (["history","collect"].includes(query.payment||"") && canReadFinance)) ? "finance"
+  const initialTab = (messageType === "payment" || (["history","collect","plan"].includes(query.payment||"") && canReadFinance)) ? "finance"
     : messageType === "renewal" || query.renewalApproval === "approved" ? "registration" : query.tab === "lessons" ? "lessons" : query.tab==="yoklama" ? "attendance" : query.noteId ? "notes" : "general";
   const reminderStillPending = messageType === "payment" ? activeEnrollmentRemainingPayment > 0 : !renewal;
   const reminderTemplate = messageType && reminderStillPending && profile.is_active
@@ -855,7 +859,7 @@ async function StudentFile({
   });
 
   return (
-    <PassiveStudentGuard status={student.status} name={`${student.first_name} ${student.last_name}`}><main className="studentFilePage" data-active-file-tab={initialTab}>
+    <PassiveStudentGuard status={student.status} name={`${student.first_name} ${student.last_name}`}><main className="studentFilePage" data-registration-origin={query.from==="registration"?"yes":undefined} data-active-file-tab={initialTab}>
       {/* =====================================================
           ÜST KART
           ===================================================== */}
@@ -902,6 +906,15 @@ async function StudentFile({
         <Link href={`/ogrenciler/${student.id}/duzeltme`}>Yeni Dönemi Gör →</Link>
       </section> : null}
 
+      {query.from==="registration" && <style>{`
+        .studentFilePage[data-registration-origin=yes] .identityAvatar{background:#b7f6ff!important;color:#0c395f!important;border-radius:50%!important}
+        .studentFilePage[data-registration-origin=yes] .identitySchedule{display:grid;gap:6px;font-size:14px}
+        .studentFilePage[data-registration-origin=yes] .identitySchedule svg{color:#a8e9ff}
+        .studentFilePage[data-registration-origin=yes] .scJump button[aria-pressed=true]{background:white!important;color:#0759df!important;border-bottom:3px solid #0759df!important;border-radius:0!important}
+        .studentFilePage[data-registration-origin=yes] .regReturn{display:block;background:white;border-radius:12px;margin:8px 0;text-align:center;border:1px solid #d4e2f5}
+        .studentFilePage[data-registration-origin=yes] .fileSectionNav button{min-height:44px;text-align:left}
+      `}</style>}
+      {query.from==="registration" && ["owner","admin","branch_manager","registration_staff"].includes(profile.role) && <a className="regReturn" style={{display:"block",padding:14,color:"#095cd7",fontWeight:700}} href={`/kayit-tamamlama/${student.id}${query.payment==="plan"?"#odeme":""}`}>← Kesin kayda dön</a>}
       <StudentFileOperations key={student.id + initialTab} initialTab={initialTab}
         guardianCenterHref={profile.is_super_user || ["owner", "admin", "branch_manager", "registration_staff"].includes(profile.role)
           ? `/veliler/ogrenci/${student.id}`

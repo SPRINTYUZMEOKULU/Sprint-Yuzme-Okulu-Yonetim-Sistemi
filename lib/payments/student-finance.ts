@@ -1,5 +1,5 @@
 import "server-only";
-import { chargeablePackageDebt } from "@/lib/students/start-status";
+import { chargeablePackageDebt, requiresStartConfirmation } from "@/lib/students/start-status";
 import { guardianPaymentReminder, isReceivedPayment } from "@/lib/guardian/payment-summary";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 
@@ -230,6 +230,7 @@ export async function loadStudentPaymentCenter(organizationId: string, studentId
       ? {
           id: enrollment?.id || "",
           source: enrollment ? enrollment.status : "registration_draft",
+          awaitingStart: requiresStartConfirmation(enrollment, today),
           startDate: enrollment?.start_date || draftStartDate,
           plannedEndDate: enrollment?.planned_end_date || draftPlannedEndDate,
           paymentDueDate:

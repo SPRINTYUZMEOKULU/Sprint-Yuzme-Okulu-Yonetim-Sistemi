@@ -417,11 +417,7 @@ export async function POST(
     }
 
     if (
-      required(
-        "phone",
-        true
-      ) &&
-      !phone
+      !phone || !/^(?:\+90|0)?5\d{9}$/.test(phone.replace(/[\s().-]/g,""))
     ) {
       return NextResponse.json(
         {
@@ -515,11 +511,7 @@ export async function POST(
     }
 
     if (
-      required(
-        "contact_request",
-        true
-      ) &&
-      !contactRequest
+      !["call_me","whatsapp_info","ready_to_start","need_information"].includes(contactRequest||"")
     ) {
       return NextResponse.json(
         {
@@ -594,7 +586,7 @@ export async function POST(
     const customFields =
       formFields.filter(
         (field) =>
-          !field.is_system &&
+          !field.is_system && field.field_type !== "info" &&
           field.is_visible &&
           applicable(field)
       );
@@ -645,7 +637,7 @@ export async function POST(
         if (empty) {
           return NextResponse.json(
             {
-              error:
+              field: "custom_"+item.field.id, error:
                 `"${item.field.label}" alanını doldurmanız gerekiyor.`,
             },
             {

@@ -50,7 +50,13 @@ type Level = {
   sort_order: number;
 };
 
+type ExtraField = {
+  id:string; section_key:string; label:string; field_type:string; placeholder?:string; help_text?:string;
+  options?:{label:string}[]; is_system:boolean; is_visible:boolean; is_required:boolean;
+  applies_to:string; sort_order:number;
+};
 type Options = {
+  formFields?:ExtraField[];
   branches: Branch[];
   groups: Group[];
   schedules: Schedule[];
@@ -397,6 +403,34 @@ export default function PreRegistrationForm({
     return `${group.name} · ${dayText} · ${time}`;
   }
 
+  const extra = (options.formFields || []).filter(f => !f.is_system && f.is_visible &&
+    (f.applies_to==="all" || f.applies_to===registrationFor)).sort((a,b)=>a.sort_order-b.sort_order);
+  const stepFor = (f:ExtraField) => f.section_key==="course" ? 1 :
+    ["participant","communication"].includes(f.section_key) ? 2 : 3;
+  function extraSection(step:number){
+    const fields=extra.filter(f=>stepFor(f)===step);
+    if(!fields.length)return null;
+    return <section className="formSection">{fields.map(f=>{
+      const name="custom_"+f.id, type=f.field_type;
+      const props={name,required:f.is_required,placeholder:f.placeholder||undefined};
+      const choices=Array.isArray(f.options)?f.options:[];
+      const title=f.label+(f.is_required && type!=="info"?" *":"");
+      return <div key={name} style={{overflowWrap:"anywhere"}}>
+        {type==="info"? <strong>{title}</strong> :
+          type==="multiselect"||type==="radio"? <fieldset style={{minWidth:0,border:0,padding:0}}>
+            <legend>{title}</legend>{choices.map((o,i)=><label key={i} style={{display:"flex",alignItems:"center",gap:8}}>
+              <input style={{width:20,height:20}} type={type==="radio"?"radio":"checkbox"} name={name} value={o.label} required={type==="radio"&&f.is_required}/>{o.label}
+            </label>)}</fieldset> :
+          <label className="fullWidth">{title}
+          {type==="textarea"?<textarea {...props} maxLength={4000}/>:
+          type==="select"?<select {...props}><option value="">{f.placeholder||"Seçiniz"}</option>{choices.map((o,i)=><option key={i} value={o.label}>{o.label}</option>)}</select>:
+          <input {...props} type={type==="phone"?"tel":type} style={type==="checkbox"?{width:22,height:22}:undefined} maxLength={4000}/>}
+          </label>}
+        {f.help_text && <small>{f.help_text}</small>}
+      </div>
+    })}</section>
+  }
+
   async function handleSubmit(
     event:
       FormEvent<HTMLFormElement>
@@ -409,6 +443,20 @@ export default function PreRegistrationForm({
     if(status==="sending")return;
     if(target<=stage){go(target,fromHistory);return;}
     if(loading || !options.groups.length) return;
+    const answers=new FormData(formElement);
+    const customResponses=extra.filter(f=>f.field_type!=="info").map(f=>{
+      const name="custom_"+f.id;
+      return {field_id:f.id,value:f.field_type==="checkbox"?answers.has(name):
+        f.field_type==="multiselect"?answers.getAll(name):String(answers.get(name)??"").trim()};
+    });
+    for(const f of extra){
+      if(stepFor(f)>=target || !f.is_required || f.field_type==="info") continue;
+      const value=customResponses.find(r=>r.field_id===f.id)?.value;
+      if(!value || (Array.isArray(value)&&!value.length)){
+        const control=formElement.querySelector<HTMLInputElement>('[name="custom_'+f.id+'"]');
+        if(control){warn(control,f.label+" alanını doldurun.");return;}
+      }
+    }
     const invalid = Array.from(formElement.querySelectorAll<HTMLInputElement>("input:invalid, select:invalid, textarea:invalid")).find(el=>Number(el.closest<HTMLElement>("[data-stage]")?.dataset.stage||0)<target);
     if (invalid) {
       const message = invalid.validity.valueMissing
@@ -435,9 +483,7 @@ export default function PreRegistrationForm({
 
     const payload =
       Object.fromEntries(
-        new FormData(
-          formElement
-        ).entries()
+        Array.from(answers.entries()).filter(([key])=>!key.startsWith("custom_"))
       );
 
     try {
@@ -456,7 +502,7 @@ export default function PreRegistrationForm({
             },
 
             body:
-              JSON.stringify({ ...payload, displayedPrice: reviewPackage?.price }),
+              JSON.stringify({ ...payload, customResponses, displayedPrice: reviewPackage?.price }),
           }
         );
 
@@ -854,6 +900,7 @@ export default function PreRegistrationForm({
         ) : null}
       </section>
 
+{extraSection(1)}
 </div>
 <div data-stage="2" hidden={stage!==2}>
       <button type="button" className="swimEdit" aria-label="Programı düzenle" onClick={()=>go(1)}>{courseType} · {reviewPackage?.lesson_count} ders <span>✎</span></button>
@@ -1041,6 +1088,7 @@ export default function PreRegistrationForm({
 
       </section>
       <a className="swimGift" href="https://sprintyuzmekursu.com/gizlilik-politikasi/" target="_blank" rel="noreferrer"><SymbolIcon d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>Kişisel verilerin korunması</a>
+{extraSection(2)}
 </div>
 <div data-stage="3" hidden={stage!==3}>
       <section className="formSection">
@@ -1240,6 +1288,7 @@ export default function PreRegistrationForm({
         <details className="rulesDetails"><summary>İzin ayrıntıları</summary><p>{notice}</p></details>
       </section>
 
+{extraSection(3)}
 </div>
 <div data-stage="4" hidden={stage!==4}>
       {stage===4 && selectedGroup && <>

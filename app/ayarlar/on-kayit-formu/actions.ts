@@ -73,7 +73,7 @@ export async function toggleFieldVisibility(
         updated_at:
           new Date().toISOString(),
       })
-      .eq("id", id)
+      .neq("field_key","phone").neq("field_key","contact_request").eq("id", id)
       .eq(
         "organization_id",
         profile.organization_id
@@ -125,7 +125,7 @@ export async function toggleFieldRequired(
         updated_at:
           new Date().toISOString(),
       })
-      .eq("id", id)
+      .neq("field_key","phone").neq("field_key","contact_request").eq("id", id)
       .eq(
         "organization_id",
         profile.organization_id

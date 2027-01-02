@@ -5,7 +5,8 @@ import { openConfirmation, shareCard } from "@/lib/registrations/open-confirmati
 import { confirmPortalSetupSent } from "@/app/veliler/portal-credential-actions";
 import { packageMatchesCourse } from "@/lib/registrations/course-type";
 import { formatDisplayDate, formatDisplayDateTime } from "@/lib/dates/display";
-import Link from "next/link";
+
+import { SnapshotView } from "@/app/on-kayitlar/pre-registration-center";
 import {
   useEffect,
   useMemo,
@@ -233,6 +234,7 @@ type Note = {
 };
 
 type Props = {
+  completed?: boolean;
   confirmedMessageAt?: string | null;
   confirmedMessageBody?: string | null;
   student: Student;
@@ -781,6 +783,7 @@ function RegistrationFinalActions({requiresManagerApproval,customApprovalApprove
 }
 
 export default function RegistrationWizard({
+  completed=false,
   confirmedMessageAt,
   confirmedMessageBody,
   student,
@@ -1093,6 +1096,60 @@ export default function RegistrationWizard({
 
 
   const setupDispatch=useRef("");
+  const [picture,setPicture]=useState<File|null>(null);
+  const [nativeCard,setNativeCard]=useState(false);
+  useEffect(()=>{
+    if(pendingRegistration || !navigator.share || !navigator.canShare) return;
+    const controller=new AbortController();
+    fetch("/sprint-onay.png",{signal:controller.signal}).then(async response=>{
+      if(!response.ok || !response.headers.get("content-type")?.startsWith("image/png"))return;
+      const file=new File([await response.blob()],"Sprint-Onay.png",{type:"image/png"});
+      if(!controller.signal.aborted && navigator.canShare({files:[file],text:"Sprint"})){
+        setPicture(file);setNativeCard(true);
+      }
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[pendingRegistration]);
+  async function manualCard(withPhoto:boolean){
+    const body=(message||generatedMessage).trim();
+    if(whatsappOpening || messageSaving)return;
+    if(!/^905\d{9}$/.test(whatsappPhone)||!body||body.length>4000||/[{}�]/.test(body)){
+      setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin.");return;
+    }
+    if((messageSent||confirmedMessageAt)&&!window.confirm("Önceki gönderim kaydı var. Yeniden paylaşmak istiyor musunuz?"))return;
+    setWhatsappOpening(true);
+    setMessageSaveFeedback("");
+    try{
+      let feedback="WhatsApp’ta alıcıyı ve açıklamayı kontrol edin. Gönderdikten sonra onaylayabilirsiniz.";
+      if(withPhoto && nativeCard && picture){
+        await navigator.share({files:[picture],text:body});
+      }else if(withPhoto){
+        const popup=window.open("about:blank","_blank");
+        if(!popup)throw Error("WhatsApp için açılır pencereye izin verin.");
+        popup.opener=null;
+        try{
+          await navigator.clipboard.writeText(body);
+          const link=document.createElement("a");
+          link.href="/sprint-onay.png";link.download="Sprint-Onay.png";
+          document.body.appendChild(link);link.click();link.remove();
+          popup.location.href="https://wa.me/"+whatsappPhone;
+          feedback="WhatsApp’ta Fotoğraflar ve Videolar ile Sprint-Onay.png dosyasını seçin. Kopyalanan metni açıklamaya yapıştırın.";
+        }catch{popup.close();throw Error("Kartı indir ve Metni kopyala seçeneklerini kullanın.");}
+      }else{
+        const popup=window.open("https://wa.me/"+whatsappPhone+"?text="+encodeURIComponent(body),"_blank");
+        if(!popup)throw Error("WhatsApp için açılır pencereye izin verin.");
+        popup.opener=null;
+      }
+      setupDispatch.current="";
+      messageInteractionId.current=crypto.randomUUID();
+      setMessageSent(false);setWhatsappOpened(true);
+      setMessageSaveFeedback(feedback);
+      await recordRegistrationMessage(false).catch(()=>setMessageSaveFeedback(feedback+" Açılış kaydı alınamadı."));
+    }catch(e){
+      if(e instanceof Error && e.name==="AbortError")setMessageSaveFeedback("Paylaşım iptal edildi.");
+      else {if(withPhoto)setNativeCard(false);setMessageSaveFeedback(e instanceof Error?e.message:"Paylaşım açılamadı.");}
+    }finally{setWhatsappOpening(false);}
+  }
   const messageInteractionId = useRef<string | null>(null);
   const [confirmedInSession, setConfirmedInSession] = useState<string | null>(null);
   const [messageSaving, setMessageSaving] = useState(false);
@@ -1108,11 +1165,12 @@ export default function RegistrationWizard({
     });
     const result=await response.json();
     if (!response.ok || !result.ok || result.skipped) throw new Error(result.message || "Mesaj durumu kaydedilemedi. Tekrar deneyin.");
+    return result;
   }
   async function confirmRegistrationMessage() {
     if (messageSaving || !whatsappOpened) return;
     setMessageSaving(true);setMessageSaveFeedback("");
-    try { if(setupDispatch.current){const log=await confirmPortalSetupSent(setupDispatch.current);if(!log.ok)throw Error(log.message);setupDispatch.current="";} await recordRegistrationMessage(true);setConfirmedInSession(message || generatedMessage);setMessageSent(true);setMessageSaveFeedback("Gönderim onayınız kaydedildi."); }
+    try { if(setupDispatch.current){const log=await confirmPortalSetupSent(setupDispatch.current);if(!log.ok)throw Error(log.message);setupDispatch.current="";} const result=await recordRegistrationMessage(true);setConfirmedInSession(message || generatedMessage);setMessageSent(true);setMessageSaveFeedback(result.portalFailed || !result.portalSaved ? "Gönderim kaydedildi. Veli paneli teslimi doğrulanamadı. Öğrenci bağlantısını kontrol edin." : "Gönderim kaydedildi. Mesaj veli paneline eklendi."); }
     catch(error) {setMessageSaveFeedback(error instanceof Error ? error.message : "Gönderim onayı kaydedilemedi.");}
     finally {setMessageSaving(false);}
   }
@@ -1455,7 +1513,7 @@ export default function RegistrationWizard({
 
   const whatsappPhone =
     normalizeWhatsAppPhone(
-      (consent?.registration_for==="adult"?student.phone:student.guardian_phone) || "");
+      (consent?.registration_for==="adult"?student.phone:consent?.registration_for==="child"?student.guardian_phone:student.guardian_phone||student.phone) || "");
 
   /*
    * ==========================================================
@@ -1463,10 +1521,31 @@ export default function RegistrationWizard({
    * ==========================================================
    */
 
-  const [step,setStep]=useState(0);
+  const showConfirmedMessage=completed && !pendingRegistration;
+  const [step,setStep]=useState(showConfirmedMessage ? 3 : 0);
+  const snapshot=consent?.form_snapshot as {health?:{note?:string};consents?:{media?:{values?:Record<string,string>;confirmed?:boolean}}} | null;
+  const media=snapshot?.consents?.media;
+  const healthNote=snapshot?.health?.note || consent?.health_note;
   const bar=useRef<HTMLDivElement>(null);
+  const original=useRef<HTMLDialogElement>(null);
+  const [allDays,setAllDays]=useState(false);
+  const days=[1,2,3,4,5,6,0];
+  const scheduled=(day:number)=>Boolean(hoursForDay(day)) || weekdays.includes(day);
+  const unused=days.filter(day=>!scheduled(day)).length;
+  function openOriginal(){
+    original.current?.showModal();
+    original.current?.querySelector(".regScroll")?.scrollTo(0,0);
+  }
+  useEffect(()=>{
+    const links=document.querySelectorAll('.completionPage a[href="#original-registration"]');
+    function show(event:Event){event.preventDefault();openOriginal();}
+    links.forEach(link=>link.addEventListener("click",show));
+    return ()=>links.forEach(link=>link.removeEventListener("click",show));
+  },[]);
   function go(index:number){
     setStep(index);
+    if(!((window.location.hash==="#whatsapp" && index===3)||(window.location.hash==="#notlar" && index===2)))
+      window.history.replaceState(window.history.state,"",["#kayit-plani","#odeme","#onaylar","#registration-review"][index]);
     requestAnimationFrame(()=>bar.current?.scrollIntoView({block:"start"}));
   }
   useEffect(()=>{
@@ -1477,9 +1556,13 @@ export default function RegistrationWizard({
       else if(hash==="#odeme")go(1);
       else if(hash==="#kayit-plani")go(0);
     }
-    sync();window.addEventListener("hashchange",sync);
+    if(showConfirmedMessage){
+      window.history.replaceState(window.history.state,"","#whatsapp");
+      go(3);
+    } else sync();
+    window.addEventListener("hashchange",sync);
     return ()=>window.removeEventListener("hashchange",sync);
-  },[]);
+  },[showConfirmedMessage]);
 
   /*
    * ==========================================================
@@ -1714,7 +1797,19 @@ export default function RegistrationWizard({
     setMessageSaveFeedback("");messageInteractionId.current=null;
   }
 
-  const periodOverview = (
+  const periodOverview = pendingRegistration ? (
+    <section className="regSummary" aria-live="polite">
+      <h2>Kayıt özeti <button type="button" onClick={()=>go(0)}>Düzenle</button></h2>
+      {[
+        ["Şube",selectedBranch?.name],["Grup",selectedGroup?.name],
+        ["Paket",selectedPackage?.name],["Ders hakkı",lessonCount+" ders · Haftada "+weekdays.length+" gün"],
+        ["Ders günleri",slotsByDay.map(s=>dayNames[s.day]).join(", ")],["Ders saati",timeText],
+        ["Başlangıç tarihi",formatNumericDate(startDate)],["İlk ders",formatNumericDate(plannedSessions[0])],
+        ["Bitiş tarihi",formatNumericDate(endDate)],["Vade tarihi",formatNumericDate(paymentDueDate)],
+        ["Kalan tutar",selectedPackage ? money(remainingPayment) : "—"]
+      ].map(([label,value])=><span key={label}>{label}<b>{value || "—"}</b></span>)}
+    </section>
+  ) : (
     <div style={{gridColumn:"1 / -1",minWidth:0,background:"linear-gradient(115deg,#092550,#104b97)",color:"white",borderRadius:18,padding:18,marginBlock:14,overflowWrap:"anywhere"}} aria-live="polite">
       <div style={{fontWeight:700,fontSize:12,letterSpacing:1.1,color:"#bde4ff"}}>DERS DÖNEMİ</div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,112px),1fr))",gap:14,marginTop:12}}>
@@ -1811,7 +1906,23 @@ export default function RegistrationWizard({
        */}
 
       {step===3 && pendingRegistration && !consent?.rules_accepted && <p role="alert">Ön kayıt kurallarının kabulü eksik. Kontrol bölümüne dönün.</p>}
-      <div className="flowTabs" ref={bar}>
+<dialog ref={original} className="regOriginal" aria-label="Orijinal başvuru">
+          <div className="regDialogBar"><button type="button" onClick={()=>original.current?.close()}>← Kesin kayda dön</button></div>
+          <div className="regScroll" tabIndex={0}>
+          <h2>Orijinal başvuru</h2>
+          <p>{student.first_name} {student.last_name} · {student.student_number}</p>
+          <SnapshotView snapshot={consent?.form_snapshot && typeof consent.form_snapshot==="object" ? consent.form_snapshot as Record<string,unknown> : null}/>
+          <p>Okul kuralları · {consent?.rules_accepted?"Kabul edildi":"Onay bulunamadı"}</p>
+          <p>Sağlık beyanı · {consent?.health_declaration?"Kayıtlı":"Beyan bulunamadı"}</p>
+          <p>WhatsApp izni · {consent?.whatsapp_permission?"Var":"Onay bulunamadı"}</p>
+          {healthNote && <p>Sağlık notu · {healthNote}</p>}
+          {consent?.accepted_at && <p>Başvuru · {formatDateTime(consent.accepted_at)}</p>}
+          <p>Form · {consent?.form_version || "—"} · Kurallar · {consent?.rules_version || "—"}</p>
+          <h3>Başvuru anındaki görsel izinleri</h3>
+          {media?.values ? Object.entries({capture:"Fotoğraf ve video çekimi",web:"Web sitesi",instagram:"Instagram",facebook:"Facebook",google:"Google",ads:"Ücretli reklamlar"}).map(([k,title])=><div className="preInfo" key={k}><span>{title}</span><strong>{media.values?.[k]==="no"?"Hayır":media.values?.[k]==="yes" && media.confirmed && media.values.capture==="yes"?"Evet":"İzin alınmadı"}</strong></div>) : <p>İzin kaydı yok.</p>}
+          </div>
+        </dialog>
+              <div className="flowTabs" ref={bar}>
         {(["calendar","wallet","health","whatsapp"] as const).map((icon,i)=>
           <button key={icon} type="button" aria-pressed={step===i} onClick={()=>go(i)}>
             <Icon name={icon}/>{["Plan","Ödeme","Kontrol","Mesaj & Onay"][i]}
@@ -1819,15 +1930,22 @@ export default function RegistrationWizard({
       </div>
       <div hidden={step!==0} className="flowDates">
       {plannedSessions.length > 0 && (
-        <details style={{gridColumn:"1 / -1",minWidth:0,marginBlock:12,padding:14,border:"1px solid #cedff2",borderRadius:14,background:"white",color:"#102951"}}>
-          <summary style={{cursor:"pointer",fontWeight:700}}>Ders takvimi · {plannedSessions.length} seans</summary>
-          <p>Tesis iptalleri ve telafiler bu tahmini takvime dahil değildir.</p>
-          <ol style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,138px),1fr))",gap:8,padding:0,listStyle:"none"}}>
-            {plannedSessions.map((date,i) => <li key={date} style={{borderRadius:10,padding:10,background:i===0 || i===plannedSessions.length-1?"#def7f2":"#eff5fc"}}>
-              {i+1}. ders · {new Date(date+"T12:00:00").toLocaleDateString("tr-TR",{weekday:"short"})}
-              <div style={{fontWeight:700}}>{formatNumericDate(date)}</div><small>{hoursForDay(new Date(date+"T12:00:00").getDay())}</small>
-            </li>)}
+        <details open className="regCalendar">
+          <summary><Icon name="calendar"/>Ders takvimi · {plannedSessions.length} seans</summary>
+          <ol>
+            {plannedSessions.map((date,i) => {
+              const day = new Date(date+"T12:00:00");
+              const time = hoursForDay(day.getDay());
+              return <li key={date}>
+                <details>
+                  <summary><Icon name="calendar" size={16}/>{day.toLocaleDateString("tr-TR",{day:"2-digit",month:"short"})}</summary>
+                  <small>{i+1}. ders · {formatNumericDate(date)} · {day.toLocaleDateString("tr-TR",{weekday:"long"})} {time}</small>
+                </details>
+              </li>
+            })}
           </ol>
+          <strong>Haftada {weekdays.length} gün · {lessonCount} ders</strong>
+          <small>Tesis iptalleri ve telafiler tahmini takvime dahil değildir.</small>
         </details>
       )}
       </div>
@@ -1856,7 +1974,7 @@ export default function RegistrationWizard({
             </p>
 
             <h2>
-              Şube, Grup, Paket ve Takvim
+              Ders planı
             </h2>
 
             <span>
@@ -1872,7 +1990,7 @@ export default function RegistrationWizard({
           <label>
 
             <span>
-              Doğum Tarihi
+              Doğum tarihi
             </span>
 
             <input
@@ -1882,7 +2000,7 @@ export default function RegistrationWizard({
             />
 
             <small className="fieldHint">
-              Ön kayıt formundan otomatik aktarılmıştır.
+              Ön kayıttan
             </small>
 
           </label>
@@ -1943,7 +2061,7 @@ export default function RegistrationWizard({
 
             <select
               name="group_id"
-              value={groupId}
+              title={selectedGroup?.name} value={groupId}
               onChange={(
                 event
               ) =>
@@ -1968,7 +2086,7 @@ export default function RegistrationWizard({
                       group.id
                     }
                   >
-                    {group.name}
+                    {selectedBranch?.name && group.name.startsWith(selectedBranch.name+" · ") ? group.name.slice(selectedBranch.name.length+3) : group.name}
                   </option>
                 )
               )}
@@ -1980,7 +2098,7 @@ export default function RegistrationWizard({
           <label>
 
             <span>
-              Kurs Türü
+              Kurs türü
             </span>
 
             <input
@@ -2013,113 +2131,6 @@ export default function RegistrationWizard({
               ⚠️ Yaş / kurs türü kontrolü: {ageCourseWarning}
             </div>
           ) : null}
-
-          <div style={{gridColumn:"1 / -1"}}>
-            {!compatiblePackages.length ? <p role="status">Bu kurs türüne uygun aktif paket tanımlı değil. Paketler sayfasından paket ekleyebilir veya aşağıdaki seçeneği açarak mevcut bir paketi bilinçli olarak seçebilirsiniz.</p> : null}
-            <label><input type="checkbox" name="allow_cross_course_package" checked={showOtherPackages} onChange={event=>{setShowOtherPackages(event.target.checked);if(!event.target.checked && !compatiblePackages.some(p=>p.id === packageId))setPackageId("");}}/> Diğer kurs türü paketlerini de göster · seçtiğim paketin ders ve ücretini kontrol ettim</label>
-          </div>
-          <label>
-
-            <span>
-              Paket
-            </span>
-
-            <select
-              name="package_id"
-              value={packageId}
-              onChange={(
-                event
-              ) =>
-                handlePackageChange(
-                  event.target.value
-                )
-              }
-            >
-
-              <option value="">
-                Özel / Paket seçmeden
-              </option>
-
-              {availablePackages.map(
-                (item) => (
-                  <option
-                    key={
-                      item.id
-                    }
-                    value={
-                      item.id
-                    }
-                  >
-                    {packageDisplay(item.name, Number(item.lesson_count))}
-                    {" · "}
-                    {money(
-                      item.price
-                    )}
-                  </option>
-                )
-              )}
-
-            </select>
-
-          </label>
-
-          <label>
-
-            <span>
-              Ders Sayısı
-            </span>
-
-            <input
-              type="number"
-              min={1}
-              max={100}
-              step={1}
-              value={
-                lessonCount
-              }
-              onChange={(
-                event
-              ) =>
-                setLessonCount(
-                  Math.min(
-                    100,
-                    Math.max(
-                      1,
-                      Number(
-                        event
-                          .target
-                          .value
-                      ) ||
-                        1
-                    )
-                  )
-                )
-              }
-              required
-            />
-
-            {requiresManagerApproval ? (
-              <small
-                style={{
-                  color: customApprovalApproved
-                    ? "#15803d"
-                    : customApprovalRejected
-                      ? "#b91c1c"
-                      : "#b45309",
-                  fontWeight: 800,
-                }}
-              >
-                {customApprovalApproved
-                  ? `Yönetici onayı alındı ✓ · ${lessonCount} ders`
-                  : customApprovalPending
-                    ? `Yönetici onayı bekleniyor · ${lessonCount} ders`
-                    : customApprovalRejected
-                      ? `${lessonCount} ders talebi reddedildi. Düzenleyip yeniden gönderebilirsiniz.`
-                      : `Yönetici onayı gerekir. Standart ders sayıları 8 ve 12'dir.`}
-              </small>
-            ) : null}
-
-          </label>
 
           <label>
 
@@ -2166,7 +2177,112 @@ export default function RegistrationWizard({
           <label>
 
             <span>
-              Başlangıç Tarihi
+              Paket
+            </span>
+
+            <select
+              name="package_id"
+              value={packageId}
+              onChange={(
+                event
+              ) =>
+                handlePackageChange(
+                  event.target.value
+                )
+              }
+            >
+
+              <option value="">
+                Özel / Paket seçmeden
+              </option>
+
+              {availablePackages.map(
+                (item) => (
+                  <option
+                    key={
+                      item.id
+                    }
+                    value={
+                      item.id
+                    }
+                  >
+                    {packageDisplay(item.name, Number(item.lesson_count))}
+                    {" · "}
+                    {money(
+                      item.price
+                    )}
+                  </option>
+                )
+              )}
+
+            </select>
+
+          </label>
+
+          <div style={{gridColumn:"1 / -1"}}>
+            {!compatiblePackages.length ? <p role="status">Bu kurs türüne uygun aktif paket tanımlı değil. Paketler sayfasından paket ekleyebilir veya aşağıdaki seçeneği açarak mevcut bir paketi bilinçli olarak seçebilirsiniz.</p> : null}
+            <label><input type="checkbox" name="allow_cross_course_package" checked={showOtherPackages} onChange={event=>{setShowOtherPackages(event.target.checked);if(!event.target.checked && !compatiblePackages.some(p=>p.id === packageId))setPackageId("");}}/> Diğer kurs paketlerini göster · Ders sayısını ve ücreti kontrol ettim</label>
+          </div>
+          <div className="regCount"><span>Ders sayısı</span><div><button type="button" aria-label="Ders azalt" onClick={()=>setLessonCount(Math.max(1,lessonCount-1))}>−</button>
+
+            <input
+              aria-label="Ders sayısı" type="number"
+              min={1}
+              max={100}
+              step={1}
+              value={
+                lessonCount
+              }
+              onChange={(
+                event
+              ) =>
+                setLessonCount(
+                  Math.min(
+                    100,
+                    Math.max(
+                      1,
+                      Number(
+                        event
+                          .target
+                          .value
+                      ) ||
+                        1
+                    )
+                  )
+                )
+              }
+              required
+            /><button type="button" aria-label="Ders artır" onClick={()=>setLessonCount(Math.min(100,Number(lessonCount)+1))}>+</button></div>
+
+            {requiresManagerApproval ? (
+              <small
+                style={{
+                  color: customApprovalApproved
+                    ? "#15803d"
+                    : customApprovalRejected
+                      ? "#b91c1c"
+                      : "#b45309",
+                  fontWeight: 800,
+                }}
+              >
+                {customApprovalApproved
+                  ? `Yönetici onayı alındı ✓ · ${lessonCount} ders`
+                  : customApprovalPending
+                    ? `Yönetici onayı bekleniyor · ${lessonCount} ders`
+                    : customApprovalRejected
+                      ? `${lessonCount} ders talebi reddedildi. Düzenleyip yeniden gönderebilirsiniz.`
+                      : `Yönetici onayı gerekir. Standart ders sayıları 8 ve 12'dir.`}
+              </small>
+            ) : null}
+
+          </div>
+
+          <div className="regDatePair">
+            <h3><Icon name="calendar"/>Ders tarihleri</h3>
+          <label>
+
+            <span>
+              Başlangıç
             </span>
 
             <input
@@ -2190,7 +2306,7 @@ export default function RegistrationWizard({
           <label>
 
             <span>
-              Planlanan Bitiş
+              Bitiş
             </span>
 
             <input
@@ -2201,7 +2317,7 @@ export default function RegistrationWizard({
             />
 
           </label>
-
+          </div>
         </div>
         {plannedSessions[0] && plannedSessions[0]!==startDate && <div role="status" style={{padding:14,borderRadius:12,background:"#fff6e8",color:"#773600",gridColumn:"1/-1"}}>
           Seçilen tarihte ders yok. İlk ders {formatNumericDate(plannedSessions[0])} günü yapılacak.
@@ -2215,25 +2331,26 @@ export default function RegistrationWizard({
          * ---------------------------------------------------
          */}
 
-        <div className="dayPicker">
+        <div className="dayPicker" data-preserve-date={Boolean(draftData.start_date || restoredStart || activeEnrollment)}>
 
           <span>
-            Öğrencinin gerçekten katılacağı günler
+            <Icon name="clock"/> Katılım günleri
           </span>
 
           <div>
 
-            {Object.entries(
-              dayNames
-            ).map(
-              ([
-                value,
-                label,
-              ]) => {
-                const day =
-                  Number(
-                    value
-                  );
+{days.filter(day=>allDays || scheduled(day) || unused===7).map(day=>{
+                  const value=String(day), label=dayNames[day];
+
+
+
+
+
+
+
+
+
+
 
                 const selected =
                   weekdays.includes(
@@ -2289,7 +2406,7 @@ export default function RegistrationWizard({
                       }
                     />
 
-                    {label}
+<span>{label}</span><small>{hoursForDay(day) || "Program saati yok"}</small>
 
                   </label>
                 );
@@ -2297,7 +2414,7 @@ export default function RegistrationWizard({
             )}
 
           </div>
-
+{unused>0 && unused<7 && <button className="regMore" type="button" aria-expanded={allDays} onClick={()=>setAllDays(v=>!v)}>{allDays?"Diğer günleri kapat":`Diğer ${unused} gün · Seans yok`}</button>}
         </div>
 
         {/*
@@ -2306,62 +2423,7 @@ export default function RegistrationWizard({
          * ---------------------------------------------------
          */}
 
-        <div className="summaryStrip">
-
-          <div>
-
-            <small>
-              Başlangıç
-            </small>
-
-            <strong>
-              {formatDate(
-                startDate
-              )}
-            </strong>
-
-          </div>
-
-          <div>
-
-            <small>
-              Bitiş
-            </small>
-
-            <strong>
-              {formatDate(
-                endDate
-              )}
-            </strong>
-
-          </div>
-
-          <div>
-
-            <small>
-              Haftalık
-            </small>
-
-            <strong>
-              {weekdays.length} Gün
-            </strong>
-
-          </div>
-
-          <div>
-
-            <small>
-              Ders Hakkı
-            </small>
-
-            <strong>
-              {lessonCount}
-            </strong>
-
-          </div>
-
-        </div>
-
+        {!plannedSessions.length && <p role="status">Takvim için başlangıç tarihi ve katılım günlerini seçin.</p>}
       </section>
 
       {/*
@@ -2389,31 +2451,33 @@ export default function RegistrationWizard({
             </p>
 
             <h2>
-              Ödemeler Modülü ile Tek Vade Sistemi
+              Ödeme özeti
             </h2>
 
             <span>
-              Normal ödeme vadesi kurs başlangıç tarihidir. Farklı tarih girerseniz seçtiğiniz tarih korunur.
+              Vade, başlangıç tarihidir. Elle seçilen tarih korunur.
             </span>
 
-          </div>
+          </div>          <strong className={`regBalanceBadge ${paymentStatus==="Ödendi"?"paid":dueReminder?"late":"pending"}`} aria-label={`Ödeme durumu ${paymentStatus}`}>{paymentStatus}</strong>
 
-          <Link
-            className="sectionLink"
-            href={
-              `/ogrenciler/${student.id}?payment=plan`
-            }
-          >
-            Ödeme Al / Plan Hazırla
 
-            <Icon
-              name="arrow"
-              size={16}
-            />
-          </Link>
+
+
+
+
+
+
+
+
+
+
+
+
+
 
         </div>
 
+        <div className="regAmounts"><span>Paket ücreti <b>{money(packagePrice)}</b></span><span>Ödenen <b>{money(totalPaid)}</b></span><span>Kalan tutar <b>{money(remainingPayment)}</b></span></div>
         <div className="paymentOverview">
 
           {/*
@@ -2422,43 +2486,7 @@ export default function RegistrationWizard({
            * -------------------------------------------------
            */}
 
-          <div
-            className={
-              `statusPanel ${
-                paymentStatus ===
-                "Ödendi"
-                  ? "paid"
 
-                  : dueReminder
-                    ? "late"
-
-                    : "pending"
-              }`
-            }
-          >
-
-            <small>
-              Ödeme Durumu
-            </small>
-
-            <strong>
-              {paymentStatus}
-            </strong>
-
-            <span>
-
-              {packagePrice > 0
-                ? `${money(
-                    totalPaid
-                  )} ödendi · ${money(
-                    remainingPayment
-                  )} kalan`
-
-                : "Paket fiyatı seçildiğinde bakiye hesaplanır."}
-
-            </span>
-
-          </div>
 
           {/*
            * -------------------------------------------------
@@ -2588,7 +2616,8 @@ export default function RegistrationWizard({
 
           </div>
         ) : null}
-
+{pendingRegistration ? <p className="regPlanInfo">Tahsilat kesin kayıttan sonra açılır. <button type="button" className="regMore" onClick={()=>paymentRef.current?.querySelector<HTMLInputElement>('[name="payment_due_date"]')?.focus()}>Vade belirle</button></p> :
+        <button type="button" className="regPay" data-student-finance-action="payment">Ödeme al / Plan hazırla</button>}
       </section>
 
       {/*
@@ -2616,7 +2645,7 @@ export default function RegistrationWizard({
             </p>
 
             <h2>
-              Sağlık Beyanı ve Kurallar
+              Sağlık beyanı ve kurallar
             </h2>
 
             <span>
@@ -2625,19 +2654,19 @@ export default function RegistrationWizard({
 
           </div>
 
-          <Link
-            className="sectionLink"
-            href={
-              `/on-kayitlar?student=${student.id}`
-            }
-          >
-            Orijinal Ön Kayıt
+<button type="button" className="sectionLink buttonLink" onClick={openOriginal}>Orijinal ön kaydı gör ›</button>
 
-            <Icon
-              name="arrow"
-              size={16}
-            />
-          </Link>
+
+
+
+
+
+
+
+
+
+
+
 
         </div>
 
@@ -2652,7 +2681,7 @@ export default function RegistrationWizard({
           <article
             className={
               `statusCard ${
-                consent
+                consent?.health_declaration
                   ? "ok"
                   : "danger"
               }`
@@ -2670,8 +2699,7 @@ export default function RegistrationWizard({
               </small>
 
               <strong>
-                {consent
-                  ? "Beyan Kayıtlı"
+                {consent?.health_declaration ? "Beyan Kayıtlı"
                   : "Kayıt Bulunamadı"}
               </strong>
 
@@ -2823,11 +2851,11 @@ export default function RegistrationWizard({
             </p>
 
             <h2>
-              Malzemeler Modülüne Hazır
+              Malzeme teslimi
             </h2>
 
             <span>
-              Ürün, fiyat, stok, hediye ve teslim bilgisi ileride Malzemeler modülünden otomatik çekilecek.
+              Fiziksel teslimi kayıt sırasında işaretleyin.
             </span>
 
           </div>
@@ -2855,7 +2883,7 @@ export default function RegistrationWizard({
           <span>
 
             <strong>
-              Mevcut malzeme teslimi
+              Teslim edildi
             </strong>
 
             <small>
@@ -2894,7 +2922,7 @@ export default function RegistrationWizard({
             </p>
 
             <h2>
-              Tarihli Öğrenci Notları
+              Tarihli öğrenci notları
             </h2>
 
             <span>
@@ -3137,9 +3165,15 @@ export default function RegistrationWizard({
         <div style={{maxWidth:520,margin:"12px auto",borderRadius:16,overflow:"hidden",border:"1px solid #dce6ef"}}>
           <img src="/sprint-onay.png" width="100%" alt="Sprint Yüzme Okulu · Kaydınız onaylandı" />
           <div style={{padding:14,whiteSpace:"pre-wrap",overflowWrap:"anywhere",lineHeight:1.45}}>{(message||generatedMessage).split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part,i)=>i%2?part.startsWith("*")?<strong key={i}>{part.slice(1,-1)}</strong>:<em key={i}>{part.slice(1,-1)}</em>:part)}</div>
-          <small style={{display:"block",padding:14}}>Şifre bağlantısı paylaşım sırasında eklenir. WhatsApp’ta {whatsappPhone} numarasını ve açıklamayı kontrol edin.</small>
+          <small style={{display:"block",padding:14}}>Alıcı · {whatsappPhone || "Telefon eksik"}<br/>Doğrudan paylaşımda şifre bağlantısı eklenmez.</small>
+          <button style={{width:"100%",padding:12,minHeight:44,whiteSpace:"normal",borderRadius:12,border:"1px solid #bdd2ed",background:"#eef6ff",color:"#074384",fontWeight:700}} type="button" disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(true)}>
+            {nativeCard?"Logolu kart ve metni paylaş":"Kartı indir, metni kopyala ve WhatsApp’ı aç"}
+          </button>
+          <small style={{display:"block",padding:10}}>{nativeCard?"WhatsApp’ı seçin. Fotoğrafı ve açıklamayı göndermeden önce kontrol edin.":"Kartı WhatsApp’ta fotoğraf olarak ekleyip metni açıklamaya yapıştırın."}</small>
+          <button style={{width:"100%",padding:12,minHeight:44,whiteSpace:"normal",borderRadius:12,border:"1px solid #bdd2ed",background:"#eef6ff",color:"#074384",fontWeight:700}} type="button" disabled={whatsappOpening||messageSaving} onClick={()=>manualCard(false)}>Numarayla aç · Yalnızca metin</button>
+          {consent?.whatsapp_permission===true && <details><summary>Şifre bağlantılı paylaşım</summary>
           <button type="button" disabled={whatsappOpening||messageSaving} onClick={async e=>{
-            if(!/^\d{10,15}$/.test(whatsappPhone)||consent?.whatsapp_permission===false||!((message||generatedMessage).trim())||/[{}�]/.test(message||generatedMessage))return setMessageSaveFeedback("Telefon, izin ve mesajı kontrol edin.");
+            if(!/^\d{10,15}$/.test(whatsappPhone)||!((message||generatedMessage).trim())||/[{}�]/.test(message||generatedMessage))return setMessageSaveFeedback("Telefon, izin ve mesajı kontrol edin.");
             if((messageSent||confirmedMessageAt)&&!window.confirm("Önceki gönderim kaydı var. Yeniden paylaşmak istiyor musunuz?"))return;
             setWhatsappOpening(true);
             try{
@@ -3151,13 +3185,13 @@ export default function RegistrationWizard({
               setMessageSaveFeedback("Yalnızca WhatsApp’ta gönderdiyseniz gönderimi onaylayın.");
             }catch(err){setMessageSaveFeedback(err instanceof Error?err.message:"Paylaşım açılamadı.")}
             finally{setWhatsappOpening(false)}
-          }}>Logolu kartı paylaş</button>
-          <a href="/sprint-onay.png" download="Sprint-Onay.png">Kartı indir</a>
-          <small style={{display:"block",padding:12}}>Bilgisayarda kartı indirin. WhatsApp’ta açılan metni kesip fotoğrafın açıklamasına yapıştırın.</small>
+          }}>Kartı şifre bağlantısıyla paylaş</button></details>}
+          <a style={{display:"block",padding:10}} href="/sprint-onay.png" download="Sprint-Onay.png">Kartı indir</a>
+
         </div>
 
         <textarea
-          className="messageTextarea"
+          className="messageTextarea" disabled={whatsappOpening||messageSaving}
           value={
             message ||
             generatedMessage
@@ -3166,7 +3200,7 @@ export default function RegistrationWizard({
           rows={18}
         />
 
-        {consent?.whatsapp_permission===false && <p role="alert">WhatsApp izni kapalı.</p>}
+        {consent?.whatsapp_permission!==true && <p>WhatsApp onayı kayıtlı değil. Doğrudan paylaşım hesap iznini değiştirmez.</p>}
         <div className="messageActions">
 
           <button
@@ -3182,9 +3216,9 @@ export default function RegistrationWizard({
 
           </button>
 
-          <a
+          {consent?.whatsapp_permission===true && <a title="Şifre bağlantılı metin, fotoğraf içermez"
             href="#whatsapp" onClick={async (event) => { event.preventDefault();
-              if (whatsappOpening || messageSaving || !/^\d{10,15}$/.test(whatsappPhone) || consent?.whatsapp_permission===false || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000) { event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin."); return; }
+              if (whatsappOpening || messageSaving || !/^\d{10,15}$/.test(whatsappPhone) || /[{}�]/.test(message||generatedMessage) || !(message||generatedMessage).trim() || (message||generatedMessage).length>4000) { event.preventDefault();setMessageSaveFeedback("Telefonu ve mesaj metnini kontrol edin."); return; }
               if((messageSent||confirmedMessageAt) && !window.confirm("Önceki gönderim kaydı var. Tekrar açmak istiyor musunuz?")){event.preventDefault();return;}
               if (!message) {
                 setMessage(generatedMessage);
@@ -3224,7 +3258,7 @@ export default function RegistrationWizard({
                 ? "WhatsApp Açıldı ✓"
                 : "WhatsApp'ta Aç"}
 
-          </a>
+          </a>}
 
           {messageSaveFeedback && <p role="status">{messageSaveFeedback}</p>}
           <label className="sentCheck">
@@ -3311,9 +3345,9 @@ export default function RegistrationWizard({
         <div id="registration-review" style={{scrollMarginTop:140}}/>
         <RegistrationFinalActions requiresManagerApproval={requiresManagerApproval} customApprovalApproved={customApprovalApproved} customApprovalPending={customApprovalPending} customApprovalRejected={customApprovalRejected} messageSent={messageSent} rulesAccepted={Boolean(consent?.rules_accepted)} hasActiveEnrollment={Boolean(activeEnrollment)}/>
       </section>}
-      {step<3 && <div className="flowFooter"><SaveDraftButton/><button type="button" onClick={()=>go(step+1)}>{["Ödemeye geç","Kontrole geç","Son kontrole geç"][step]}</button></div>}
+      {step<3 && <div className="flowFooter"><SaveDraftButton/><button type="button" onClick={()=>go(step+1)}>{["Ödemeye geç","Kontrole geç","Son kontrole geç"][step]} <Icon name="arrow" size={16}/></button></div>}
       {step===3 && !pendingRegistration && <SaveDraftButton/>}
-      {step===3 && !pendingRegistration && <a href={"/ogrenciler/"+student.id}>Öğrenci dosyasını aç</a>}
+      {step===3 && !pendingRegistration && <a href={"/ogrenciler/"+student.id+"?from=registration"}>Öğrenci dosyasını aç</a>}
 
     </form>
   );
