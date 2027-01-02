@@ -32,3 +32,22 @@ export function resolvePortalRecipient(student: StudentContact, group?: { name?:
         error: !fullName ? `${label} adı kayıtlı değil.` : !phone ? `${label} geçerli cep telefonu kayıtlı değil.` : "",
     };
 }
+
+// Only for new primary contacts. Never override a guardian's later opt-out.
+export async function initialPortalConsent(db:any, org:string, ids:string[], phone:string) {
+  const target=normalizePortalPhone(phone);
+  if(!target || !ids.length) return false;
+  const {data,error}=await db.from("registration_consents")
+    .select("student_id,registration_for,whatsapp_permission,form_snapshot,accepted_at")
+    .eq("organization_id",org).in("student_id",ids)
+    .order("accepted_at",{ascending:false,nullsFirst:false});
+  if(error || !data) return false;
+  return ids.every(id=>{
+    const rows=data.filter((item:any)=>item.student_id===id);
+    const latest=rows[0];
+    if(!latest?.accepted_at || latest.whatsapp_permission!==true || rows[1]?.accepted_at===latest.accepted_at) return false;
+    const snapshot=latest.form_snapshot;
+    const signed=latest.registration_for==="child"?snapshot?.guardian:latest.registration_for==="adult"?snapshot?.student:null;
+    return normalizePortalPhone(signed?.phone)===target;
+  });
+}
